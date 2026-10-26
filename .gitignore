@@ -1,0 +1,22 @@
+# Build output
+target/
+out/
+
+# IntelliJ IDEA
+.idea/
+*.iml
+*.iws
+*.ipr
+
+# VS Code
+.vscode/
+
+# Logs
+*.log
+
+# Environment / local secrets
+.env
+
+# OS
+.DS_Store
+Thumbs.db
