@@ -1,0 +1,747 @@
+# Arquitectura y estructura del proyecto
+
+> Stack: **Java 25 + Spring Boot 4.1 + Spring Modulith** en el backend, **React + TypeScript** en el frontend y **PostgreSQL** como única base de datos.
+> Nota: los nombres de dependencias y versiones se verifican al agregarlas (Spring Boot 4 renombró varios starters).
+
+---
+
+## 1. Resumen de decisiones
+
+| Tema | Decisión |
+|---|---|
+| Backend | Java 25 (LTS), Spring Boot 4.1, Maven |
+| Estilo | **Monolito modular** con Spring Modulith, comunicación por eventos y puertos/adaptadores en los bordes |
+| Base de datos | PostgreSQL 18, Flyway (migraciones), `ddl-auto=validate` |
+| Colas | **Sin Redis**: bandeja de entrada (inbox) en Postgres + registro de eventos de Modulith |
+| Tiempo real | SSE (Server-Sent Events) hacia el tablero |
+| Auth | **Login con Google (OpenID Connect)** + sesión con cookie `httpOnly`; autorización por lista propia de usuarios. Sin contraseñas ni JWT |
+| Frontend | React + TypeScript + Vite + Tailwind + TanStack Query, como PWA |
+| Contrato front/back | OpenAPI (springdoc) → cliente TypeScript generado |
+| IA | LLM detrás de un puerto, **dos intérpretes separados** (clientes y dueño), el modelo nunca escribe al usuario |
+| Repositorio | **Un solo repo (monorepo)** con `backend/`, `frontend/`, `deploy/` y `docs/` |
+| Delivery | Fuera de alcance. PedidosYa se registra como canal con **resumen diario** |
+
+## 2. Alcance que cubre esta arquitectura
+
+Dos productos en uno, entregados en pasos:
+
+1. **Operación:** pedidos (WhatsApp, teléfono, mostrador), tablero en tiempo real, pagos, retiro programado.
+2. **Gestión del negocio:** insumos, recetas, costos por empanada y por docena, compras y gastos, costos fijos y punto de equilibrio, margen por canal, y un **asistente por WhatsApp para el dueño** que carga compras y gastos.
+
+| Entrega | Contenido | Módulos |
+|---|---|---|
+| **Paso 0** | Planilla con 1 o 2 recetas reales (sin código) | — |
+| **R0** Fundaciones | Repo, CI, auth, base migrada, despliegue vacío | `usuarios`, `shared` |
+| **R1** | Catálogo, insumos, recetas y costo por docena, costos fijos y equilibrio, pedidos con carga manual, tablero, pagos manuales | `catalogo`, `abastecimiento`, `recetas`, `finanzas`, `pedidos`, `pagos`, `tablero`, `configuracion` |
+| **R2** | Asistente del dueño (compras y gastos) y alerta de margen por inflación | `asistente`, `mensajeria` |
+| **R3** | Bot de clientes, retiro programado, cobro anticipado, piloto con revisión humana | `conversaciones`, `clientes`, `notificaciones` |
+| **R4** | Stock estimado con conteo, dashboard completo, canal PedidosYa (resumen o importación) | `abastecimiento`, `finanzas` |
+
+R2 y R3 pueden intercambiarse según lo que muestre la prueba de demanda.
+
+## 3. Principios
+
+1. **Monolito modular:** una aplicación desplegable, módulos con fronteras verificadas por herramienta.
+2. **Eventos entre módulos:** nadie llama a las entrañas de otro; se publican eventos de dominio.
+3. **Puertos y adaptadores:** WhatsApp, el LLM, los pagos y los backups van detrás de interfaces.
+4. **Dominio puro:** las reglas de cálculo (precios, costos, equilibrio) son funciones sin Spring ni base de datos, fáciles de testear.
+5. **El modelo de IA solo propone datos:** nunca decide precios, nunca ejecuta acciones, nunca le escribe al usuario.
+6. **Simple primero:** una sola JVM, una sola base de datos, sin microservicios ni brokers.
+7. **Todo lo importante deja rastro:** historial de estados y registro de acciones del asistente.
+
+## 4. Repositorio
+
+### 4.1 ¿Un repo o varios? → Uno solo (monorepo)
+
+**Por qué:**
+- Un único historial, una sola cola de PRs y un solo lugar donde buscar.
+- Un cambio de API y su pantalla van en **el mismo commit** (contrato front/back siempre sincronizado).
+- Un solo CI con filtros por carpeta, y la documentación versionada junto al código.
+
+**Cuándo se reconsideraría:** si el sistema se despliega para varios negocios, el **código** sigue en el monorepo y la **configuración de cada instalación** (variables, dominios, compose) vive en un repo privado aparte.
+
+### 4.2 Estructura
+
+```
+empanadas-ops/
+├─ backend/                        # Maven · Java 25 · Spring Boot 4.1
+│  ├─ pom.xml
+│  └─ src/
+│     ├─ main/java/com/fsanma/empanadas/   # ver sección 6.3
+│     ├─ main/resources/
+│     │  ├─ application.properties
+│     │  └─ db/migration/          # V1__..., V2__... (inmutables)
+│     └─ test/java/...
+├─ frontend/                       # React + TypeScript + Vite + Tailwind
+│  ├─ src/
+│  │  ├─ api/                      # cliente generado desde OpenAPI
+│  │  ├─ features/                 # pedidos, catalogo, recetas, abastecimiento, finanzas
+│  │  ├─ shared/                   # componentes, hooks, formato de moneda
+│  │  └─ app/                      # rutas, layout, sesión
+│  └─ package.json
+├─ deploy/
+│  ├─ docker-compose.yml           # desarrollo: postgres
+│  ├─ docker-compose.prod.yml      # producción: postgres + api + caddy
+│  ├─ Caddyfile
+│  └─ scripts/                     # backup.sh, restore.sh, deploy.sh
+├─ docs/                           # arquitectura y decisiones
+├─ .github/workflows/              # ci-backend.yml, ci-frontend.yml, deploy.yml
+├─ .env.example
+├─ .gitignore
+└─ README.md
+```
+
+### 4.3 Flujo de trabajo
+- **Ramas cortas** y PR a `main` aunque trabajes solo: el CI corre y queda historia.
+- **Conventional Commits** (`feat:`, `fix:`, `docs:`, `chore:`).
+- **CI con filtros de ruta:** `backend/**` dispara el CI de Java; `frontend/**`, el de Node.
+- **Releases** con tags (`v0.1.0`); el despliegue sale de `main` o de un tag.
+- **Migraciones de Flyway inmutables:** si hay un error, se corrige con una migración nueva.
+
+### 4.4 Datos y secretos
+- El repositorio **no contiene datos reales** de ningún negocio: menú, precios y costos son de ejemplo.
+- Nunca se versionan credenciales, backups ni datos de clientes.
+- Los secretos viven solo como variables de entorno; `.env` está ignorado por Git y `.env.example` documenta las variables.
+
+## 5. Vista general
+
+```
+                    ┌──────────────────────── VPS (Docker Compose) ────────────────────────┐
+Cliente WhatsApp ─► │ Caddy (HTTPS)                                                         │
+Dueño WhatsApp ───► │   ├─ /webhooks/* ─┐                                                   │
+Tablet (React PWA)─►│   ├─ /api/*  ─────┼─► Spring Boot (una sola JVM) ─► PostgreSQL        │
+        ▲           │   └─ estáticos    │      ├─ módulos (Modulith)                         │
+        └── SSE ────┤                   │      ├─ inbox de mensajes + worker (@Scheduled)    │
+                    │                   │      └─ registro de eventos                        │
+                    └──────────────────────────────────────────────────────────────────────┘
+                              │                    │                    │
+                              ▼                    ▼                    ▼
+                    WhatsApp Cloud API        API del LLM       Mercado Pago (R3)
+```
+
+## 6. Backend
+
+### 6.1 Stack
+
+| Capa | Tecnología | Comentario |
+|---|---|---|
+| Lenguaje | Java 25 | Records, `sealed`, pattern matching, hilos virtuales. Sin funciones en preview |
+| Framework | Spring Boot 4.1 | Starters modulares (`webmvc`, `data-jpa`, `security`, `validation`) |
+| Módulos | Spring Modulith | Verificación de fronteras, eventos y registro de publicación |
+| Persistencia | Spring Data JPA + Hibernate | `@Version`, `LAZY`, auditoría (`@CreatedDate`/`@LastModifiedDate`) |
+| Migraciones | Flyway | Confirmar soporte de PostgreSQL 18 en la versión que trae el BOM |
+| Mapeos | MapStruct + Lombok | Lombok solo en entidades; DTOs y eventos como `record` |
+| Validación | Bean Validation | Más validación de dominio propia |
+| Seguridad | Spring Security (OAuth2 Client) + Spring Session (JDBC) | Cookie `httpOnly`, CSRF habilitado para el SPA |
+| API | springdoc-openapi | Fuente del cliente TypeScript |
+| Errores | `ProblemDetail` | Formato único de errores |
+| Observabilidad | Actuator, logging estructurado, Sentry | `/actuator/health`, uptime externo |
+| Tests | JUnit 5, Mockito, MockMvc, Testcontainers, ArchUnit, `@ApplicationModuleTest` | Postgres real en pruebas |
+| LLM | Cliente HTTP propio o SDK oficial si existe | Siempre detrás de un puerto |
+| WhatsApp | `RestClient` + Jackson | No hay SDK oficial de Java |
+| Hilos | `spring.threads.virtual.enabled=true` | Útil para llamadas externas |
+
+### 6.2 Módulos
+
+| Módulo | Responsabilidad | Publica | Consume | Entrega |
+|---|---|---|---|---|
+| `shared` | Núcleo compartido mínimo: `Dinero`, `Clock`, errores base | — | — | R0 |
+| `usuarios` | Usuarios, roles, sesión, números autorizados | — | — | R0 |
+| `configuracion` | Horarios, canales y comisiones, textos, parámetros | `configuracion.actualizada` | — | R1 |
+| `catalogo` | Productos de venta, categorías, precios, disponibilidad, alias | `producto.disponibilidad_cambiada` | `receta.costo_cambiado` | R1 |
+| `abastecimiento` | Insumos, compras, gastos, unidades, stock estimado | `compra.registrada`, `gasto.registrado`, `insumo.costo_cambiado` | `pedido.confirmado` (R4) | R1 |
+| `recetas` | Recetas, rendimiento, merma, costo por unidad y por docena | `receta.costo_cambiado` | `insumo.costo_cambiado` | R1 |
+| `finanzas` | Costos fijos, empleados, equilibrio, margen por canal, dashboard | `alerta_margen.generada` | `receta.costo_cambiado`, pedidos, pagos | R1 |
+| `pedidos` | Pedidos, ítems, estados, historial, jornadas, retiro programado | `pedido.creado`, `pedido.estado_cambiado` | `pago.registrado` | R1 |
+| `pagos` | Pagos manuales y de Mercado Pago | `pago.registrado`, `pago.anulado` | — | R1 / R3 |
+| `tablero` | SSE hacia la tablet | — | eventos de pedidos y conversaciones | R1 |
+| `mensajeria` | Webhook, inbox, envío, historial, adaptador de WhatsApp | `mensaje.recibido` | solicitudes de envío | R2 |
+| `asistente` | Bot del dueño: comandos, confirmación, registro de acciones | — | `mensaje.recibido`, `alerta_margen.generada` | R2 |
+| `clientes` | Clientes por teléfono | — | — | R3 |
+| `conversaciones` | Bot de clientes: máquina de estados e intérprete de pedidos | `pedido.solicitado`, `conversacion.derivada_a_humano` | `mensaje.recibido` | R3 |
+| `notificaciones` | Avisos al cliente y recordatorios | — | `pedido.estado_cambiado`, `pago.registrado` | R3 |
+
+**Decisión:** la **jornada** vive dentro de `pedidos` hasta que exista `caja`; si crece, se extrae.
+
+**Reglas de dependencia**
+- Un módulo solo usa la **API pública** de otro (eventos y fachada en su paquete raíz).
+- Nadie depende de `internal` de otro. Se verifica con `ApplicationModules.verify()` y con ArchUnit.
+- Ciclos entre módulos están prohibidos; se rompen con eventos.
+
+### 6.3 Estructura de paquetes
+
+```
+com.fsanma.empanadas
+├─ EmpanadasApplication.java
+├─ shared/                        # módulo abierto: Dinero, Clock, excepciones base
+├─ pedidos/
+│  ├─ PedidoCreado.java           # eventos y fachada: API pública del módulo
+│  ├─ PedidoEstadoCambiado.java
+│  ├─ PedidosApi.java
+│  ├─ domain/                     # Pedido, EstadoPedido, reglas, CalculadoraPrecios (sin Spring)
+│  ├─ application/                # casos de uso (CrearPedido, CambiarEstado) y puertos
+│  ├─ infrastructure/             # repositorios JPA, mapeos
+│  └─ web/                        # controllers y DTOs (records)
+├─ recetas/ …                     # misma forma
+├─ abastecimiento/ …
+└─ …
+```
+
+**Qué va en cada capa (hexagonal)**
+- `domain`: reglas y cálculos puros. No importa Spring ni JPA (salvo lo que decidas para entidades).
+- `application`: casos de uso, que orquestan dominio y puertos.
+- `infrastructure`: JPA, clientes HTTP, adaptadores.
+- `web`: controllers, DTOs y mapeos.
+
+Eventos y DTOs como `record`; los eventos como `sealed interface` cuando haya variantes.
+
+### 6.4 Eventos
+
+- **En proceso** con `@ApplicationModuleListener`: es transaccional y asíncrono, y el **registro de publicación de eventos** guarda el evento hasta que el listener termina bien, siguiendo el patrón *transactional outbox*, así que no se pierde aunque un listener falle. Requiere el starter JPA o JDBC de Modulith.
+- **Todo lo que no se puede perder** (mensajes entrantes de WhatsApp, webhooks de pago) pasa **además** por el **inbox en Postgres**: se guarda crudo, se marca `PENDIENTE` y un worker lo procesa con `SELECT … FOR UPDATE SKIP LOCKED`, con reintentos.
+- **Tareas diferidas** (cerrar conversaciones inactivas, recordatorios): columna `ejecutar_en` y un `@Scheduled` que levanta pendientes. Una sola instancia, no hace falta nada más.
+
+## 7. Puertos y adaptadores
+
+| Puerto | Adaptador inicial | Reemplazo posible |
+|---|---|---|
+| `MensajeriaPort` (texto, botones, listas, plantillas) | WhatsApp Cloud API | Otro proveedor o un fake en tests |
+| `InterpretePedidoPort` (texto + menú → pedido propuesto) | LLM | Otro modelo, reglas, o un fake en tests |
+| `InterpreteComandoDuenoPort` (texto → acción propuesta) | LLM | Idem |
+| `PagosPort` (crear link, consultar pago) | Mercado Pago | Otro medio |
+| `ImportadorVentasCanalPort` (archivo → resumen diario) | CSV de PedidosYa, si el portal lo exporta | Integración por API (backlog) |
+| `Clock` (JDK) | Reloj del sistema | Reloj fijo en tests |
+| `BackupStoragePort` | Almacenamiento externo | Otro proveedor |
+
+## 8. Modelo de datos
+
+Convenciones: **dinero en centavos (`bigint` / `long`)**, **costos unitarios de insumos en `numeric(18,6)`** (un gramo de sal no entra en centavos enteros) calculados con `BigDecimal` y redondeados al final, fechas en UTC (`timestamptz`), historial **append-only**, borrado lógico con `activo` o `anulado`.
+
+```dbml
+Enum rol_usuario { DUENO EMPLEADO }
+Enum tipo_entrega { RETIRO DELIVERY }
+Enum estado_pedido { POR_REVISAR PENDIENTE EN_PREPARACION LISTO ENTREGADO CANCELADO }
+Enum tipo_evento_pedido { CREADO CAMBIO_ESTADO EDITADO PAGO_REGISTRADO PAGO_ANULADO NOTA }
+Enum metodo_pago { EFECTIVO TRANSFERENCIA MERCADO_PAGO }
+Enum estado_pago { PENDIENTE CONFIRMADO ANULADO }
+Enum estado_conversacion { ARMANDO_PEDIDO CONFIRMANDO ESPERANDO_PAGO DERIVADA_A_HUMANO CERRADA }
+Enum direccion_mensaje { ENTRANTE SALIENTE }
+Enum estado_proceso { PENDIENTE PROCESANDO PROCESADO ERROR }
+Enum unidad_base { GRAMO MILILITRO UNIDAD }
+Enum categoria_gasto { SERVICIOS ALQUILER SUELDOS MANTENIMIENTO PUBLICIDAD IMPUESTOS OTROS }
+Enum origen_registro { MANUAL ASISTENTE IMPORTACION }
+Enum estado_accion { PROPUESTA CONFIRMADA RECHAZADA DESHECHA EXPIRADA }
+
+// ---------- Accesos y configuración ----------
+Table usuario {
+  id integer [pk, increment]
+  nombre text [not null]
+  email text [not null, unique]
+  google_sub text [unique, note: 'identificador estable de Google; se completa en el primer ingreso']
+  rol rol_usuario [not null]
+  activo boolean [not null, default: true]
+  creado_en timestamptz [not null]
+  actualizado_en timestamptz [not null]
+}
+
+Table numero_autorizado {
+  id integer [pk, increment]
+  telefono text [not null, unique, note: 'lista blanca para el asistente del dueño']
+  usuario_id integer [not null]
+  activo boolean [not null, default: true]
+}
+
+Table canal {
+  id integer [pk, increment]
+  codigo text [not null, unique, note: 'WHATSAPP, TELEFONO, MOSTRADOR, PEDIDOSYA']
+  nombre text [not null]
+  comision_bps integer [not null, default: 0, note: 'puntos básicos: 2500 = 25%']
+  activo boolean [not null, default: true]
+}
+
+Table configuracion {
+  clave text [pk]
+  valor jsonb [not null, note: 'horarios, textos del bot, acepta_delivery, semanas_por_mes, etc.']
+  actualizado_en timestamptz [not null]
+}
+
+// ---------- Catálogo y costeo ----------
+Table categoria {
+  id integer [pk, increment]
+  nombre text [not null, unique]
+  orden integer [not null, default: 0]
+  activo boolean [not null, default: true]
+}
+
+Table producto {
+  id integer [pk, increment]
+  categoria_id integer [not null]
+  receta_id integer
+  nombre text [not null]
+  descripcion text
+  unidades_por_presentacion integer [not null, default: 1, note: '12 para una docena']
+  precio_centavos bigint [not null]
+  alias text[] [note: 'abreviaturas y sinónimos (ej. JyQ)']
+  disponible_hoy boolean [not null, default: true]
+  activo boolean [not null, default: true]
+  orden integer [not null, default: 0]
+  creado_en timestamptz [not null]
+  actualizado_en timestamptz [not null]
+}
+
+Table insumo {
+  id integer [pk, increment]
+  nombre text [not null, unique]
+  unidad_base unidad_base [not null]
+  alias text[]
+  costo_unitario_actual numeric(18,6) [note: 'centavos por unidad base; último costo de compra']
+  costo_actualizado_en timestamptz
+  stock_minimo numeric(18,4)
+  activo boolean [not null, default: true]
+}
+
+Table receta {
+  id integer [pk, increment]
+  nombre text [not null]
+  rinde_unidades integer [not null, note: 'empanadas que salen de una tanda']
+  activa boolean [not null, default: true]
+}
+
+Table receta_ingrediente {
+  id integer [pk, increment]
+  receta_id integer [not null]
+  insumo_id integer [not null]
+  cantidad numeric(18,4) [not null, note: 'neta, en unidad base, por tanda']
+  merma_pct numeric(5,2) [not null, default: 0]
+
+  indexes { (receta_id, insumo_id) [unique] }
+}
+
+Table receta_costo_historial {
+  id integer [pk, increment]
+  receta_id integer [not null]
+  costo_por_unidad numeric(18,6) [not null]
+  compra_id integer
+  calculado_en timestamptz [not null]
+}
+
+// ---------- Abastecimiento y gastos ----------
+Table compra {
+  id integer [pk, increment]
+  fecha timestamptz [not null]
+  proveedor text
+  total_centavos bigint [not null]
+  origen origen_registro [not null]
+  registrada_por integer
+  anulada boolean [not null, default: false]
+  nota text
+}
+
+Table compra_item {
+  id integer [pk, increment]
+  compra_id integer [not null]
+  insumo_id integer [not null]
+  cantidad numeric(18,4) [not null, note: 'en unidad base']
+  costo_total_centavos bigint [not null]
+}
+
+Table gasto {
+  id integer [pk, increment]
+  categoria categoria_gasto [not null]
+  descripcion text
+  monto_centavos bigint [not null]
+  fecha date [not null]
+  periodo_desde date
+  periodo_hasta date
+  origen origen_registro [not null]
+  registrado_por integer
+  anulado boolean [not null, default: false]
+}
+
+Table movimiento_insumo {
+  id integer [pk, increment]
+  insumo_id integer [not null]
+  tipo text [not null, note: 'COMPRA, CONSUMO_TEORICO, AJUSTE_CONTEO, MERMA, DESHACER (R4)']
+  cantidad numeric(18,4) [not null]
+  referencia text
+  creado_en timestamptz [not null]
+}
+
+// ---------- Finanzas (sensible: solo DUENO) ----------
+Table empleado {
+  id integer [pk, increment]
+  nombre text [not null]
+  puesto text
+  costo_semanal_centavos bigint [not null]
+  activo boolean [not null, default: true]
+}
+
+Table costo_fijo {
+  id integer [pk, increment]
+  concepto text [not null]
+  categoria categoria_gasto [not null]
+  monto_mensual_centavos bigint [not null]
+  vigente_desde date [not null]
+  vigente_hasta date
+}
+
+// ---------- Operación ----------
+Table cliente {
+  id integer [pk, increment]
+  telefono text [not null, unique]
+  nombre text
+  creado_en timestamptz [not null]
+  actualizado_en timestamptz [not null]
+}
+
+Table jornada {
+  id integer [pk, increment]
+  abierta_en timestamptz [not null]
+  cerrada_en timestamptz
+  abierta_por integer [not null]
+  cerrada_por integer
+}
+
+Table pedido {
+  id integer [pk, increment]
+  jornada_id integer [not null]
+  numero integer [not null, note: 'visible para el equipo, secuencial dentro de la jornada']
+  cliente_id integer
+  nombre_contacto text
+  telefono_contacto text
+  canal_id integer [not null]
+  comision_bps_aplicada integer [not null, default: 0, note: 'snapshot de la comisión del canal']
+  tipo_entrega tipo_entrega [not null, default: 'RETIRO']
+  direccion_entrega text
+  horario_retiro timestamptz [note: 'null = lo antes posible']
+  estado estado_pedido [not null]
+  subtotal_centavos bigint [not null]
+  total_centavos bigint [not null]
+  notas text
+  conversacion_id integer
+  creado_por integer [note: 'null si lo creó el bot']
+  version integer [not null, default: 0, note: 'optimistic locking']
+  creado_en timestamptz [not null]
+  actualizado_en timestamptz [not null]
+
+  indexes {
+    (jornada_id, numero) [unique]
+    estado
+    creado_en
+  }
+}
+
+Table pedido_item {
+  id integer [pk, increment]
+  pedido_id integer [not null]
+  producto_id integer [not null]
+  nombre_producto text [not null, note: 'snapshot']
+  cantidad integer [not null]
+  precio_unitario_centavos bigint [not null, note: 'snapshot']
+  costo_unitario_centavos bigint [note: 'snapshot del costo de receta, para margen histórico']
+  notas text
+}
+
+Table pedido_evento {
+  id integer [pk, increment]
+  pedido_id integer [not null]
+  tipo tipo_evento_pedido [not null]
+  estado_anterior estado_pedido
+  estado_nuevo estado_pedido
+  usuario_id integer [note: 'null = sistema o bot']
+  detalle jsonb
+  creado_en timestamptz [not null]
+}
+
+Table pago {
+  id integer [pk, increment]
+  pedido_id integer [not null]
+  metodo metodo_pago [not null]
+  monto_centavos bigint [not null]
+  estado estado_pago [not null]
+  referencia_externa text [unique]
+  registrado_por integer
+  creado_en timestamptz [not null]
+  actualizado_en timestamptz [not null]
+}
+
+Table resumen_canal_externo {
+  id integer [pk, increment]
+  canal_id integer [not null]
+  fecha date [not null]
+  cantidad_pedidos integer [not null]
+  ventas_brutas_centavos bigint [not null]
+  comision_centavos bigint [not null]
+  neto_centavos bigint [not null]
+  origen origen_registro [not null]
+  cargado_por integer
+
+  indexes { (canal_id, fecha) [unique] }
+}
+
+// ---------- Mensajería, bots y auditoría ----------
+Table conversacion {
+  id integer [pk, increment]
+  cliente_id integer [not null]
+  estado estado_conversacion [not null]
+  contexto jsonb [not null, note: 'borrador del pedido y datos del flujo']
+  intentos_fallidos integer [not null, default: 0]
+  ultima_actividad_en timestamptz [not null]
+  creado_en timestamptz [not null]
+}
+
+Table mensaje {
+  id integer [pk, increment]
+  conversacion_id integer
+  numero_origen text [not null]
+  direccion direccion_mensaje [not null]
+  wa_message_id text [unique, note: 'clave de idempotencia']
+  tipo text [not null]
+  contenido text
+  payload jsonb
+  estado estado_proceso [not null, default: 'PENDIENTE']
+  intentos integer [not null, default: 0]
+  ejecutar_en timestamptz [not null]
+  creado_en timestamptz [not null]
+
+  indexes { (estado, ejecutar_en) }
+}
+
+Table asistente_accion {
+  id integer [pk, increment]
+  usuario_id integer [not null]
+  mensaje_id integer
+  accion jsonb [not null, note: 'acción propuesta, validada']
+  estado estado_accion [not null]
+  resultado_ref text [note: 'ej. compra:123']
+  creado_en timestamptz [not null]
+  resuelta_en timestamptz
+}
+
+Ref: numero_autorizado.usuario_id > usuario.id
+Ref: producto.categoria_id > categoria.id
+Ref: producto.receta_id > receta.id
+Ref: receta_ingrediente.receta_id > receta.id
+Ref: receta_ingrediente.insumo_id > insumo.id
+Ref: receta_costo_historial.receta_id > receta.id
+Ref: receta_costo_historial.compra_id > compra.id
+Ref: compra_item.compra_id > compra.id
+Ref: compra_item.insumo_id > insumo.id
+Ref: compra.registrada_por > usuario.id
+Ref: gasto.registrado_por > usuario.id
+Ref: movimiento_insumo.insumo_id > insumo.id
+Ref: jornada.abierta_por > usuario.id
+Ref: jornada.cerrada_por > usuario.id
+Ref: pedido.jornada_id > jornada.id
+Ref: pedido.cliente_id > cliente.id
+Ref: pedido.canal_id > canal.id
+Ref: pedido.conversacion_id > conversacion.id
+Ref: pedido.creado_por > usuario.id
+Ref: pedido_item.pedido_id > pedido.id
+Ref: pedido_item.producto_id > producto.id
+Ref: pedido_evento.pedido_id > pedido.id
+Ref: pedido_evento.usuario_id > usuario.id
+Ref: pago.pedido_id > pedido.id
+Ref: pago.registrado_por > usuario.id
+Ref: resumen_canal_externo.canal_id > canal.id
+Ref: conversacion.cliente_id > cliente.id
+Ref: mensaje.conversacion_id > conversacion.id
+Ref: asistente_accion.usuario_id > usuario.id
+Ref: asistente_accion.mensaje_id > mensaje.id
+```
+
+Podés pegar el bloque en dbdiagram.io para ver el diagrama.
+
+### 8.1 Decisiones de datos
+- **Dos escalas de dinero:** totales y precios en centavos (`long`); costos unitarios de insumos en `numeric(18,6)` y `BigDecimal`. Se redondea una sola vez, al final de la cuenta.
+- **Unidad base:** todo insumo se guarda en gramos, mililitros o unidades. Al comprar se convierte (1 kg = 1.000 g; un paquete de 25 tapas = 25 unidades).
+- **Último costo de compra** (costo de reposición) como costo actual del insumo, con **historial** para promedios. Con inflación, el costo actual es el que importa para fijar precios.
+- **Snapshots en el pedido:** precio, nombre, comisión del canal y **costo** del producto. Así el margen histórico no cambia si después cambian precios o costos.
+- **Historial de estados append-only** (`pedido_evento`) y **registro de acciones del asistente** (`asistente_accion`). Deshacer no borra: crea un movimiento inverso.
+- **Jornada:** una noche que cruza la medianoche es una sola; "ventas de hoy" no es `fecha = hoy`.
+- **Número visible por jornada:** asignarlo dentro de la transacción; el índice único es la red de seguridad.
+- **Zona horaria:** guardar UTC y calcular jornadas y horarios con `ZoneId` de `America/Argentina/Buenos_Aires`.
+- **Teléfonos argentinos:** el "9" de los móviles (`549…` vs `54…`) ha dado diferencias entre el webhook y el envío; normalizá el teléfono en **un único lugar** y probalo temprano.
+- **Datos sensibles:** `empleado` y `costo_fijo` solo accesibles al `DUENO`, y **nunca** expuestos por el asistente de WhatsApp.
+- **Retención:** `mensaje.payload` crece rápido; definí cuánto se conserva.
+
+### 8.2 Cálculos de dominio (funciones puras con tests)
+
+- **Cantidad bruta** de un ingrediente: `neta ÷ (1 − merma)`.
+- **Costo de una tanda** = Σ `cantidad bruta × costo unitario`. **Costo por empanada** = costo de la tanda ÷ `rinde_unidades`. **Costo por docena** = costo por empanada × 12.
+- **Cuántas empanadas salen con el stock:** el **mínimo** entre los ingredientes de `stock ÷ cantidad por empanada`; el ingrediente que da el mínimo es el **limitante**.
+- **Equilibrio semanal** = fijos semanales ÷ (precio − costo variable por docena). Fijos semanales = mensuales ÷ **4,33** + sueldos semanales.
+- **Margen por canal** = precio − costo − comisión del canal.
+- **Calculadora de precios:** aislada en una clase propia, porque las reglas (docena surtida, combos, redondeo) se definen con el relevamiento.
+
+## 9. Flujos clave
+
+### 9.1 Mensaje de un cliente (R3)
+1. Meta llama al webhook. Se valida la firma `X-Hub-Signature-256`: el cuerpo se recibe como `byte[]`, se calcula HMAC-SHA256 con el App Secret y se compara en tiempo constante con `MessageDigest.isEqual`; recién después se parsea el JSON.
+2. Se guarda el mensaje crudo con `wa_message_id` único (idempotencia) y estado `PENDIENTE`. Se responde `200`.
+3. Un worker toma pendientes con `SKIP LOCKED`, identifica si el número es el **dueño** (→ flujo `asistente`) o un **cliente** (→ `conversaciones`).
+4. La máquina de estados decide la acción. Si hay que interpretar texto, llama al puerto del LLM.
+5. Se **valida** el resultado: productos existentes y disponibles, cantidades razonables, horario válido, sin ambigüedades.
+6. La respuesta al cliente sale de **plantillas del código**, no del modelo.
+7. Al confirmar, se crea el pedido (con precio y costo congelados), se registra el evento y se publica `pedido.creado`; el tablero lo recibe por SSE.
+
+### 9.2 Comando del dueño (R2)
+1. Mensaje recibido de un número de la **lista blanca** ("100 tapas 15000 pesos").
+2. El intérprete devuelve una acción propuesta: tipo, insumo, cantidad, unidad, monto, y si es total o por unidad.
+3. Validaciones: el insumo existe (por alias), el precio por unidad se compara con el **último precio** y avisa si se aleja mucho (evita un cero de más).
+4. El bot responde con un resumen y **botones** (Confirmar, Corregir, Cancelar). Se guarda `asistente_accion` en estado `PROPUESTA`.
+5. Al confirmar, se registra la compra, se actualiza el costo del insumo y se publica `compra.registrada`.
+6. **Deshacer** dentro de un tiempo límite crea el movimiento inverso.
+
+### 9.3 Compra → costos → alerta (inflación)
+`compra.registrada` → `abastecimiento` actualiza `costo_unitario_actual` → `insumo.costo_cambiado` → `recetas` recalcula y guarda historial → `receta.costo_cambiado` → `finanzas` compara con el precio de venta; si el margen cae por debajo de un umbral configurable, publica `alerta_margen.generada` → el `asistente` le avisa al dueño ("la carne subió 8%, tu margen por docena de lomo pasó de $A a $B"). Como el dueño acaba de escribir, la respuesta cae dentro de la ventana de 24 horas.
+
+## 10. Máquinas de estado
+
+### Pedido
+```
+POR_REVISAR ──aprobar──► PENDIENTE ──► EN_PREPARACION ──► LISTO ──► ENTREGADO
+     │                      │                │               │
+     └──rechazar──► CANCELADO ◄─────────cancelar──────────────┘
+```
+- Pedidos manuales nacen `PENDIENTE`; los del bot, `POR_REVISAR` (o `PENDIENTE` con autoaprobación).
+- `ENTREGADO` y `CANCELADO` son terminales. Si se reactiva el delivery, se agrega `EN_CAMINO`.
+- Las transiciones inválidas las rechaza el dominio, no la pantalla.
+
+### Conversación con el cliente
+| Estado | Evento | Acción | Siguiente |
+|---|---|---|---|
+| (ninguna) | Primer mensaje | Bienvenida, aviso de privacidad, interpretar | `ARMANDO_PEDIDO` |
+| `ARMANDO_PEDIDO` | Falta información o ambigüedad | Preguntar | `ARMANDO_PEDIDO` |
+| `ARMANDO_PEDIDO` | Pedido completo | Resumen y total | `CONFIRMANDO` |
+| `CONFIRMANDO` | Confirma | Crear pedido | `ESPERANDO_PAGO` o `CERRADA` |
+| `CONFIRMANDO` | Corrige | Reinterpretar | `ARMANDO_PEDIDO` |
+| `CONFIRMANDO` | Cancela | Descartar borrador | `CERRADA` |
+| `ESPERANDO_PAGO` | Pago confirmado | Avisar | `CERRADA` |
+| cualquiera | Pide una persona, mensaje no soportado o fallos repetidos | Alertar en el tablero | `DERIVADA_A_HUMANO` |
+| cualquiera | Inactividad | Cerrar | `CERRADA` |
+
+### Acción del asistente
+`PROPUESTA` → `CONFIRMADA` | `RECHAZADA` | `EXPIRADA`; desde `CONFIRMADA` → `DESHECHA`.
+
+## 11. IA: intérpretes y seguridad
+
+**Dos intérpretes, dos flujos, dos conjuntos de capacidades.** El flujo de clientes **no tiene acceso** a nada de compras, costos o configuración; solo puede proponer un pedido. El flujo del dueño solo se activa para números de la lista blanca.
+
+**Salida del intérprete de pedidos (validada contra un esquema):**
+```json
+{
+  "intencion": "nuevo_pedido | modificar | consulta | confirmar | cancelar | otro",
+  "items": [{ "producto_id": 12, "cantidad": 6, "notas": "bien cocidas" }],
+  "horario_retiro": "HH:mm | null",
+  "ambiguedades": ["no queda claro si 'de pollo' es pollo o pollo y cebolla"]
+}
+```
+
+**Reglas**
+- El modelo **solo devuelve JSON**. Las respuestas al usuario salen de plantillas del código. Si el modelo no puede hablar, nadie puede usar el bot como un chat de IA gratis.
+- **Entrada no confiable:** todo texto de cliente (y también del dueño, si pega mensajes de terceros) pasa por esquema y validaciones antes de ejecutar algo. Es la defensa contra *prompt injection*.
+- Los precios salen del catálogo; el modelo no los fija.
+- **No autoapruebes por la "confianza" que declara el modelo.** Usá reglas: ítems existentes y disponibles, cantidades en rango, sin ambigüedades, horario válido.
+- Ante la duda: preguntar. Si el LLM falla o no responde: derivar a una persona.
+- **Límites de abuso:** mensajes por hora y por día por teléfono, largo máximo del mensaje, presupuesto de tokens por conversación, respuesta fija fuera de tema y derivación tras varios intentos.
+- **Tope de gasto** mensual en la consola del proveedor del LLM y alerta de consumo anormal.
+- **Evaluación:** dos conjuntos de mensajes reales con su salida esperada (clientes y dueño), que se corren antes de cambiar el prompt o el modelo.
+- Mantené el bot acotado al negocio: la política de Meta para proveedores de IA apunta a asistentes de propósito general.
+
+## 12. Seguridad
+
+- **Webhooks** (Meta y Mercado Pago): rutas públicas con verificación de firma, idempotencia y CSRF desactivado solo en esas rutas.
+- **Panel:** login con Google (OpenID Connect) y **lista propia de usuarios autorizados** (tener una cuenta de Google no alcanza para entrar), sesión en cookie `httpOnly`, `Secure` y `SameSite`, CSRF habilitado para el SPA, roles `DUENO` y `EMPLEADO` con `@PreAuthorize`.
+- **Datos sensibles** (sueldos y costos fijos): solo `DUENO`, y fuera del alcance del asistente por WhatsApp.
+- **Sin contraseñas propias:** la autenticación se delega a Google. Se exige `email_verified`, se identifica al usuario por el `sub` de Google (no por el correo) y el primer dueño se da de alta con una variable de entorno (`BOOTSTRAP_OWNER_EMAIL`), nunca con un dato en el repositorio.
+- **Altas controladas:** solo el dueño da de alta y de baja usuarios (por correo y rol). Quien no esté en la lista recibe un rechazo y **no se crea ninguna cuenta**. Al desactivar a alguien se cierran sus sesiones, y no se puede desactivar al último dueño.
+- **CORS** limitado al dominio del frontend; límite de tasa en endpoints públicos.
+- **Secretos** solo como variables de entorno: `DB_URL`, `DB_USERNAME`, `DB_PASSWORD`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `BOOTSTRAP_OWNER_EMAIL`, `WHATSAPP_APP_SECRET`, `WHATSAPP_VERIFY_TOKEN`, `WHATSAPP_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID`, `LLM_API_KEY`, `SENTRY_DSN`.
+- **Logs** sin teléfonos completos ni montos sensibles.
+- **Privacidad:** guardar lo mínimo de clientes, aviso en el primer mensaje, proceso para eliminar datos a pedido (Ley 25.326; consultar con un profesional si corresponde registrar la base).
+- **Token permanente** de WhatsApp (usuario de sistema) guardado como secreto y rotable.
+
+## 13. Infraestructura, despliegue y operación
+
+**Servicios (Docker Compose en producción):** `postgres`, `api` (una sola JVM, incluye el worker del inbox) y `caddy` (HTTPS automático, sirve el frontend compilado y hace de proxy de `/api` y `/webhooks`).
+
+**Imagen del backend:** build multi-etapa con JDK/JRE 25 (por ejemplo Temurin) o `spring-boot:build-image`. Opcional: `-XX:+UseCompactObjectHeaders`, midiendo el efecto en memoria.
+
+**Sizing:** un VPS de 2 vCPU y 4 GB alcanza con holgura; la JVM necesita más memoria que Node, así que no bajes de 2 GB.
+
+**CI/CD (GitHub Actions)**
+1. `ci-backend`: Java 25, Maven con caché, tests con Testcontainers.
+2. `ci-frontend`: lint, tests y build.
+3. `deploy`: construir la imagen, subirla a un registro y desplegar por SSH (`docker compose pull && up -d`).
+
+**Ventana de despliegue:** fuera del horario de atención del local y nunca en horas pico.
+
+**Operación**
+- `pg_dump` nocturno enviado **fuera del VPS** y restauración **probada**.
+- Endpoint `/actuator/health`, monitor de uptime y Sentry.
+- Alerta si el inbox acumula mensajes pendientes.
+- Hardening básico: SSH con clave, firewall (22, 80, 443), actualizaciones de seguridad automáticas.
+- **Runbook** corto: qué hacer si cae la API, si se atrasa el inbox o si hay que restaurar un backup.
+- **Plan B del negocio:** el teléfono y el papel siguen funcionando siempre.
+
+## 14. Testing
+
+| Nivel | Qué cubre | Herramienta |
+|---|---|---|
+| Unitario | Calculadoras de precios, costos y equilibrio; máquinas de estado; normalización de teléfonos | JUnit 5 |
+| Módulo | Un módulo aislado con sus eventos | `@ApplicationModuleTest` |
+| Integración | Repositorios y transacciones con Postgres real | Testcontainers |
+| Web | Controllers, permisos y errores | MockMvc |
+| Arquitectura | Fronteras entre módulos y capas | `ApplicationModules.verify()` + ArchUnit |
+| IA | Conjuntos de mensajes reales y salida esperada | Script de evaluación |
+| E2E | Webhook simulado → pedido en el tablero | MockMvc / HTTP |
+
+Prioridad absoluta: **costeo y precios**, **máquinas de estado** y **permisos**.
+
+## 15. Frontend
+
+- **React + TypeScript + Vite + Tailwind + TanStack Query**, instalable como PWA y pensado para tablet (botones grandes, alerta sonora con botón "Activar sonido", pantalla siempre encendida con Wake Lock).
+- **Cliente de API generado** desde OpenAPI en cada build (por ejemplo con `openapi-typescript` u `orval`), para que cambiar un campo en Java rompa la compilación del frontend y no a un usuario.
+- **SSE:** al reconectar, refetch del estado; SSE no es la fuente de verdad.
+- **Pantalla de carga rápida** como prioridad de UX: la métrica es cargar un pedido mientras el cliente aún habla por teléfono.
+- Moneda con `Intl.NumberFormat('es-AR', { style: 'currency', currency: 'ARS', maximumFractionDigits: 0 })`, en un único lugar.
+- Organización **por feature**, no por tipo de archivo.
+
+## 16. Convenciones
+
+- Dominio en español (`pedido`, `insumo`, `jornada`); términos técnicos en inglés.
+- Records para DTOs, eventos y value objects; Lombok solo en entidades (sin `@Data` en entidades JPA).
+- Entidades con `LAZY` explícito en `@ManyToOne` y `@Version` donde haya concurrencia.
+- Una clase `Auditable` con `@MappedSuperclass` para `creado_en` y `actualizado_en`.
+- Variables de entorno en `MAYUSCULAS_CON_GUION_BAJO`, validadas al iniciar.
+- Un `Clock` inyectable en vez de `Instant.now()`.
+- Sin funciones en preview de Java.
+
+## 17. Registro de decisiones (ADR resumido)
+
+| # | Decisión | Alternativas | Motivo | Revisar cuando |
+|---|---|---|---|---|
+| 1 | Monolito modular con Spring Modulith | Microservicios | Un solo mantenedor; fronteras verificables | Equipo o carga muy superiores |
+| 2 | Java 25 + Spring Boot 4.1 | NestJS | Mayor productividad con el ecosistema Java/Spring; Modulith aporta módulos verificables | — |
+| 3 | Sin Redis; inbox y eventos en Postgres | Redis + BullMQ | Una pieza menos para operar | Volumen muy alto |
+| 4 | Login con Google (OIDC) + sesión con cookie | Contraseñas propias, JWT | No se almacenan contraseñas; MFA y recuperación de cuenta los da Google; revocación inmediata de sesión | APIs para terceros o una dependencia de Google problemática |
+| 5 | SSE para el tablero | WebSocket/STOMP | Solo hay empuje del servidor al cliente | Necesidad de canal bidireccional |
+| 6 | Dinero en `long` + costos unitarios en `numeric` | Todo en `decimal` | Exactitud con precisión suficiente en insumos baratos | — |
+| 7 | WhatsApp Cloud API oficial | Librerías no oficiales | Riesgo de bloqueo | — |
+| 8 | Dos intérpretes separados (clientes y dueño) | Un solo asistente | Menor superficie de ataque | — |
+| 9 | LLM detrás de un puerto y solo devuelve JSON | Respuestas libres del modelo | Seguridad y costos | Modelos mejores o más baratos |
+| 10 | Delivery propio fuera; PedidosYa por resumen diario | Integración con la API de partners | Integración requiere ser partner y es un proyecto en sí | Peso de PedidosYa en las ventas |
+| 11 | Monorepo | Repos separados | Un solo mantenedor, contrato front/back sincronizado | Varios clientes con configuración propia |
+| 12 | VPS siempre encendido | Planes gratuitos que duermen | Un webhook perdido es un pedido perdido | — |
+
+## 18. Supuestos y pendientes
+
+- [ ] Versiones definitivas: Spring Modulith compatible con Boot 4.1, Flyway con PostgreSQL 18, Lombok (≥ 1.18.42) y ByteBuddy/Mockito compatibles con JDK 25.
+- [ ] Nombre de los starters de Boot 4.1 (sesión JDBC, actuator, seguridad).
+- [ ] Reglas de precio (docena surtida, lomo, combos, redondeo) tras el relevamiento.
+- [ ] Si el portal de PedidosYa permite exportar el reporte de ventas.
+- [ ] Qué cubre exactamente el flujo del dueño en R2 (compras y gastos primero; consultas después).
+- [ ] Hosting y dominio definitivos.
+- [ ] Configuración en Google Cloud (credenciales OAuth, URIs de redirección y estado de la pantalla de consentimiento).
+- [ ] Modelo de cuentas para dispositivos compartidos (una cuenta por persona o por dispositivo).
