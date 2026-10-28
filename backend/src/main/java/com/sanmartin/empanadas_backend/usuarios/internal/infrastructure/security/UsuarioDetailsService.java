@@ -2,6 +2,7 @@ package com.sanmartin.empanadas_backend.usuarios.internal.infrastructure.securit
 
 import com.sanmartin.empanadas_backend.usuarios.internal.domain.Email;
 import com.sanmartin.empanadas_backend.usuarios.internal.infrastructure.persistence.UsuarioRepository;
+import lombok.RequiredArgsConstructor;
 import org.springframework.security.core.userdetails.User;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.core.userdetails.UserDetailsService;
@@ -10,13 +11,10 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
+@RequiredArgsConstructor
 public class UsuarioDetailsService implements UserDetailsService {
 
     private final UsuarioRepository usuarios;
-
-    public UsuarioDetailsService(UsuarioRepository usuarios) {
-        this.usuarios = usuarios;
-    }
 
     @Override
     @Transactional(readOnly = true)
