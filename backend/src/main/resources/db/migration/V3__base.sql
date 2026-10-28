@@ -29,5 +29,4 @@ CREATE TABLE configuracion
 INSERT INTO canal (codigo, nombre, comision_bps)
 VALUES ('WHATSAPP', 'WhatsApp', 0),
        ('TELEFONO', 'Teléfono', 0),
-       ('MOSTRADOR', 'Mostrador', 0),
-       ('PEDIDOSYA', 'PedidosYa', 2500) ON CONFLICT (codigo) DO NOTHING;
+       ('MOSTRADOR', 'Mostrador', 0) ON CONFLICT (codigo) DO NOTHING;
