@@ -21,8 +21,8 @@ public class Usuario extends Auditable {
     @Column(nullable = false, unique = true)
     private String email;
 
-    @Column(name = "google_sub", unique = true)
-    private String googleSub;
+    @Column(name = "password_hash", nullable = false)
+    private String passwordHash;
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
