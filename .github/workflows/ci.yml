@@ -5,6 +5,13 @@ on:
     branches: [main]
   pull_request:
 
+# El job `changes` lee los archivos modificados con la API de GitHub.
+# En eventos pull_request el token es de solo lectura y sin `pull-requests`
+# el paths-filter falla con "Resource not accessible by integration".
+permissions:
+  contents: read
+  pull-requests: read
+
 jobs:
   changes:
     runs-on: ubuntu-latest
@@ -13,7 +20,7 @@ jobs:
       frontend: ${{ steps.filter.outputs.frontend }}
     steps:
       - uses: actions/checkout@v6
-      - uses: dorny/paths-filter@v3
+      - uses: dorny/paths-filter@v4
         id: filter
         with:
           filters: |
