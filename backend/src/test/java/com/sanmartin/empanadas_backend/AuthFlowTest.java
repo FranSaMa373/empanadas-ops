@@ -98,7 +98,9 @@ class AuthFlowTest {
                 .andExpect(status().isUnauthorized())
                 .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
                 .andExpect(jsonPath("$.status").value(401))
-                .andExpect(jsonPath("$.title").value("No autorizado"));
+                .andExpect(jsonPath("$.title").value("No autorizado"))
+                // requestCache deshabilitado: un anónimo no debe crear sesión.
+                .andExpect(cookie().doesNotExist("SESSION"));
     }
 
 

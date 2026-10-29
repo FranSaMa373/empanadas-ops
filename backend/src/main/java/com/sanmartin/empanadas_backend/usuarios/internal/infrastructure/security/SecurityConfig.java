@@ -58,6 +58,10 @@ public class SecurityConfig {
                 .csrf(csrf -> csrf
                         .csrfTokenRepository(CookieCsrfTokenRepository.withHttpOnlyFalse())
                         .csrfTokenRequestHandler(new CsrfTokenRequestAttributeHandler()))
+                // La SPA no usa el login por redirect de formulario, así que guardar
+                // la request original no aporta nada: solo hacía que cada 401 anónimo
+                // creara una fila en spring_session.
+                .requestCache(cache -> cache.disable())
                 .sessionManagement(session -> session
                         .sessionCreationPolicy(SessionCreationPolicy.IF_REQUIRED));
 
