@@ -2,8 +2,7 @@
 
 Sistema de pedidos y gestión para pequeños negocios gastronómicos: recibe pedidos por WhatsApp, los muestra en un tablero en tiempo real y calcula el costo real de cada receta.
 
-![CI backend](https://github.com/<usuario>/<repo>/actions/workflows/ci-backend.yml/badge.svg)
-![CI frontend](https://github.com/<usuario>/<repo>/actions/workflows/ci-frontend.yml/badge.svg)
+![CI](https://github.com/<usuario>/<repo>/actions/workflows/ci.yml/badge.svg)
 
 > **Estado:** en desarrollo activo (ver el [roadmap](#roadmap)).
 > **Datos:** este repositorio no contiene datos reales de ningún negocio. Menú, precios y costos de ejemplo son ficticios.
@@ -52,10 +51,10 @@ Dueño (WhatsApp) ──► Asistente ─► acción propuesta ─► confirmaci
 
 | Capa | Tecnología |
 |---|---|
-| Backend | Java 25, Spring Boot 4.1, Spring Modulith, Spring Security (login con Google), Spring Data JPA |
+| Backend | Java 25, Spring Boot 4.1, Spring Modulith, Spring Security (login local), Spring Data JPA |
 | Base de datos | PostgreSQL 18, Flyway |
-| Frontend | React, TypeScript, Vite, Tailwind CSS, TanStack Query (PWA) |
-| Contrato de API | OpenAPI (springdoc) con cliente TypeScript generado |
+| Frontend | React 19, TypeScript 5.9, Vite 8, Tailwind CSS 4, TanStack Query (desde R1) |
+| Contrato de API | OpenAPI (springdoc) con tipos TypeScript generados (`openapi-typescript`) |
 | Tests | JUnit 5, Mockito, Testcontainers, ArchUnit |
 | Infraestructura | Docker Compose, Caddy, GitHub Actions |
 | IA | LLM detrás de un puerto (intercambiable) |
@@ -68,7 +67,7 @@ Dueño (WhatsApp) ──► Asistente ─► acción propuesta ─► confirmaci
 - **Dinero exacto:** montos en centavos (`long`) y costos unitarios de insumos en `numeric(18,6)`, redondeando una sola vez al final.
 - **Historial confiable:** estados de pedido y acciones del asistente se registran en tablas *append-only*; el precio y el costo se congelan en cada ítem del pedido.
 - **Dominio puro:** las calculadoras de precios, costos y equilibrio son funciones sin dependencias de framework, cubiertas por tests.
-- **Contrato sincronizado:** el cliente TypeScript se genera desde OpenAPI, así un cambio en el backend rompe la compilación del frontend y no a un usuario.
+- **Contrato sincronizado:** los tipos TypeScript se generan desde OpenAPI, así un cambio en el backend rompe la compilación del frontend y no a un usuario. El archivo generado se commitea porque el CI no levanta el backend.
 
 ## Seguridad
 
@@ -76,7 +75,8 @@ Dueño (WhatsApp) ──► Asistente ─► acción propuesta ─► confirmaci
 - **IA acotada:** el modelo solo devuelve JSON validado contra un esquema; las respuestas a los usuarios salen de plantillas del código, nunca del modelo. Esto evita que el bot se use como un chat de IA abierto y reduce el riesgo de *prompt injection*.
 - **Dos intérpretes separados:** el de clientes no tiene acceso a compras, costos ni configuración; el del dueño solo responde a números autorizados y exige confirmación.
 - Límites de mensajes y de gasto de tokens por usuario.
-- Login con **Google (OpenID Connect)** y autorización por una lista propia de usuarios; sesión con cookie `httpOnly`, CSRF habilitado y roles por endpoint. No se almacenan contraseñas.
+- Login local con **email y contraseña** (BCrypt 12) y sesión en PostgreSQL vía Spring Session; cookie `httpOnly`, `SameSite=Lax`, CSRF habilitado y roles por endpoint. Sin OAuth ni JWT.
+- **Sesión sin basura:** un 401 anónimo no crea filas en `spring_session`. Rate limit en el login y `Cache-Control: no-store` quedan pendientes para antes de exponer el backend a internet.
 - Secretos solo como variables de entorno; nunca versionados.
 
 ## Estructura del repositorio
@@ -102,9 +102,9 @@ docker compose -f deploy/docker-compose.yml up -d
 export DB_URL=jdbc:postgresql://localhost:5432/empanadas
 export DB_USERNAME=empanadas
 export DB_PASSWORD=empanadas
-export GOOGLE_CLIENT_ID=<tu-client-id>
-export GOOGLE_CLIENT_SECRET=<tu-client-secret>
-export BOOTSTRAP_OWNER_EMAIL=<tu-correo-de-google>
+# Solo hacen falta la primera vez, para crear el dueño inicial.
+export BOOTSTRAP_OWNER_EMAIL=duenio@test.com
+export BOOTSTRAP_OWNER_PASSWORD=<una-contraseña-larga>
 
 # 3. Backend
 cd backend
@@ -116,31 +116,42 @@ npm install
 npm run dev
 ```
 
-> Los valores de ejemplo son solo para desarrollo local. Copiá `.env.example` para ver todas las variables.
+> Los valores de ejemplo son solo para desarrollo local. El backend escucha en
+> `:8080` y el frontend en `:5173`; Vite proxya `/api` al backend, así que para
+> el navegador es un solo origen y las cookies funcionan sin CORS.
 
 ### Variables de entorno
 
 | Variable | Requerida | Uso |
 |---|---|---|
 | `DB_URL`, `DB_USERNAME`, `DB_PASSWORD` | Sí | Conexión a PostgreSQL |
-| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Sí | Login con Google |
-| `BOOTSTRAP_OWNER_EMAIL` | Sí (primer arranque) | Correo del primer usuario con rol dueño |
+| `BOOTSTRAP_OWNER_EMAIL`, `BOOTSTRAP_OWNER_PASSWORD` | Solo el primer arranque | Crean el primer usuario dueño si la tabla `usuario` está vacía |
 | `WHATSAPP_APP_SECRET`, `WHATSAPP_VERIFY_TOKEN`, `WHATSAPP_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID` | Solo para WhatsApp | Webhook y envío de mensajes |
 | `LLM_API_KEY` | Solo para el intérprete | Proveedor del modelo |
 | `SENTRY_DSN` | Opcional | Reporte de errores |
 
-### Login con Google
+### Primer usuario
 
-1. Creá un proyecto en Google Cloud y unas credenciales OAuth de tipo *aplicación web*.
-2. Autorizá la URI de redirección `http://localhost:8080/login/oauth2/code/google`.
-3. Exportá `GOOGLE_CLIENT_ID` y `GOOGLE_CLIENT_SECRET`.
-4. El correo de `BOOTSTRAP_OWNER_EMAIL` queda como primer usuario con rol dueño; el resto lo da de alta el dueño desde el panel.
+No hay registro público. El primer dueño se crea con
+`BOOTSTRAP_OWNER_EMAIL` y `BOOTSTRAP_OWNER_PASSWORD` **solo si la tabla
+`usuario` está vacía**; después esas variables no hacen nada y conviene
+quitarlas del entorno. La contraseña se guarda como hash BCrypt (coste 12).
+El resto de los usuarios los da de alta el dueño desde el panel (R1).
+
+### Tipos de la API
+
+`frontend/src/api/schema.d.ts` se genera desde `/v3/api-docs` y se commitea:
+
+```bash
+cd frontend
+npm run api:types   # requiere el backend levantado en :8080
+```
 
 ## Tests
 
 ```bash
-cd backend && ./mvnw verify     # requiere Docker (Testcontainers)
-cd frontend && npm test
+cd backend && ./mvnw verify                  # requiere Docker (Testcontainers)
+cd frontend && npm run lint && npm run build # lint + typecheck + build
 ```
 
 ## Roadmap

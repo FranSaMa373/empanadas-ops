@@ -14,9 +14,9 @@
 | Base de datos | PostgreSQL 18, Flyway (migraciones), `ddl-auto=validate` |
 | Colas | **Sin Redis**: bandeja de entrada (inbox) en Postgres + registro de eventos de Modulith |
 | Tiempo real | SSE (Server-Sent Events) hacia el tablero |
-| Auth | **Login con Google (OpenID Connect)** + sesión con cookie `httpOnly`; autorización por lista propia de usuarios. Sin contraseñas ni JWT |
-| Frontend | React + TypeScript + Vite + Tailwind + TanStack Query, como PWA |
-| Contrato front/back | OpenAPI (springdoc) → cliente TypeScript generado |
+| Auth | **Login local con email y contraseña** (BCrypt, coste 12) + sesión en Postgres vía Spring Session JDBC; autorización por roles `DUENIO` / `EMPLEADO`. Sin OAuth ni JWT |
+| Frontend | React + TypeScript + Vite + Tailwind + TanStack Query (entra en R1), como PWA |
+| Contrato front/back | OpenAPI (springdoc) → tipos TypeScript con `openapi-typescript`; `schema.d.ts` se commitea y se regenera con `npm run api:types` |
 | IA | LLM detrás de un puerto, **dos intérpretes separados** (clientes y dueño), el modelo nunca escribe al usuario |
 | Repositorio | **Un solo repo (monorepo)** con `backend/`, `frontend/`, `deploy/` y `docs/` |
 | Delivery | Fuera de alcance. PedidosYa se registra como canal con **resumen diario** |
@@ -67,17 +67,17 @@ empanadas-ops/
 ├─ backend/                        # Maven · Java 25 · Spring Boot 4.1
 │  ├─ pom.xml
 │  └─ src/
-│     ├─ main/java/com/fsanma/empanadas/   # ver sección 6.3
+│     ├─ main/java/com/sanmartin/empanadas_backend/   # ver sección 6.3
 │     ├─ main/resources/
 │     │  ├─ application.properties
 │     │  └─ db/migration/          # V1__..., V2__... (inmutables)
 │     └─ test/java/...
 ├─ frontend/                       # React + TypeScript + Vite + Tailwind
 │  ├─ src/
-│  │  ├─ api/                      # cliente generado desde OpenAPI
-│  │  ├─ features/                 # pedidos, catalogo, recetas, abastecimiento, finanzas
-│  │  ├─ shared/                   # componentes, hooks, formato de moneda
-│  │  └─ app/                      # rutas, layout, sesión
+│  │  ├─ api/                      # client.ts (único fetch) + schema.d.ts generado
+│  │  ├─ features/                 # auth, inicio, pedidos, catalogo...
+│  │  ├─ shared/                   # ui/ (componentes) y lib/ (utilidades)
+│  │  └─ app/                      # punto de entrada; rutas a partir de R1
 │  └─ package.json
 ├─ deploy/
 │  ├─ docker-compose.yml           # desarrollo: postgres
@@ -85,7 +85,7 @@ empanadas-ops/
 │  ├─ Caddyfile
 │  └─ scripts/                     # backup.sh, restore.sh, deploy.sh
 ├─ docs/                           # arquitectura y decisiones
-├─ .github/workflows/              # ci-backend.yml, ci-frontend.yml, deploy.yml
+├─ .github/workflows/              # ci.yml (backend + frontend), deploy.yml
 ├─ .env.example
 ├─ .gitignore
 └─ README.md
@@ -132,7 +132,7 @@ Tablet (React PWA)─►│   ├─ /api/*  ─────┼─► Spring Boo
 | Migraciones | Flyway | Confirmar soporte de PostgreSQL 18 en la versión que trae el BOM |
 | Mapeos | MapStruct + Lombok | Lombok solo en entidades; DTOs y eventos como `record` |
 | Validación | Bean Validation | Más validación de dominio propia |
-| Seguridad | Spring Security (OAuth2 Client) + Spring Session (JDBC) | Cookie `httpOnly`, CSRF habilitado para el SPA |
+| Seguridad | Spring Security (form login local) + Spring Session (JDBC) | Cookie `httpOnly`, CSRF con `XSRF-TOKEN`, contraseñas BCrypt 12 |
 | API | springdoc-openapi | Fuente del cliente TypeScript |
 | Errores | `ProblemDetail` | Formato único de errores |
 | Observabilidad | Actuator, logging estructurado, Sentry | `/actuator/health`, uptime externo |
@@ -171,18 +171,20 @@ Tablet (React PWA)─►│   ├─ /api/*  ─────┼─► Spring Boo
 ### 6.3 Estructura de paquetes
 
 ```
-com.fsanma.empanadas
-├─ EmpanadasApplication.java
-├─ shared/                        # módulo abierto: Dinero, Clock, excepciones base
-├─ pedidos/
-│  ├─ PedidoCreado.java           # eventos y fachada: API pública del módulo
-│  ├─ PedidoEstadoCambiado.java
-│  ├─ PedidosApi.java
-│  ├─ domain/                     # Pedido, EstadoPedido, reglas, CalculadoraPrecios (sin Spring)
-│  ├─ application/                # casos de uso (CrearPedido, CambiarEstado) y puertos
-│  ├─ infrastructure/             # repositorios JPA, mapeos
-│  └─ web/                        # controllers y DTOs (records)
-├─ recetas/ …                     # misma forma
+com.sanmartin.empanadas_backend
+├─ EmpanadasBackendApplication.java
+├─ shared/                        # módulo abierto: ProblemDetailWriter, Dinero, Clock
+├─ usuarios/                      # R0: login, sesión, roles
+│  ├─ Rol.java                    # API pública del módulo
+│  ├─ UsuarioActual.java
+│  ├─ UsuarioActualProvider.java
+│  ├─ internal/
+│  │  ├─ domain/                  # Usuario, Email
+│  │  ├─ application/             # casos de uso y puertos
+│  │  ├─ infrastructure/          # JPA, seguridad (SecurityConfig, UserDetailsService)
+│  │  └─ web/                     # AuthController, MeController y DTOs
+├─ pedidos/                       # R1: misma forma
+├─ recetas/ …
 ├─ abastecimiento/ …
 └─ …
 ```
@@ -237,7 +239,7 @@ Table usuario {
   id integer [pk, increment]
   nombre text [not null]
   email text [not null, unique]
-  google_sub text [unique, note: 'identificador estable de Google; se completa en el primer ingreso']
+  password_hash text [not null, note: 'BCrypt coste 12; nunca se expone por la API']
   rol rol_usuario [not null]
   activo boolean [not null, default: true]
   creado_en timestamptz [not null]
@@ -652,12 +654,15 @@ POR_REVISAR ──aprobar──► PENDIENTE ──► EN_PREPARACION ──► 
 ## 12. Seguridad
 
 - **Webhooks** (Meta y Mercado Pago): rutas públicas con verificación de firma, idempotencia y CSRF desactivado solo en esas rutas.
-- **Panel:** login con Google (OpenID Connect) y **lista propia de usuarios autorizados** (tener una cuenta de Google no alcanza para entrar), sesión en cookie `httpOnly`, `Secure` y `SameSite`, CSRF habilitado para el SPA, roles `DUENO` y `EMPLEADO` con `@PreAuthorize`.
+- **Panel:** login local con email y contraseña. Sesión en Postgres (Spring Session JDBC) con cookie `SESSION` `httpOnly`, `SameSite=Lax`, 30 días y `Secure` en producción; CSRF con `XSRF-TOKEN` (cookie legible por JS, token en memoria en el SPA); roles `DUENO` y `EMPLEADO` con `@PreAuthorize`.
+- **Contraseñas:** hash BCrypt con coste 12. El hash nunca se devuelve por la API ni se escribe en logs.
+- **Primer dueño:** se crea con `BOOTSTRAP_OWNER_EMAIL` / `BOOTSTRAP_OWNER_PASSWORD` solo si la tabla `usuario` está vacía; nunca con un dato en el repositorio.
 - **Datos sensibles** (sueldos y costos fijos): solo `DUENO`, y fuera del alcance del asistente por WhatsApp.
-- **Sin contraseñas propias:** la autenticación se delega a Google. Se exige `email_verified`, se identifica al usuario por el `sub` de Google (no por el correo) y el primer dueño se da de alta con una variable de entorno (`BOOTSTRAP_OWNER_EMAIL`), nunca con un dato en el repositorio.
-- **Altas controladas:** solo el dueño da de alta y de baja usuarios (por correo y rol). Quien no esté en la lista recibe un rechazo y **no se crea ninguna cuenta**. Al desactivar a alguien se cierran sus sesiones, y no se puede desactivar al último dueño.
-- **CORS** limitado al dominio del frontend; límite de tasa en endpoints públicos.
-- **Secretos** solo como variables de entorno: `DB_URL`, `DB_USERNAME`, `DB_PASSWORD`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `BOOTSTRAP_OWNER_EMAIL`, `WHATSAPP_APP_SECRET`, `WHATSAPP_VERIFY_TOKEN`, `WHATSAPP_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID`, `LLM_API_KEY`, `SENTRY_DSN`.
+- **Altas controladas:** solo el dueño da de alta y de baja usuarios (por correo y rol). Al desactivar a alguien se cierran sus sesiones, y no se puede desactivar al último dueño.
+- **Sesión sin basura:** `requestCache` está deshabilitado, así que un 401 anónimo no crea filas en `spring_session`. Se mantiene `GET /api/me`: es el patrón estándar y el frontend lo usa para revalidar la sesión después de un F5.
+- **Pendiente antes de exponer a internet:** rate limit en `/api/auth/login` (Caddy o `bucket4j`), porque BCrypt es caro y el endpoint es público; backend sin puerto público (`server.address=127.0.0.1` en dev, red interna de Docker en prod); `Cache-Control: no-store` en endpoints autenticados.
+- **CORS** limitado al dominio del frontend.
+- **Secretos** solo como variables de entorno: `DB_URL`, `DB_USERNAME`, `DB_PASSWORD`, `BOOTSTRAP_OWNER_EMAIL`, `BOOTSTRAP_OWNER_PASSWORD`, `WHATSAPP_APP_SECRET`, `WHATSAPP_VERIFY_TOKEN`, `WHATSAPP_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID`, `LLM_API_KEY`, `SENTRY_DSN`.
 - **Logs** sin teléfonos completos ni montos sensibles.
 - **Privacidad:** guardar lo mínimo de clientes, aviso en el primer mensaje, proceso para eliminar datos a pedido (Ley 25.326; consultar con un profesional si corresponde registrar la base).
 - **Token permanente** de WhatsApp (usuario de sistema) guardado como secreto y rotable.
@@ -671,8 +676,8 @@ POR_REVISAR ──aprobar──► PENDIENTE ──► EN_PREPARACION ──► 
 **Sizing:** un VPS de 2 vCPU y 4 GB alcanza con holgura; la JVM necesita más memoria que Node, así que no bajes de 2 GB.
 
 **CI/CD (GitHub Actions)**
-1. `ci-backend`: Java 25, Maven con caché, tests con Testcontainers.
-2. `ci-frontend`: lint, tests y build.
+1. `backend`: Java 25, Maven con caché, tests con Testcontainers.
+2. `frontend`: `npm ci`, lint y build (typecheck incluido en el build).
 3. `deploy`: construir la imagen, subirla a un registro y desplegar por SSH (`docker compose pull && up -d`).
 
 **Ventana de despliegue:** fuera del horario de atención del local y nunca en horas pico.
@@ -701,8 +706,12 @@ Prioridad absoluta: **costeo y precios**, **máquinas de estado** y **permisos**
 
 ## 15. Frontend
 
-- **React + TypeScript + Vite + Tailwind + TanStack Query**, instalable como PWA y pensado para tablet (botones grandes, alerta sonora con botón "Activar sonido", pantalla siempre encendida con Wake Lock).
-- **Cliente de API generado** desde OpenAPI en cada build (por ejemplo con `openapi-typescript` u `orval`), para que cambiar un campo en Java rompa la compilación del frontend y no a un usuario.
+- **React 19 + TypeScript 5.9 + Vite 8 + Tailwind 4**, instalable como PWA y pensado para tablet (botones grandes, alerta sonora con botón "Activar sonido", pantalla siempre encendida con Wake Lock).
+- **Tipos generados desde OpenAPI** con `openapi-typescript`. El resultado (`src/api/schema.d.ts`) se commitea porque el CI no levanta el backend; se regenera con `npm run api:types`. Un cambio de contrato en Java rompe la compilación del frontend, no a un usuario. TypeScript queda fijado en 5.9 hasta que el generador soporte TS 7.
+- **Sin router en R0:** `App.tsx` renderiza login, home o error según el estado de sesión. El router entra en R1 con las pantallas de pedidos.
+- **TanStack Query entra en R1.** En R0, `useSesion` es una máquina de estados explícita (`cargando | anonimo | autenticado | error`).
+- **Un único punto de `fetch`:** `src/api/client.ts` maneja CSRF, cookies, `ProblemDetail` y respuestas 204.
+- **Regla de UI:** las pantallas usan `shared/ui` y tokens de `index.css`; no escriben colores sueltos.
 - **SSE:** al reconectar, refetch del estado; SSE no es la fuente de verdad.
 - **Pantalla de carga rápida** como prioridad de UX: la métrica es cargar un pedido mientras el cliente aún habla por teléfono.
 - Moneda con `Intl.NumberFormat('es-AR', { style: 'currency', currency: 'ARS', maximumFractionDigits: 0 })`, en un único lugar.
@@ -725,7 +734,7 @@ Prioridad absoluta: **costeo y precios**, **máquinas de estado** y **permisos**
 | 1 | Monolito modular con Spring Modulith | Microservicios | Un solo mantenedor; fronteras verificables | Equipo o carga muy superiores |
 | 2 | Java 25 + Spring Boot 4.1 | NestJS | Mayor productividad con el ecosistema Java/Spring; Modulith aporta módulos verificables | — |
 | 3 | Sin Redis; inbox y eventos en Postgres | Redis + BullMQ | Una pieza menos para operar | Volumen muy alto |
-| 4 | Login con Google (OIDC) + sesión con cookie | Contraseñas propias, JWT | No se almacenan contraseñas; MFA y recuperación de cuenta los da Google; revocación inmediata de sesión | APIs para terceros o una dependencia de Google problemática |
+| 4 | Login local con email + contraseña (BCrypt 12) y sesión JDBC en Postgres | Google OIDC, JWT | No depende de un proveedor externo ni de una cuenta de Google; el panel funciona aunque no haya internet (solo LAN); revocación de sesión inmediata al borrar la fila | Necesidad de MFA, recuperación de contraseña self-service o login para terceros |
 | 5 | SSE para el tablero | WebSocket/STOMP | Solo hay empuje del servidor al cliente | Necesidad de canal bidireccional |
 | 6 | Dinero en `long` + costos unitarios en `numeric` | Todo en `decimal` | Exactitud con precisión suficiente en insumos baratos | — |
 | 7 | WhatsApp Cloud API oficial | Librerías no oficiales | Riesgo de bloqueo | — |
@@ -743,5 +752,5 @@ Prioridad absoluta: **costeo y precios**, **máquinas de estado** y **permisos**
 - [ ] Si el portal de PedidosYa permite exportar el reporte de ventas.
 - [ ] Qué cubre exactamente el flujo del dueño en R2 (compras y gastos primero; consultas después).
 - [ ] Hosting y dominio definitivos.
-- [ ] Configuración en Google Cloud (credenciales OAuth, URIs de redirección y estado de la pantalla de consentimiento).
+- [ ] Rate limit en `/api/auth/login` y `Cache-Control: no-store` antes de exponer el backend a internet.
 - [ ] Modelo de cuentas para dispositivos compartidos (una cuenta por persona o por dispositivo).
