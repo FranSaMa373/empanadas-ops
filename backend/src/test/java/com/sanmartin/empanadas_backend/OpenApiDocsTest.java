@@ -8,6 +8,7 @@ import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 
+import static org.hamcrest.Matchers.containsInAnyOrder;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -28,6 +29,17 @@ class OpenApiDocsTest {
                 .andExpect(jsonPath("$.info.title").value("Empanadas Ops API"))
                 .andExpect(jsonPath("$.paths['/api/me']").exists())
                 .andExpect(jsonPath("$.paths['/api/auth/csrf']").exists());
+    }
+
+    @Test
+    void los_dtos_de_sesion_marcan_todos_los_campos_como_requeridos() throws Exception {
+        // De esto depende que openapi-typescript genere campos sin `?`.
+        mvc.perform(get("/v3/api-docs"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.components.schemas.MeResponse.required",
+                        containsInAnyOrder("nombre", "email", "rol")))
+                .andExpect(jsonPath("$.components.schemas.CsrfResponse.required",
+                        containsInAnyOrder("token", "headerName")));
     }
 
     @Test

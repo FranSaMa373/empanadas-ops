@@ -1,3 +1,7 @@
 package com.sanmartin.empanadas_backend.usuarios.internal.web;
 
-public record CsrfResponse(String token, String headerName) { }
+import jakarta.validation.constraints.NotNull;
+
+public record CsrfResponse(
+        @NotNull String token,
+        @NotNull String headerName) { }
