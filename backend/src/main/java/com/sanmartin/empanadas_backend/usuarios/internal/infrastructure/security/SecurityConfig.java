@@ -1,5 +1,7 @@
 package com.sanmartin.empanadas_backend.usuarios.internal.infrastructure.security;
 
+import com.sanmartin.empanadas_backend.shared.ProblemDetailWriter;
+import lombok.RequiredArgsConstructor;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpStatus;
@@ -9,14 +11,16 @@ import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
-import org.springframework.security.web.authentication.HttpStatusEntryPoint;
 import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
 import org.springframework.security.web.csrf.CsrfTokenRequestAttributeHandler;
 import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
 
-@Configuration
+@Configuration(proxyBeanMethods = false)
 @EnableWebSecurity
+@RequiredArgsConstructor
 public class SecurityConfig {
+
+    private final ProblemDetailWriter problems;
 
     @Bean
     SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
@@ -34,11 +38,9 @@ public class SecurityConfig {
                         .passwordParameter("password")
                         .successHandler((request, response, authentication) ->
                                 response.setStatus(HttpStatus.NO_CONTENT.value()))
-                        .failureHandler((request, response, exception) -> {
-                            response.setStatus(HttpStatus.UNAUTHORIZED.value());
-                            response.setContentType("application/json");
-                            response.getWriter().write("{\"error\":\"credenciales_invalidas\"}");
-                        }))
+                        .failureHandler((request, response, exception) ->
+                                problems.write(response, HttpStatus.UNAUTHORIZED,
+                                        "No autorizado", "Credenciales inválidas")))
                 .logout(logout -> logout
                         .logoutUrl("/api/auth/logout")
                         .logoutSuccessHandler((request, response, authentication) ->
@@ -47,8 +49,11 @@ public class SecurityConfig {
                         .deleteCookies("SESSION", "JSESSIONID"))
                 .exceptionHandling(ex -> ex
                         .defaultAuthenticationEntryPointFor(
-                                new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED),
-                                PathPatternRequestMatcher.pathPattern("/api/**")))
+                                (request, response, exception) -> problems.write(response,
+                                        HttpStatus.UNAUTHORIZED, "No autorizado", "Necesitás iniciar sesión"),
+                                PathPatternRequestMatcher.pathPattern("/api/**"))
+                        .accessDeniedHandler((request, response, exception) -> problems.write(response,
+                                HttpStatus.FORBIDDEN, "Prohibido", "No tenés permiso para esta operación")))
                 .csrf(csrf -> csrf
                         .csrfTokenRepository(CookieCsrfTokenRepository.withHttpOnlyFalse())
                         .csrfTokenRequestHandler(new CsrfTokenRequestAttributeHandler()))

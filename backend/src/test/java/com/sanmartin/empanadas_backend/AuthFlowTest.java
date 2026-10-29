@@ -15,11 +15,16 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.cookie;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import org.springframework.http.MediaType;
+import org.springframework.test.web.servlet.request.RequestPostProcessor;
+
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -62,6 +67,22 @@ class AuthFlowTest {
         return csrf;
     }
 
+    private Cookie login() throws Exception {
+        Cookie csrf = csrfCookie();
+
+        MvcResult result = mvc.perform(post("/api/auth/login")
+                        .cookie(csrf)
+                        .header(CSRF_HEADER, csrf.getValue())
+                        .param("email", EMAIL)
+                        .param("password", PASSWORD))
+                .andExpect(status().isNoContent())
+                .andReturn();
+
+        Cookie sesion = result.getResponse().getCookie("SESSION");
+        assertThat(sesion).as("cookie SESSION").isNotNull();
+        return sesion;
+    }
+
     @Test
     void el_endpoint_csrf_devuelve_token_y_cookie() throws Exception {
         mvc.perform(get("/api/auth/csrf"))
@@ -72,25 +93,19 @@ class AuthFlowTest {
     }
 
     @Test
-    void sin_sesion_devuelve_401() throws Exception {
+    void sin_sesion_devuelve_401_problem_detail() throws Exception {
         mvc.perform(get("/api/me"))
-                .andExpect(status().isUnauthorized());
+                .andExpect(status().isUnauthorized())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath("$.status").value(401))
+                .andExpect(jsonPath("$.title").value("No autorizado"));
     }
+
+
 
     @Test
     void login_valido_permite_acceder_a_me() throws Exception {
-        Cookie csrf = csrfCookie();
-
-        MvcResult login = mvc.perform(post("/api/auth/login")
-                        .cookie(csrf)
-                        .header(CSRF_HEADER, csrf.getValue())
-                        .param("email", EMAIL)
-                        .param("password", PASSWORD))
-                .andExpect(status().isNoContent())
-                .andReturn();
-
-        Cookie sesion = login.getResponse().getCookie("SESSION");
-        assertThat(sesion).as("cookie SESSION").isNotNull();
+        Cookie sesion = login();
 
         mvc.perform(get("/api/me").cookie(sesion))
                 .andExpect(status().isOk())
@@ -111,11 +126,13 @@ class AuthFlowTest {
     }
 
     @Test
-    void login_sin_csrf_devuelve_403() throws Exception {
+    void login_sin_csrf_devuelve_403_problem_detail() throws Exception {
         mvc.perform(post("/api/auth/login")
                         .param("email", EMAIL)
                         .param("password", PASSWORD))
-                .andExpect(status().isForbidden());
+                .andExpect(status().isForbidden())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath("$.status").value(403));
     }
 
     @Test
@@ -132,5 +149,13 @@ class AuthFlowTest {
                         .param("email", EMAIL)
                         .param("password", PASSWORD))
                 .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void ruta_inexistente_devuelve_404_problem_detail() throws Exception {
+        mvc.perform(get("/api/no-existe").cookie(login()))
+                .andExpect(status().isNotFound())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath("$.status").value(404));
     }
 }
