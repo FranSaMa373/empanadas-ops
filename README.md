@@ -55,7 +55,7 @@ Dueño (WhatsApp) ──► Asistente ─► acción propuesta ─► confirmaci
 | Base de datos | PostgreSQL 18, Flyway |
 | Frontend | React 19, TypeScript 5.9, Vite 8, Tailwind CSS 4, TanStack Query (desde R1) |
 | Contrato de API | OpenAPI (springdoc) con tipos TypeScript generados (`openapi-typescript`) |
-| Tests | JUnit 5, Mockito, Testcontainers, ArchUnit |
+| Tests | JUnit 5, Mockito, MockMvc, Testcontainers, Spring Modulith (verificación de módulos) |
 | Infraestructura | Docker Compose, Caddy, GitHub Actions |
 | IA | LLM detrás de un puerto (intercambiable) |
 
@@ -85,7 +85,7 @@ Dueño (WhatsApp) ──► Asistente ─► acción propuesta ─► confirmaci
 .
 ├─ backend/     # Java 25 · Spring Boot 4.1 · Maven
 ├─ frontend/    # React + TypeScript + Vite
-├─ deploy/      # Docker Compose, Caddyfile, scripts de backup y despliegue
+├─ deploy/      # Docker Compose de desarrollo (producción: pendiente)
 ├─ docs/        # arquitectura y decisiones
 └─ .github/     # workflows de CI/CD
 ```
@@ -165,6 +165,7 @@ cd frontend && npm run lint && npm run build # lint + typecheck + build
 ## Documentación
 
 - [Arquitectura y estructura](docs/arquitectura.md)
+- [Changelog: decisiones e implementación por feature](CHANGELOG.md)
 
 ## Licencia y autor
 
