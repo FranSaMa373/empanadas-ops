@@ -17,7 +17,9 @@ public record CompraResponse(
         @NotNull OrigenCompra origen,
         @NotNull Boolean anulada,
         @NotNull Long totalCentavos,
-        @NotNull List<Item> items) {
+        @NotNull List<Item> items,
+        Long reemplazaA,
+        Long reemplazadaPor) {
 
     /** cantidad is already in the supply's base unit. */
     public record Item(
@@ -33,8 +35,9 @@ public record CompraResponse(
         }
     }
 
-    static CompraResponse de(Compra c) {
+    /** @param reemplazadaPor id of the correction that replaced this purchase, or null */
+    static CompraResponse de(Compra c, Long reemplazadaPor) {
         return new CompraResponse(c.getId(), c.getFecha(), c.getProveedor(), c.getOrigen(), c.isAnulada(),
-                c.totalCentavos(), c.getItems().stream().map(Item::de).toList());
+                c.totalCentavos(), c.getItems().stream().map(Item::de).toList(), c.getReemplazaA(), reemplazadaPor);
     }
 }

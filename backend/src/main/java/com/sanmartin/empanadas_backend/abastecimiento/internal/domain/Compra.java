@@ -44,6 +44,10 @@ public class Compra extends Auditable {
     @Column(name = "registrada_por", nullable = false)
     private Long registradaPor;
 
+    /** Set when this purchase is the correction of another one (which is voided). */
+    @Column(name = "reemplaza_a")
+    private Long reemplazaA;
+
     @OneToMany(mappedBy = "compra", cascade = CascadeType.PERSIST)
     @OrderBy("id")
     private List<CompraItem> items = new ArrayList<>();
@@ -74,6 +78,14 @@ public class Compra extends Auditable {
                     .formatted(insumo.getUnidadBase()));
         }
         items.add(new CompraItem(this, insumo, enBase, costoCentavos));
+    }
+
+    /** Marks this new purchase as the correction of {@code original}, which must already be voided. */
+    public void reemplazarA(Compra original) {
+        if (!original.isAnulada()) {
+            throw new IllegalStateException("The original must be voided before it is replaced");
+        }
+        this.reemplazaA = original.getId();
     }
 
     public void anular() {

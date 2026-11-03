@@ -299,6 +299,109 @@ class AbastecimientoApiTest {
                 .andExpect(status().isNotFound());
     }
 
+    // ---------- S12: correcting a purchase ----------
+
+    private ResultActions corregir(long id, String json) throws Exception {
+        return mvc.perform(post("/api/compras/{id}/corregir", id).with(duenio).with(csrf())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(json));
+    }
+
+    @Test
+    void corregir_anula_la_original_y_registra_el_reemplazo_con_su_costo() throws Exception {
+        long queso = crearInsumo("Queso", "GRAMO");
+        long original = idDe(comprar(compra(HOY, queso, "1", "KILOGRAMO", 100_000)).andExpect(status().isCreated()));
+
+        long nueva = idDe(corregir(original, compra(HOY, queso, "1", "KILOGRAMO", 1_000_000))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.reemplazaA").value(original))
+                .andExpect(jsonPath("$.anulada").value(false)));
+
+        insumos().andExpect(jsonPath("$[0].costoUnitario").value(1000.0));
+        mvc.perform(get("/api/compras").with(duenio))
+                .andExpect(jsonPath("$", hasSize(2)))
+                .andExpect(jsonPath("$[0].id").value(nueva))
+                .andExpect(jsonPath("$[1].id").value(original))
+                .andExpect(jsonPath("$[1].anulada").value(true))
+                .andExpect(jsonPath("$[1].reemplazadaPor").value(nueva));
+    }
+
+    @Test
+    void se_puede_corregir_varias_veces_formando_una_cadena() throws Exception {
+        long queso = crearInsumo("Queso", "GRAMO");
+        long v1 = idDe(comprar(compra(HOY, queso, "1", "KILOGRAMO", 1_000_000)).andExpect(status().isCreated()));
+        long v2 = idDe(corregir(v1, compra(HOY, queso, "1", "KILOGRAMO", 100_000)).andExpect(status().isCreated()));
+
+        corregir(v2, compra(HOY, queso, "1", "KILOGRAMO", 1_100_000))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.reemplazaA").value(v2));
+
+        insumos().andExpect(jsonPath("$[0].costoUnitario").value(1100.0));
+    }
+
+    @Test
+    void corregir_una_compra_ya_anulada_devuelve_409_y_no_crea_nada() throws Exception {
+        long queso = crearInsumo("Queso", "GRAMO");
+        long v1 = idDe(comprar(compra(HOY, queso, "1", "KILOGRAMO", 1_000_000)).andExpect(status().isCreated()));
+        corregir(v1, compra(HOY, queso, "1", "KILOGRAMO", 1_100_000)).andExpect(status().isCreated());
+
+        corregir(v1, compra(HOY, queso, "1", "KILOGRAMO", 9_000_000)).andExpect(status().isConflict());
+
+        mvc.perform(get("/api/compras").with(duenio)).andExpect(jsonPath("$", hasSize(2)));
+        insumos().andExpect(jsonPath("$[0].costoUnitario").value(1100.0));
+    }
+
+    @Test
+    void corregir_una_compra_inexistente_devuelve_404() throws Exception {
+        long queso = crearInsumo("Queso", "GRAMO");
+        corregir(999_999, compra(HOY, queso, "1", "KILOGRAMO", 1_000_000)).andExpect(status().isNotFound());
+        assertSinCompras();
+    }
+
+    @Test
+    void un_reemplazo_invalido_deja_la_original_intacta() throws Exception {
+        long queso = crearInsumo("Queso", "GRAMO");
+        long original = idDe(comprar(compra(HOY, queso, "1", "KILOGRAMO", 1_000_000)).andExpect(status().isCreated()));
+
+        corregir(original, compra(HOY, queso, "1", "LITRO", 1_000_000)).andExpect(status().isBadRequest());
+        corregir(original, compra(HOY, queso, "0", "KILOGRAMO", 1_000_000)).andExpect(status().isBadRequest());
+
+        mvc.perform(get("/api/compras").with(duenio))
+                .andExpect(jsonPath("$", hasSize(1)))
+                .andExpect(jsonPath("$[0].anulada").value(false));
+        insumos().andExpect(jsonPath("$[0].costoUnitario").value(1000.0));
+    }
+
+    @Test
+    void un_insumo_quitado_en_la_correccion_vuelve_a_su_costo_anterior() throws Exception {
+        long queso = crearInsumo("Queso", "GRAMO");
+        long tapas = crearInsumo("Tapas", "UNIDAD");
+        long ticket = idDe(comprar("""
+                {"fecha":"%s","items":[
+                  {"insumoId":%d,"cantidad":1,"unidad":"KILOGRAMO","costoCentavos":1000000},
+                  {"insumoId":%d,"cantidad":15,"unidad":"UNIDAD","costoCentavos":1500000}]}
+                """.formatted(HOY, queso, tapas)).andExpect(status().isCreated()));
+
+        // The tapas were not in this ticket after all.
+        corregir(ticket, compra(HOY, queso, "1", "KILOGRAMO", 1_000_000)).andExpect(status().isCreated());
+
+        insumos().andExpect(jsonPath("$[0].costoUnitario").value(1000.0))
+                .andExpect(jsonPath("$[1].nombre").value("Tapas"))
+                .andExpect(jsonPath("$[1].costoUnitario").value(nullValue()));
+    }
+
+    @Test
+    void empleado_no_puede_corregir() throws Exception {
+        long queso = crearInsumo("Queso", "GRAMO");
+        long id = idDe(comprar(compra(HOY, queso, "1", "KILOGRAMO", 1_000_000)).andExpect(status().isCreated()));
+
+        mvc.perform(post("/api/compras/{id}/corregir", id).with(empleado).with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(compra(HOY, queso, "1", "KILOGRAMO", 2_000_000)))
+                .andExpect(status().isForbidden());
+        mvc.perform(get("/api/compras").with(duenio)).andExpect(jsonPath("$", hasSize(1)));
+    }
+
     // ---------- S8: validation, nothing persisted ----------
 
     @Test

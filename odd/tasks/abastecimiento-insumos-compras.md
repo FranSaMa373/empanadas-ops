@@ -21,6 +21,7 @@ Backend module `abastecimiento`; frontend screens come in T2. Read this whole fi
   - `POST /api/compras/{id}/anular` → 204; unknown id → 404; already voided → 409.
   - Response DTOs are records with `@NotNull` on required fields (same pattern as `MeResponse`) so the generated TypeScript types are strict.
 - **S10 — Module boundaries.** Package `com.sanmartin.empanadas_backend.abastecimiento` with `internal/{domain,application,infrastructure/persistence,web}`, same shape as `usuarios`. `package-info` with `allowedDependencies = {"shared", "usuarios"}` (uses the public `UsuarioActualProvider`). `ApplicationModules.verify()` must pass.
+- **S12 — Correcting a purchase (option B, L17).** "Corregir" = void the original and register its replacement in ONE transaction; the replacement stores `reemplaza_a` (the original's id). The UI opens the purchase form pre-filled with the original. No time limit. Correcting an already-voided purchase → 409; unknown id → 404; the replacement goes through the same validation as a new purchase (if it is invalid, nothing changes: the original stays valid). Costs are recomputed for every supply of the original and of the replacement.
 - **S11 — Out of scope for this slice:** stock and consumption, supply aliases, the WhatsApp assistant, `insumo.costo_cambiado` event (added with `recetas`, when it has a consumer), expenses (`gasto`) and fixed costs (`finanzas`).
 
 ## Tasks
@@ -29,6 +30,8 @@ Backend module `abastecimiento`; frontend screens come in T2. Read this whole fi
 |---|---|---|---|---|
 | T1 | S1–S10 backend: migration V5, domain + pure calculators, use cases, persistence, REST, security rules, tests | inline (worker failed without writing) | implemented, 50/50 tests green; independent verify (risk item 2) unavailable (subagent failed) | 71c2998 (model), 390568c (API + security) |
 | T2 | S9 frontend: router, TanStack Query, supply list/create, purchase form and list, void; regenerate `schema.d.ts` | inline, agent-led, explained at the end (L16) | done: lint+build green, proxy smoke test passed, not checked in a real browser | see next commit |
+| T4 | S12 backend: V6 `reemplaza_a`, use case `corregirCompra`, endpoint, tests | inline, CLASS BY CLASS with the user | pending | — |
+| T5 | S12 frontend: "Corregir" button, pre-filled purchase form, show the link between original and replacement | inline, agent-led | pending | — |
 | T3 | Close backend part: CHANGELOG entry, docs/arquitectura.md update | inline | done | see Log L12 |
 
 ## Log
@@ -48,4 +51,5 @@ Backend module `abastecimiento`; frontend screens come in T2. Read this whole fi
 - **L14 (user/decision):** validation split agreed (user proposed 1,4,6,7; corrected to annotations 1,2,3,6,7 on the command, code for 4,5,8,9); `shared` in subpackages; @StandardException; changelog in docs/; keep the old cookie in git history.
 - **L15 (evidence):** review findings fixed + pre-existing test-order bug (spring-security-test csrf() mutates the shared context) fixed; 56/56 green in filesystem and reverse-alphabetical order.
 - **L16 (user, 2026-11-03):** "en cuanto al frontend, en este caso ir clase por clase no me sirve porque yo no se nada de frontend [...] prefiero que lo hagas vos y que me expliques al final cada cosa de forma mas general [...] Backend clase a clase, paso a paso (puedo participar mucho mas)." Standby: re-validating cantidad/costo inside Compra.
+- **L17 (user, 2026-11-03):** "para mi las compras se tienen que poder editar por si te confundiste en una boludez y no queres rehacer todo de 0 [...] tal vez dar un tiempo limite para modificarlo". Options discussed: A in-place edit with time limit vs B void+replace atomically with `reemplaza_a`. User: "Genial la idea b es buena."
 - **L9 (user):** "Prefiero que vos las escribas para ahorrar tiempo pero que me muestres y expliques para no quedarme atras en entendimiento de codigo. Las cosas obvias o que se dan por entendidas no hace falta explicarlas excepto que te lo pida explicitamente."

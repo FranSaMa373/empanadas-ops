@@ -23,6 +23,8 @@ import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.TreeSet;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
@@ -66,10 +68,69 @@ public class AbastecimientoService {
 
     @Transactional
     public Compra registrarCompra(@Valid RegistrarCompra cmd) {
-        List<Long> ids = cmd.lineas().stream().map(RegistrarCompra.Linea::insumoId).distinct().toList();
-        Map<Long, Insumo> porId = insumos.bloquear(ids).stream()
-                .collect(Collectors.toMap(Insumo::getId, Function.identity()));
+        Map<Long, Insumo> bloqueados = bloquearInsumos(idsDe(cmd));
+        Compra compra = armarCompra(cmd, bloqueados);
+        compras.saveAndFlush(compra);
+        recalcularCostos(bloqueados.values());
+        return compra;
+    }
 
+    @Transactional
+    public void anularCompra(@NotNull Long compraId) {
+        // Lock the purchase before checking "already voided": two simultaneous voids
+        // must give 204 and 409, not 204 twice.
+        Compra compra = bloquearCompra(compraId);
+        Map<Long, Insumo> afectados = bloquearInsumos(idsDe(compra));
+
+        compra.anular();
+        compras.flush();
+        recalcularCostos(afectados.values());
+    }
+
+    /**
+     * "Edit" for the user, void + replace for the data: the original is voided and the
+     * replacement registered in ONE transaction. If the replacement is invalid, the whole
+     * transaction rolls back and the original stays valid.
+     */
+    @Transactional
+    public Compra corregirCompra(@NotNull Long compraId, @Valid RegistrarCompra cmd) {
+        Compra original = bloquearCompra(compraId);
+
+        // Supplies of both versions: one that was removed in the correction must fall
+        // back to its previous cost. Locked together, in id order (no deadlocks).
+        Set<Long> ids = new TreeSet<>(idsDe(original));
+        ids.addAll(idsDe(cmd));
+        Map<Long, Insumo> bloqueados = bloquearInsumos(ids);
+
+        original.anular();
+        compras.flush();
+
+        Compra reemplazo = armarCompra(cmd, bloqueados);
+        reemplazo.reemplazarA(original);
+        compras.saveAndFlush(reemplazo);
+
+        recalcularCostos(bloqueados.values());
+        return reemplazo;
+    }
+
+    private Compra bloquearCompra(Long compraId) {
+        return compras.bloquear(compraId)
+                .orElseThrow(() -> new NoEncontradoException("No existe la compra %d".formatted(compraId)));
+    }
+
+    private Map<Long, Insumo> bloquearInsumos(Collection<Long> ids) {
+        return insumos.bloquear(ids).stream().collect(Collectors.toMap(Insumo::getId, Function.identity()));
+    }
+
+    private static List<Long> idsDe(RegistrarCompra cmd) {
+        return cmd.lineas().stream().map(RegistrarCompra.Linea::insumoId).distinct().toList();
+    }
+
+    private static List<Long> idsDe(Compra compra) {
+        return compra.getItems().stream().map(i -> i.getInsumo().getId()).toList();
+    }
+
+    private static Compra armarCompra(RegistrarCompra cmd, Map<Long, Insumo> porId) {
         Compra compra = new Compra(cmd.fecha(), cmd.proveedor(), cmd.origen(), cmd.registradaPor());
         for (RegistrarCompra.Linea linea : cmd.lineas()) {
             Insumo insumo = porId.get(linea.insumoId());
@@ -78,24 +139,7 @@ public class AbastecimientoService {
             }
             compra.agregarItem(insumo, linea.cantidad(), linea.unidad(), linea.costoCentavos());
         }
-
-        compras.saveAndFlush(compra);
-        recalcularCostos(porId.values());
         return compra;
-    }
-
-    @Transactional
-    public void anularCompra(@NotNull Long compraId) {
-        // Lock the purchase before checking "already voided": two simultaneous voids
-        // must give 204 and 409, not 204 twice.
-        Compra compra = compras.bloquear(compraId)
-                .orElseThrow(() -> new NoEncontradoException("No existe la compra %d".formatted(compraId)));
-        List<Long> ids = compra.getItems().stream().map(i -> i.getInsumo().getId()).toList();
-        List<Insumo> afectados = insumos.bloquear(ids);
-
-        compra.anular();
-        compras.flush();
-        recalcularCostos(afectados);
     }
 
     /** Rebuilds the cached cost from the purchase history (CostoVigente is the single rule). */
