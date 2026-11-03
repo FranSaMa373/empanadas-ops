@@ -1,0 +1,340 @@
+package com.sanmartin.empanadas_backend.abastecimiento;
+
+import com.sanmartin.empanadas_backend.TestcontainersConfiguration;
+import com.sanmartin.empanadas_backend.usuarios.Rol;
+import com.sanmartin.empanadas_backend.usuarios.internal.domain.Usuario;
+import com.sanmartin.empanadas_backend.usuarios.internal.infrastructure.persistence.UsuarioRepository;
+import com.jayway.jsonpath.JsonPath;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.context.annotation.Import;
+import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.test.web.servlet.request.RequestPostProcessor;
+
+import java.time.LocalDate;
+import java.time.ZoneId;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.hasSize;
+import static org.hamcrest.Matchers.nullValue;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+@SpringBootTest
+@AutoConfigureMockMvc
+@Import(TestcontainersConfiguration.class)
+class AbastecimientoApiTest {
+
+    private static final String DUENIO_EMAIL = "duenio@abastecimiento.test";
+    private static final LocalDate HOY = LocalDate.now(ZoneId.of("America/Argentina/Buenos_Aires"));
+
+    @Autowired MockMvc mvc;
+    @Autowired UsuarioRepository usuarios;
+    @Autowired JdbcTemplate jdbc;
+
+    private final RequestPostProcessor duenio = user(DUENIO_EMAIL).roles("DUENIO");
+    private final RequestPostProcessor empleado = user("empleado@abastecimiento.test").roles("EMPLEADO");
+
+    @BeforeEach
+    void setUp() {
+        limpiar();
+        Usuario u = new Usuario();
+        u.setNombre("Dueño");
+        u.setEmail(DUENIO_EMAIL);
+        u.setPasswordHash("unused");
+        u.setRol(Rol.DUENIO);
+        usuarios.save(u);
+    }
+
+    @AfterEach
+    void limpiar() {
+        // compra references usuario: clean our rows so other test classes can delete users.
+        jdbc.update("DELETE FROM compra_item");
+        jdbc.update("DELETE FROM compra");
+        jdbc.update("DELETE FROM insumo");
+        usuarios.findByEmail(DUENIO_EMAIL).ifPresent(usuarios::delete);
+    }
+
+    // ---------- helpers ----------
+
+    private long crearInsumo(String nombre, String unidadBase) throws Exception {
+        String body = mvc.perform(post("/api/insumos").with(duenio).with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"nombre\":\"%s\",\"unidadBase\":\"%s\"}".formatted(nombre, unidadBase)))
+                .andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString();
+        return ((Number) JsonPath.read(body, "$.id")).longValue();
+    }
+
+    private ResultActions comprar(String json) throws Exception {
+        return mvc.perform(post("/api/compras").with(duenio).with(csrf())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(json));
+    }
+
+    private String compra(LocalDate fecha, long insumoId, String cantidad, String unidad, long costoCentavos) {
+        return """
+                {"fecha":"%s","proveedor":"Mayorista","items":[
+                  {"insumoId":%d,"cantidad":%s,"unidad":"%s","costoCentavos":%d}]}
+                """.formatted(fecha, insumoId, cantidad, unidad, costoCentavos);
+    }
+
+    private long idDe(ResultActions result) throws Exception {
+        return ((Number) JsonPath.read(result.andReturn().getResponse().getContentAsString(), "$.id")).longValue();
+    }
+
+    private ResultActions insumos() throws Exception {
+        return mvc.perform(get("/api/insumos").with(duenio)).andExpect(status().isOk());
+    }
+
+    private void assertSinCompras() throws Exception {
+        mvc.perform(get("/api/compras").with(duenio))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$", hasSize(0)));
+    }
+
+    // ---------- S9: security ----------
+
+    @Test
+    void anonimo_recibe_401() throws Exception {
+        mvc.perform(get("/api/insumos")).andExpect(status().isUnauthorized());
+        mvc.perform(get("/api/compras")).andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void empleado_recibe_403() throws Exception {
+        mvc.perform(get("/api/insumos").with(empleado)).andExpect(status().isForbidden());
+        mvc.perform(get("/api/compras").with(empleado)).andExpect(status().isForbidden());
+        mvc.perform(post("/api/insumos").with(empleado).with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"nombre\":\"Queso\",\"unidadBase\":\"GRAMO\"}"))
+                .andExpect(status().isForbidden());
+    }
+
+    // ---------- S1 / S8: supplies ----------
+
+    @Test
+    void insumo_nuevo_no_tiene_costo_hasta_la_primera_compra() throws Exception {
+        crearInsumo("Queso", "GRAMO");
+
+        insumos().andExpect(jsonPath("$", hasSize(1)))
+                .andExpect(jsonPath("$[0].nombre").value("Queso"))
+                .andExpect(jsonPath("$[0].unidadBase").value("GRAMO"))
+                .andExpect(jsonPath("$[0].costoUnitario").value(nullValue()));
+    }
+
+    @Test
+    void nombre_duplicado_sin_importar_mayusculas_devuelve_409() throws Exception {
+        crearInsumo("Queso", "GRAMO");
+
+        mvc.perform(post("/api/insumos").with(duenio).with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"nombre\":\"QUESO\",\"unidadBase\":\"GRAMO\"}"))
+                .andExpect(status().isConflict())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON));
+        insumos().andExpect(jsonPath("$", hasSize(1)));
+    }
+
+    @Test
+    void nombre_vacio_devuelve_400() throws Exception {
+        mvc.perform(post("/api/insumos").with(duenio).with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"nombre\":\"  \",\"unidadBase\":\"GRAMO\"}"))
+                .andExpect(status().isBadRequest());
+        insumos().andExpect(jsonPath("$", hasSize(0)));
+    }
+
+    // ---------- S3 / S4: the user's examples ----------
+
+    @Test
+    void un_kilo_de_queso_a_10000_pesos_deja_el_gramo_a_10_pesos() throws Exception {
+        long queso = crearInsumo("Queso", "GRAMO");
+
+        comprar(compra(HOY, queso, "1", "KILOGRAMO", 1_000_000))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.origen").value("MANUAL"))
+                .andExpect(jsonPath("$.anulada").value(false))
+                .andExpect(jsonPath("$.items[0].cantidad").value(1000.0));
+
+        insumos().andExpect(jsonPath("$[0].costoUnitario").value(1000.0))
+                .andExpect(jsonPath("$[0].costoActualizadoEn").isNotEmpty());
+    }
+
+    @Test
+    void quince_tapas_a_15000_pesos_dejan_la_unidad_a_1000_pesos() throws Exception {
+        long tapas = crearInsumo("Tapas", "UNIDAD");
+
+        comprar(compra(HOY, tapas, "15", "UNIDAD", 1_500_000)).andExpect(status().isCreated());
+
+        insumos().andExpect(jsonPath("$[0].costoUnitario").value(100000.0));
+    }
+
+    @Test
+    void una_compra_con_varios_insumos_actualiza_cada_uno() throws Exception {
+        long queso = crearInsumo("Queso", "GRAMO");
+        long tapas = crearInsumo("Tapas", "UNIDAD");
+
+        comprar("""
+                {"fecha":"%s","items":[
+                  {"insumoId":%d,"cantidad":1,"unidad":"KILOGRAMO","costoCentavos":1000000},
+                  {"insumoId":%d,"cantidad":15,"unidad":"UNIDAD","costoCentavos":1500000}]}
+                """.formatted(HOY, queso, tapas))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.totalCentavos").value(2_500_000))
+                .andExpect(jsonPath("$.items", hasSize(2)));
+
+        // ordered by name: Queso, Tapas
+        insumos().andExpect(jsonPath("$[0].costoUnitario").value(1000.0))
+                .andExpect(jsonPath("$[1].costoUnitario").value(100000.0));
+    }
+
+    // ---------- S5: old ticket ----------
+
+    @Test
+    void cargar_un_ticket_viejo_no_pisa_el_costo_de_una_compra_mas_nueva() throws Exception {
+        long queso = crearInsumo("Queso", "GRAMO");
+        comprar(compra(HOY, queso, "1", "KILOGRAMO", 1_300_000)).andExpect(status().isCreated());
+
+        comprar(compra(HOY.minusDays(3), queso, "1", "KILOGRAMO", 1_000_000)).andExpect(status().isCreated());
+
+        insumos().andExpect(jsonPath("$[0].costoUnitario").value(1300.0));
+    }
+
+    // ---------- S6: voiding ----------
+
+    @Test
+    void anular_la_ultima_compra_vuelve_al_costo_anterior() throws Exception {
+        long queso = crearInsumo("Queso", "GRAMO");
+        comprar(compra(HOY.minusDays(3), queso, "1", "KILOGRAMO", 1_000_000)).andExpect(status().isCreated());
+        long nueva = idDe(comprar(compra(HOY, queso, "1", "KILOGRAMO", 1_300_000)).andExpect(status().isCreated()));
+
+        mvc.perform(post("/api/compras/{id}/anular", nueva).with(duenio).with(csrf()))
+                .andExpect(status().isNoContent());
+
+        insumos().andExpect(jsonPath("$[0].costoUnitario").value(1000.0));
+        mvc.perform(get("/api/compras").with(duenio))
+                .andExpect(jsonPath("$[0].id").value(nueva))
+                .andExpect(jsonPath("$[0].anulada").value(true));
+    }
+
+    @Test
+    void anular_la_unica_compra_deja_el_insumo_sin_costo() throws Exception {
+        long queso = crearInsumo("Queso", "GRAMO");
+        long unica = idDe(comprar(compra(HOY, queso, "1", "KILOGRAMO", 1_000_000)).andExpect(status().isCreated()));
+
+        mvc.perform(post("/api/compras/{id}/anular", unica).with(duenio).with(csrf()))
+                .andExpect(status().isNoContent());
+
+        insumos().andExpect(jsonPath("$[0].costoUnitario").value(nullValue()))
+                .andExpect(jsonPath("$[0].costoActualizadoEn").value(nullValue()));
+    }
+
+    @Test
+    void anular_dos_veces_devuelve_409() throws Exception {
+        long queso = crearInsumo("Queso", "GRAMO");
+        long id = idDe(comprar(compra(HOY, queso, "1", "KILOGRAMO", 1_000_000)).andExpect(status().isCreated()));
+        mvc.perform(post("/api/compras/{id}/anular", id).with(duenio).with(csrf())).andExpect(status().isNoContent());
+
+        mvc.perform(post("/api/compras/{id}/anular", id).with(duenio).with(csrf()))
+                .andExpect(status().isConflict())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON));
+    }
+
+    @Test
+    void anular_una_compra_inexistente_devuelve_404() throws Exception {
+        mvc.perform(post("/api/compras/{id}/anular", 999_999).with(duenio).with(csrf()))
+                .andExpect(status().isNotFound());
+    }
+
+    // ---------- S8: validation, nothing persisted ----------
+
+    @Test
+    void compra_sin_items_devuelve_400() throws Exception {
+        comprar("{\"fecha\":\"%s\",\"items\":[]}".formatted(HOY)).andExpect(status().isBadRequest());
+        assertSinCompras();
+    }
+
+    @Test
+    void cantidad_cero_o_negativa_devuelve_400() throws Exception {
+        long queso = crearInsumo("Queso", "GRAMO");
+        comprar(compra(HOY, queso, "0", "KILOGRAMO", 1_000_000)).andExpect(status().isBadRequest());
+        comprar(compra(HOY, queso, "-1", "KILOGRAMO", 1_000_000)).andExpect(status().isBadRequest());
+        assertSinCompras();
+        insumos().andExpect(jsonPath("$[0].costoUnitario").value(nullValue()));
+    }
+
+    @Test
+    void costo_cero_devuelve_400() throws Exception {
+        long queso = crearInsumo("Queso", "GRAMO");
+        comprar(compra(HOY, queso, "1", "KILOGRAMO", 0)).andExpect(status().isBadRequest());
+        assertSinCompras();
+    }
+
+    @Test
+    void fecha_futura_devuelve_400() throws Exception {
+        long queso = crearInsumo("Queso", "GRAMO");
+        comprar(compra(HOY.plusDays(1), queso, "1", "KILOGRAMO", 1_000_000)).andExpect(status().isBadRequest());
+        assertSinCompras();
+    }
+
+    @Test
+    void insumo_inexistente_devuelve_400() throws Exception {
+        comprar(compra(HOY, 999_999, "1", "KILOGRAMO", 1_000_000)).andExpect(status().isBadRequest());
+        assertSinCompras();
+    }
+
+    @Test
+    void insumo_inactivo_devuelve_400() throws Exception {
+        long queso = crearInsumo("Queso", "GRAMO");
+        jdbc.update("UPDATE insumo SET activo = false WHERE id = ?", queso);
+
+        comprar(compra(HOY, queso, "1", "KILOGRAMO", 1_000_000)).andExpect(status().isBadRequest());
+        assertSinCompras();
+    }
+
+    @Test
+    void mismo_insumo_dos_veces_en_una_compra_devuelve_400() throws Exception {
+        long queso = crearInsumo("Queso", "GRAMO");
+        comprar("""
+                {"fecha":"%s","items":[
+                  {"insumoId":%d,"cantidad":1,"unidad":"KILOGRAMO","costoCentavos":1000000},
+                  {"insumoId":%d,"cantidad":500,"unidad":"GRAMO","costoCentavos":500000}]}
+                """.formatted(HOY, queso, queso))
+                .andExpect(status().isBadRequest());
+        assertSinCompras();
+    }
+
+    @Test
+    void unidad_incompatible_devuelve_400_y_no_cambia_el_costo() throws Exception {
+        long queso = crearInsumo("Queso", "GRAMO");
+        comprar(compra(HOY, queso, "1", "KILOGRAMO", 1_000_000)).andExpect(status().isCreated());
+
+        comprar(compra(HOY, queso, "1", "LITRO", 9_000_000))
+                .andExpect(status().isBadRequest())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON));
+
+        insumos().andExpect(jsonPath("$[0].costoUnitario").value(1000.0));
+        mvc.perform(get("/api/compras").with(duenio)).andExpect(jsonPath("$", hasSize(1)));
+    }
+
+    @Test
+    void la_compra_registra_quien_la_cargo() throws Exception {
+        long queso = crearInsumo("Queso", "GRAMO");
+        comprar(compra(HOY, queso, "1", "KILOGRAMO", 1_000_000)).andExpect(status().isCreated());
+
+        Long registradaPor = jdbc.queryForObject("SELECT registrada_por FROM compra", Long.class);
+        assertThat(registradaPor).isEqualTo(usuarios.findByEmail(DUENIO_EMAIL).orElseThrow().getId());
+    }
+}
