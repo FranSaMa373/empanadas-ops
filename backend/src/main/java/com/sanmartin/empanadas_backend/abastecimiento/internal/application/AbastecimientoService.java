@@ -1,19 +1,25 @@
 package com.sanmartin.empanadas_backend.abastecimiento.internal.application;
 
-import com.sanmartin.empanadas_backend.abastecimiento.internal.domain.*;
+import com.sanmartin.empanadas_backend.abastecimiento.internal.domain.Compra;
+import com.sanmartin.empanadas_backend.abastecimiento.internal.domain.CostoVigente;
+import com.sanmartin.empanadas_backend.abastecimiento.internal.domain.Insumo;
+import com.sanmartin.empanadas_backend.abastecimiento.internal.domain.UnidadBase;
 import com.sanmartin.empanadas_backend.abastecimiento.internal.infrastructure.persistence.CompraRepository;
 import com.sanmartin.empanadas_backend.abastecimiento.internal.infrastructure.persistence.InsumoRepository;
-import com.sanmartin.empanadas_backend.shared.ClockConfig;
-import com.sanmartin.empanadas_backend.shared.ConflictoException;
-import com.sanmartin.empanadas_backend.shared.DatoInvalidoException;
-import com.sanmartin.empanadas_backend.shared.NoEncontradoException;
+import com.sanmartin.empanadas_backend.shared.exception.ConflictoException;
+import com.sanmartin.empanadas_backend.shared.exception.DatoInvalidoException;
+import com.sanmartin.empanadas_backend.shared.exception.NoEncontradoException;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
 import lombok.RequiredArgsConstructor;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.validation.annotation.Validated;
 
 import java.time.Clock;
 import java.time.Instant;
-import java.time.LocalDate;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
@@ -23,8 +29,10 @@ import java.util.stream.Collectors;
 /**
  * Use cases of the module. This is the only place that writes Insumo.costoUnitario,
  * always in the same transaction as the purchase change that caused it.
+ * {@code @Validated}: parameter constraints are checked for every caller, not only REST.
  */
 @Service
+@Validated
 @RequiredArgsConstructor
 public class AbastecimientoService {
 
@@ -33,14 +41,17 @@ public class AbastecimientoService {
     private final Clock clock;
 
     @Transactional
-    public Insumo crearInsumo(String nombre, UnidadBase unidadBase) {
-        if (nombre == null || nombre.isBlank()) {
-            throw new DatoInvalidoException("El nombre es obligatorio");
-        }
+    public Insumo crearInsumo(@NotBlank(message = "El nombre es obligatorio") String nombre,
+                              @NotNull(message = "Falta la unidad base") UnidadBase unidadBase) {
         if (insumos.existsByNombreIgnoreCase(nombre.strip())) {
-            throw new ConflictoException("Ya existe un insumo llamado '%s'".formatted(nombre.strip()));
+            throw nombreDuplicado(nombre);
         }
-        return insumos.save(new Insumo(nombre, unidadBase));
+        try {
+            return insumos.saveAndFlush(new Insumo(nombre, unidadBase));
+        } catch (DataIntegrityViolationException e) {
+            // Two requests passed the exists check at the same time; the unique index stopped the second one.
+            throw nombreDuplicado(nombre);
+        }
     }
 
     @Transactional(readOnly = true)
@@ -54,14 +65,7 @@ public class AbastecimientoService {
     }
 
     @Transactional
-    public Compra registrarCompra(RegistrarCompra cmd) {
-        if (cmd.lineas() == null || cmd.lineas().isEmpty()) {
-            throw new DatoInvalidoException("La compra debe tener al menos un ítem");
-        }
-        if (cmd.fecha().isAfter(LocalDate.now(clock.withZone(ClockConfig.ZONA_NEGOCIO)))) {
-            throw new DatoInvalidoException("La fecha de la compra no puede ser futura");
-        }
-
+    public Compra registrarCompra(@Valid RegistrarCompra cmd) {
         List<Long> ids = cmd.lineas().stream().map(RegistrarCompra.Linea::insumoId).distinct().toList();
         Map<Long, Insumo> porId = insumos.bloquear(ids).stream()
                 .collect(Collectors.toMap(Insumo::getId, Function.identity()));
@@ -81,8 +85,10 @@ public class AbastecimientoService {
     }
 
     @Transactional
-    public void anularCompra(Long compraId) {
-        Compra compra = compras.findById(compraId)
+    public void anularCompra(@NotNull Long compraId) {
+        // Lock the purchase before checking "already voided": two simultaneous voids
+        // must give 204 and 409, not 204 twice.
+        Compra compra = compras.bloquear(compraId)
                 .orElseThrow(() -> new NoEncontradoException("No existe la compra %d".formatted(compraId)));
         List<Long> ids = compra.getItems().stream().map(i -> i.getInsumo().getId()).toList();
         List<Insumo> afectados = insumos.bloquear(ids);
@@ -99,5 +105,9 @@ public class AbastecimientoService {
             var costo = CostoVigente.de(compras.historialValido(insumo.getId()));
             insumo.actualizarCosto(costo.orElse(null), ahora);
         }
+    }
+
+    private static ConflictoException nombreDuplicado(String nombre) {
+        return new ConflictoException("Ya existe un insumo llamado '%s'".formatted(nombre.strip()));
     }
 }

@@ -1,6 +1,6 @@
 package com.sanmartin.empanadas_backend.abastecimiento.internal.domain;
 
-import com.sanmartin.empanadas_backend.shared.DatoInvalidoException;
+import com.sanmartin.empanadas_backend.shared.exception.DatoInvalidoException;
 import org.junit.jupiter.api.Test;
 
 import java.math.BigDecimal;

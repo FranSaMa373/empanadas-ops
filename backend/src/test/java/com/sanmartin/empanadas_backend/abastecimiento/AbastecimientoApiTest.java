@@ -17,6 +17,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
+import jakarta.servlet.http.Cookie;
 
 import java.time.LocalDate;
 import java.time.ZoneId;
@@ -24,7 +25,6 @@ import java.time.ZoneId;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.nullValue;
-import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -68,6 +68,28 @@ class AbastecimientoApiTest {
     }
 
     // ---------- helpers ----------
+
+    /**
+     * Real double-submit CSRF (cookie + header), like the browser does.
+     * Not SecurityMockMvcRequestPostProcessors.csrf(): it permanently wraps the
+     * CsrfTokenRepository of the shared context and breaks AuthFlowTest afterwards.
+     */
+    private RequestPostProcessor csrf() {
+        return request -> {
+            try {
+                Cookie xsrf = mvc.perform(get("/api/auth/csrf")).andReturn().getResponse().getCookie("XSRF-TOKEN");
+                assertThat(xsrf).as("XSRF-TOKEN cookie").isNotNull();
+                Cookie[] previas = request.getCookies() == null ? new Cookie[0] : request.getCookies();
+                Cookie[] todas = java.util.Arrays.copyOf(previas, previas.length + 1);
+                todas[previas.length] = xsrf;
+                request.setCookies(todas);
+                request.addHeader("X-XSRF-TOKEN", xsrf.getValue());
+                return request;
+            } catch (Exception e) {
+                throw new IllegalStateException(e);
+            }
+        };
+    }
 
     private long crearInsumo(String nombre, String unidadBase) throws Exception {
         String body = mvc.perform(post("/api/insumos").with(duenio).with(csrf())
@@ -298,6 +320,44 @@ class AbastecimientoApiTest {
     void costo_cero_devuelve_400() throws Exception {
         long queso = crearInsumo("Queso", "GRAMO");
         comprar(compra(HOY, queso, "1", "KILOGRAMO", 0)).andExpect(status().isBadRequest());
+        assertSinCompras();
+    }
+
+    @Test
+    void costo_negativo_devuelve_400() throws Exception {
+        long queso = crearInsumo("Queso", "GRAMO");
+        comprar(compra(HOY, queso, "1", "KILOGRAMO", -100)).andExpect(status().isBadRequest());
+        assertSinCompras();
+    }
+
+    @Test
+    void body_vacio_devuelve_400() throws Exception {
+        comprar("{}").andExpect(status().isBadRequest());
+        assertSinCompras();
+    }
+
+    @Test
+    void cantidad_con_mas_de_4_decimales_devuelve_400() throws Exception {
+        // numeric(18,4) would round 0.00001 to 0 and the DB CHECK would fail with a 500.
+        long queso = crearInsumo("Queso", "GRAMO");
+        comprar(compra(HOY, queso, "0.00001", "GRAMO", 100))
+                .andExpect(status().isBadRequest())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON));
+        assertSinCompras();
+    }
+
+    @Test
+    void cantidad_que_no_entra_en_la_columna_devuelve_400() throws Exception {
+        long queso = crearInsumo("Queso", "GRAMO");
+        comprar(compra(HOY, queso, "999999999999999", "GRAMO", 100)).andExpect(status().isBadRequest());
+        assertSinCompras();
+    }
+
+    @Test
+    void cantidad_que_se_desborda_al_convertir_a_unidad_base_devuelve_400() throws Exception {
+        // 14 integer digits fit as input, but x1000 (kg -> g) no longer fits numeric(18,4).
+        long queso = crearInsumo("Queso", "GRAMO");
+        comprar(compra(HOY, queso, "99999999999999", "KILOGRAMO", 100)).andExpect(status().isBadRequest());
         assertSinCompras();
     }
 

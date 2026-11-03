@@ -1,6 +1,6 @@
 package com.sanmartin.empanadas_backend.usuarios.internal.domain;
 
-import com.sanmartin.empanadas_backend.shared.Auditable;
+import com.sanmartin.empanadas_backend.shared.persistence.Auditable;
 import com.sanmartin.empanadas_backend.usuarios.Rol;
 import jakarta.persistence.*;
 import lombok.Getter;

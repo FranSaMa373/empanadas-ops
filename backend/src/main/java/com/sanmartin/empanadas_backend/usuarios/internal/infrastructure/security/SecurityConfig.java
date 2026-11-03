@@ -1,6 +1,6 @@
 package com.sanmartin.empanadas_backend.usuarios.internal.infrastructure.security;
 
-import com.sanmartin.empanadas_backend.shared.ProblemDetailWriter;
+import com.sanmartin.empanadas_backend.shared.exception.ProblemDetailWriter;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;

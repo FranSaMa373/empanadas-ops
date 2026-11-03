@@ -1,6 +1,6 @@
 package com.sanmartin.empanadas_backend.abastecimiento.internal.domain;
 
-import com.sanmartin.empanadas_backend.shared.Auditable;
+import com.sanmartin.empanadas_backend.shared.persistence.Auditable;
 import jakarta.persistence.*;
 import lombok.AccessLevel;
 import lombok.Getter;

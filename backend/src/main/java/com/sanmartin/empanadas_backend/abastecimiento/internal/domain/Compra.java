@@ -1,8 +1,8 @@
 package com.sanmartin.empanadas_backend.abastecimiento.internal.domain;
 
-import com.sanmartin.empanadas_backend.shared.Auditable;
-import com.sanmartin.empanadas_backend.shared.ConflictoException;
-import com.sanmartin.empanadas_backend.shared.DatoInvalidoException;
+import com.sanmartin.empanadas_backend.shared.persistence.Auditable;
+import com.sanmartin.empanadas_backend.shared.exception.ConflictoException;
+import com.sanmartin.empanadas_backend.shared.exception.DatoInvalidoException;
 import jakarta.persistence.*;
 import lombok.AccessLevel;
 import lombok.Getter;
@@ -20,6 +20,9 @@ import java.util.List;
 @Table(name = "compra")
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class Compra extends Auditable {
+
+    /** 10^14: first value that no longer fits the 14 integer digits of compra_item.cantidad. */
+    private static final BigDecimal CANTIDAD_MAXIMA = BigDecimal.TEN.pow(14);
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -54,23 +57,22 @@ public class Compra extends Auditable {
 
     /**
      * Adds a line entered in any purchase unit; the domain converts it to the
-     * supply's base unit, so the REST screen and a future chatbot share this rule.
+     * supply's base unit. Positive amounts are guaranteed by RegistrarCompra's validation.
      */
     public void agregarItem(Insumo insumo, BigDecimal cantidad, UnidadCompra unidad, long costoCentavos) {
         if (!insumo.isActivo()) {
             throw new DatoInvalidoException("El insumo '%s' está inactivo".formatted(insumo.getNombre()));
-        }
-        if (cantidad.signum() <= 0) {
-            throw new DatoInvalidoException("La cantidad debe ser mayor a cero");
-        }
-        if (costoCentavos <= 0) {
-            throw new DatoInvalidoException("El costo debe ser mayor a cero");
         }
         if (items.stream().anyMatch(i -> i.getInsumo().getId().equals(insumo.getId()))) {
             throw new DatoInvalidoException(
                     "El insumo '%s' aparece más de una vez en la compra".formatted(insumo.getNombre()));
         }
         BigDecimal enBase = unidad.aUnidadBase(cantidad, insumo.getUnidadBase());
+        // The input fits numeric(18,4), but kg -> g multiplies by 1000 and may no longer fit.
+        if (enBase.compareTo(CANTIDAD_MAXIMA) >= 0) {
+            throw new DatoInvalidoException("La cantidad convertida a %s es demasiado grande"
+                    .formatted(insumo.getUnidadBase()));
+        }
         items.add(new CompraItem(this, insumo, enBase, costoCentavos));
     }
 

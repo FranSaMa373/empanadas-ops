@@ -1,4 +1,4 @@
-package com.sanmartin.empanadas_backend.shared;
+package com.sanmartin.empanadas_backend.shared.config;
 
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
