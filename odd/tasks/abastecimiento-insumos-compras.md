@@ -30,8 +30,8 @@ Backend module `abastecimiento`; frontend screens come in T2. Read this whole fi
 |---|---|---|---|---|
 | T1 | S1–S10 backend: migration V5, domain + pure calculators, use cases, persistence, REST, security rules, tests | inline (worker failed without writing) | implemented, 50/50 tests green; independent verify (risk item 2) unavailable (subagent failed) | 71c2998 (model), 390568c (API + security) |
 | T2 | S9 frontend: router, TanStack Query, supply list/create, purchase form and list, void; regenerate `schema.d.ts` | inline, agent-led, explained at the end (L16) | done: lint+build green, proxy smoke test passed, not checked in a real browser | see next commit |
-| T4 | S12 backend: V6 `reemplaza_a`, use case `corregirCompra`, endpoint, tests | inline, CLASS BY CLASS with the user | pending | — |
-| T5 | S12 frontend: "Corregir" button, pre-filled purchase form, show the link between original and replacement | inline, agent-led | pending | — |
+| T4 | S12 backend: V6 `reemplaza_a`, use case `corregirCompra`, endpoint, tests | inline; the user asked to have it done and shown (late session) | done, 63/63 green | 6c1e827 |
+| T5 | S12 frontend: "Corregir" button, pre-filled purchase form, show the link between original and replacement | inline, agent-led | done: lint+build green, not checked in a browser | next commit |
 | T3 | Close backend part: CHANGELOG entry, docs/arquitectura.md update | inline | done | see Log L12 |
 
 ## Log

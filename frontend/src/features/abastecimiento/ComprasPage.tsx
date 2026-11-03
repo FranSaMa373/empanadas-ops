@@ -81,12 +81,15 @@ function TarjetaCompra({ compra, anulando, onAnular }: TarjetaProps) {
           </p>
           <p className="text-xs text-muted">
             {compra.origen === 'ASISTENTE' ? 'Cargada por el asistente' : 'Carga manual'}
+            {compra.reemplazaA != null && ' · corrección de una versión anterior'}
           </p>
         </div>
 
         <div className="flex items-center gap-3">
           {compra.anulada && (
-            <span className="rounded-full border border-line px-2 py-0.5 text-xs font-medium text-muted">Anulada</span>
+            <span className="rounded-full border border-line px-2 py-0.5 text-xs font-medium text-muted">
+              {compra.reemplazadaPor == null ? 'Anulada' : 'Corregida'}
+            </span>
           )}
           <p className={cn('text-lg font-semibold tabular-nums', compra.anulada && 'line-through')}>
             {formatPesos(compra.totalCentavos)}
@@ -107,8 +110,14 @@ function TarjetaCompra({ compra, anulando, onAnular }: TarjetaProps) {
       </ul>
 
       {!compra.anulada && (
-        <div className="mt-4 flex justify-end">
-          <Button variant="secondary" onClick={onAnular} disabled={anulando}>
+        <div className="mt-4 flex justify-end gap-2">
+          <Link
+            to={`/compras/${compra.id}/corregir`}
+            className="inline-flex min-h-11 items-center rounded-lg border border-line bg-surface px-4 text-sm font-medium hover:bg-canvas"
+          >
+            Corregir
+          </Link>
+          <Button variant="ghost" onClick={onAnular} disabled={anulando}>
             {anulando ? 'Anulando…' : 'Anular'}
           </Button>
         </div>

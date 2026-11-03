@@ -5,6 +5,25 @@ Las entradas más nuevas van arriba.
 
 ---
 
+## 2026-11-03 — Corregir una compra
+
+### Decisiones
+
+- **Las compras se pueden "editar", pero por debajo no se pisan.** Corregir anula la original y registra el reemplazo **en una sola transacción**, y el reemplazo guarda `reemplaza_a`. Para el usuario es un editar con el formulario ya cargado; en los datos queda la historia completa, como una nota de crédito con su factura nueva. Se descartó editar en el lugar con tiempo límite: borra el "antes" (que necesitan las alertas de inflación y el "deshacer" del chatbot) y el límite es arbitrario.
+- **Sin tiempo límite.** Corregir no pierde nada, así que siempre es seguro.
+- **Cadena de versiones.** Se puede corregir todas las veces que haga falta (1 → 2 → 3). Cada fila se reemplaza una sola vez (`UNIQUE` en `reemplaza_a`), así la cadena tiene un único final válido. El costo ya usa solo compras no anuladas, por lo que "vale lo último" sale solo.
+- **Si el reemplazo es inválido, no cambia nada:** la transacción se revierte y la original sigue vigente.
+- **Se recalcula el costo de los insumos de las dos versiones.** Un insumo que se quitó en la corrección vuelve a su costo anterior.
+
+### Implementado
+
+- `V6__compra_reemplazo.sql`; `Compra.reemplazarA`; `AbastecimientoService.corregirCompra` (lock de la original y de los insumos de ambas versiones, en orden); `POST /api/compras/{id}/corregir`; `CompraResponse` con `reemplazaA` y `reemplazadaPor`.
+- 7 tests nuevos (63 en total, en verde).
+- Frontend: botón "Corregir" en cada compra vigente, pantalla `/compras/:id/corregir` con el formulario precargado (las cantidades enteras en kg o l vuelven a kg o l), y las etiquetas "Corregida" y "corrección de una versión anterior". El formulario de carga pasó a `CompraForm`, compartido entre cargar y corregir.
+- Lint y build en verde. **No se probó en un navegador.**
+
+---
+
 ## 2026-11-03 — R1: pantallas de insumos y compras (frontend)
 
 ### Decisiones

@@ -30,3 +30,8 @@ export function registrarCompra(compra: NuevaCompra): Promise<Compra> {
 export function anularCompra(id: number): Promise<void> {
   return apiFetch<void>(`/api/compras/${id}/anular`, { method: 'POST' })
 }
+
+/** Voids the purchase and registers its replacement in one transaction (backend). */
+export function corregirCompra(id: number, compra: NuevaCompra): Promise<Compra> {
+  return apiFetch<Compra>(`/api/compras/${id}/corregir`, { method: 'POST', json: compra })
+}

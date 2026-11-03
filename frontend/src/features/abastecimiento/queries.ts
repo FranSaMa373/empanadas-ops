@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   anularCompra,
+  corregirCompra,
   crearInsumo,
   listarCompras,
   listarInsumos,
@@ -53,4 +54,12 @@ export function useRegistrarCompra() {
 export function useAnularCompra() {
   const invalidar = useInvalidarAbastecimiento()
   return useMutation({ mutationFn: anularCompra, onSuccess: invalidar })
+}
+
+export function useCorregirCompra(id: number) {
+  const invalidar = useInvalidarAbastecimiento()
+  return useMutation({
+    mutationFn: (compra: Parameters<typeof corregirCompra>[1]) => corregirCompra(id, compra),
+    onSuccess: invalidar,
+  })
 }
