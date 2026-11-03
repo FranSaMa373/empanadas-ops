@@ -123,6 +123,25 @@ class AbastecimientoApiTest {
                 .andExpect(status().isForbidden());
     }
 
+    @Test
+    void empleado_no_puede_registrar_ni_anular_compras() throws Exception {
+        long queso = crearInsumo("Queso", "GRAMO");
+        long id = idDe(comprar(compra(HOY, queso, "1", "KILOGRAMO", 1_000_000)).andExpect(status().isCreated()));
+
+        mvc.perform(post("/api/compras").with(empleado).with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(compra(HOY, queso, "1", "KILOGRAMO", 2_000_000)))
+                .andExpect(status().isForbidden());
+        mvc.perform(post("/api/compras/{id}/anular", id).with(empleado).with(csrf()))
+                .andExpect(status().isForbidden());
+
+        // nothing changed: one valid purchase, original cost
+        mvc.perform(get("/api/compras").with(duenio))
+                .andExpect(jsonPath("$", hasSize(1)))
+                .andExpect(jsonPath("$[0].anulada").value(false));
+        insumos().andExpect(jsonPath("$[0].costoUnitario").value(1000.0));
+    }
+
     // ---------- S1 / S8: supplies ----------
 
     @Test
