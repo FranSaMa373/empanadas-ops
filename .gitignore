@@ -24,3 +24,6 @@ Thumbs.db
 # curl cookie jars from manual API testing (contain session cookies)
 cookies.txt
 *.cookies
+
+# Impeccable: per-machine settings
+.impeccable/config.local.json

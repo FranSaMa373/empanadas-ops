@@ -5,6 +5,27 @@ Las entradas más nuevas van arriba.
 
 ---
 
+## 2026-11-03 — Rediseño del panel: "talonario de comandas"
+
+### Decisiones
+
+- **El panel es un talonario de comandas hecho software.** Cada compra es un talón numerado (serie roja, renglones), y una compra editada guarda sus versiones anteriores como copias carbónicas plegadas debajo. Se eligió entre cuatro direcciones; se descartó el CRM gris genérico porque cualquier negocio se vería igual.
+- **Mobile-first con barra lateral:** barra lateral fija desde 1024px; abajo de eso, barra superior con un botón "Menú" (ícono y palabra) que abre la misma barra como cajón. El uso real es PC y tablet del local, con el celular de vez en cuando.
+- **Pensado para un dueño mayor y poco técnico:** texto de 17px como mínimo de cuerpo, controles de 44px o más, etiquetas con palabras (nada de íconos solos), contraste AA y confirmación antes de anular.
+- **"Editar" en vez de "Corregir"**, porque es la palabra que se usa. Por debajo sigue siendo anular y reemplazar.
+- **Las compras anuladas no se muestran** salvo que se active "Ver anuladas". Deshacer una anulación queda como una feature de backend pendiente.
+- **Una sola tipografía (Archivo)**, condensada para series y cifras, con números tabulares en toda la plata. La marca real del local todavía no llegó: `DESIGN.md` explica cómo encajarla en los roles de color.
+
+### Implementado
+
+- Shell nuevo (`AppLayout`) con cajón accesible (foco atrapado, Esc, fondo y "Saltar al contenido"); login, carga y error de sesión rediseñados.
+- `TalonCompra` (talón y copias carbónicas), interruptor "Ver anuladas", ruta `/compras/:id/editar`; insumos con el costo por kg/l/u al frente y resaltado de los costos nuevos hasta que se ven.
+- Íconos SVG propios, skeletons, estados vacíos y de error con "Reintentar".
+- `PRODUCT.md` (verdad del producto) y `DESIGN.md` + `.impeccable/design.json` (sistema visual) para que las pantallas futuras lo hereden.
+- Verificación: capturas en un navegador real a 1440, 768 y 390 px; dos rondas de crítica y corrección (ancho de los talones, campo de costo en el celular, login vacío, rol duplicado); sin desborde horizontal; detector de patrones sin hallazgos; lint y build en verde. **Sin revisor final independiente:** el agente que pide el skill no está disponible en este entorno.
+
+---
+
 ## 2026-11-03 — Corregir una compra
 
 ### Decisiones
