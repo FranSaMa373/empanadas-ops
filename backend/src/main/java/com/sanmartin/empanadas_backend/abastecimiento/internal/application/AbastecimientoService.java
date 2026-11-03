@@ -147,7 +147,7 @@ public class AbastecimientoService {
         Instant ahora = Instant.now(clock);
         for (Insumo insumo : afectados) {
             var costo = CostoVigente.de(compras.historialValido(insumo.getId()));
-            insumo.actualizarCosto(costo.orElse(null), ahora);
+            insumo.updateCosto(costo.orElse(null), ahora);
         }
     }
 

@@ -45,7 +45,7 @@ public class Insumo extends Auditable {
     }
 
     /** Only touches the timestamp when the value actually changes. */
-    public void actualizarCosto(BigDecimal nuevo, Instant ahora) {
+    public void updateCosto(BigDecimal nuevo, Instant ahora) {
         boolean igual = (nuevo == null) ? costoUnitario == null
                 : costoUnitario != null && costoUnitario.compareTo(nuevo) == 0;
         if (igual) {
