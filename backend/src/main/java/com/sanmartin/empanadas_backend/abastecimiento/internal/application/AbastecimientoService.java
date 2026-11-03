@@ -137,9 +137,8 @@ public class AbastecimientoService {
             if (insumo == null) {
                 throw new DatoInvalidoException("No existe el insumo %d".formatted(linea.insumoId()));
             }
-            compra.agregarItem(insumo, linea.cantidad(), linea.unidad(), linea.costoCentavos());
+            compra.addItem(insumo, linea.cantidad(), linea.unidad(), linea.costoCentavos());
         }
-        compra.calculateTotalCentavos();
         return compra;
     }
 

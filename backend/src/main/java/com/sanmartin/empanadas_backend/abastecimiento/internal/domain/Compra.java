@@ -48,7 +48,7 @@ public class Compra extends Auditable {
     @Column(name = "reemplaza_a")
     private Long reemplazaA;
 
-    /** Sum of the items' costs, set once by calculateTotalCentavos() before saving. */
+    /** Sum of the items' costs, kept in step by addItem; stored so lists never load the items. */
     @Column(name = "total_centavos", nullable = false)
     private long totalCentavos;
 
@@ -67,7 +67,7 @@ public class Compra extends Auditable {
      * Adds a line entered in any purchase unit; the domain converts it to the
      * supply's base unit. Positive amounts are guaranteed by RegistrarCompra's validation.
      */
-    public void agregarItem(Insumo insumo, BigDecimal cantidad, UnidadCompra unidad, long costoCentavos) {
+    public void addItem(Insumo insumo, BigDecimal cantidad, UnidadCompra unidad, long costoCentavos) {
         if (!insumo.isActivo()) {
             throw new DatoInvalidoException("El insumo '%s' está inactivo".formatted(insumo.getNombre()));
         }
@@ -82,6 +82,7 @@ public class Compra extends Auditable {
                     .formatted(insumo.getUnidadBase()));
         }
         items.add(new CompraItem(this, insumo, enBase, costoCentavos));
+        totalCentavos += costoCentavos;
     }
 
     /** Marks this new purchase as the correction of {@code original}, which must already be voided. */
@@ -97,11 +98,6 @@ public class Compra extends Auditable {
             throw new ConflictoException("La compra ya estaba anulada");
         }
         anulada = true;
-    }
-
-    /** Call after the last addItem: the total is stored, not recomputed on every read. */
-    public void calculateTotalCentavos() {
-        totalCentavos = items.stream().mapToLong(CompraItem::getCostoCentavos).sum();
     }
 
     public List<CompraItem> getItems() {
