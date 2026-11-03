@@ -134,7 +134,8 @@ Tablet (React PWA)─►│   ├─ /api/*  ─────┼─► Spring Boo
 | Validación | Bean Validation | Más validación de dominio propia |
 | Seguridad | Spring Security (form login local) + Spring Session (JDBC) | Cookie `httpOnly`, CSRF con `XSRF-TOKEN`, contraseñas BCrypt 12 |
 | API | springdoc-openapi | Fuente del cliente TypeScript |
-| Errores | `ProblemDetail` | Formato único de errores. El dominio lanza `DatoInvalidoException` (400), `NoEncontradoException` (404) y `ConflictoException` (409) de `shared`, sin depender de Spring Web |
+| Errores | `ProblemDetail` | Formato único de errores. El dominio lanza `DatoInvalidoException` (400), `NoEncontradoException` (404) y `ConflictoException` (409) de `shared.exception`, sin depender de Spring Web |
+| Validación | Bean Validation en dos lugares | En los DTOs web solo `@NotNull` (forma del JSON y tipos TypeScript estrictos). Las reglas de campo (`@Positive`, `@Digits`, `@PastOrPresent`...) van en el **comando de aplicación**, validado con `@Validated` en el servicio, así protegen a todos los canales (REST y chatbot). Las reglas que necesitan datos (existe, activo, unidad compatible) son código del caso de uso o del dominio. `@PastOrPresent` usa el `Clock` del sistema con la zona del negocio |
 | Observabilidad | Actuator (hoy), logging estructurado y Sentry (pendientes) | `/actuator/health` público, el resto de actuator bloqueado |
 | Tests | JUnit 5, Mockito, MockMvc, Testcontainers, `ApplicationModules.verify()`; ArchUnit explícito y `@ApplicationModuleTest` cuando haya reglas de capas y más módulos | Postgres real en pruebas |
 | LLM | Cliente HTTP propio o SDK oficial si existe | Siempre detrás de un puerto |
@@ -173,7 +174,10 @@ Tablet (React PWA)─►│   ├─ /api/*  ─────┼─► Spring Boo
 ```
 com.sanmartin.empanadas_backend
 ├─ EmpanadasBackendApplication.java
-├─ shared/                        # módulo abierto: ProblemDetailWriter, ApiExceptionHandler, excepciones de negocio, Auditable, Clock, OpenAPI
+├─ shared/                        # módulo abierto (OPEN): sus subpaquetes también son públicos
+│  ├─ exception/                  # excepciones de negocio, ApiExceptionHandler, ProblemDetailWriter
+│  ├─ persistence/                # Auditable
+│  └─ config/                     # Clock y zona del negocio, validación (ClockProvider), OpenAPI
 ├─ abastecimiento/                # R1: insumos y compras (costo de reposición)
 ├─ usuarios/                      # R0: login, sesión, roles
 │  ├─ Rol.java                    # API pública del módulo

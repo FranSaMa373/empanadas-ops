@@ -5,6 +5,29 @@ Las entradas más nuevas van arriba.
 
 ---
 
+## 2026-11-03 — Abastecimiento: validación declarativa, `shared` ordenado y hallazgos de la revisión
+
+### Decisiones
+
+- **Validación en tres niveles, según qué necesita la regla.** El DTO web valida solo la forma (`@NotNull`), porque además define los tipos TypeScript. Las reglas de un campo (cantidad positiva, hasta 4 decimales, fecha no futura, costo positivo, lista no vacía) son anotaciones en el comando `RegistrarCompra`, validado con `@Validated` en el servicio: así el chatbot del dueño (R2) recibe las mismas reglas que la pantalla. Lo que necesita la base de datos o el insumo cargado (que exista, que esté activo, que no esté repetido, que la unidad sea compatible) queda en código: una anotación que consulta la base de datos valida algo que igual se va a cargar, y la respuesta puede cambiar entre la validación y el uso.
+- **`@PastOrPresent` con nuestro reloj.** Hibernate Validator acepta un `ClockProvider`; se lo conecta al `Clock` del sistema con la zona de Argentina, así "hoy" es el del negocio y los tests lo controlan.
+- **`@Digits(integer = 14, fraction = 4)` copia la forma de `numeric(18,4)`.** Sin eso, `0.00001` se redondeaba a 0 y un número gigante desbordaba la columna, y los dos terminaban en un 500. La conversión kg → g multiplica por 1000, así que el dominio también controla el valor ya convertido.
+- **`shared` en subpaquetes** (`exception`, `persistence`, `config`). Como `shared` es un módulo `OPEN`, Modulith expone también sus subpaquetes; en un módulo cerrado haría falta `@NamedInterface`.
+- **Lombok donde saca código repetitivo, no donde define intención.** `@StandardException` para las excepciones; los constructores de entidades siguen escritos a mano porque protegen invariantes (un `@AllArgsConstructor` permitiría inventar el costo o la versión).
+- **Errores de concurrencia con su status real.** Anular bloquea la compra antes de mirar si ya estaba anulada (dos anulaciones simultáneas dan 204 y 409, no 204 dos veces). Un nombre de insumo duplicado por una carrera da 409 (el índice único lo frena). Una edición concurrente (`@Version`) da 409.
+- **La cookie vieja en el historial de Git se deja.** Era una sesión de localhost sin valor; no justifica reescribir el historial, aunque el repo se haga público.
+
+### Implementado
+
+- `RegistrarCompra` con Bean Validation; `AbastecimientoService` con `@Validated`, sin los `if` de campo; `Compra.agregarItem` solo con reglas de contexto y el límite de la cantidad convertida.
+- `ApiExceptionHandler`: `ConstraintViolationException` → 400 y `ObjectOptimisticLockingFailureException` → 409. `ValidationConfig` con el `ClockProvider`.
+- `CompraRepository.bloquear(id)` (`SELECT … FOR UPDATE`) para anular.
+- Tests nuevos: costo negativo, body vacío, cantidad con 5 decimales, cantidad que no entra en la columna y cantidad que desborda al convertir a la unidad base.
+- **Bug de tests corregido:** `SecurityMockMvcRequestPostProcessors.csrf()` reemplaza para siempre el repositorio CSRF del contexto de Spring compartido entre clases de test, y `AuthFlowTest` fallaba si corría después de `AbastecimientoApiTest`. Ahora esos tests usan CSRF real (cookie + header). La suite se verificó en dos órdenes distintos.
+- Revisión externa (riesgo, resiliencia y confiabilidad) aprobada; sus observaciones son las que se resuelven en esta entrada.
+
+---
+
 ## 2026-11-03 — R1: insumos y compras (backend)
 
 Primera pieza del costeo: saber cuánto cuesta hoy cada insumo, para después calcular el costo de cada empanada.
