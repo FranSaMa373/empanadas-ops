@@ -1,11 +1,18 @@
 import { LoginPage } from '../features/auth/LoginPage'
 import { useSesion } from '../features/auth/useSesion'
-import { HomePage } from '../features/inicio/HomePage'
 import { Button } from '../shared/ui/Button'
 import { Card } from '../shared/ui/Card'
+import { AppRoutes } from './AppRoutes'
+import { queryClient } from './queryClient'
 
 export default function App() {
   const { estado, iniciarSesion, cerrarSesion, reintentar } = useSesion()
+
+  async function salir() {
+    await cerrarSesion()
+    // Another person may log in on the same tablet: drop everything cached for this user.
+    queryClient.clear()
+  }
 
   if (estado.fase === 'cargando') {
     return (
@@ -33,5 +40,5 @@ export default function App() {
     return <LoginPage onLogin={iniciarSesion} />
   }
 
-  return <HomePage usuario={estado.usuario} onLogout={cerrarSesion} />
+  return <AppRoutes usuario={estado.usuario} onLogout={salir} />
 }
