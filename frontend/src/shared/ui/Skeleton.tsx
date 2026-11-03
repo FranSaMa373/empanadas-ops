@@ -3,7 +3,7 @@ import { cn } from '../lib/cn'
 
 /** A grey block that stands where content will be. */
 export function Esqueleto({ className }: { className?: string }) {
-  return <div aria-hidden="true" className={cn('animate-pulse rounded-md bg-rule', className)} />
+  return <div aria-hidden="true" className={cn('animate-pulse rounded-control bg-line', className)} />
 }
 
 /** Announces the loading state to assistive tech; the blocks themselves are hidden. */

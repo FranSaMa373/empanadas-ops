@@ -1,64 +1,68 @@
-@import "@fontsource-variable/archivo/standard.css";
+@import "@fontsource-variable/inter/wght.css";
 @import "tailwindcss";
 
 /*
- * Design tokens: the "comanda carbon pad".
+ * Design tokens: a classic ERP panel.
+ * Navy rail, light grey page, white panels with a 1px border, one blue accent.
  * Every color, radius, shadow and type size of the app comes from here.
- * Pad paper (cool white), carbon-blue ink and sidebar, pad-red serial numbers,
- * pale-blue pad rules, highlighter yellow for "changed".
  */
 @theme {
   /* Surfaces */
-  --color-paper: #f7f9fd; /* page ground */
-  --color-sheet: #ffffff; /* a slip / a panel */
+  --color-page: #f5f7fb; /* content ground */
+  --color-panel: #ffffff; /* cards, tables, dialogs */
+  --color-wash: #eef2f8; /* hover, table header, quiet fills */
 
   /* Ink */
-  --color-ink: #12203a; /* body text 15.4:1 on paper */
-  --color-soft: #435470; /* secondary text 7.3:1 on paper */
+  --color-ink: #0f1c33; /* body text 16.6:1 on page */
+  --color-soft: #4a5a73; /* secondary text 6.7:1 on page */
 
-  /* Carbon blue: primary actions and links */
-  --color-carbon: #1d3a70;
-  --color-carbon-strong: #142a56;
+  /* Navy: primary actions */
+  --color-navy: #0f2a52;
+  --color-navy-strong: #0a1d3a;
 
-  /* Sidebar (carbon-blue rail) */
-  --color-rail: #112244;
-  --color-rail-ink: #eef3fc; /* 14:1 on rail */
-  --color-rail-soft: #aebfdc; /* 7:1 on rail */
-  --color-rail-line: #2c4170;
+  /* Accent blue: links, chart, focus */
+  --color-accent: #2b62c4; /* 5.9:1 on white */
+  --color-accent-wash: #e8f0fc;
 
-  /* Pad rules and carbon copies */
-  --color-rule: #cddaee; /* ruled lines, dividers */
-  --color-rule-strong: #6f8bb8; /* control borders, 3.3:1 on white */
-  --color-copy: #e2ebfa; /* blue carbon copy paper */
-  --color-copy-rule: #b4c8ea;
+  /* Sidebar rail */
+  --color-rail: #0b1a33;
+  --color-rail-ink: #e9eff9; /* 15:1 on rail */
+  --color-rail-soft: #a3b6d4; /* 8:1 on rail */
+  --color-rail-line: #213558;
+  --color-rail-active: #1a3562;
 
-  /* Pad red: serial numbers. Also the danger color */
-  --color-serial: #b3261e;
-  --color-danger: #a3231b;
-  --color-danger-wash: #fdeceb;
+  /* Lines */
+  --color-line: #e1e6ef; /* panel and row dividers */
+  --color-line-strong: #7c8ba3; /* control borders, 3.4:1 on white */
 
-  /* Highlighter: something changed */
-  --color-mark: #ffe766;
+  /* Status */
+  --color-ok: #0b6e44;
+  --color-ok-wash: #e3f4eb;
+  --color-danger: #b3261e;
+  --color-danger-wash: #fdecea;
 
-  --color-focus: #2457d6;
+  /* Highlight: a cost changed since the last visit */
+  --color-mark: #ffec99;
 
-  --font-sans: "Archivo Variable", ui-sans-serif, system-ui, sans-serif;
+  --color-focus: #2b62c4;
 
-  /* Type scale: body 17px, nothing below 16px */
-  --text-xs: 1rem;
-  --text-sm: 1rem;
-  --text-base: 1.0625rem;
-  --text-lg: 1.25rem;
-  --text-xl: 1.5rem;
-  --text-2xl: 1.875rem;
-  --text-3xl: 2.25rem;
-  --text-4xl: 3rem;
+  --font-sans: "Inter Variable", ui-sans-serif, system-ui, sans-serif;
 
-  --radius-slip: 0.375rem;
+  /* Type scale: body 15px, nothing below 13px, inputs 16px (no iOS zoom) */
+  --text-xs: 0.8125rem; /* 13px: column headers, captions */
+  --text-sm: 0.875rem; /* 14px: secondary text, table cells */
+  --text-base: 0.9375rem; /* 15px: body */
+  --text-lg: 1.0625rem; /* 17px: panel titles */
+  --text-xl: 1.25rem; /* 20px */
+  --text-2xl: 1.5rem; /* 24px: page title */
+  --text-3xl: 1.75rem; /* 28px: KPI figures */
+  --text-input: 1rem; /* 16px: form controls */
 
-  /* Soft shadows with offset and blur: paper resting on paper */
-  --shadow-slip: 0 1px 2px rgb(18 32 58 / 0.08), 0 6px 14px -8px rgb(18 32 58 / 0.18);
-  --shadow-copy: 0 1px 1px rgb(18 32 58 / 0.08);
+  --radius-panel: 0.5rem;
+  --radius-control: 0.375rem;
+
+  --shadow-panel: 0 1px 2px rgb(15 28 51 / 0.04);
+  --shadow-dialog: 0 24px 48px -12px rgb(15 28 51 / 0.35);
 
   --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
 
@@ -71,31 +75,25 @@
   }
 }
 
-/* Numbers that must line up: money, quantities. */
+/* Numbers that must line up: money, quantities, dates. */
 @utility dinero {
-  font-variant-numeric: tabular-nums;
-}
-
-/* Serials and big figures: Archivo's condensed width. */
-@utility cifra {
-  font-stretch: 75%;
   font-variant-numeric: tabular-nums;
 }
 
 @layer base {
   html {
     color-scheme: light;
-    scrollbar-color: var(--color-rule-strong) var(--color-paper);
+    scrollbar-color: var(--color-line-strong) var(--color-page);
     scrollbar-width: thin;
   }
 
   body {
-    background-color: var(--color-paper);
+    background-color: var(--color-page);
     color: var(--color-ink);
     font-family: var(--font-sans);
     font-size: var(--text-base);
-    line-height: 1.55;
-    caret-color: var(--color-carbon);
+    line-height: 1.5;
+    caret-color: var(--color-navy);
     -webkit-font-smoothing: antialiased;
     -webkit-tap-highlight-color: transparent;
   }
@@ -110,9 +108,9 @@
     outline-offset: 2px;
   }
 
-  /* On the dark rail the ring turns highlighter yellow. */
+  /* On the dark rail the ring turns light so it stays visible. */
   [data-rail] :focus-visible {
-    outline-color: var(--color-mark);
+    outline-color: var(--color-rail-ink);
   }
 
   input,
@@ -120,7 +118,7 @@
   textarea,
   button {
     font: inherit;
-    accent-color: var(--color-carbon);
+    accent-color: var(--color-navy);
   }
 
   h1,

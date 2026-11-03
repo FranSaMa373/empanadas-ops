@@ -34,18 +34,29 @@ export function LoginPage({ onLogin }: Props) {
   }
 
   return (
-    <main className="grid min-h-dvh grid-rows-[auto_1fr] lg:grid-cols-2 lg:grid-rows-1">
-      <div className="bg-rail px-6 py-6 text-rail-ink sm:px-10 lg:flex lg:flex-col lg:justify-end lg:p-14">
-        <h1 className="cifra text-3xl font-bold sm:text-4xl lg:text-6xl">Empanadas Ops</h1>
-        <p className="mt-2 max-w-sm text-base text-rail-soft lg:mt-4 lg:text-xl">
-          Compras, insumos y costos del local, en un solo lugar.
-        </p>
+    <main className="grid min-h-dvh grid-rows-[auto_1fr] lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] lg:grid-rows-1">
+      <div className="bg-rail px-6 py-6 text-rail-ink sm:px-10 lg:flex lg:flex-col lg:justify-between lg:p-14">
+        <div className="flex items-center gap-3">
+          <span
+            aria-hidden="true"
+            className="grid size-10 shrink-0 place-items-center rounded-control bg-accent text-sm font-semibold text-white"
+          >
+            EO
+          </span>
+          <p className="text-lg font-semibold">Empanadas Ops</p>
+        </div>
+        <div className="mt-6 lg:mt-0">
+          <h1 className="text-2xl font-semibold tracking-tight lg:text-3xl">Panel de gestión del local</h1>
+          <p className="mt-2 max-w-sm text-sm text-rail-soft lg:text-base">
+            Compras, insumos y costos del local, en un solo lugar.
+          </p>
+        </div>
       </div>
 
-      <div className="grid items-start justify-items-center px-4 pt-10 pb-8 sm:px-10 lg:items-center lg:p-14">
-        <div className="w-full max-w-md">
-          <h2 className="text-2xl font-bold tracking-tight">Ingresar</h2>
-          <p className="mt-1 text-base text-soft">Ingresá con tu cuenta del local.</p>
+      <div className="grid items-start justify-items-center bg-page px-4 pt-10 pb-8 sm:px-10 lg:items-center lg:p-14">
+        <div className="w-full max-w-md rounded-panel border border-line bg-panel p-6 shadow-panel sm:p-8">
+          <h2 className="text-2xl font-semibold tracking-tight">Ingresar</h2>
+          <p className="mt-1 text-sm text-soft">Ingresá con tu cuenta del local.</p>
 
           <form onSubmit={handleSubmit} className="mt-6 space-y-5">
             <Field

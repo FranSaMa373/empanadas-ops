@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import type { ReactNode } from 'react'
-import { NavLink, Outlet } from 'react-router'
+import { NavLink, Outlet, useLocation } from 'react-router'
 import type { Me } from '../api/client'
 import { cn } from '../shared/lib/cn'
 import { Button } from '../shared/ui/Button'
@@ -12,12 +12,53 @@ type Props = {
 }
 
 type Enlace = { to: string; label: string; icono: ReactNode; soloDuenio?: boolean }
+type Grupo = { etiqueta: string; enlaces: Enlace[] }
 
-const enlaces: Enlace[] = [
-  { to: '/', label: 'Inicio', icono: <IconoInicio /> },
-  { to: '/insumos', label: 'Insumos', icono: <IconoInsumos />, soloDuenio: true },
-  { to: '/compras', label: 'Compras', icono: <IconoCompras />, soloDuenio: true },
+const grupos: Grupo[] = [
+  { etiqueta: 'General', enlaces: [{ to: '/', label: 'Inicio', icono: <IconoInicio className="size-5" /> }] },
+  {
+    etiqueta: 'Abastecimiento',
+    enlaces: [
+      { to: '/insumos', label: 'Insumos', icono: <IconoInsumos className="size-5" />, soloDuenio: true },
+      { to: '/compras', label: 'Compras', icono: <IconoCompras className="size-5" />, soloDuenio: true },
+    ],
+  },
 ]
+
+/** Breadcrumb of the current screen, from the first URL segment. */
+function migas(pathname: string): string[] {
+  if (pathname.startsWith('/insumos')) return ['Abastecimiento', 'Insumos']
+  if (pathname.startsWith('/compras')) return ['Abastecimiento', 'Compras']
+  return ['Inicio']
+}
+
+function iniciales(nombre: string): string {
+  const letras = nombre
+    .trim()
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((palabra) => palabra[0]?.toUpperCase() ?? '')
+    .join('')
+  return letras || '?'
+}
+
+/** The product block: initials mark, name and subtitle. */
+function Producto({ oscuro }: { oscuro: boolean }) {
+  return (
+    <div className="flex min-w-0 items-center gap-3">
+      <span
+        aria-hidden="true"
+        className="grid size-9 shrink-0 place-items-center rounded-control bg-accent text-sm font-semibold text-white"
+      >
+        EO
+      </span>
+      <div className="min-w-0 leading-tight">
+        <p className={cn('truncate font-semibold', oscuro ? 'text-rail-ink' : 'text-ink')}>Empanadas Ops</p>
+        <p className={cn('truncate text-xs', oscuro ? 'text-rail-soft' : 'text-soft')}>Gestión del local</p>
+      </div>
+    </div>
+  )
+}
 
 const consultaEscritorio = '(min-width: 1024px)'
 
@@ -36,7 +77,11 @@ export function AppLayout({ usuario, onLogout }: Props) {
   const panelRef = useRef<HTMLElement>(null)
   const botonMenuRef = useRef<HTMLButtonElement>(null)
   const rolVisible = usuario.rol === 'DUENIO' ? 'Dueño' : 'Empleado'
-  const visibles = enlaces.filter((e) => !e.soloDuenio || usuario.rol === 'DUENIO')
+  const { pathname } = useLocation()
+  const ruta = migas(pathname)
+  const gruposVisibles = grupos
+    .map((g) => ({ ...g, enlaces: g.enlaces.filter((e) => !e.soloDuenio || usuario.rol === 'DUENIO') }))
+    .filter((g) => g.enlaces.length > 0)
 
   // Below 1024px the sidebar is a drawer: while open it is a modal dialog.
   const modal = !escritorio && abierto
@@ -95,13 +140,14 @@ export function AppLayout({ usuario, onLogout }: Props) {
     <div className="min-h-dvh">
       <a
         href="#contenido"
-        className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded-md focus:bg-carbon focus:px-4 focus:py-2 focus:font-semibold focus:text-white"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded-control focus:bg-navy focus:px-4 focus:py-2 focus:font-semibold focus:text-white"
       >
         Saltar al contenido
       </a>
 
-      <header className="sticky top-0 z-20 flex items-center justify-between gap-3 border-b border-rule bg-paper px-4 py-2 sm:px-6 lg:hidden">
-        <p className="cifra truncate text-xl font-bold">Empanadas Ops</p>
+      {/* Below 1024px: product name and the button that opens the sidebar as a drawer. */}
+      <header className="sticky top-0 z-20 flex items-center justify-between gap-3 border-b border-line bg-panel px-4 py-2 sm:px-6 lg:hidden">
+        <Producto oscuro={false} />
         <Button
           ref={botonMenuRef}
           variant="secondary"
@@ -109,16 +155,39 @@ export function AppLayout({ usuario, onLogout }: Props) {
           aria-controls="panel-lateral"
           onClick={() => setAbierto(true)}
         >
-          <IconoMenu />
+          <IconoMenu className="size-5" />
           Menú
         </Button>
+      </header>
+
+      {/* From 1024px: top bar with the breadcrumb. */}
+      <header className="sticky top-0 z-20 hidden h-14 items-center border-b border-line bg-panel px-10 lg:ml-64 lg:flex">
+        <nav aria-label="Ruta">
+          <ol className="flex items-center gap-2 text-sm">
+            {ruta.map((miga, i) => {
+              const ultima = i === ruta.length - 1
+              return (
+                <li key={miga} className="flex items-center gap-2">
+                  {i > 0 && (
+                    <span aria-hidden="true" className="text-soft">
+                      /
+                    </span>
+                  )}
+                  <span aria-current={ultima ? 'page' : undefined} className={ultima ? 'font-semibold text-ink' : 'text-soft'}>
+                    {miga}
+                  </span>
+                </li>
+              )
+            })}
+          </ol>
+        </nav>
       </header>
 
       <div
         aria-hidden="true"
         onClick={() => setAbierto(false)}
         className={cn(
-          'fixed inset-0 z-30 bg-ink/50 transition-opacity duration-200 lg:hidden',
+          'fixed inset-y-0 right-0 left-0 z-30 bg-ink/50 transition-opacity duration-200 lg:hidden',
           abierto ? 'opacity-100' : 'pointer-events-none opacity-0',
         )}
       />
@@ -137,51 +206,66 @@ export function AppLayout({ usuario, onLogout }: Props) {
           abierto ? 'translate-x-0' : '-translate-x-full',
         )}
       >
-        <div className="flex items-center justify-between gap-2 px-4 py-4">
-          <p className="cifra text-2xl font-bold">Empanadas Ops</p>
+        <div className="flex items-center justify-between gap-2 border-b border-rail-line px-4 py-4">
+          <Producto oscuro />
           <Button variant="rail" className="lg:hidden" onClick={() => setAbierto(false)}>
-            <IconoCerrar />
+            <IconoCerrar className="size-5" />
             <span className="sr-only">Cerrar menú</span>
           </Button>
         </div>
 
-        <nav aria-label="Principal" className="flex-1 overflow-y-auto px-3 py-2">
-          <ul className="space-y-1">
-            {visibles.map((enlace) => (
-              <li key={enlace.to}>
-                <NavLink
-                  to={enlace.to}
-                  end={enlace.to === '/'}
-                  onClick={() => setAbierto(false)}
-                  className={({ isActive }) =>
-                    cn(
-                      'flex min-h-12 items-center gap-3 rounded-md px-3 text-base font-semibold transition-colors duration-150',
-                      isActive ? 'bg-paper text-ink' : 'text-rail-ink hover:bg-white/10',
-                    )
-                  }
-                >
-                  {enlace.icono}
-                  {enlace.label}
-                </NavLink>
-              </li>
-            ))}
-          </ul>
+        <nav aria-label="Principal" className="flex-1 space-y-5 overflow-y-auto px-3 py-4">
+          {gruposVisibles.map((grupo) => (
+            <div key={grupo.etiqueta}>
+              <p className="px-3 pb-1.5 text-xs font-semibold tracking-wider text-rail-soft uppercase">{grupo.etiqueta}</p>
+              <ul className="space-y-0.5">
+                {grupo.enlaces.map((enlace) => (
+                  <li key={enlace.to}>
+                    <NavLink
+                      to={enlace.to}
+                      end={enlace.to === '/'}
+                      onClick={() => setAbierto(false)}
+                      className={({ isActive }) =>
+                        cn(
+                          'relative flex min-h-11 items-center gap-3 rounded-control px-3 text-sm font-medium transition-colors duration-150',
+                          isActive
+                            ? 'bg-rail-active text-white before:absolute before:inset-y-2 before:left-0 before:w-0.5 before:rounded-full before:bg-white'
+                            : 'text-rail-soft hover:bg-white/5 hover:text-rail-ink',
+                        )
+                      }
+                    >
+                      {enlace.icono}
+                      {enlace.label}
+                    </NavLink>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ))}
         </nav>
 
         <div className="space-y-3 border-t border-rail-line px-4 py-4">
-          <div>
-            <p className="truncate text-base font-semibold">{usuario.nombre}</p>
-            {usuario.nombre !== rolVisible && <p className="text-base text-rail-soft">{rolVisible}</p>}
+          <div className="flex items-center gap-3">
+            <span
+              aria-hidden="true"
+              className="grid size-9 shrink-0 place-items-center rounded-control bg-rail-active text-sm font-semibold"
+            >
+              {iniciales(usuario.nombre)}
+            </span>
+            <div className="min-w-0 leading-tight">
+              <p className="truncate text-sm font-semibold">{usuario.nombre}</p>
+              {usuario.nombre !== rolVisible && <p className="truncate text-xs text-rail-soft">{rolVisible}</p>}
+            </div>
           </div>
           <Button variant="rail" className="w-full" onClick={handleLogout} disabled={saliendo}>
-            <IconoSalir />
+            <IconoSalir className="size-5" />
             {saliendo ? 'Saliendo…' : 'Salir'}
           </Button>
         </div>
       </aside>
 
-      <main id="contenido" tabIndex={-1} className="lg:pl-64">
-        <div className="mx-auto max-w-[72rem] px-4 py-6 sm:px-6 sm:py-8 lg:px-10 lg:py-10">
+      <main id="contenido" tabIndex={-1} className="focus-visible:outline-none lg:pl-64">
+        <div className="mx-auto max-w-[80rem] px-4 py-6 sm:px-6 lg:px-10 lg:py-8">
           <Outlet />
         </div>
       </main>

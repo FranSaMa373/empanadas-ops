@@ -99,13 +99,6 @@ export const IconoQuitar = (p: P) => (
   </Icono>
 )
 
-export const IconoCopias = (p: P) => (
-  <Icono {...p}>
-    <path d="m12 4-9 5 9 5 9-5-9-5Z" />
-    <path d="m3 14 9 5 9-5" />
-  </Icono>
-)
-
 export const IconoFlecha = (p: P) => (
   <Icono {...p}>
     <path d="m9 6 6 6-6 6" />
@@ -136,5 +129,55 @@ export const IconoReintentar = (p: P) => (
 export const IconoCheck = (p: P) => (
   <Icono {...p}>
     <path d="m5 12.5 4.5 4.5L19 7" />
+  </Icono>
+)
+
+export const IconoFiltros = (p: P) => (
+  <Icono {...p}>
+    <path d="M4 5h16l-6.2 7.4V19l-3.6-1.8v-4.8L4 5Z" />
+  </Icono>
+)
+
+export const IconoSube = (p: P) => (
+  <Icono {...p}>
+    <path d="M12 19V5" />
+    <path d="m6 11 6-6 6 6" />
+  </Icono>
+)
+
+export const IconoBaja = (p: P) => (
+  <Icono {...p}>
+    <path d="M12 5v14" />
+    <path d="m6 13 6 6 6-6" />
+  </Icono>
+)
+
+export const IconoCalendario = (p: P) => (
+  <Icono {...p}>
+    <rect x="3.5" y="5" width="17" height="15.5" rx="2" />
+    <path d="M3.5 10h17M8 3v4M16 3v4" />
+  </Icono>
+)
+
+export const IconoPersonas = (p: P) => (
+  <Icono {...p}>
+    <circle cx="9" cy="8.5" r="3.5" />
+    <path d="M2.5 20c.6-3.6 3.2-5.5 6.5-5.5s5.9 1.9 6.5 5.5" />
+    <path d="M16 5.3a3.5 3.5 0 0 1 0 6.4M18 14.8c1.9.7 3.1 2.4 3.5 5.2" />
+  </Icono>
+)
+
+export const IconoReloj = (p: P) => (
+  <Icono {...p}>
+    <circle cx="12" cy="12" r="9" />
+    <path d="M12 7v5l3.5 2" />
+  </Icono>
+)
+
+export const IconoMoneda = (p: P) => (
+  <Icono {...p}>
+    <circle cx="12" cy="12" r="9" />
+    <path d="M14.8 9.2c-.5-.9-1.5-1.4-2.8-1.4-1.6 0-2.8.8-2.8 2s1 1.7 2.8 2.2 2.8.9 2.8 2.2-1.2 2-2.8 2c-1.3 0-2.4-.5-2.9-1.5" />
+    <path d="M12 6v1.8M12 16.2V18" />
   </Icono>
 )

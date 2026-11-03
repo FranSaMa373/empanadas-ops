@@ -1,146 +1,209 @@
-import { useState } from 'react'
-import type { FormEvent } from 'react'
+import { useId, useState } from 'react'
+import { Outlet, useLocation } from 'react-router'
 import { formatInstante } from '../../shared/lib/fechas'
-import { mensajeDeError } from '../../shared/lib/errores'
 import { cn } from '../../shared/lib/cn'
-import { Alert } from '../../shared/ui/Alert'
-import { Button } from '../../shared/ui/Button'
-import { Card } from '../../shared/ui/Card'
+import { estadoModal } from '../../shared/lib/useCerrarModal'
+import { useFiltrosUrl } from '../../shared/lib/useFiltrosUrl'
+import { Button, ButtonLink } from '../../shared/ui/Button'
 import { EmptyState } from '../../shared/ui/EmptyState'
 import { ErrorState } from '../../shared/ui/ErrorState'
 import { Field } from '../../shared/ui/Field'
+import { BotonFiltros, PanelFiltros, ResumenFiltrado } from '../../shared/ui/Filtros'
+import { GrillaKpis, Kpi } from '../../shared/ui/Kpi'
 import { PageHeader } from '../../shared/ui/PageHeader'
 import { Select } from '../../shared/ui/Select'
 import { Cargando, Esqueleto } from '../../shared/ui/Skeleton'
-import { IconoInsumos, IconoMas } from '../../shared/ui/icons'
-import type { Insumo, UnidadBase } from './abastecimientoApi'
+import { Cabecera, CabeceraTabla, Celda, Fila, GrupoFilas, Tabla } from '../../shared/ui/Tabla'
+import { IconoAlerta, IconoInsumos, IconoMas, IconoReloj } from '../../shared/ui/icons'
+import type { Insumo } from './abastecimientoApi'
+import { esUnidadBase, etiquetaUnidadBase, filtrarInsumos, type FiltrosInsumos } from './insumosVista'
+import { resumenInsumos } from './comprasVista'
 import { useCostosNuevos } from './insumosVistos'
-import { useCrearInsumo, useInsumos } from './queries'
-import { formatCostoUnitario, nombreUnidadBase } from './unidades'
+import { useInsumos } from './queries'
+import { formatCostoUnitario } from './unidades'
+
+const CLAVES_FILTRO = ['q', 'unidad', 'costo']
 
 export function InsumosPage() {
   const insumos = useInsumos()
   const nuevos = useCostosNuevos(insumos.data)
+  const { leer, fijar, limpiar } = useFiltrosUrl()
+  const location = useLocation()
+  const idFiltros = useId()
+  // Read once: "last 7 days" is measured from when the screen opened.
+  const [ahora] = useState(() => Date.now())
+
+  const unidadUrl = leer('unidad')
+  const costoUrl = leer('costo')
+  const filtros: FiltrosInsumos = {
+    q: leer('q'),
+    unidad: esUnidadBase(unidadUrl) ? unidadUrl : '',
+    costo: costoUrl === 'con' || costoUrl === 'sin' ? costoUrl : '',
+  }
+  const activos = (filtros.q ? 1 : 0) + (filtros.unidad ? 1 : 0) + (filtros.costo ? 1 : 0)
+  const [abierto, setAbierto] = useState(activos > 0)
+  const limpiarFiltros = () => limpiar(CLAVES_FILTRO)
+
+  const todos = insumos.data ?? []
+  const lista = filtrarInsumos(todos, filtros)
+  const resumen = resumenInsumos(todos, ahora)
+
+  const nuevoInsumo = (
+    <ButtonLink to={{ pathname: '/insumos/nuevo', search: location.search }} state={estadoModal}>
+      <IconoMas className="size-5" />
+      Nuevo insumo
+    </ButtonLink>
+  )
 
   return (
     <>
       <PageHeader
         title="Insumos"
-        description="El costo de cada insumo sale de su última compra. Se actualiza solo al cargar o anular compras."
+        description="El costo de cada insumo sale de su última compra y se actualiza solo."
+        actions={
+          <>
+            <BotonFiltros abierto={abierto} activos={activos} controla={idFiltros} onClick={() => setAbierto((v) => !v)} />
+            {nuevoInsumo}
+          </>
+        }
       />
 
-      <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_22rem] lg:items-start">
-        <section aria-label="Lista de insumos">
-          {insumos.isPending ? (
-            <Cargando etiqueta="Cargando insumos…">
-              <div className="space-y-3">
-                {[0, 1, 2, 3].map((i) => (
-                  <Esqueleto key={i} className="h-20 w-full" />
-                ))}
+      {insumos.isPending ? (
+        <Cargando etiqueta="Cargando insumos…">
+          <div className="space-y-4">
+            <Esqueleto className="h-24 w-full" />
+            <Esqueleto className="h-64 w-full" />
+          </div>
+        </Cargando>
+      ) : insumos.isError ? (
+        <ErrorState error={insumos.error} title="No se pudieron cargar los insumos" onRetry={() => void insumos.refetch()} />
+      ) : todos.length === 0 ? (
+        <EmptyState title="Todavía no hay insumos" icon={<IconoInsumos className="size-8" />} action={nuevoInsumo}>
+          Un insumo es algo que comprás para cocinar: harina, queso, aceite. Creá el primero y después cargá una compra para
+          ver cuánto cuesta hoy.
+        </EmptyState>
+      ) : (
+        <>
+          <GrillaKpis columnas={3}>
+            <Kpi etiqueta="Insumos activos" valor={String(resumen.activos)} icono={<IconoInsumos className="size-5" />} />
+            <Kpi
+              etiqueta="Sin costo cargado"
+              valor={String(resumen.sinCosto)}
+              icono={<IconoAlerta className="size-5" />}
+              detalle="Todavía no tienen una compra"
+            />
+            <Kpi
+              etiqueta="Costos actualizados"
+              valor={String(resumen.actualizadosSemana)}
+              icono={<IconoReloj className="size-5" />}
+              detalle="En los últimos 7 días"
+            />
+          </GrillaKpis>
+
+          {abierto && (
+            <PanelFiltros id={idFiltros}>
+              <Field label="Buscar" placeholder="Nombre del insumo" value={filtros.q} onChange={(e) => fijar('q', e.target.value)} />
+              <div className="space-y-1.5">
+                <label htmlFor={`${idFiltros}-unidad`} className="block text-sm font-semibold">
+                  Unidad
+                </label>
+                <Select id={`${idFiltros}-unidad`} value={filtros.unidad} onChange={(e) => fijar('unidad', e.target.value)}>
+                  <option value="">Todas</option>
+                  {(Object.keys(etiquetaUnidadBase) as Array<keyof typeof etiquetaUnidadBase>).map((u) => (
+                    <option key={u} value={u}>
+                      {etiquetaUnidadBase[u]}
+                    </option>
+                  ))}
+                </Select>
               </div>
-            </Cargando>
-          ) : insumos.isError ? (
-            <ErrorState error={insumos.error} title="No se pudieron cargar los insumos" onRetry={() => void insumos.refetch()} />
-          ) : insumos.data.length === 0 ? (
-            <EmptyState title="Todavía no hay insumos" icon={<IconoInsumos className="size-8" />}>
-              Un insumo es algo que comprás para cocinar: harina, queso, aceite. Creá el primero con el formulario y después cargá
-              una compra para ver cuánto cuesta hoy.
+              <div className="space-y-1.5">
+                <label htmlFor={`${idFiltros}-costo`} className="block text-sm font-semibold">
+                  Costo
+                </label>
+                <Select id={`${idFiltros}-costo`} value={filtros.costo} onChange={(e) => fijar('costo', e.target.value)}>
+                  <option value="">Todos</option>
+                  <option value="con">Con costo</option>
+                  <option value="sin">Sin costo</option>
+                </Select>
+              </div>
+            </PanelFiltros>
+          )}
+
+          {activos > 0 && lista.length > 0 && (
+            <ResumenFiltrado mostrando={lista.length} total={todos.length} unidad={['insumo', 'insumos']} onLimpiar={limpiarFiltros} />
+          )}
+
+          {lista.length === 0 ? (
+            <EmptyState
+              title="Ningún insumo coincide con los filtros"
+              action={
+                <Button variant="secondary" onClick={limpiarFiltros}>
+                  Limpiar filtros
+                </Button>
+              }
+            >
+              Probá con otro nombre, otra unidad o quitá el filtro de costo.
             </EmptyState>
           ) : (
-            <ul className="overflow-hidden rounded-slip border border-rule bg-sheet shadow-slip">
-              {insumos.data.map((insumo) => (
-                <FilaInsumo key={insumo.id} insumo={insumo} cambio={nuevos.has(insumo.id)} />
-              ))}
-            </ul>
+            <TablaInsumos lista={lista} nuevos={nuevos} />
           )}
-        </section>
+        </>
+      )}
 
-        <NuevoInsumoForm />
-      </div>
+      {/* /insumos/nuevo renders its dialog here, over the list. */}
+      <Outlet />
     </>
   )
 }
 
-function FilaInsumo({ insumo, cambio }: { insumo: Insumo; cambio: boolean }) {
-  // The API sends null (not undefined) before the first purchase: `== null` covers both.
-  const costo = insumo.costoUnitario == null ? null : formatCostoUnitario(insumo.costoUnitario, insumo.unidadBase)
-
+/**
+ * A "Stock" column will go between "Costo actual" and "Actualizado" once the
+ * backend models stock (T3): one <Cabecera> and one <Celda>. Nothing is shown until then.
+ */
+function TablaInsumos({ lista, nuevos }: { lista: Insumo[]; nuevos: Set<number> }) {
   return (
-    <li className="flex items-center justify-between gap-4 border-b border-rule px-4 py-4 last:border-b-0 sm:px-6">
-      <div className="min-w-0">
-        <p className="text-lg font-bold">{insumo.nombre}</p>
-        <p className="text-base text-soft">
-          {insumo.costoActualizadoEn ? `Actualizado ${formatInstante(insumo.costoActualizadoEn)}` : 'Sin compras'}
-        </p>
-        {cambio && <p className="text-base font-semibold">Cambió desde tu última visita</p>}
-      </div>
+    <Tabla aria-label="Insumos">
+      <CabeceraTabla>
+        <Fila>
+          <Cabecera>Insumo</Cabecera>
+          <Cabecera>Unidad</Cabecera>
+          <Cabecera className="text-right">Costo actual</Cabecera>
+          <Cabecera>Actualizado</Cabecera>
+        </Fila>
+      </CabeceraTabla>
 
-      {costo ? (
-        <div className="shrink-0 text-right">
-          <p
-            className={cn(
-              'cifra inline-block rounded-sm px-1.5 text-2xl font-bold sm:text-3xl',
-              cambio && 'bg-mark',
-            )}
-          >
-            {costo.principal}
-          </p>
-          {costo.detalle && <p className="dinero text-base text-soft">{costo.detalle}</p>}
-        </div>
-      ) : (
-        <p className="shrink-0 text-base text-soft">Sin costo todavía</p>
-      )}
-    </li>
-  )
-}
+      {lista.map((insumo) => {
+        // The API sends null (not undefined) before the first purchase: `== null` covers both.
+        const costo = insumo.costoUnitario == null ? null : formatCostoUnitario(insumo.costoUnitario, insumo.unidadBase)
+        const cambio = nuevos.has(insumo.id)
 
-function NuevoInsumoForm() {
-  const crear = useCrearInsumo()
-  const [nombre, setNombre] = useState('')
-  const [unidadBase, setUnidadBase] = useState<UnidadBase>('GRAMO')
-
-  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    try {
-      await crear.mutateAsync({ nombre: nombre.trim(), unidadBase })
-      setNombre('')
-    } catch {
-      // The error is rendered from crear.error below.
-    }
-  }
-
-  return (
-    <Card className="lg:sticky lg:top-10">
-      <h2 className="text-xl font-bold">Nuevo insumo</h2>
-      <form onSubmit={handleSubmit} className="mt-4 space-y-4">
-        <Field
-          label="Nombre"
-          required
-          placeholder="Ej: Queso muzzarella"
-          value={nombre}
-          onChange={(e) => setNombre(e.target.value)}
-        />
-
-        <div className="space-y-1.5">
-          <label htmlFor="unidad-base" className="block text-base font-semibold">
-            Se mide en
-          </label>
-          <Select id="unidad-base" value={unidadBase} onChange={(e) => setUnidadBase(e.target.value as UnidadBase)}>
-            {(Object.keys(nombreUnidadBase) as UnidadBase[]).map((u) => (
-              <option key={u} value={u}>
-                {nombreUnidadBase[u]}
-              </option>
-            ))}
-          </Select>
-        </div>
-
-        {crear.isError && <Alert>{mensajeDeError(crear.error)}</Alert>}
-
-        <Button type="submit" className="w-full" disabled={crear.isPending}>
-          <IconoMas />
-          {crear.isPending ? 'Guardando…' : 'Crear insumo'}
-        </Button>
-      </form>
-    </Card>
+        return (
+          <GrupoFilas key={insumo.id}>
+            <Fila>
+              <Celda etiqueta="Insumo" className="font-semibold">
+                {insumo.nombre}
+              </Celda>
+              <Celda etiqueta="Unidad">{etiquetaUnidadBase[insumo.unidadBase]}</Celda>
+              <Celda etiqueta="Costo actual" className="text-right">
+                {costo ? (
+                  <>
+                    <span className={cn('dinero inline-block rounded-sm px-1.5 font-semibold', cambio && 'bg-mark')}>
+                      {costo.principal}
+                    </span>
+                    {costo.detalle && <span className="dinero block text-xs text-soft">{costo.detalle}</span>}
+                    {cambio && <span className="block text-xs font-semibold">Cambió desde tu última visita</span>}
+                  </>
+                ) : (
+                  <span className="text-soft">Sin costo todavía</span>
+                )}
+              </Celda>
+              <Celda etiqueta="Actualizado" className="dinero text-soft">
+                {insumo.costoActualizadoEn ? formatInstante(insumo.costoActualizadoEn) : 'Sin compras'}
+              </Celda>
+            </Fila>
+          </GrupoFilas>
+        )
+      })}
+    </Tabla>
   )
 }

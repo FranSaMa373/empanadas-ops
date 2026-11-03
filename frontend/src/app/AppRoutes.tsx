@@ -1,9 +1,9 @@
 import { Navigate, Route, Routes } from 'react-router'
 import type { Me } from '../api/client'
 import { ComprasPage } from '../features/abastecimiento/ComprasPage'
-import { EditarCompraPage } from '../features/abastecimiento/EditarCompraPage'
+import { EditarCompraDialogo, NuevaCompraDialogo } from '../features/abastecimiento/CompraDialogos'
 import { InsumosPage } from '../features/abastecimiento/InsumosPage'
-import { NuevaCompraPage } from '../features/abastecimiento/NuevaCompraPage'
+import { NuevoInsumoDialogo } from '../features/abastecimiento/InsumoDialogo'
 import { HomePage } from '../features/inicio/HomePage'
 import { AppLayout } from './AppLayout'
 import { SoloDuenio } from './SoloDuenio'
@@ -21,10 +21,14 @@ export function AppRoutes({ usuario, onLogout }: Props) {
         <Route index element={<HomePage usuario={usuario} />} />
 
         <Route element={<SoloDuenio usuario={usuario} />}>
-          <Route path="insumos" element={<InsumosPage />} />
-          <Route path="compras" element={<ComprasPage />} />
-          <Route path="compras/nueva" element={<NuevaCompraPage />} />
-          <Route path="compras/:id/editar" element={<EditarCompraPage />} />
+          {/* Create/edit are dialogs: these routes render the list with the dialog open on top. */}
+          <Route path="insumos" element={<InsumosPage />}>
+            <Route path="nuevo" element={<NuevoInsumoDialogo />} />
+          </Route>
+          <Route path="compras" element={<ComprasPage />}>
+            <Route path="nueva" element={<NuevaCompraDialogo />} />
+            <Route path=":id/editar" element={<EditarCompraDialogo />} />
+          </Route>
         </Route>
 
         <Route path="*" element={<Navigate to="/" replace />} />
