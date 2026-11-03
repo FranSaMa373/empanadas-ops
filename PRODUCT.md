@@ -56,5 +56,5 @@ Built alongside one real family business, not a generic SaaS: pragmatic decision
 
 ## Accessibility & Inclusion
 
-- Primary user is older and non-technical: generous text sizes (body never below 16px), high contrast, large touch and click targets (44px minimum), plain language, explicit labels instead of icon-only controls, and confirmation before destructive actions.
+- Primary user is older and non-technical: generous text sizes (base 15px, nothing below 13px, form inputs 16px), high contrast, large touch and click targets (44px for primary actions and fields, 40px minimum for secondary buttons), plain language, explicit labels instead of icon-only controls, and confirmation before destructive actions.
 - Target WCAG 2.2 AA.

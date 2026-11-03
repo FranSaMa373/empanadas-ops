@@ -5,6 +5,29 @@ Las entradas más nuevas van arriba.
 
 ---
 
+## 2026-11-03 — Rediseño v2: panel estilo ERP
+
+### Decisiones
+
+- **El panel sigue la referencia visual del usuario (un ERP clásico)** en lugar del "talonario de comandas": barra lateral azul oscuro agrupada, migas de pan, tarjetas de indicadores, tablas y fuente Inter. La referencia que elige el usuario manda sobre la dirección anterior.
+- **Letra más chica, a pedido del usuario:** base de 15px, nada por debajo de 13px y 16px en los campos de formulario (así el celular no hace zoom). Antes el mínimo era 16px pensando en el dueño; hay que validarlo con él.
+- **Crear y editar en popups**, abiertos por ruta (`/compras/nueva`, `/compras/:id/editar`, `/insumos/nuevo`), para que el botón atrás del navegador los cierre y un link lleve directo al formulario.
+- **Editar es invisible para el usuario:** la compra editada conserva el número de su primera versión (se sigue `reemplazaA` hasta la raíz) y las versiones reemplazadas no aparecen en ninguna lista, indicador ni gráfico. La historia sigue completa en la base.
+- **Las anuladas solo se ven filtrando por estado.**
+- **Filtros del lado del cliente, guardados en la URL.** Alcanza con el volumen actual; si crece, se pasan al backend.
+- **Indicadores y gráfico solo con datos reales**, calculados con lo que ya devuelve la API. El stock no se muestra hasta que el backend lo modele.
+- **"Ítems" en lugar de "renglones del ticket".**
+
+### Implementado
+
+- Componentes compartidos nuevos: `Dialog` (`<dialog>` nativo, foco atrapado, Esc y confirmación si hay cambios sin guardar), `Filtros` + `useFiltrosUrl`, `Tabla` (filas apiladas en el celular), `Kpi`, `Insignia`.
+- Compras: tabla con filas expandibles, indicadores del mes, filtros por texto, fechas y estado. Insumos: tabla, indicadores y filtros por texto, unidad y costo. Inicio: tablero con gasto por mes (SVG con tabla accesible) y últimas compras.
+- `DESIGN.md`, `.impeccable/design.json` y el surface brief reescritos para este estilo; `PRODUCT.md` actualizado con los tamaños nuevos.
+- Verificación: capturas reales a 1440, 768 y 390 px en dos rondas (corregidas las tarjetas apiladas en el celular, la etiqueta del costo partida en dos líneas y el "Limpiar filtros" duplicado); sin desborde horizontal; lint y build en verde.
+- Pendiente: el botón atrás del navegador cierra el popup sin preguntar si hay cambios sin guardar (requiere migrar a `createBrowserRouter`).
+
+---
+
 ## 2026-11-03 — Rediseño del panel: "talonario de comandas"
 
 ### Decisiones

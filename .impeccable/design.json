@@ -1,334 +1,383 @@
 {
   "schemaVersion": 2,
-  "generatedAt": "2026-11-03T11:33:11Z",
+  "generatedAt": "2026-11-03T12:00:00Z",
   "title": "Design System: Empanadas Ops",
   "extensions": {
     "colorMeta": {
-      "paper": {
+      "page": {
         "role": "neutral",
-        "displayName": "Pad Paper",
-        "canonical": "#f7f9fd",
+        "displayName": "Page",
+        "canonical": "#f5f7fb",
         "tonalRamp": [
-          "#636465",
-          "#949598",
-          "#c6c7ca",
-          "#f7f9fd",
-          "#f9fafe",
-          "#fbfcfe",
-          "#fdfefe",
-          "#fefeff"
+          "#162137",
+          "#24375b",
+          "#334c7f",
+          "#4262a4",
+          "#6d8ac5",
+          "#a7b7d8",
+          "#d8dee9",
+          "#f3f4f7"
         ]
       },
-      "sheet": {
+      "panel": {
         "role": "neutral",
-        "displayName": "Sheet",
+        "displayName": "Panel",
         "canonical": "#ffffff",
         "tonalRamp": [
-          "#666666",
+          "#262626",
+          "#404040",
+          "#595959",
+          "#737373",
           "#999999",
-          "#cccccc",
-          "#ffffff",
-          "#ffffff",
-          "#ffffff",
-          "#ffffff",
-          "#ffffff"
+          "#bfbfbf",
+          "#e0e0e0",
+          "#f5f5f5"
+        ]
+      },
+      "wash": {
+        "role": "neutral",
+        "displayName": "Wash",
+        "canonical": "#eef2f8",
+        "tonalRamp": [
+          "#162336",
+          "#253a5a",
+          "#34527e",
+          "#4369a3",
+          "#6e90c4",
+          "#a7bad7",
+          "#d8dfe9",
+          "#f3f4f7"
         ]
       },
       "ink": {
         "role": "neutral",
         "displayName": "Ink",
-        "canonical": "#12203a",
+        "canonical": "#0f1c33",
         "tonalRamp": [
-          "#070d17",
-          "#0b1323",
-          "#0e1a2e",
-          "#12203a",
-          "#4d586b",
-          "#88909c",
-          "#c4c7ce",
-          "#e7e9eb"
+          "#11203b",
+          "#1d3663",
+          "#294c8a",
+          "#3461b1",
+          "#618ad1",
+          "#a0b7df",
+          "#d6ddeb",
+          "#f2f4f7"
         ]
       },
       "soft": {
         "role": "neutral",
         "displayName": "Soft Ink",
-        "canonical": "#435470",
+        "canonical": "#4a5a73",
         "tonalRamp": [
-          "#1b222d",
-          "#283243",
-          "#36435a",
-          "#435470",
-          "#727f94",
-          "#a1aab8",
-          "#d0d4db",
-          "#eceef1"
+          "#1e242f",
+          "#323d4e",
+          "#46556d",
+          "#5a6d8c",
+          "#8394af",
+          "#b3bdcc",
+          "#dcdfe5",
+          "#f4f5f6"
         ]
       },
-      "carbon": {
+      "navy": {
         "role": "primary",
-        "displayName": "Carbon Blue",
-        "canonical": "#1d3a70",
+        "displayName": "Navy",
+        "canonical": "#0f2a52",
         "tonalRamp": [
-          "#0c172d",
-          "#112343",
-          "#172e5a",
-          "#1d3a70",
-          "#566b94",
-          "#8e9cb8",
-          "#c6cedb",
-          "#e8ebf1"
+          "#0c2141",
+          "#14376c",
+          "#1c4d97",
+          "#2363c2",
+          "#538bdf",
+          "#98b8e7",
+          "#d3deee",
+          "#f1f4f8"
         ]
       },
-      "carbon-strong": {
+      "navy-strong": {
         "role": "primary",
-        "displayName": "Carbon Pressed",
-        "canonical": "#142a56",
+        "displayName": "Navy Pressed",
+        "canonical": "#0a1d3a",
         "tonalRamp": [
-          "#081122",
-          "#0c1934",
-          "#102245",
-          "#142a56",
-          "#4f5f80",
-          "#8a94aa",
-          "#c4cad5",
-          "#e8eaee"
+          "#0b2141",
+          "#13366d",
+          "#1a4c98",
+          "#2262c4",
+          "#518ae1",
+          "#97b7e8",
+          "#d3deee",
+          "#f1f4f8"
+        ]
+      },
+      "accent": {
+        "role": "secondary",
+        "displayName": "Accent Blue",
+        "canonical": "#2b62c4",
+        "tonalRamp": [
+          "#0e1f3f",
+          "#173469",
+          "#204992",
+          "#295ebc",
+          "#5887da",
+          "#9bb5e4",
+          "#d4dded",
+          "#f2f4f8"
+        ]
+      },
+      "accent-wash": {
+        "role": "secondary",
+        "displayName": "Accent Wash",
+        "canonical": "#e8f0fc",
+        "tonalRamp": [
+          "#092044",
+          "#0f3671",
+          "#154c9e",
+          "#1a61cb",
+          "#4b89e7",
+          "#93b6eb",
+          "#d1ddef",
+          "#f1f4f9"
         ]
       },
       "rail": {
         "role": "neutral",
         "displayName": "Rail",
-        "canonical": "#112244",
+        "canonical": "#0b1a33",
         "tonalRamp": [
-          "#070e1b",
-          "#0a1429",
-          "#0e1b36",
-          "#112244",
-          "#4c5973",
-          "#8890a2",
-          "#c4c8d0",
-          "#e7e9ec"
+          "#0e203f",
+          "#173569",
+          "#204b93",
+          "#2960bd",
+          "#5789db",
+          "#9ab6e4",
+          "#d4dded",
+          "#f2f4f8"
         ]
       },
       "rail-ink": {
         "role": "neutral",
         "displayName": "Rail Ink",
-        "canonical": "#eef3fc",
+        "canonical": "#e9eff9",
         "tonalRamp": [
-          "#5f6165",
-          "#8f9297",
-          "#bec2ca",
-          "#eef3fc",
-          "#f2f6fd",
-          "#f6f9fe",
-          "#fbfcfe",
-          "#fdfeff"
+          "#10213c",
+          "#1b3764",
+          "#264c8c",
+          "#3162b4",
+          "#5f8ad3",
+          "#9eb7e0",
+          "#d5deec",
+          "#f2f4f8"
         ]
       },
       "rail-soft": {
         "role": "neutral",
         "displayName": "Rail Soft",
-        "canonical": "#aebfdc",
+        "canonical": "#a3b6d4",
         "tonalRamp": [
-          "#464c58",
-          "#687384",
-          "#8b99b0",
-          "#aebfdc",
-          "#c2cfe5",
-          "#d6dfee",
-          "#ebeff6",
-          "#f7f9fc"
+          "#182334",
+          "#293b57",
+          "#39527a",
+          "#49699c",
+          "#7491be",
+          "#aabbd4",
+          "#d9dfe8",
+          "#f3f4f7"
         ]
       },
       "rail-line": {
         "role": "neutral",
         "displayName": "Rail Line",
-        "canonical": "#2c4170",
+        "canonical": "#213558",
         "tonalRamp": [
-          "#121a2d",
-          "#1a2743",
-          "#23345a",
-          "#2c4170",
-          "#617094",
-          "#96a0b8",
-          "#cad0db",
-          "#eaecf1"
+          "#152238",
+          "#23385d",
+          "#314e82",
+          "#3f65a7",
+          "#6b8cc7",
+          "#a5b8d9",
+          "#d7dee9",
+          "#f3f4f7"
         ]
       },
-      "rule": {
+      "rail-active": {
         "role": "neutral",
-        "displayName": "Pad Rule",
-        "canonical": "#cddaee",
+        "displayName": "Rail Active",
+        "canonical": "#1a3562",
         "tonalRamp": [
-          "#52575f",
-          "#7b838f",
-          "#a4aebe",
-          "#cddaee",
-          "#dae3f2",
-          "#e6ecf6",
-          "#f2f6fb",
-          "#fafbfd"
+          "#10213c",
+          "#1b3665",
+          "#254c8d",
+          "#3062b5",
+          "#5e8ad4",
+          "#9eb7e1",
+          "#d5deec",
+          "#f2f4f8"
         ]
       },
-      "rule-strong": {
+      "line": {
         "role": "neutral",
-        "displayName": "Rule Strong",
-        "canonical": "#6f8bb8",
+        "displayName": "Line",
+        "canonical": "#e1e6ef",
         "tonalRamp": [
-          "#2c384a",
-          "#43536e",
-          "#596f93",
-          "#6f8bb8",
-          "#93a8ca",
-          "#b7c5dc",
-          "#dbe2ed",
-          "#f1f3f8"
+          "#1b2332",
+          "#2c3a53",
+          "#3e5174",
+          "#506996",
+          "#7a90b8",
+          "#aebad1",
+          "#dadfe6",
+          "#f3f4f6"
         ]
       },
-      "copy": {
+      "line-strong": {
         "role": "neutral",
-        "displayName": "Carbon Copy",
-        "canonical": "#e2ebfa",
+        "displayName": "Line Strong",
+        "canonical": "#7c8ba3",
         "tonalRamp": [
-          "#5a5e64",
-          "#888d96",
-          "#b5bcc8",
-          "#e2ebfa",
-          "#e9f0fb",
-          "#f0f5fc",
-          "#f8fafe",
-          "#fcfdfe"
+          "#20252d",
+          "#353d4b",
+          "#4a5669",
+          "#5f6e87",
+          "#8795ab",
+          "#b5bdc9",
+          "#dde0e4",
+          "#f4f5f6"
         ]
       },
-      "copy-rule": {
-        "role": "neutral",
-        "displayName": "Copy Rule",
-        "canonical": "#b4c8ea",
-        "tonalRamp": [
-          "#48505e",
-          "#6c788c",
-          "#90a0bb",
-          "#b4c8ea",
-          "#c7d6ef",
-          "#dae4f4",
-          "#ecf1fa",
-          "#f8fafd"
-        ]
-      },
-      "serial": {
+      "ok": {
         "role": "secondary",
-        "displayName": "Pad Red",
-        "canonical": "#b3261e",
+        "displayName": "Status Green",
+        "canonical": "#0b6e44",
         "tonalRamp": [
-          "#480f0c",
-          "#6b1712",
-          "#8f1e18",
-          "#b3261e",
-          "#c65c56",
-          "#d9928e",
-          "#ecc9c7",
-          "#f7e9e8"
+          "#07462b",
+          "#0c7448",
+          "#10a264",
+          "#15d181",
+          "#46eca6",
+          "#90eec6",
+          "#d0f0e3",
+          "#f1f9f5"
+        ]
+      },
+      "ok-wash": {
+        "role": "secondary",
+        "displayName": "Green Wash",
+        "canonical": "#e3f4eb",
+        "tonalRamp": [
+          "#163725",
+          "#245c3e",
+          "#328057",
+          "#41a570",
+          "#6dc596",
+          "#a6d8be",
+          "#d8e9e0",
+          "#f3f7f5"
         ]
       },
       "danger": {
         "role": "secondary",
         "displayName": "Danger Red",
-        "canonical": "#a3231b",
+        "canonical": "#b3261e",
         "tonalRamp": [
-          "#410e0b",
-          "#621510",
-          "#821c16",
-          "#a3231b",
-          "#ba5a54",
-          "#d1918d",
-          "#e8c8c6",
-          "#f6e9e8"
+          "#420e0b",
+          "#6d1712",
+          "#99201a",
+          "#c52a21",
+          "#e25850",
+          "#e89b96",
+          "#eed4d2",
+          "#f8f2f1"
         ]
       },
       "danger-wash": {
         "role": "secondary",
         "displayName": "Danger Wash",
-        "canonical": "#fdeceb",
+        "canonical": "#fdecea",
         "tonalRamp": [
-          "#655e5e",
-          "#988e8d",
-          "#cabdbc",
-          "#fdeceb",
-          "#fef1f0",
-          "#fef6f5",
-          "#fefafa",
-          "#fffdfd"
+          "#460d07",
+          "#74160b",
+          "#a31f10",
+          "#d22814",
+          "#ed5645",
+          "#ef9a90",
+          "#f1d4d0",
+          "#f9f2f1"
         ]
       },
       "mark": {
         "role": "tertiary",
         "displayName": "Highlighter",
-        "canonical": "#ffe766",
+        "canonical": "#ffec99",
         "tonalRamp": [
-          "#665c29",
-          "#998b3d",
-          "#ccb952",
-          "#ffe766",
-          "#ffed8c",
-          "#fff3b2",
-          "#fff9d9",
-          "#fffdf0"
+          "#4c3e00",
+          "#806800",
+          "#b29100",
+          "#e6bb00",
+          "#ffd933",
+          "#f9e386",
+          "#f4edcd",
+          "#faf8f0"
         ]
       },
       "focus": {
         "role": "neutral",
         "displayName": "Focus Blue",
-        "canonical": "#2457d6",
+        "canonical": "#2b62c4",
         "tonalRamp": [
-          "#0e2356",
-          "#163480",
-          "#1d46ab",
-          "#2457d6",
-          "#5b81e0",
-          "#92abea",
-          "#c8d5f5",
-          "#e9eefb"
+          "#0e1f3f",
+          "#173469",
+          "#204992",
+          "#295ebc",
+          "#5887da",
+          "#9bb5e4",
+          "#d4dded",
+          "#f2f4f8"
         ]
       }
     },
     "typographyMeta": {
       "display": {
-        "displayName": "Display",
-        "purpose": "Slip totals at sm+ (3rem, condensed, tabular) and the login brand name on desktop."
+        "displayName": "Display / KPI figure",
+        "purpose": "KPI figures: 28px from sm (24px on phones), 600, tabular."
       },
       "headline": {
-        "displayName": "Headline",
-        "purpose": "Page h1 (24px mobile, 36px from sm) and supply cost figures."
+        "displayName": "Headline / page title",
+        "purpose": "Page h1, 24px 600; dialog titles are 20px."
       },
       "title": {
         "displayName": "Title",
-        "purpose": "Row names, slip date and supplier, serial numbers, card titles."
+        "purpose": "Panel titles and empty-state titles, 17px 600."
       },
       "body": {
         "displayName": "Body",
-        "purpose": "All running text at 17px; never below 16px anywhere."
+        "purpose": "Running text 15px; table cells, buttons and nav at 14px."
       },
       "label": {
         "displayName": "Label",
-        "purpose": "Buttons, field labels, tags, row figures (600 weight)."
+        "purpose": "13px uppercase: table column headers, KPI labels, sidebar group labels. Smallest size in the system."
+      },
+      "input": {
+        "displayName": "Input",
+        "purpose": "All form controls at 16px so iOS does not zoom."
       }
     },
     "shadows": [
       {
-        "name": "slip",
-        "value": "0 1px 2px rgb(18 32 58 / 0.08), 0 6px 14px -8px rgb(18 32 58 / 0.18)",
-        "purpose": "Slips, cards and the supplies list: paper resting on paper."
+        "name": "panel",
+        "value": "0 1px 2px rgb(15 28 51 / 0.04)",
+        "purpose": "Panels, KPI panels, tables, filter bar: hairline only."
       },
       {
-        "name": "copy",
-        "value": "0 1px 1px rgb(18 32 58 / 0.08)",
-        "purpose": "Carbon copies, barely lifted."
+        "name": "dialog",
+        "value": "0 24px 48px -12px rgb(15 28 51 / 0.35)",
+        "purpose": "Modal dialog over an Ink 50% backdrop."
       }
     ],
     "motion": [
       {
         "name": "ease-out-expo",
         "value": "cubic-bezier(0.16, 1, 0.3, 1)",
-        "purpose": "Carbon copy reveal (aparecer, 200ms: opacity and a 4px drop)."
+        "purpose": "Dialog entrance (aparecer, 200ms: opacity and a 4px drop)."
       },
       {
         "name": "duration-color",
@@ -338,7 +387,7 @@
       {
         "name": "duration-state",
         "value": "200ms",
-        "purpose": "Drawer slide, scrim fade, switch knob, chevron rotation. prefers-reduced-motion collapses all to 0.01ms."
+        "purpose": "Drawer slide, scrim fade, chevron rotation. prefers-reduced-motion collapses all to 0.01ms."
       }
     ],
     "breakpoints": [
@@ -349,6 +398,10 @@
       {
         "name": "lg",
         "value": "1024px"
+      },
+      {
+        "name": "xl",
+        "value": "1280px"
       }
     ]
   },
@@ -357,134 +410,147 @@
       "name": "Primary Button",
       "kind": "button",
       "refersTo": "button-primary",
-      "description": "Main action of a screen: one per page, icon plus word.",
-      "html": "<button class=\"ds-btn-primary\"><svg viewBox=\"0 0 24 24\" width=\"24\" height=\"24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.75\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M12 5v14M5 12h14\"/></svg>Cargar compra</button>",
-      "css": ".ds-btn-primary{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:8px 16px;border:0;border-radius:6px;background:var(--color-carbon);color:#fff;font-family:'Archivo Variable',ui-sans-serif,system-ui,sans-serif;font-size:17px;font-weight:600;cursor:pointer;transition:background-color 150ms}.ds-btn-primary:hover,.ds-btn-primary:active{background:var(--color-carbon-strong)}.ds-btn-primary:focus-visible{outline:3px solid var(--color-focus);outline-offset:2px}"
+      "description": "Main action of a screen, 44px: one per page, icon plus word.",
+      "html": "<button class=\"ds-btn-primary\"><svg viewBox=\"0 0 24 24\" width=\"20\" height=\"20\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.75\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M12 5v14M5 12h14\"/></svg>Nueva compra</button>",
+      "css": ".ds-btn-primary{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:8px 16px;border:0;border-radius:6px;background:var(--color-navy);color:#fff;font-family:'Inter Variable',ui-sans-serif,system-ui,sans-serif;font-size:14px;font-weight:600;cursor:pointer;transition:background-color 150ms}.ds-btn-primary:hover,.ds-btn-primary:active{background:var(--color-navy-strong)}.ds-btn-primary:focus-visible{outline:3px solid var(--color-focus);outline-offset:2px}"
     },
     {
       "name": "Secondary Button",
       "kind": "button",
       "refersTo": "button-secondary",
-      "description": "Secondary actions such as Editar and Menú.",
-      "html": "<button class=\"ds-btn-secondary\"><svg viewBox=\"0 0 24 24\" width=\"24\" height=\"24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.75\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M4 20h4L19 9l-4-4L4 16v4Z\"/></svg>Editar</button>",
-      "css": ".ds-btn-secondary{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:8px 16px;border:1px solid var(--color-rule-strong);border-radius:6px;background:var(--color-sheet);color:var(--color-ink);font-family:'Archivo Variable',ui-sans-serif,system-ui,sans-serif;font-size:17px;font-weight:600;cursor:pointer;transition:background-color 150ms}.ds-btn-secondary:hover,.ds-btn-secondary:active{background:var(--color-copy)}.ds-btn-secondary:focus-visible{outline:3px solid var(--color-focus);outline-offset:2px}"
+      "description": "Secondary actions: Filtros, Editar, Menú.",
+      "html": "<button class=\"ds-btn-secondary\"><svg viewBox=\"0 0 24 24\" width=\"20\" height=\"20\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.75\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M4 6h16M7 12h10M10 18h4\"/></svg>Filtros</button>",
+      "css": ".ds-btn-secondary{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:40px;padding:8px 16px;border:1px solid var(--color-line-strong);border-radius:6px;background:var(--color-panel);color:var(--color-ink);font-family:'Inter Variable',ui-sans-serif,system-ui,sans-serif;font-size:14px;font-weight:600;cursor:pointer;transition:background-color 150ms}.ds-btn-secondary:hover,.ds-btn-secondary:active{background:var(--color-wash)}.ds-btn-secondary:focus-visible{outline:3px solid var(--color-focus);outline-offset:2px}"
     },
     {
       "name": "Danger Button",
       "kind": "button",
       "refersTo": "button-danger",
-      "description": "Destructive-but-recoverable action (Anular); always confirmed.",
+      "description": "Recoverable destructive action (Anular); always confirmed.",
       "html": "<button class=\"ds-btn-danger\">Anular</button>",
-      "css": ".ds-btn-danger{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:8px 16px;border:1px solid var(--color-danger);border-radius:6px;background:var(--color-sheet);color:var(--color-danger);font-family:'Archivo Variable',ui-sans-serif,system-ui,sans-serif;font-size:17px;font-weight:600;cursor:pointer;transition:background-color 150ms}.ds-btn-danger:hover,.ds-btn-danger:active{background:var(--color-danger-wash)}.ds-btn-danger:focus-visible{outline:3px solid var(--color-focus);outline-offset:2px}"
+      "css": ".ds-btn-danger{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:40px;padding:8px 16px;border:1px solid var(--color-danger);border-radius:6px;background:var(--color-panel);color:var(--color-danger);font-family:'Inter Variable',ui-sans-serif,system-ui,sans-serif;font-size:14px;font-weight:600;cursor:pointer;transition:background-color 150ms}.ds-btn-danger:hover,.ds-btn-danger:active{background:var(--color-danger-wash)}.ds-btn-danger:focus-visible{outline:3px solid var(--color-focus);outline-offset:2px}"
     },
     {
       "name": "Field",
       "kind": "input",
       "refersTo": "input",
-      "description": "Labelled text input, 48px high, hint or error below.",
-      "html": "<div class=\"ds-field\"><label for=\"ds-n\">Nombre</label><input id=\"ds-n\" class=\"ds-input\" placeholder=\"Ej: Queso muzzarella\"/></div>",
-      "css": ".ds-field{display:grid;gap:6px;width:280px;font-family:'Archivo Variable',ui-sans-serif,system-ui,sans-serif;}.ds-field label{font-size:17px;font-weight:600;color:var(--color-ink)}.ds-input{min-height:48px;width:100%;box-sizing:border-box;padding:0 12px;border:1px solid var(--color-rule-strong);border-radius:6px;background:var(--color-sheet);color:var(--color-ink);font:inherit;font-size:17px;transition:border-color 150ms}.ds-input::placeholder{color:var(--color-soft)}.ds-input:focus-visible{border-color:var(--color-carbon);outline:3px solid var(--color-focus);outline-offset:2px}"
+      "description": "Labelled input, 44px high, 16px text, hint or error below.",
+      "html": "<div class=\"ds-field\"><label for=\"ds-n\">Buscar</label><input id=\"ds-n\" class=\"ds-input\" placeholder=\"Proveedor o insumo\"/></div>",
+      "css": ".ds-field{display:grid;gap:6px;width:280px;font-family:'Inter Variable',ui-sans-serif,system-ui,sans-serif}.ds-field label{font-size:14px;font-weight:600;color:var(--color-ink)}.ds-input{min-height:44px;width:100%;box-sizing:border-box;padding:0 12px;border:1px solid var(--color-line-strong);border-radius:6px;background:var(--color-panel);color:var(--color-ink);font:inherit;font-size:16px;transition:border-color 150ms}.ds-input::placeholder{color:var(--color-soft)}.ds-input:focus-visible{border-color:var(--color-accent);outline:3px solid var(--color-focus);outline-offset:2px}"
     },
     {
       "name": "Sidebar Nav",
       "kind": "nav",
       "refersTo": "nav-link",
-      "description": "Carbon-blue rail with icon plus label links; the current section is filled paper.",
-      "html": "<nav class=\"ds-rail\" aria-label=\"Principal\"><p class=\"ds-rail-name\">Empanadas Ops</p><a class=\"ds-rail-link ds-current\" href=\"#\">Inicio</a><a class=\"ds-rail-link\" href=\"#\">Insumos</a><a class=\"ds-rail-link\" href=\"#\">Compras</a></nav>",
-      "css": ".ds-rail{display:grid;gap:4px;width:256px;padding:16px 12px;background:var(--color-rail);font-family:'Archivo Variable',ui-sans-serif,system-ui,sans-serif;}.ds-rail-name{margin:0 4px 12px;color:var(--color-rail-ink);font-size:24px;font-weight:700;font-stretch:75%}.ds-rail-link{display:flex;align-items:center;min-height:48px;padding:0 12px;border-radius:6px;color:var(--color-rail-ink);font-size:17px;font-weight:600;text-decoration:none;transition:background-color 150ms}.ds-rail-link:hover{background:rgba(255,255,255,.1)}.ds-rail-link.ds-current{background:var(--color-paper);color:var(--color-ink)}.ds-rail-link:focus-visible{outline:3px solid var(--color-mark);outline-offset:2px}"
+      "description": "Navy rail: product block, grouped links with small group labels, filled active item.",
+      "html": "<nav class=\"ds-rail\" aria-label=\"Principal\"><div class=\"ds-prod\"><span class=\"ds-mark\">EO</span><div><p class=\"ds-pn\">Empanadas Ops</p><p class=\"ds-ps\">Gestión del local</p></div></div><p class=\"ds-grp\">General</p><a class=\"ds-link\" href=\"#\">Inicio</a><p class=\"ds-grp\">Abastecimiento</p><a class=\"ds-link\" href=\"#\">Insumos</a><a class=\"ds-link ds-cur\" href=\"#\">Compras</a></nav>",
+      "css": ".ds-rail{display:grid;gap:2px;width:256px;padding:16px 12px;background:var(--color-rail);font-family:'Inter Variable',ui-sans-serif,system-ui,sans-serif;color:var(--color-rail-ink)}.ds-prod{display:flex;align-items:center;gap:12px;padding:0 4px 16px;margin-bottom:8px;border-bottom:1px solid var(--color-rail-line)}.ds-prod p{margin:0;line-height:1.2}.ds-mark{display:grid;place-items:center;width:36px;height:36px;border-radius:6px;background:var(--color-accent);color:#fff;font-size:14px;font-weight:600}.ds-pn{font-weight:600}.ds-ps{font-size:13px;color:var(--color-rail-soft)}.ds-grp{margin:12px 0 4px;padding:0 12px;font-size:13px;font-weight:600;letter-spacing:.05em;text-transform:uppercase;color:var(--color-rail-soft)}.ds-link{position:relative;display:flex;align-items:center;min-height:44px;padding:0 12px;border-radius:6px;color:var(--color-rail-soft);font-size:14px;font-weight:500;text-decoration:none;transition:background-color 150ms}.ds-link:hover{background:rgba(255,255,255,.05);color:var(--color-rail-ink)}.ds-link.ds-cur{background:var(--color-rail-active);color:#fff}.ds-link.ds-cur::before{content:'';position:absolute;left:0;top:8px;bottom:8px;width:2px;border-radius:9999px;background:#fff}.ds-link:focus-visible{outline:3px solid var(--color-rail-ink);outline-offset:2px}"
     },
     {
-      "name": "Purchase Slip",
+      "name": "KPI Panel",
+      "kind": "card",
+      "refersTo": "kpi",
+      "description": "Label, tabular figure and one line of real context.",
+      "html": "<div class=\"ds-kpi\"><div class=\"ds-kpi-h\"><p class=\"ds-kpi-l\">Gastado este mes</p><span class=\"ds-kpi-i\"><svg viewBox=\"0 0 24 24\" width=\"20\" height=\"20\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.75\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M12 3v18M16 7H10a3 3 0 0 0 0 6h4a3 3 0 0 1 0 6H8\"/></svg></span></div><p class=\"ds-kpi-v\">$ 482.300,00</p><p class=\"ds-kpi-d\"><b>+12,4 %</b> vs. mes anterior</p></div>",
+      "css": ".ds-kpi{width:260px;box-sizing:border-box;padding:16px;border:1px solid var(--color-line);border-radius:8px;background:var(--color-panel);box-shadow:0 1px 2px rgb(15 28 51/.04);color:var(--color-ink);font-family:'Inter Variable',ui-sans-serif,system-ui,sans-serif}.ds-kpi p{margin:0}.ds-kpi-h{display:flex;justify-content:space-between;gap:12px}.ds-kpi-l{font-size:13px;font-weight:600;letter-spacing:.05em;text-transform:uppercase;color:var(--color-soft)}.ds-kpi-i{color:var(--color-accent)}.ds-kpi-v{margin-top:8px;font-size:28px;font-weight:600;letter-spacing:-.025em;font-variant-numeric:tabular-nums}.ds-kpi-d{margin-top:4px;font-size:13px;color:var(--color-soft)}.ds-kpi-d b{color:var(--color-ink);font-variant-numeric:tabular-nums}"
+    },
+    {
+      "name": "Table",
       "kind": "custom",
-      "refersTo": "slip",
-      "description": "Signature: a purchase as a numbered slip with a red serial, perforated header, ruled lines, one changed cost and a ruled total.",
-      "html": "<article class=\"ds-slip\"><header class=\"ds-slip-h\"><p class=\"ds-serial\">N.º 000123</p><p class=\"ds-slip-t\">12/03/2026 · Mayorista Sur</p></header><ul class=\"ds-lines\"><li><span>Harina 000<small>25 kg</small></span><mark>$ 18.500,00</mark></li><li><span>Queso muzzarella<small>10 kg</small></span><b>$ 62.000,00</b></li></ul><footer class=\"ds-slip-f\"><span>Total</span><strong>$ 80.500,00</strong></footer></article>",
-      "css": ".ds-slip{width:360px;border:1px solid var(--color-rule);border-radius:6px;background:var(--color-sheet);color:var(--color-ink);box-shadow:0 1px 2px rgb(18 32 58/.08),0 6px 14px -8px rgb(18 32 58/.18);font-family:'Archivo Variable',ui-sans-serif,system-ui,sans-serif;font-size:17px}.ds-slip-h{padding:16px 24px;border-bottom:2px dashed var(--color-rule)}.ds-serial{margin:0;color:var(--color-serial);font-size:24px;font-weight:700;letter-spacing:.025em;font-stretch:75%;font-variant-numeric:tabular-nums}.ds-slip-t{margin:4px 0 0;font-size:20px;font-weight:700}.ds-lines{margin:0;padding:0 24px;list-style:none}.ds-lines li{display:flex;justify-content:space-between;align-items:baseline;gap:16px;padding:12px 0;border-bottom:1px solid var(--color-rule);font-weight:600;font-variant-numeric:tabular-nums}.ds-lines li:last-child{border-bottom:0}.ds-lines small{display:block;color:var(--color-soft);font-weight:400}.ds-lines mark{padding:0 6px;border-radius:4px;background:var(--color-mark);color:var(--color-ink)}.ds-lines b{font-weight:600}.ds-slip-f{display:flex;justify-content:space-between;align-items:baseline;padding:16px 24px;border-top:2px solid var(--color-ink)}.ds-slip-f span{font-size:20px;font-weight:700}.ds-slip-f strong{font-size:30px;font-weight:700;font-stretch:75%;font-variant-numeric:tabular-nums}"
+      "refersTo": "table-header",
+      "description": "Bordered table: Wash uppercase column headers, status pill, row actions; a voided row is muted.",
+      "html": "<div class=\"ds-tbl\"><table><thead><tr><th>N.º</th><th>Fecha</th><th>Proveedor</th><th class=\"r\">Total</th><th>Estado</th></tr></thead><tbody><tr><td><b>000124</b></td><td>12/03/2026</td><td>Mayorista Sur</td><td class=\"r\"><b>$ 80.500,00</b></td><td><span class=\"ds-pill ok\"><i></i>Vigente</span></td></tr><tr class=\"v\"><td><b>000123</b></td><td>10/03/2026</td><td>Lácteos Norte</td><td class=\"r\"><s>$ 31.000,00</s></td><td><span class=\"ds-pill\"><i></i>Anulada</span></td></tr></tbody></table></div>",
+      "css": ".ds-tbl{width:560px;overflow:hidden;border:1px solid var(--color-line);border-radius:8px;background:var(--color-panel);box-shadow:0 1px 2px rgb(15 28 51/.04);font-family:'Inter Variable',ui-sans-serif,system-ui,sans-serif;font-size:14px;color:var(--color-ink)}.ds-tbl table{width:100%;border-collapse:collapse;text-align:left;font-variant-numeric:tabular-nums}.ds-tbl th{padding:12px 16px;border-bottom:1px solid var(--color-line);background:var(--color-wash);font-size:13px;font-weight:600;letter-spacing:.05em;text-transform:uppercase;color:var(--color-soft)}.ds-tbl td{padding:12px 16px;border-top:1px solid var(--color-line)}.ds-tbl tr:first-child td{border-top:0}.ds-tbl .r{text-align:right}.ds-tbl tr.v{background:var(--color-page);color:var(--color-soft)}.ds-pill{display:inline-flex;align-items:center;gap:6px;padding:2px 10px;border-radius:9999px;background:var(--color-wash);color:var(--color-soft);font-size:13px;font-weight:600}.ds-pill i{width:6px;height:6px;border-radius:9999px;background:var(--color-soft)}.ds-pill.ok{background:var(--color-ok-wash);color:var(--color-ok)}.ds-pill.ok i{background:var(--color-ok)}"
     },
     {
-      "name": "Carbon Copy",
+      "name": "Dialog",
       "kind": "custom",
-      "refersTo": "carbon-copy",
-      "description": "An earlier version of an edited purchase, tucked under its slip.",
-      "html": "<div class=\"ds-copy\"><div class=\"ds-copy-h\"><p class=\"ds-copy-n\">N.º 000119</p><p>Versión anterior · 12/03/2026</p></div><div class=\"ds-copy-l\"><span>Harina 000 · 25 kg</span><span>$ 17.900,00</span></div><p class=\"ds-copy-t\"><span>Total</span><strong>$ 79.900,00</strong></p></div>",
-      "css": ".ds-copy{width:330px;margin-inline:16px;padding:12px 16px;border:1px solid var(--color-copy-rule);border-radius:0 0 6px 6px;background:var(--color-copy);color:var(--color-ink);box-shadow:0 1px 1px rgb(18 32 58/.08);font-family:'Archivo Variable',ui-sans-serif,system-ui,sans-serif;font-size:17px}.ds-copy-h{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:0 16px}.ds-copy-h p{margin:0;font-weight:600}.ds-copy-h .ds-copy-n{color:var(--color-serial);font-size:20px;font-weight:700;font-stretch:75%;font-variant-numeric:tabular-nums}.ds-copy-l{display:flex;justify-content:space-between;gap:16px;margin-top:8px;padding:6px 0;border-bottom:1px solid var(--color-copy-rule);font-variant-numeric:tabular-nums}.ds-copy-t{display:flex;justify-content:space-between;margin:8px 0 0;padding-top:8px;border-top:2px solid var(--color-ink);font-weight:700}.ds-copy-t strong{font-size:20px;font-stretch:75%;font-variant-numeric:tabular-nums}"
+      "refersTo": "dialog",
+      "description": "Route-driven create/edit modal: header, scrolling body, fixed footer with Cancelar and the primary action.",
+      "html": "<div class=\"ds-dlg\" role=\"dialog\" aria-label=\"Nuevo insumo\"><header><div><h2>Nuevo insumo</h2><p>Algo que comprás para cocinar: harina, queso, aceite.</p></div></header><div class=\"ds-dlg-b\"><label for=\"ds-d\">Nombre</label><input id=\"ds-d\" class=\"ds-dinput\" placeholder=\"Ej: Queso muzzarella\"/></div><footer><button class=\"ds-d2\">Cancelar</button><button class=\"ds-d1\">Crear insumo</button></footer></div>",
+      "css": ".ds-dlg{width:420px;overflow:hidden;border-radius:8px;background:var(--color-panel);color:var(--color-ink);box-shadow:0 24px 48px -12px rgb(15 28 51/.35);font-family:'Inter Variable',ui-sans-serif,system-ui,sans-serif}.ds-dlg header{padding:16px 24px;border-bottom:1px solid var(--color-line)}.ds-dlg h2{margin:0;font-size:20px;font-weight:600;letter-spacing:-.025em}.ds-dlg header p{margin:4px 0 0;font-size:14px;color:var(--color-soft)}.ds-dlg-b{display:grid;gap:6px;padding:20px 24px}.ds-dlg-b label{font-size:14px;font-weight:600}.ds-dinput{min-height:44px;box-sizing:border-box;padding:0 12px;border:1px solid var(--color-line-strong);border-radius:6px;font:inherit;font-size:16px}.ds-dinput:focus-visible{border-color:var(--color-accent);outline:3px solid var(--color-focus);outline-offset:2px}.ds-dlg footer{display:flex;justify-content:space-between;gap:12px;padding:12px 24px;border-top:1px solid var(--color-line)}.ds-d1,.ds-d2{min-height:44px;padding:8px 16px;border-radius:6px;font:inherit;font-size:14px;font-weight:600;cursor:pointer}.ds-d1{border:0;background:var(--color-navy);color:#fff}.ds-d1:hover{background:var(--color-navy-strong)}.ds-d2{border:1px solid var(--color-line-strong);background:var(--color-panel);color:var(--color-ink)}.ds-d2:hover{background:var(--color-wash)}"
     },
     {
-      "name": "Supply Row",
+      "name": "Changed Cost",
       "kind": "custom",
       "refersTo": "changed-mark",
-      "description": "Supply with today's cost as the leading figure; highlighted while unseen, with a text cue too.",
-      "html": "<div class=\"ds-row\"><div><p class=\"ds-row-n\">Queso muzzarella</p><p class=\"ds-row-s\">Actualizado 12/03 10:40</p><p class=\"ds-row-c\">Cambió desde tu última visita</p></div><div class=\"ds-row-r\"><p class=\"ds-row-f\"><span>$ 6.200,00 / kg</span></p><p class=\"ds-row-d\">$ 6,20 / g</p></div></div>",
-      "css": ".ds-row{display:flex;justify-content:space-between;align-items:center;gap:16px;width:420px;box-sizing:border-box;padding:16px 24px;border:1px solid var(--color-rule);border-radius:6px;background:var(--color-sheet);color:var(--color-ink);font-family:'Archivo Variable',ui-sans-serif,system-ui,sans-serif;font-size:17px}.ds-row p{margin:0}.ds-row-n{font-size:20px;font-weight:700}.ds-row-s{color:var(--color-soft)}.ds-row-c{font-weight:600}.ds-row-r{text-align:right}.ds-row-f span{display:inline-block;padding:0 6px;border-radius:4px;background:var(--color-mark);font-size:24px;font-weight:700;font-stretch:75%;font-variant-numeric:tabular-nums}.ds-row-d{color:var(--color-soft);font-variant-numeric:tabular-nums}"
+      "description": "Supply cost not yet seen: figure on Highlighter plus a text cue.",
+      "html": "<div class=\"ds-cc\"><span class=\"ds-cv\">$ 6.200,00 / kg</span><span class=\"ds-cd\">$ 6,20 / g</span><span class=\"ds-cn\">Cambió desde tu última visita</span></div>",
+      "css": ".ds-cc{display:grid;justify-items:end;gap:2px;width:240px;font-family:'Inter Variable',ui-sans-serif,system-ui,sans-serif;font-size:14px;color:var(--color-ink);font-variant-numeric:tabular-nums}.ds-cv{padding:0 6px;border-radius:2px;background:var(--color-mark);font-weight:600}.ds-cd{font-size:13px;color:var(--color-soft)}.ds-cn{font-size:13px;font-weight:600}"
     },
     {
       "name": "Alert",
       "kind": "custom",
       "refersTo": "alert",
-      "description": "Error message with the backend's own text and a way out.",
-      "html": "<div class=\"ds-alert\" role=\"alert\"><svg viewBox=\"0 0 24 24\" width=\"24\" height=\"24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.75\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M12 3 2.5 20h19L12 3Z\"/><path d=\"M12 10v4M12 17.5v.01\"/></svg><div><p class=\"ds-alert-t\">No se pudieron cargar las compras</p><p>Sin conexión con el servidor.</p></div></div>",
-      "css": ".ds-alert{display:flex;align-items:flex-start;gap:12px;width:380px;box-sizing:border-box;padding:12px 16px;border:1px solid var(--color-danger);border-radius:6px;background:var(--color-danger-wash);color:var(--color-danger);font-family:'Archivo Variable',ui-sans-serif,system-ui,sans-serif;font-size:17px}.ds-alert p{margin:0}.ds-alert-t{font-weight:600}.ds-alert svg{margin-top:2px;flex-shrink:0}"
+      "description": "Error with the backend's own text and a way out.",
+      "html": "<div class=\"ds-alert\" role=\"alert\"><svg viewBox=\"0 0 24 24\" width=\"20\" height=\"20\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.75\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M12 3 2.5 20h19L12 3Z\"/><path d=\"M12 10v4M12 17.5v.01\"/></svg><div><p class=\"t\">No se pudieron cargar las compras</p><p>Sin conexión con el servidor.</p></div></div>",
+      "css": ".ds-alert{display:flex;align-items:flex-start;gap:12px;width:380px;box-sizing:border-box;padding:12px 16px;border:1px solid var(--color-danger);border-radius:6px;background:var(--color-danger-wash);color:var(--color-danger);font-family:'Inter Variable',ui-sans-serif,system-ui,sans-serif;font-size:14px}.ds-alert p{margin:0}.ds-alert .t{font-weight:600}.ds-alert svg{flex-shrink:0}"
     }
   ],
   "narrative": {
-    "northStar": "The Comanda Pad",
-    "overview": "The panel is the shop's order pad turned into software. Every record is a numbered slip on white pad paper; what gets edited is not torn off but kept as a blue carbon copy underneath. Ink is carbon blue, serial numbers are printed in pad red, lines are pale pad rules, and the one loud colour is highlighter yellow, used only when something changed.\n\nThe density is calm and large: the primary user is an older, non-technical owner on a PC or shop tablet, so body text is 17px, nothing is below 16px, targets are at least 44px, and every icon travels with a word. It deliberately refuses the grey SaaS dashboard with one accent and metric tiles.",
+    "northStar": "The Back-Office Ledger",
+    "overview": "**Creative North Star: \"The Back-Office Ledger\"**\n\nA classic ERP panel: a dark navy sidebar with grouped navigation, a light grey page, and white panels with a 1px border and a small radius. Everything is a table, a KPI panel or a dialog. It is plain on purpose: the owner already knows how an ERP reads, so the screen should look like the tools they expect, with Inter at ordinary business sizes.\n\nThe density is moderate: body 15px, table cells 14px, nothing below 13px, form controls 16px (so iOS does not zoom), touch targets at least 40px and 44px for primary actions. One blue accent and one navy for primary actions. Statuses are a pill with a dot and a word, never colour alone.\n\nProduct rules that shape the UI: only real data is shown (no invented numbers, no stock until the backend models it, no controls that do nothing); an edited purchase looks like the same purchase (it keeps the number of its first version, shows no \"Editada\" badge and no earlier versions); voided purchases are hidden until the Estado filter asks for them.",
     "keyCharacteristics": [
-      "Cool white pad paper ground (not cream), carbon-blue ink and sidebar.",
-      "One typeface, Archivo Variable, with its condensed width reserved for serials and big figures.",
-      "Tonal, soft-shadow depth: paper resting on paper.",
-      "Money is always tabular; today's cost is the biggest figure on the row.",
-      "Standard controls only; labels instead of icon-only buttons."
+      "Navy rail with group labels, filled active item, user block and \"Salir\" at the foot; breadcrumb top bar on desktop.",
+      "Light page, white bordered panels, 1px lines, almost no shadow.",
+      "Inter Variable only; tabular numerals on money, quantities and dates.",
+      "KPI panels, tables with uppercase column headers, row expansion for items.",
+      "Create and edit happen in route-driven dialogs; filters live in the URL.",
+      "Highlighter yellow only for a cost that changed since the last visit."
     ],
     "rules": [
       {
         "name": "The Highlighter Rule",
-        "body": "Yellow means \"this changed\" and nothing else. If nothing changed, there is no yellow on the screen.",
+        "body": "Yellow means \"this cost changed since you last looked\" and nothing else.",
         "section": "colors"
       },
       {
-        "name": "The Red Is Ink Rule",
-        "body": "Pad red prints serial numbers and signals danger. It is never decoration and never a fill for primary actions.",
+        "name": "The One Accent Rule",
+        "body": "Navy acts, Accent Blue links and marks; there is no third brand colour. Green and red are status only.",
         "section": "colors"
       },
       {
         "name": "The Contrast Floor Rule",
-        "body": "Text is at least 4.5:1; control borders use Rule Strong, not Pad Rule.",
+        "body": "Text is at least 4.5:1; control borders use Line Strong, not Line.",
         "section": "colors"
       },
       {
         "name": "The Tabular Money Rule",
-        "body": "Every peso amount and quantity uses font-variant-numeric: tabular-nums (utility dinero, or cifra for the condensed version).",
+        "body": "Every peso amount, quantity, count and date uses `font-variant-numeric: tabular-nums` (utility `dinero`).",
         "section": "typography"
       },
       {
-        "name": "The 16px Floor Rule",
-        "body": "No size token is smaller than 1rem.",
+        "name": "The 13px Floor Rule",
+        "body": "No text is smaller than 0.8125rem; inputs are never smaller than 1rem.",
         "section": "typography"
       },
       {
-        "name": "The Paper On Paper Rule",
-        "body": "Depth is a sheet over a sheet: Slip shadow plus Pad Rule border. Never nest a card inside a card.",
+        "name": "The Flat Panel Rule",
+        "body": "A panel is white, 1px Line, 8px radius, hairline shadow. Never nest a panel inside a panel; inside a panel use dividers.",
         "section": "elevation"
       }
     ],
     "dos": [
-      "Do keep every record a numbered slip: red condensed serial, perforated header, ruled lines, a ruled total.",
-      "Do show an edited record's earlier versions as blue carbon copies, collapsed by default, never delete them.",
-      "Do lead rows with today's figure in large condensed tabular numerals.",
-      "Do pair every icon with a visible word; use 44px minimum targets (48px for fields and nav links).",
-      "Do keep body text at 17px and nothing under 16px; keep text at 4.5:1 or better.",
-      "Do give every screen a skeleton, a teaching empty state, a retry error and pending buttons.",
-      "Do use \"Editar\" (not \"Corregir\") and neutral Argentine Spanish in UI copy."
+      "**Do** keep the ERP structure: grouped navy sidebar, breadcrumb, page header with Filtros and one primary action, KPI panels, then a table.",
+      "**Do** show only real data in KPIs and charts; omit a comparison when there is nothing to compare with.",
+      "**Do** open create and edit in route-driven dialogs with focus trapped, Esc and \"Cancelar\", an unsaved-changes check, and a full-screen sheet on phones.",
+      "**Do** keep filter state in the URL query and give every filter set a count, \"Limpiar filtros\" and its own empty state.",
+      "**Do** make an edited purchase look like the same purchase: show the root's number, no \"Editada\" badge, no earlier versions.",
+      "**Do** hide voided purchases by default and show them only through the Estado filter, muted, with the \"Anulada\" pill and no actions.",
+      "**Do** use \"Ítems\" (\"Ítems de la compra\", \"Agregar ítem\"), \"Editar\" and \"Anular\", in neutral Argentine Spanish.",
+      "**Do** keep body 15px, nothing below 13px, inputs 16px, targets 40px (44px primary), text at 4.5:1 or better.",
+      "**Do** give every screen a skeleton, a teaching empty state, a retry error and pending buttons."
     ],
     "donts": [
-      "Don't build the grey SaaS dashboard: no metric tiles, no single-accent card grid, no cards-of-icons as page structure.",
-      "Don't add eyebrows or kickers above headings, gradients, glass, hard offset shadows, colored left-border accents, or a monospace costume.",
-      "Don't use emoji or unicode characters as icons, or icon-only controls.",
-      "Don't use Highlighter yellow for anything that has not changed, or Pad Red for decoration.",
-      "Don't nest a card inside a card, or round things beyond 6px (except the switch).",
-      "Don't animate for decoration or beyond 250ms; honour reduced motion.",
-      "Don't hard-code hex values in components; use the tokens."
+      "**Don't** add controls that do nothing: no global search box, no notification bell, no links to sections that do not exist yet.",
+      "**Don't** show stock numbers or a Stock column until the backend models stock.",
+      "**Don't** use the words \"renglón\" or \"renglones del ticket\".",
+      "**Don't** add eyebrows above headings, gradients, glass, hard offset shadows, colored left-border accents on panels, or a monospace costume.",
+      "**Don't** use emoji or unicode characters as icons, or icon-only controls.",
+      "**Don't** use Highlighter yellow for anything that has not changed, or colour alone to signal status.",
+      "**Don't** nest a panel inside a panel, or round beyond 8px (pills excepted).",
+      "**Don't** animate for decoration or beyond 250ms; honour reduced motion.",
+      "**Don't** hard-code hex values in components; use the tokens."
     ]
   }
 }

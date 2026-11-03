@@ -21,8 +21,8 @@ Second visual pass on the internal panel. Replaces the "comanda carbon pad" look
 
 | ID | Specs | Route | Status | Commit |
 |---|---|---|---|---|
-| T1 | S1–S12 | worker | in progress | — |
-| T2 | screenshots 1440/768/390, critique, fixes, docs (DESIGN.md, surface brief, changelog) | parent | pending | — |
+| T1 | S1–S12 | worker | done (S4 back-button guard pending: needs data router) | 0d909aa |
+| T2 | screenshots 1440/768/390, critique, fixes, docs (DESIGN.md, surface brief, changelog) | parent + documenter worker | done | 0d909aa + next |
 
 ## Log
 
