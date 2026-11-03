@@ -20,7 +20,26 @@ class CompraTest {
     }
 
     private static Compra compra() {
-        return new Compra(LocalDate.of(2026, 11, 3), "Mayorista", OrigenCompra.MANUAL, 1L);
+        return Compra.nueva(1, LocalDate.of(2026, 11, 3), "Mayorista", OrigenCompra.MANUAL, 1L);
+    }
+
+    @Test
+    void un_reemplazo_hereda_el_codigo_y_apunta_a_la_original() {
+        Compra original = Compra.nueva(12, LocalDate.of(2026, 11, 3), "Mayorista", OrigenCompra.MANUAL, 1L);
+        ReflectionTestUtils.setField(original, "id", 40L);
+        original.anular();
+
+        Compra reemplazo = Compra.reemplazoDe(original, LocalDate.of(2026, 11, 3), "Mayorista", OrigenCompra.MANUAL, 1L);
+
+        assertThat(reemplazo.getCodigo()).isEqualTo(12);
+        assertThat(reemplazo.getReemplazaA()).isEqualTo(40L);
+    }
+
+    @Test
+    void no_se_puede_reemplazar_una_compra_vigente() {
+        Compra vigente = compra();
+        assertThatThrownBy(() -> Compra.reemplazoDe(vigente, LocalDate.of(2026, 11, 3), null, OrigenCompra.MANUAL, 1L))
+                .isInstanceOf(IllegalStateException.class);
     }
 
     @Test

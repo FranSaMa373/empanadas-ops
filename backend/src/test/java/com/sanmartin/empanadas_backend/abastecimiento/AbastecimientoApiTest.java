@@ -326,6 +326,38 @@ class AbastecimientoApiTest {
                 .andExpect(jsonPath("$[1].reemplazadaPor").value(nueva));
     }
 
+    private long codigoDe(ResultActions result) throws Exception {
+        return ((Number) JsonPath.read(result.andReturn().getResponse().getContentAsString(), "$.codigo")).longValue();
+    }
+
+    @Test
+    void las_compras_nuevas_reciben_codigos_correlativos() throws Exception {
+        long queso = crearInsumo("Queso", "GRAMO");
+        long primera = codigoDe(comprar(compra(HOY, queso, "1", "KILOGRAMO", 1_000_000)).andExpect(status().isCreated()));
+        long segunda = codigoDe(comprar(compra(HOY, queso, "1", "KILOGRAMO", 1_100_000)).andExpect(status().isCreated()));
+
+        assertThat(segunda).isEqualTo(primera + 1);
+    }
+
+    @Test
+    void editar_conserva_el_codigo_aunque_cambie_el_id() throws Exception {
+        long queso = crearInsumo("Queso", "GRAMO");
+        ResultActions alta = comprar(compra(HOY, queso, "1", "KILOGRAMO", 1_000_000)).andExpect(status().isCreated());
+        long idOriginal = idDe(alta);
+        long codigo = codigoDe(alta);
+
+        ResultActions v2 = corregir(idOriginal, compra(HOY, queso, "1", "KILOGRAMO", 1_100_000)).andExpect(status().isCreated());
+        ResultActions v3 = corregir(idDe(v2), compra(HOY, queso, "1", "KILOGRAMO", 1_200_000)).andExpect(status().isCreated());
+
+        assertThat(codigoDe(v2)).isEqualTo(codigo);
+        assertThat(codigoDe(v3)).isEqualTo(codigo);
+        assertThat(idDe(v3)).isNotEqualTo(idOriginal);
+
+        // The next new purchase does not reuse that code: edits never consume a sequence value.
+        long siguiente = codigoDe(comprar(compra(HOY, queso, "1", "KILOGRAMO", 900_000)).andExpect(status().isCreated()));
+        assertThat(siguiente).isEqualTo(codigo + 1);
+    }
+
     @Test
     void se_puede_corregir_varias_veces_formando_una_cadena() throws Exception {
         long queso = crearInsumo("Queso", "GRAMO");

@@ -48,6 +48,13 @@ public class Compra extends Auditable {
     @Column(name = "reemplaza_a")
     private Long reemplazaA;
 
+    /**
+     * What people see and say ("compra 12"). Unlike the id, an edit keeps it:
+     * the replacement inherits the original's code.
+     */
+    @Column(nullable = false, updatable = false)
+    private long codigo;
+
     /** Sum of the items' costs, kept in step by addItem; stored so lists never load the items. */
     @Column(name = "total_centavos", nullable = false)
     private long totalCentavos;
@@ -56,7 +63,27 @@ public class Compra extends Auditable {
     @OrderBy("id")
     private List<CompraItem> items = new ArrayList<>();
 
-    public Compra(LocalDate fecha, String proveedor, OrigenCompra origen, Long registradaPor) {
+    /** A purchase loaded for the first time; {@code codigo} comes from the code sequence. */
+    public static Compra nueva(long codigo, LocalDate fecha, String proveedor, OrigenCompra origen, Long registradaPor) {
+        return new Compra(codigo, null, fecha, proveedor, origen, registradaPor);
+    }
+
+    /**
+     * The edited version of {@code original}: same code, so for the user it is the same purchase.
+     * The original must already be voided (it stays as history).
+     */
+    public static Compra reemplazoDe(Compra original, LocalDate fecha, String proveedor, OrigenCompra origen,
+                                     Long registradaPor) {
+        if (!original.isAnulada()) {
+            throw new IllegalStateException("The original must be voided before it is replaced");
+        }
+        return new Compra(original.getCodigo(), original.getId(), fecha, proveedor, origen, registradaPor);
+    }
+
+    private Compra(long codigo, Long reemplazaA, LocalDate fecha, String proveedor, OrigenCompra origen,
+                   Long registradaPor) {
+        this.codigo = codigo;
+        this.reemplazaA = reemplazaA;
         this.fecha = fecha;
         this.proveedor = (proveedor == null || proveedor.isBlank()) ? null : proveedor.strip();
         this.origen = origen;
@@ -83,14 +110,6 @@ public class Compra extends Auditable {
         }
         items.add(new CompraItem(this, insumo, enBase, costoCentavos));
         totalCentavos += costoCentavos;
-    }
-
-    /** Marks this new purchase as the correction of {@code original}, which must already be voided. */
-    public void reemplazarA(Compra original) {
-        if (!original.isAnulada()) {
-            throw new IllegalStateException("The original must be voided before it is replaced");
-        }
-        this.reemplazaA = original.getId();
     }
 
     public void anular() {

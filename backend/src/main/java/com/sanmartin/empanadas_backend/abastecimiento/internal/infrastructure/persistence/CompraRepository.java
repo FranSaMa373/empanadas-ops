@@ -17,6 +17,10 @@ public interface CompraRepository extends JpaRepository<Compra, Long> {
     @EntityGraph(attributePaths = {"items", "items.insumo"})
     List<Compra> findAllByOrderByFechaDescIdDesc();
 
+    /** Next business code (V8). A sequence is safe under concurrency and never hands out a code twice. */
+    @Query(value = "SELECT nextval('compra_codigo_seq')", nativeQuery = true)
+    long nextCodigo();
+
     /** SELECT ... FOR UPDATE: two simultaneous voids of the same purchase run one after the other. */
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select c from Compra c where c.id = :id")

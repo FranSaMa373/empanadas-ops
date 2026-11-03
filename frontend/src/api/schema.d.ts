@@ -137,6 +137,8 @@ export interface components {
         CompraResponse: {
             /** Format: int64 */
             id: number;
+            /** Format: int64 */
+            codigo: number;
             /** Format: date */
             fecha: string;
             proveedor?: string;

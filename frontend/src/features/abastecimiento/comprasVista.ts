@@ -5,40 +5,27 @@ import type { Compra, Insumo } from './abastecimientoApi'
  * What the owner sees as "a purchase".
  *
  * Editing a purchase makes the backend void the old one and register a new
- * one. To the user that is the SAME purchase: it keeps the number of the first
- * version of its chain and the replaced versions never show up anywhere.
+ * one that inherits its `codigo`. To the user that is the SAME purchase: the
+ * number shown is the code (never the database id) and replaced versions
+ * never show up anywhere.
  */
 export type CompraVista = {
   compra: Compra
-  /** The number shown: the id of the root of the chain (follows `reemplazaA` back). */
+  /** The number shown: the purchase's business code, shared by every version of it. */
   numero: number
 }
 
-/** Follows `reemplazaA` back to the first version and returns its id. */
-function numeroDeRaiz(compra: Compra, porId: Map<number, Compra>): number {
-  const vistas = new Set([compra.id])
-  let actual = compra
-  while (actual.reemplazaA != null) {
-    const previa = porId.get(actual.reemplazaA)
-    if (!previa || vistas.has(previa.id)) return actual.reemplazaA
-    vistas.add(previa.id)
-    actual = previa
-  }
-  return actual.id
-}
-
-/** "N.º 000123" without the prefix: the serial as shown in lists and dialogs. */
+/** "N.º 000123" without the prefix: the code as shown in lists and dialogs. */
 export function formatNumero(numero: number): string {
   return String(numero).padStart(6, '0')
 }
 
 /** Current versions only (replaced ones are dropped), newest first. Voided ones included. */
 export function comprasVisibles(todas: Compra[]): CompraVista[] {
-  const porId = new Map(todas.map((c) => [c.id, c]))
   return todas
     .filter((c) => c.reemplazadaPor == null)
-    .map((compra) => ({ compra, numero: numeroDeRaiz(compra, porId) }))
-    .sort((a, b) => b.compra.fecha.localeCompare(a.compra.fecha) || b.compra.id - a.compra.id)
+    .map((compra) => ({ compra, numero: compra.codigo }))
+    .sort((a, b) => b.compra.fecha.localeCompare(a.compra.fecha) || b.compra.codigo - a.compra.codigo)
 }
 
 export type EstadoFiltro = 'vigentes' | 'anuladas' | 'todas'

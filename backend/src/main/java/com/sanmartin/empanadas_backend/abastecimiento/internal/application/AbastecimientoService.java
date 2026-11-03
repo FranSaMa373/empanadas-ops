@@ -69,7 +69,9 @@ public class AbastecimientoService {
     @Transactional
     public Compra registrarCompra(@Valid RegistrarCompra cmd) {
         Map<Long, Insumo> bloqueados = bloquearInsumos(idsDe(cmd));
-        Compra compra = armarCompra(cmd, bloqueados);
+        Compra compra = Compra.nueva(compras.nextCodigo(), cmd.fecha(), cmd.proveedor(), cmd.origen(),
+                cmd.registradaPor());
+        addItems(compra, cmd, bloqueados);
         compras.saveAndFlush(compra);
         recalcularCostos(bloqueados.values());
         return compra;
@@ -105,8 +107,9 @@ public class AbastecimientoService {
         original.anular();
         compras.flush();
 
-        Compra reemplazo = armarCompra(cmd, bloqueados);
-        reemplazo.reemplazarA(original);
+        Compra reemplazo = Compra.reemplazoDe(original, cmd.fecha(), cmd.proveedor(), cmd.origen(),
+                cmd.registradaPor());
+        addItems(reemplazo, cmd, bloqueados);
         compras.saveAndFlush(reemplazo);
 
         recalcularCostos(bloqueados.values());
@@ -130,8 +133,7 @@ public class AbastecimientoService {
         return compra.getItems().stream().map(i -> i.getInsumo().getId()).toList();
     }
 
-    private static Compra armarCompra(RegistrarCompra cmd, Map<Long, Insumo> porId) {
-        Compra compra = new Compra(cmd.fecha(), cmd.proveedor(), cmd.origen(), cmd.registradaPor());
+    private static void addItems(Compra compra, RegistrarCompra cmd, Map<Long, Insumo> porId) {
         for (RegistrarCompra.Linea linea : cmd.lineas()) {
             Insumo insumo = porId.get(linea.insumoId());
             if (insumo == null) {
@@ -139,7 +141,6 @@ public class AbastecimientoService {
             }
             compra.addItem(insumo, linea.cantidad(), linea.unidad(), linea.costoCentavos());
         }
-        return compra;
     }
 
     /** Rebuilds the cached cost from the purchase history (CostoVigente is the single rule). */
