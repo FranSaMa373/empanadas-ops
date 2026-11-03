@@ -24,7 +24,14 @@ public final class CostoVigente {
     public static Optional<BigDecimal> de(Collection<CompraHistorica> validas) {
         return validas.stream()
                 .max(MAS_RECIENTE)
-                .map(c -> BigDecimal.valueOf(c.costoCentavos())
-                        .divide(c.cantidad(), ESCALA, RoundingMode.HALF_EVEN));
+                .map(c -> porUnidad(c.costoCentavos(), c.cantidad()));
+    }
+
+    /**
+     * Cost of one base unit (g, ml, u) for a line that cost {@code costoCentavos} in total.
+     * The single place where this division and its rounding live.
+     */
+    public static BigDecimal porUnidad(long costoCentavos, BigDecimal cantidad) {
+        return BigDecimal.valueOf(costoCentavos).divide(cantidad, ESCALA, RoundingMode.HALF_EVEN);
     }
 }

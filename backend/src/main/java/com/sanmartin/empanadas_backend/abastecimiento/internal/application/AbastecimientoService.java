@@ -69,7 +69,7 @@ public class AbastecimientoService {
 
     @Transactional
     public Compra registrarCompra(@Valid RegistrarCompra cmd) {
-        Map<Long, Insumo> bloqueados = bloquearInsumos(idsDe(cmd));
+        Map<Long, Insumo> bloqueados = lockInsumos(idsDe(cmd));
         Compra compra = Compra.nueva(compras.nextCodigo(), cmd.fecha(), cmd.proveedor(), cmd.origen(),
                 cmd.registradaPor());
         addItems(compra, cmd, bloqueados);
@@ -82,8 +82,8 @@ public class AbastecimientoService {
     public void anularCompra(@NotNull Long compraId) {
         // Lock the purchase before checking "already voided": two simultaneous voids
         // must give 204 and 409, not 204 twice.
-        Compra compra = bloquearCompra(compraId);
-        Map<Long, Insumo> afectados = bloquearInsumos(idsDe(compra));
+        Compra compra = lockCompra(compraId);
+        Map<Long, Insumo> afectados = lockInsumos(idsDe(compra));
 
         compra.anular();
         compras.flush();
@@ -97,13 +97,13 @@ public class AbastecimientoService {
      */
     @Transactional
     public Compra corregirCompra(@NotNull Long compraId, @Valid RegistrarCompra cmd) {
-        Compra original = bloquearCompra(compraId);
+        Compra original = lockCompra(compraId);
 
         // Supplies of both versions: one that was removed in the correction must fall
         // back to its previous cost. Locked together, in id order (no deadlocks).
         Set<Long> ids = new TreeSet<>(idsDe(original));
         ids.addAll(idsDe(cmd));
-        Map<Long, Insumo> bloqueados = bloquearInsumos(ids);
+        Map<Long, Insumo> bloqueados = lockInsumos(ids);
 
         original.anular();
         compras.flush();
@@ -117,13 +117,13 @@ public class AbastecimientoService {
         return reemplazo;
     }
 
-    private Compra bloquearCompra(Long compraId) {
-        return compras.bloquear(compraId)
+    private Compra lockCompra(Long compraId) {
+        return compras.lockById(compraId)
                 .orElseThrow(() -> new NoEncontradoException("No existe la compra %d".formatted(compraId)));
     }
 
-    private Map<Long, Insumo> bloquearInsumos(Collection<Long> ids) {
-        return insumos.bloquear(ids).stream().collect(Collectors.toMap(Insumo::getId, Function.identity()));
+    private Map<Long, Insumo> lockInsumos(Collection<Long> ids) {
+        return insumos.lockByIds(ids).stream().collect(Collectors.toMap(Insumo::getId, Function.identity()));
     }
 
     private static List<Long> idsDe(RegistrarCompra cmd) {

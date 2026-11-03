@@ -23,5 +23,5 @@ public interface InsumoRepository extends JpaRepository<Insumo, Long> {
      */
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select i from Insumo i where i.id in :ids order by i.id")
-    List<Insumo> bloquear(@Param("ids") Collection<Long> ids);
+    List<Insumo> lockByIds(@Param("ids") Collection<Long> ids);
 }

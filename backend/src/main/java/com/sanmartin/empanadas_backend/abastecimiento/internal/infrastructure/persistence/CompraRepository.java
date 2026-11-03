@@ -1,7 +1,10 @@
 package com.sanmartin.empanadas_backend.abastecimiento.internal.infrastructure.persistence;
 
+import com.sanmartin.empanadas_backend.abastecimiento.internal.application.query.CompraResumen;
 import com.sanmartin.empanadas_backend.abastecimiento.internal.domain.Compra;
 import com.sanmartin.empanadas_backend.abastecimiento.internal.domain.CompraHistorica;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.EntityGraph;
 import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -9,6 +12,7 @@ import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
 
@@ -17,6 +21,52 @@ public interface CompraRepository extends JpaRepository<Compra, Long> {
     @EntityGraph(attributePaths = {"items", "items.insumo"})
     List<Compra> findAllByOrderByFechaDescIdDesc();
 
+    /**
+     * One page of the purchases list, filtered and sorted in the database: only the
+     * rows of the page reach the JVM, and no item is loaded (total is stored, the
+     * item count is a subquery). Every parameter is optional: null means "no filter".
+     * Optional filters use {@code col = coalesce(:param, col)} rather than
+     * {@code :param is null or ...}: in the latter Postgres sees a bare "? is null"
+     * and cannot tell the parameter's type ("could not determine data type of parameter").
+     *
+     * <ul>
+     *   <li>Replaced versions of an edited purchase never appear, whatever the filters.</li>
+     *   <li>{@code anulada}: false = valid only, true = voided on purpose, null = both.</li>
+     *   <li>{@code patron}: a lowercase LIKE pattern ("%queso%") matched against the
+     *       supplier and the names of the purchase's supplies.</li>
+     * </ul>
+     */
+    @Query(value = """
+            select new com.sanmartin.empanadas_backend.abastecimiento.internal.application.query.CompraResumen(
+                       c.id, c.codigo, c.fecha, c.proveedor, c.origen, c.anulada, c.totalCentavos,
+                       (select cast(count(i) as int) from CompraItem i where i.compra = c))
+            from Compra c
+            where not exists (select 1 from Compra r where r.reemplazaA = c.id)
+              and c.anulada = coalesce(:anulada, c.anulada)
+              and c.fecha >= coalesce(:desde, c.fecha)
+              and c.fecha <= coalesce(:hasta, c.fecha)
+              and (:patron is null
+                   or lower(coalesce(c.proveedor, '')) like :patron
+                   or exists (select 1 from CompraItem i where i.compra = c and lower(i.insumo.nombre) like :patron))
+            order by c.fecha desc, c.codigo desc
+            """,
+            countQuery = """
+            select count(c)
+            from Compra c
+            where not exists (select 1 from Compra r where r.reemplazaA = c.id)
+              and c.anulada = coalesce(:anulada, c.anulada)
+              and c.fecha >= coalesce(:desde, c.fecha)
+              and c.fecha <= coalesce(:hasta, c.fecha)
+              and (:patron is null
+                   or lower(coalesce(c.proveedor, '')) like :patron
+                   or exists (select 1 from CompraItem i where i.compra = c and lower(i.insumo.nombre) like :patron))
+            """)
+    Page<CompraResumen> search(@Param("anulada") Boolean anulada,
+                               @Param("desde") LocalDate desde,
+                               @Param("hasta") LocalDate hasta,
+                               @Param("patron") String patron,
+                               Pageable pageable);
+
     /** Next business code (V8). A sequence is safe under concurrency and never hands out a code twice. */
     @Query(value = "SELECT nextval('compra_codigo_seq')", nativeQuery = true)
     long nextCodigo();
@@ -24,7 +74,7 @@ public interface CompraRepository extends JpaRepository<Compra, Long> {
     /** SELECT ... FOR UPDATE: two simultaneous voids of the same purchase run one after the other. */
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select c from Compra c where c.id = :id")
-    Optional<Compra> bloquear(@Param("id") Long id);
+    Optional<Compra> lockById(@Param("id") Long id);
 
     /** Valid (non-voided) purchase lines of one supply: the input of CostoVigente. */
     @Query("""
