@@ -28,8 +28,8 @@ Backend module `abastecimiento`; frontend screens come in T2. Read this whole fi
 | ID | Specs | Route | Status | Commit |
 |---|---|---|---|---|
 | T1 | S1–S10 backend: migration V5, domain + pure calculators, use cases, persistence, REST, security rules, tests | inline (worker failed without writing) | implemented, 50/50 tests green; independent verify (risk item 2) unavailable (subagent failed) | 71c2998 (model), 390568c (API + security) |
-| T2 | S9 frontend: router, TanStack Query, supply list/create, purchase form and list, void; regenerate `schema.d.ts` | inline (explained step by step) | pending | — |
-| T3 | Close: CHANGELOG entry, docs/arquitectura.md + README update | inline | pending | — |
+| T2 | S9 frontend: router, TanStack Query, supply list/create, purchase form and list, void; regenerate `schema.d.ts` | inline, class by class WITH the user (L11) | pending (next session) | — |
+| T3 | Close backend part: CHANGELOG entry, docs/arquitectura.md update | inline | done | see Log L12 |
 
 ## Log
 
@@ -42,4 +42,6 @@ Backend module `abastecimiento`; frontend screens come in T2. Read this whole fi
 - **L7 (decision):** `costo_unitario` is stored as a derived cache (denormalization) because of module boundaries and change detection; single writer + pure recompute function + tests mitigate desync.
 - **L8 (assumption, reversible):** supply and purchase endpoints are `DUENIO`-only until the owner decides employees may load purchases.
 - **L10 (evidence):** native review assess marked 390568c high (security hot path); inspect stopped with `managed_assets_outdated` (requires `gentle-ai sync --agent pi`, outside the repo; pending user decision).
+- **L11 (user, 2026-11-03):** "Por las dudas esto ahora terminalo pero para la proxima quiero que vayamos modulo a modulo, clase a clase trabajandola juntos. No que hagas todo todo y despues me lo expliques."
+- **L12 (evidence):** added test for EMPLEADO 403 on POST /api/compras and /anular (5876c4c). After the user ran `gentle-ai sync --agent pi` (PATH binary 4.3.1), native inspect still stops with `managed_assets_outdated`; it names the pinned binary `~/.pi/gentle-ai/main/gentle-ai/88ed7a3…/gentle-ai sync --agent pi`. Native review not run; independent verifier unavailable.
 - **L9 (user):** "Prefiero que vos las escribas para ahorrar tiempo pero que me muestres y expliques para no quedarme atras en entendimiento de codigo. Las cosas obvias o que se dan por entendidas no hace falta explicarlas excepto que te lo pida explicitamente."
