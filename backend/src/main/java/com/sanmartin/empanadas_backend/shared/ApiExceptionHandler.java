@@ -21,6 +21,27 @@ public class ApiExceptionHandler {
         return problem;
     }
 
+    @ExceptionHandler(DatoInvalidoException.class)
+    ProblemDetail datoInvalido(DatoInvalidoException ex) {
+        return problema(HttpStatus.BAD_REQUEST, "Datos inválidos", ex.getMessage());
+    }
+
+    @ExceptionHandler(NoEncontradoException.class)
+    ProblemDetail noEncontrado(NoEncontradoException ex) {
+        return problema(HttpStatus.NOT_FOUND, "No encontrado", ex.getMessage());
+    }
+
+    @ExceptionHandler(ConflictoException.class)
+    ProblemDetail conflicto(ConflictoException ex) {
+        return problema(HttpStatus.CONFLICT, "Conflicto", ex.getMessage());
+    }
+
+    private static ProblemDetail problema(HttpStatus status, String title, String detail) {
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(status, detail);
+        problem.setTitle(title);
+        return problem;
+    }
+
     @ExceptionHandler(Exception.class)
     ProblemDetail inesperado(Exception ex) {
         log.error("Error no controlado", ex);
