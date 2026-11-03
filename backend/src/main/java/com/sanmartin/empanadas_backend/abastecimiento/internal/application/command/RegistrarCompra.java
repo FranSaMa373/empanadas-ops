@@ -1,4 +1,4 @@
-package com.sanmartin.empanadas_backend.abastecimiento.internal.application;
+package com.sanmartin.empanadas_backend.abastecimiento.internal.application.command;
 
 import com.sanmartin.empanadas_backend.abastecimiento.internal.domain.OrigenCompra;
 import com.sanmartin.empanadas_backend.abastecimiento.internal.domain.UnidadCompra;

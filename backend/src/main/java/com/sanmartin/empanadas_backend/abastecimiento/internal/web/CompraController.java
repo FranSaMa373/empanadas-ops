@@ -1,7 +1,7 @@
 package com.sanmartin.empanadas_backend.abastecimiento.internal.web;
 
 import com.sanmartin.empanadas_backend.abastecimiento.internal.application.AbastecimientoService;
-import com.sanmartin.empanadas_backend.abastecimiento.internal.application.RegistrarCompra;
+import com.sanmartin.empanadas_backend.abastecimiento.internal.application.command.RegistrarCompra;
 import com.sanmartin.empanadas_backend.abastecimiento.internal.domain.Compra;
 import com.sanmartin.empanadas_backend.abastecimiento.internal.domain.OrigenCompra;
 import com.sanmartin.empanadas_backend.usuarios.UsuarioActual;

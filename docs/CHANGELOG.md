@@ -5,6 +5,27 @@ Las entradas más nuevas van arriba.
 
 ---
 
+## 2026-11-03 — Revisión del backend de abastecimiento (clase por clase)
+
+### Decisiones
+
+- **Nomenclatura:** verbos técnicos en inglés y conceptos del dominio en español (`updateCosto`, `addItem`, `nextCodigo`; `anular`, `reemplazoDe`).
+- **Invariantes en la entidad, reglas con contexto en el servicio.** "El nombre no puede quedar vacío" y "el total es la suma de los ítems" las garantiza el objeto; "no hay otro insumo con ese nombre" o "no se desactiva si una receta lo usa" las decide el servicio.
+- **El total de una compra se guarda** (`total_centavos`) en vez de recalcularse en cada lectura: la compra es inmutable, así que no puede desincronizarse, y las listas ya no necesitan cargar los ítems. Lo mantiene `addItem`, para que nadie tenga que acordarse de calcularlo.
+- **Código de negocio separado del id.** La gente ve `codigo`; el `id` es técnico. Una edición genera un registro nuevo que **hereda el código**, así para el usuario es la misma compra. Sale de una secuencia propia y es único solo entre las vigentes (índice único parcial). Era además requisito para paginar: el frontend ya no puede reconstruir la cadena de ediciones si la versión vieja no viene en la página.
+- **Lista y detalle separados.** `CompraResumen` para la lista paginada (sin ítems) y `CompraDetalle` para "Ver detalles". Los servicios devuelven records de lectura, no entidades.
+- **Paquetes `application/command` y `application/query`**, agrupados por rol en lugar de una carpeta `dto/`.
+- **Persistencia sin puertos (ADR 13):** se evaluaron los puertos y la separación dominio/entidad; para la base no se pagan solos en este proyecto. Los servicios externos sí van detrás de puertos.
+
+### Implementado
+
+- `V7__compra_total.sql` (columna `bigint`, backfill desde los ítems, `NOT NULL` y `CHECK`) y `V8__compra_codigo.sql` (secuencia, backfill de las cadenas de ediciones con CTE recursiva, `NOT NULL`, índice único parcial). V8 se probó a mano contra Postgres 18 con cadenas de varias ediciones.
+- `Compra.nueva(...)` y `Compra.reemplazoDe(...)` en lugar del constructor más `reemplazarA()`; `CompraRepository.nextCodigo()`; la API expone `codigo` y el frontend lo muestra en lugar del id.
+- `CompraTest` (dominio) y tests HTTP de códigos correlativos y de que editar conserva el código y no gasta un número. 70 tests en verde.
+- Lección: al renombrar o borrar una migración hay que correr `mvn clean`; si no, la copia vieja en `target/` hace que Flyway encuentre dos con la misma versión.
+
+---
+
 ## 2026-11-03 — Rediseño v2: panel estilo ERP
 
 ### Decisiones

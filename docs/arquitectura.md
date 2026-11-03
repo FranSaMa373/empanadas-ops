@@ -185,7 +185,7 @@ com.sanmartin.empanadas_backend
 │  ├─ UsuarioActualProvider.java
 │  ├─ internal/
 │  │  ├─ domain/                  # Usuario, Email
-│  │  ├─ application/             # casos de uso y puertos
+│  │  ├─ application/             # casos de uso (servicio), command/ (lo que entra) y query/ (lo que sale)
 │  │  ├─ infrastructure/          # JPA, seguridad (SecurityConfig, UserDetailsService)
 │  │  └─ web/                     # AuthController, MeController y DTOs
 ├─ pedidos/                       # R1: misma forma
@@ -194,11 +194,17 @@ com.sanmartin.empanadas_backend
 └─ …
 ```
 
-**Qué va en cada capa (hexagonal)**
-- `domain`: reglas y cálculos puros. No importa Spring ni JPA (salvo lo que decidas para entidades).
-- `application`: casos de uso, que orquestan dominio y puertos.
-- `infrastructure`: JPA, clientes HTTP, adaptadores.
-- `web`: controllers, DTOs y mapeos.
+**Qué va en cada capa (hexagonal pragmático, ver ADR 13)**
+- `domain`: reglas y cálculos puros, y las **invariantes** de cada objeto (por ejemplo, el total de una compra lo mantiene `addItem`). Las entidades llevan anotaciones JPA; su lógica no llama a JPA.
+- `application`: casos de uso, que orquestan el dominio y las **reglas que necesitan contexto** (que algo exista, que no esté repetido en la base, que otro módulo lo permita).
+  - `command/`: lo que entra para cambiar algo (`RegistrarCompra`), con Bean Validation, validado con `@Validated` en el servicio para que todos los canales (REST, chatbot) reciban las mismas reglas.
+  - `query/`: lo que sale para leer (`CompraResumen`, `CompraDetalle`). Los servicios devuelven estos records, no entidades: la entidad JPA no sale de la transacción.
+- `infrastructure`: repositorios de Spring Data y adaptadores de servicios externos (WhatsApp, LLM, pagos), estos últimos siempre detrás de un puerto.
+- `web`: controllers y DTOs de la API; la validación web es solo de forma (`@NotNull`).
+
+**Convenciones de nombres:** los verbos técnicos van en inglés (`get`, `update`, `add`, `lockByIds`, `nextCodigo`) y los conceptos del dominio en español (`Compra`, `Insumo`, `anular`, `reemplazoDe`).
+
+**Identificadores:** el `id` es una clave técnica y nunca se muestra. Lo que ve la gente es un **código de negocio** propio (por ejemplo `compra.codigo`, de la secuencia `compra_codigo_seq`), que se conserva cuando una edición reemplaza un registro.
 
 Eventos y DTOs como `record`; los eventos como `sealed interface` cuando haya variantes.
 
@@ -757,6 +763,7 @@ Prioridad absoluta: **costeo y precios**, **máquinas de estado** y **permisos**
 | 10 | Delivery propio fuera; PedidosYa por resumen diario | Integración con la API de partners | Integración requiere ser partner y es un proyecto en sí | Peso de PedidosYa en las ventas |
 | 11 | Monorepo | Repos separados | Un solo mantenedor, contrato front/back sincronizado | Varios clientes con configuración propia |
 | 12 | VPS siempre encendido | Planes gratuitos que duermen | Un webhook perdido es un pedido perdido | — |
+| 13 | Persistencia sin puertos: los servicios usan los repositorios de Spring Data y la entidad JPA es también el objeto de dominio (sin `CompraEntity` ni mappers) | Puertos y adaptadores para la base (nivel 1); dominio y entidad separados con mappers (nivel 2) | Spring Data ya es una interfaz; los tests con Testcontainers prueban lo que importa (locks, secuencias, migraciones) y un *fake* en memoria no; Modulith ya impide que otro módulo toque los repositorios; un solo mantenedor. Es un atajo elegido, no hexagonal estricto. Los **servicios externos** (WhatsApp, LLM, pagos) sí van siempre detrás de un puerto | Una segunda fuente de datos, un dominio cuya lógica empiece a depender de la persistencia, o tests de servicio que necesiten correr sin base |
 
 ## 18. Supuestos y pendientes
 
