@@ -32,8 +32,9 @@ public interface CompraRepository extends JpaRepository<Compra, Long> {
      * <ul>
      *   <li>Replaced versions of an edited purchase never appear, whatever the filters.</li>
      *   <li>{@code anulada}: false = valid only, true = voided on purpose, null = both.</li>
-     *   <li>{@code patron}: a lowercase LIKE pattern ("%queso%") matched against the
-     *       supplier and the names of the purchase's supplies.</li>
+     *   <li>{@code patron}: a lowercase LIKE pattern built by {@code PatronBusqueda.contiene}
+     *       ("%queso%", with % and _ escaped by a backslash), matched against the supplier
+     *       and the names of the purchase's supplies.</li>
      * </ul>
      */
     @Query(value = """
@@ -46,8 +47,8 @@ public interface CompraRepository extends JpaRepository<Compra, Long> {
               and c.fecha >= coalesce(:desde, c.fecha)
               and c.fecha <= coalesce(:hasta, c.fecha)
               and (:patron is null
-                   or lower(coalesce(c.proveedor, '')) like :patron
-                   or exists (select 1 from CompraItem i where i.compra = c and lower(i.insumo.nombre) like :patron))
+                   or lower(coalesce(c.proveedor, '')) like :patron escape '\\'
+                   or exists (select 1 from CompraItem i where i.compra = c and lower(i.insumo.nombre) like :patron escape '\\'))
             order by c.fecha desc, c.codigo desc
             """,
             countQuery = """
@@ -58,8 +59,8 @@ public interface CompraRepository extends JpaRepository<Compra, Long> {
               and c.fecha >= coalesce(:desde, c.fecha)
               and c.fecha <= coalesce(:hasta, c.fecha)
               and (:patron is null
-                   or lower(coalesce(c.proveedor, '')) like :patron
-                   or exists (select 1 from CompraItem i where i.compra = c and lower(i.insumo.nombre) like :patron))
+                   or lower(coalesce(c.proveedor, '')) like :patron escape '\\'
+                   or exists (select 1 from CompraItem i where i.compra = c and lower(i.insumo.nombre) like :patron escape '\\'))
             """)
     Page<CompraResumen> search(@Param("anulada") Boolean anulada,
                                @Param("desde") LocalDate desde,

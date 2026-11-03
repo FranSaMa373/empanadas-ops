@@ -7,6 +7,7 @@ import com.sanmartin.empanadas_backend.abastecimiento.internal.application.query
 import com.sanmartin.empanadas_backend.abastecimiento.internal.domain.OrigenCompra;
 import com.sanmartin.empanadas_backend.abastecimiento.internal.domain.UnidadBase;
 import com.sanmartin.empanadas_backend.abastecimiento.internal.domain.UnidadCompra;
+import com.sanmartin.empanadas_backend.shared.persistence.PatronBusqueda;
 import com.sanmartin.empanadas_backend.usuarios.Rol;
 import com.sanmartin.empanadas_backend.usuarios.internal.domain.Usuario;
 import com.sanmartin.empanadas_backend.usuarios.internal.infrastructure.persistence.UsuarioRepository;
@@ -114,6 +115,15 @@ class CompraRepositorySearchTest {
 
         assertThat(buscar(null, null, null, "%diarco%").getContent()).extracting(CompraResumen::id).containsExactly(deDiarco);
         assertThat(buscar(null, null, null, "%muzza%").getContent()).extracting(CompraResumen::id).containsExactly(conQueso);
+    }
+
+    @Test
+    void un_porcentaje_escrito_por_el_usuario_se_busca_literal_y_no_como_comodin() {
+        long conDescuento = service.registrarCompra(compra(HOY, "Oferta 50% off", tapas, 50_000)).getId();
+        service.registrarCompra(compra(HOY, "Oferta 500 unidades", tapas, 50_000));
+
+        assertThat(buscar(null, null, null, PatronBusqueda.contiene("50%")).getContent())
+                .extracting(CompraResumen::id).containsExactly(conDescuento);
     }
 
     @Test
