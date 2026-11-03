@@ -1,7 +1,7 @@
 import { Navigate, Route, Routes } from 'react-router'
 import type { Me } from '../api/client'
 import { ComprasPage } from '../features/abastecimiento/ComprasPage'
-import { CorregirCompraPage } from '../features/abastecimiento/CorregirCompraPage'
+import { EditarCompraPage } from '../features/abastecimiento/EditarCompraPage'
 import { InsumosPage } from '../features/abastecimiento/InsumosPage'
 import { NuevaCompraPage } from '../features/abastecimiento/NuevaCompraPage'
 import { HomePage } from '../features/inicio/HomePage'
@@ -24,7 +24,7 @@ export function AppRoutes({ usuario, onLogout }: Props) {
           <Route path="insumos" element={<InsumosPage />} />
           <Route path="compras" element={<ComprasPage />} />
           <Route path="compras/nueva" element={<NuevaCompraPage />} />
-          <Route path="compras/:id/corregir" element={<CorregirCompraPage />} />
+          <Route path="compras/:id/editar" element={<EditarCompraPage />} />
         </Route>
 
         <Route path="*" element={<Navigate to="/" replace />} />

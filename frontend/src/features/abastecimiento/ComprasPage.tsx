@@ -1,20 +1,38 @@
-import { Link } from 'react-router'
+import { useState } from 'react'
 import { formatPesos } from '../../shared/lib/dinero'
 import { formatFecha } from '../../shared/lib/fechas'
 import { mensajeDeError } from '../../shared/lib/errores'
 import { cn } from '../../shared/lib/cn'
 import { Alert } from '../../shared/ui/Alert'
-import { Button } from '../../shared/ui/Button'
-import { Card } from '../../shared/ui/Card'
+import { ButtonLink } from '../../shared/ui/Button'
 import { EmptyState } from '../../shared/ui/EmptyState'
+import { ErrorState } from '../../shared/ui/ErrorState'
 import { PageHeader } from '../../shared/ui/PageHeader'
+import { Cargando, Esqueleto } from '../../shared/ui/Skeleton'
+import { IconoCompras, IconoMas } from '../../shared/ui/icons'
 import type { Compra } from './abastecimientoApi'
 import { useAnularCompra, useCompras } from './queries'
-import { formatCantidad } from './unidades'
+import { TalonCompra } from './TalonCompra'
+
+/** The purchases this one replaced, newest first: follows `reemplazaA` back through every edit. */
+function versionesAnteriores(compra: Compra, porId: Map<number, Compra>): Compra[] {
+  const versiones: Compra[] = []
+  const vistas = new Set([compra.id])
+  let actual = compra
+  while (actual.reemplazaA != null) {
+    const previa = porId.get(actual.reemplazaA)
+    if (!previa || vistas.has(previa.id)) break
+    versiones.push(previa)
+    vistas.add(previa.id)
+    actual = previa
+  }
+  return versiones
+}
 
 export function ComprasPage() {
   const compras = useCompras()
   const anular = useAnularCompra()
+  const [verAnuladas, setVerAnuladas] = useState(false)
 
   function handleAnular(compra: Compra) {
     const ok = window.confirm(
@@ -24,104 +42,108 @@ export function ComprasPage() {
     if (ok) anular.mutate(compra.id)
   }
 
+  const todas = compras.data ?? []
+  const porId = new Map(todas.map((c) => [c.id, c]))
+  // A purchase replaced by an edit is not listed on its own: it lives under the new version.
+  const cabezas = todas.filter((c) => c.reemplazadaPor == null)
+  const anuladas = cabezas.filter((c) => c.anulada).length
+  const visibles = verAnuladas ? cabezas : cabezas.filter((c) => !c.anulada)
+
   return (
     <>
       <PageHeader
         title="Compras"
-        description="Cada ticket cargado. Las compras no se editan: si hay un error, se anulan y se cargan de nuevo."
+        description="Cada ticket cargado. Si hay un error, editá la compra: la versión anterior queda guardada."
         actions={
-          <Link
-            to="/compras/nueva"
-            className="inline-flex min-h-11 items-center rounded-lg bg-brand px-4 text-sm font-medium text-white hover:bg-brand-strong"
-          >
+          <ButtonLink to="/compras/nueva">
+            <IconoMas />
             Cargar compra
-          </Link>
+          </ButtonLink>
         }
       />
 
       {anular.isError && <Alert className="mb-4">{mensajeDeError(anular.error)}</Alert>}
 
       {compras.isPending ? (
-        <p className="text-sm text-muted">Cargando compras…</p>
+        <Cargando etiqueta="Cargando compras…">
+          <div className="space-y-6">
+            {[0, 1].map((i) => (
+              <Esqueleto key={i} className="h-64 w-full" />
+            ))}
+          </div>
+        </Cargando>
       ) : compras.isError ? (
-        <Alert>{mensajeDeError(compras.error)}</Alert>
-      ) : compras.data.length === 0 ? (
-        <EmptyState title="Todavía no hay compras cargadas" />
+        <ErrorState error={compras.error} title="No se pudieron cargar las compras" onRetry={() => void compras.refetch()} />
+      ) : cabezas.length === 0 ? (
+        <EmptyState
+          title="Todavía no hay compras cargadas"
+          icon={<IconoCompras className="size-8" />}
+          action={
+            <ButtonLink to="/compras/nueva">
+              <IconoMas />
+              Cargar la primera compra
+            </ButtonLink>
+          }
+        >
+          Copiá el ticket del mayorista, un renglón por insumo. El costo de cada insumo se actualiza solo.
+        </EmptyState>
       ) : (
-        <ul className="space-y-4">
-          {compras.data.map((compra) => (
-            <li key={compra.id}>
-              <TarjetaCompra
-                compra={compra}
-                anulando={anular.isPending && anular.variables === compra.id}
-                onAnular={() => handleAnular(compra)}
-              />
-            </li>
-          ))}
-        </ul>
+        <>
+          <div className="mb-6 flex max-w-3xl justify-end">
+            <InterruptorAnuladas activo={verAnuladas} cantidad={anuladas} onChange={setVerAnuladas} />
+          </div>
+
+          {visibles.length === 0 ? (
+            <EmptyState title="No hay compras vigentes">
+              Todas las compras cargadas están anuladas. Activá “Ver anuladas” para verlas.
+            </EmptyState>
+          ) : (
+            <ul className="max-w-3xl space-y-8">
+              {visibles.map((compra) => (
+                <li key={compra.id}>
+                  <TalonCompra
+                    compra={compra}
+                    versiones={versionesAnteriores(compra, porId)}
+                    anulando={anular.isPending && anular.variables === compra.id}
+                    onAnular={() => handleAnular(compra)}
+                  />
+                </li>
+              ))}
+            </ul>
+          )}
+        </>
       )}
     </>
   )
 }
 
-type TarjetaProps = {
-  compra: Compra
-  anulando: boolean
-  onAnular: () => void
-}
+type InterruptorProps = { activo: boolean; cantidad: number; onChange: (valor: boolean) => void }
 
-function TarjetaCompra({ compra, anulando, onAnular }: TarjetaProps) {
+/** On/off switch for the voided purchases, hidden by default. */
+function InterruptorAnuladas({ activo, cantidad, onChange }: InterruptorProps) {
   return (
-    <Card className={cn(compra.anulada && 'opacity-60')}>
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <p className="font-medium">
-            {formatFecha(compra.fecha)}
-            {compra.proveedor && <span className="text-muted"> · {compra.proveedor}</span>}
-          </p>
-          <p className="text-xs text-muted">
-            {compra.origen === 'ASISTENTE' ? 'Cargada por el asistente' : 'Carga manual'}
-            {compra.reemplazaA != null && ' · corrección de una versión anterior'}
-          </p>
-        </div>
-
-        <div className="flex items-center gap-3">
-          {compra.anulada && (
-            <span className="rounded-full border border-line px-2 py-0.5 text-xs font-medium text-muted">
-              {compra.reemplazadaPor == null ? 'Anulada' : 'Corregida'}
-            </span>
+    <button
+      type="button"
+      role="switch"
+      aria-checked={activo}
+      onClick={() => onChange(!activo)}
+      className="inline-flex min-h-11 items-center gap-3 rounded-md px-2 text-base font-semibold hover:bg-copy"
+    >
+      <span
+        aria-hidden="true"
+        className={cn(
+          'relative h-7 w-12 rounded-full border border-rule-strong transition-colors duration-200',
+          activo ? 'bg-carbon' : 'bg-sheet',
+        )}
+      >
+        <span
+          className={cn(
+            'absolute top-0.5 left-0.5 size-5.5 rounded-full transition-transform duration-200',
+            activo ? 'translate-x-5 bg-white' : 'bg-rule-strong',
           )}
-          <p className={cn('text-lg font-semibold tabular-nums', compra.anulada && 'line-through')}>
-            {formatPesos(compra.totalCentavos)}
-          </p>
-        </div>
-      </div>
-
-      <ul className="mt-4 divide-y divide-line border-t border-line text-sm">
-        {compra.items.map((item) => (
-          <li key={item.insumoId} className="flex justify-between gap-4 py-2">
-            <span>
-              {item.insumoNombre}{' '}
-              <span className="text-muted">· {formatCantidad(item.cantidad, item.unidadBase)}</span>
-            </span>
-            <span className="tabular-nums">{formatPesos(item.costoCentavos)}</span>
-          </li>
-        ))}
-      </ul>
-
-      {!compra.anulada && (
-        <div className="mt-4 flex justify-end gap-2">
-          <Link
-            to={`/compras/${compra.id}/corregir`}
-            className="inline-flex min-h-11 items-center rounded-lg border border-line bg-surface px-4 text-sm font-medium hover:bg-canvas"
-          >
-            Corregir
-          </Link>
-          <Button variant="ghost" onClick={onAnular} disabled={anulando}>
-            {anulando ? 'Anulando…' : 'Anular'}
-          </Button>
-        </div>
-      )}
-    </Card>
+        />
+      </span>
+      Ver anuladas ({cantidad})
+    </button>
   )
 }

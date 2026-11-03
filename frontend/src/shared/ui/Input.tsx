@@ -5,10 +5,10 @@ export function Input({ className, ...props }: ComponentProps<'input'>) {
   return (
     <input
       className={cn(
-        'min-h-11 w-full rounded-lg border border-line bg-surface px-3 text-base text-ink',
-        'placeholder:text-muted/70',
-        'focus-visible:border-brand focus-visible:ring-2 focus-visible:ring-brand/30 focus-visible:outline-none',
-        'disabled:cursor-not-allowed disabled:bg-canvas disabled:text-muted',
+        'min-h-12 w-full rounded-md border border-rule-strong bg-sheet px-3 text-base text-ink',
+        'placeholder:text-soft',
+        'transition-colors duration-150 focus-visible:border-carbon',
+        'disabled:cursor-not-allowed disabled:bg-paper disabled:text-soft',
         'aria-invalid:border-danger',
         className,
       )}

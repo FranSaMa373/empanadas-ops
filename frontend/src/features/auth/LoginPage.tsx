@@ -3,7 +3,6 @@ import type { FormEvent } from 'react'
 import { ApiError } from '../../api/client'
 import { Alert } from '../../shared/ui/Alert'
 import { Button } from '../../shared/ui/Button'
-import { Card } from '../../shared/ui/Card'
 import { Field } from '../../shared/ui/Field'
 
 type Props = {
@@ -35,42 +34,49 @@ export function LoginPage({ onLogin }: Props) {
   }
 
   return (
-    <main className="grid min-h-dvh place-items-center p-6">
-      <Card className="w-full max-w-sm">
-        <header className="mb-6">
-          <h1 className="text-2xl font-semibold tracking-tight">Empanadas Ops</h1>
-          <p className="mt-1 text-sm text-muted">Ingresá con tu cuenta del local.</p>
-        </header>
+    <main className="grid min-h-dvh grid-rows-[auto_1fr] lg:grid-cols-2 lg:grid-rows-1">
+      <div className="bg-rail px-6 py-6 text-rail-ink sm:px-10 lg:flex lg:flex-col lg:justify-end lg:p-14">
+        <h1 className="cifra text-3xl font-bold sm:text-4xl lg:text-6xl">Empanadas Ops</h1>
+        <p className="mt-2 max-w-sm text-base text-rail-soft lg:mt-4 lg:text-xl">
+          Compras, insumos y costos del local, en un solo lugar.
+        </p>
+      </div>
 
-        <form onSubmit={handleSubmit} className="space-y-4">
-          <Field
-            label="Email"
-            type="email"
-            name="email"
-            autoComplete="email"
-            autoFocus
-            required
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-          />
+      <div className="grid items-start justify-items-center px-4 pt-10 pb-8 sm:px-10 lg:items-center lg:p-14">
+        <div className="w-full max-w-md">
+          <h2 className="text-2xl font-bold tracking-tight">Ingresar</h2>
+          <p className="mt-1 text-base text-soft">Ingresá con tu cuenta del local.</p>
 
-          <Field
-            label="Contraseña"
-            type="password"
-            name="password"
-            autoComplete="current-password"
-            required
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-          />
+          <form onSubmit={handleSubmit} className="mt-6 space-y-5">
+            <Field
+              label="Email"
+              type="email"
+              name="email"
+              autoComplete="email"
+              autoFocus
+              required
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+            />
 
-          {error && <Alert>{error}</Alert>}
+            <Field
+              label="Contraseña"
+              type="password"
+              name="password"
+              autoComplete="current-password"
+              required
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+            />
 
-          <Button type="submit" className="w-full" disabled={enviando}>
-            {enviando ? 'Ingresando…' : 'Ingresar'}
-          </Button>
-        </form>
-      </Card>
+            {error && <Alert>{error}</Alert>}
+
+            <Button type="submit" className="w-full" disabled={enviando}>
+              {enviando ? 'Ingresando…' : 'Ingresar'}
+            </Button>
+          </form>
+        </div>
+      </div>
     </main>
   )
 }

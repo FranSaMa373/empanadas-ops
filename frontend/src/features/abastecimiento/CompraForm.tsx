@@ -1,15 +1,16 @@
 import { useState } from 'react'
 import type { FormEvent } from 'react'
-import { Link, useNavigate } from 'react-router'
+import { useNavigate } from 'react-router'
 import { formatPesos, parsePesos } from '../../shared/lib/dinero'
 import { hoyIso } from '../../shared/lib/fechas'
 import { mensajeDeError } from '../../shared/lib/errores'
 import { Alert } from '../../shared/ui/Alert'
-import { Button } from '../../shared/ui/Button'
+import { Button, ButtonLink } from '../../shared/ui/Button'
 import { Card } from '../../shared/ui/Card'
 import { Field } from '../../shared/ui/Field'
 import { Input } from '../../shared/ui/Input'
 import { Select } from '../../shared/ui/Select'
+import { IconoMas, IconoQuitar } from '../../shared/ui/icons'
 import type { Insumo, LineaCompra, NuevaCompra, UnidadCompra } from './abastecimientoApi'
 import { nombreUnidad, unidadesDeCompra } from './unidades'
 
@@ -37,7 +38,7 @@ function parseCantidad(texto: string): number | null {
 
 type Props = {
   insumos: Insumo[]
-  /** Pre-filled values (correcting a purchase); a blank form otherwise. */
+  /** Pre-filled values (editing a purchase); a blank form otherwise. */
   inicial?: { fecha: string; proveedor: string; lineas: Omit<LineaBorrador, 'clave'>[] }
   textoGuardar: string
   guardando: boolean
@@ -115,18 +116,21 @@ export function CompraForm({ insumos, inicial, textoGuardar, guardando, error, o
       </Card>
 
       <Card className="space-y-4">
-        <h2 className="font-semibold">Renglones del ticket</h2>
+        <h2 className="text-xl font-bold">Renglones del ticket</h2>
 
         {lineas.map((linea, i) => {
           const insumo = porId.get(linea.insumoId)
           const unidades = insumo ? unidadesDeCompra[insumo.unidadBase] : []
 
           return (
-            <fieldset key={linea.clave} className="grid gap-3 border-t border-line pt-4 first-of-type:border-t-0 first-of-type:pt-0 sm:grid-cols-[2fr_1fr_6rem_1.5fr_auto] sm:items-end">
+            <fieldset
+              key={linea.clave}
+              className="grid grid-cols-2 gap-3 border-t border-rule pt-4 first-of-type:border-t-0 first-of-type:pt-0 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_6rem_minmax(0,1.5fr)_auto] xl:items-end"
+            >
               <legend className="sr-only">Renglón {i + 1}</legend>
 
-              <label className="space-y-1.5">
-                <span className="block text-sm font-medium">Insumo</span>
+              <label className="col-span-2 space-y-1.5 xl:col-span-1">
+                <span className="block text-base font-semibold">Insumo</span>
                 <Select value={linea.insumoId} onChange={(e) => elegirInsumo(linea.clave, e.target.value)}>
                   <option value="">Elegí…</option>
                   {insumos.map((op) => (
@@ -139,12 +143,12 @@ export function CompraForm({ insumos, inicial, textoGuardar, guardando, error, o
               </label>
 
               <label className="space-y-1.5">
-                <span className="block text-sm font-medium">Cantidad</span>
+                <span className="block text-base font-semibold">Cantidad</span>
                 <Input inputMode="decimal" placeholder="1,5" value={linea.cantidad} onChange={(e) => actualizar(linea.clave, { cantidad: e.target.value })} />
               </label>
 
               <label className="space-y-1.5">
-                <span className="block text-sm font-medium">Unidad</span>
+                <span className="block text-base font-semibold">Unidad</span>
                 <Select
                   value={linea.unidad}
                   disabled={!insumo}
@@ -159,17 +163,19 @@ export function CompraForm({ insumos, inicial, textoGuardar, guardando, error, o
                 </Select>
               </label>
 
-              <label className="space-y-1.5">
-                <span className="block text-sm font-medium">Costo del renglón ($)</span>
+              <label className="col-span-2 space-y-1.5 xl:col-span-1">
+                <span className="block text-base font-semibold">Costo del renglón ($)</span>
                 <Input inputMode="decimal" placeholder="10.000" value={linea.costo} onChange={(e) => actualizar(linea.clave, { costo: e.target.value })} />
               </label>
 
               <Button
                 variant="ghost"
+                className="col-span-2 self-end justify-self-end xl:col-span-1"
                 aria-label={`Quitar renglón ${i + 1}`}
                 disabled={lineas.length === 1}
                 onClick={() => setLineas((actuales) => actuales.filter((l) => l.clave !== linea.clave))}
               >
+                <IconoQuitar />
                 Quitar
               </Button>
             </fieldset>
@@ -181,20 +187,22 @@ export function CompraForm({ insumos, inicial, textoGuardar, guardando, error, o
           disabled={lineas.length >= insumos.length}
           onClick={() => setLineas((actuales) => [...actuales, lineaVacia()])}
         >
+          <IconoMas />
           Agregar renglón
         </Button>
       </Card>
 
       {(errorLocal || error) && <Alert>{errorLocal ?? mensajeDeError(error)}</Alert>}
 
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <p className="text-lg">
-          Total: <span className="font-semibold tabular-nums">{formatPesos(total)}</span>
+      <div className="flex flex-col gap-4 border-t-2 border-ink pt-4 sm:flex-row sm:items-center sm:justify-between">
+        <p className="flex items-baseline gap-3 text-lg font-bold">
+          Total
+          <span className="cifra text-3xl sm:text-4xl">{formatPesos(total)}</span>
         </p>
-        <div className="flex gap-2">
-          <Link to="/compras" className="inline-flex min-h-11 items-center rounded-lg px-4 text-sm font-medium text-muted hover:bg-canvas hover:text-ink">
+        <div className="flex flex-col-reverse gap-2 sm:flex-row">
+          <ButtonLink to="/compras" variant="ghost">
             Cancelar
-          </Link>
+          </ButtonLink>
           <Button type="submit" disabled={guardando}>
             {guardando ? 'Guardando…' : textoGuardar}
           </Button>

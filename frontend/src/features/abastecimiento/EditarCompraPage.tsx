@@ -1,9 +1,10 @@
-import { Link, useParams } from 'react-router'
+import { useParams } from 'react-router'
 import { formatFecha } from '../../shared/lib/fechas'
-import { mensajeDeError } from '../../shared/lib/errores'
-import { Alert } from '../../shared/ui/Alert'
+import { ButtonLink } from '../../shared/ui/Button'
 import { EmptyState } from '../../shared/ui/EmptyState'
+import { ErrorState } from '../../shared/ui/ErrorState'
 import { PageHeader } from '../../shared/ui/PageHeader'
+import { Cargando, Esqueleto } from '../../shared/ui/Skeleton'
 import type { Compra, CompraItem, UnidadCompra } from './abastecimientoApi'
 import { CompraForm } from './CompraForm'
 import type { LineaBorrador } from './CompraForm'
@@ -31,23 +32,51 @@ function aRenglon(item: CompraItem): Omit<LineaBorrador, 'clave'> {
   }
 }
 
-export function CorregirCompraPage() {
+export function EditarCompraPage() {
   const id = Number(useParams().id)
   const compras = useCompras()
   const insumos = useInsumos()
   const corregir = useCorregirCompra(id)
 
-  if (compras.isPending || insumos.isPending) return <p className="text-sm text-muted">Cargando…</p>
-  if (compras.isError || insumos.isError) return <Alert>{mensajeDeError(compras.error ?? insumos.error)}</Alert>
+  if (compras.isPending || insumos.isPending) {
+    return (
+      <Cargando etiqueta="Cargando…">
+        <div className="space-y-4">
+          <Esqueleto className="h-9 w-56" />
+          <Esqueleto className="h-32 w-full" />
+          <Esqueleto className="h-64 w-full" />
+        </div>
+      </Cargando>
+    )
+  }
+  if (compras.isError || insumos.isError) {
+    return (
+      <ErrorState
+        error={compras.error ?? insumos.error}
+        onRetry={() => {
+          void compras.refetch()
+          void insumos.refetch()
+        }}
+      />
+    )
+  }
 
   const original: Compra | undefined = compras.data.find((c) => c.id === id)
-  if (!original) return <EmptyState title="Esa compra no existe." />
+  if (!original) {
+    return (
+      <EmptyState
+        title="Esa compra no existe."
+        action={<ButtonLink to="/compras" variant="secondary">Volver a compras</ButtonLink>}
+      />
+    )
+  }
   if (original.anulada) {
     return (
-      <EmptyState title="Esta compra ya fue anulada o corregida.">
-        <Link to="/compras" className="font-medium text-brand underline">
-          Volver a compras
-        </Link>
+      <EmptyState
+        title="Esta compra ya fue anulada o editada."
+        action={<ButtonLink to="/compras" variant="secondary">Volver a compras</ButtonLink>}
+      >
+        Para cambiarla, editá la versión vigente desde la lista de compras.
       </EmptyState>
     )
   }
@@ -55,13 +84,13 @@ export function CorregirCompraPage() {
   return (
     <>
       <PageHeader
-        title="Corregir compra"
-        description={`Ticket del ${formatFecha(original.fecha)}. Al guardar, esta versión reemplaza a la anterior, que queda registrada como corregida.`}
+        title="Editar compra"
+        description={`Ticket del ${formatFecha(original.fecha)}. Al guardar, esta versión reemplaza a la anterior, que queda guardada como copia.`}
       />
       <CompraForm
         insumos={insumos.data}
         inicial={{ fecha: original.fecha, proveedor: original.proveedor ?? '', lineas: original.items.map(aRenglon) }}
-        textoGuardar="Guardar corrección"
+        textoGuardar="Guardar cambios"
         guardando={corregir.isPending}
         error={corregir.error}
         onGuardar={corregir.mutateAsync}

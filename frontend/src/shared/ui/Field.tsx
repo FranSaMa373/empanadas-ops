@@ -15,7 +15,7 @@ export function Field({ label, error, hint, id, ...props }: Props) {
 
   return (
     <div className="space-y-1.5">
-      <label htmlFor={inputId} className="block text-sm font-medium text-ink">
+      <label htmlFor={inputId} className="block text-base font-semibold text-ink">
         {label}
       </label>
 
@@ -27,11 +27,11 @@ export function Field({ label, error, hint, id, ...props }: Props) {
       />
 
       {error ? (
-        <p id={`${inputId}-error`} className="text-sm text-danger">
+        <p id={`${inputId}-error`} className="text-base text-danger">
           {error}
         </p>
       ) : hint ? (
-        <p id={`${inputId}-hint`} className="text-sm text-muted">
+        <p id={`${inputId}-hint`} className="text-base text-soft">
           {hint}
         </p>
       ) : null}
