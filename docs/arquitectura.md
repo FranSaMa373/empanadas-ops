@@ -722,8 +722,8 @@ Prioridad absoluta: **costeo y precios**, **máquinas de estado** y **permisos**
 
 - **React 19 + TypeScript 5.9 + Vite 8 + Tailwind 4**, instalable como PWA y pensado para tablet (botones grandes, alerta sonora con botón "Activar sonido", pantalla siempre encendida con Wake Lock).
 - **Tipos generados desde OpenAPI** con `openapi-typescript`. El resultado (`src/api/schema.d.ts`) se commitea porque el CI no levanta el backend; se regenera con `npm run api:types`. Un cambio de contrato en Java rompe la compilación del frontend, no a un usuario. TypeScript queda fijado en 5.9 hasta que el generador soporte TS 7.
-- **Sin router en R0:** `App.tsx` renderiza login, home o error según el estado de sesión. El router entra en R1 con las pantallas de pedidos.
-- **TanStack Query entra en R1.** En R0, `useSesion` es una máquina de estados explícita (`cargando | anonimo | autenticado | error`).
+- **Router desde R1 (React Router).** `App.tsx` resuelve la sesión (`useSesion`, máquina de estados `cargando | anonimo | autenticado | error`); con sesión, `AppRoutes` monta las rutas dentro de `AppLayout`. `SoloDuenio` oculta pantallas de dueño: es UX, la autorización real es del backend. En producción Caddy tiene que devolver `index.html` para cualquier ruta del SPA.
+- **TanStack Query desde R1** para el estado del servidor: un `queries.ts` por feature con *query keys* e invalidación después de cada mutación. El estado de los formularios queda en `useState`.
 - **Un único punto de `fetch`:** `src/api/client.ts` maneja CSRF, cookies, `ProblemDetail` y respuestas 204.
 - **Regla de UI:** las pantallas usan `shared/ui` y tokens de `index.css`; no escriben colores sueltos.
 - **SSE:** al reconectar, refetch del estado; SSE no es la fuente de verdad.

@@ -28,7 +28,7 @@ Backend module `abastecimiento`; frontend screens come in T2. Read this whole fi
 | ID | Specs | Route | Status | Commit |
 |---|---|---|---|---|
 | T1 | S1–S10 backend: migration V5, domain + pure calculators, use cases, persistence, REST, security rules, tests | inline (worker failed without writing) | implemented, 50/50 tests green; independent verify (risk item 2) unavailable (subagent failed) | 71c2998 (model), 390568c (API + security) |
-| T2 | S9 frontend: router, TanStack Query, supply list/create, purchase form and list, void; regenerate `schema.d.ts` | inline, class by class WITH the user (L11) | pending (next session) | — |
+| T2 | S9 frontend: router, TanStack Query, supply list/create, purchase form and list, void; regenerate `schema.d.ts` | inline, agent-led, explained at the end (L16) | done: lint+build green, proxy smoke test passed, not checked in a real browser | see next commit |
 | T3 | Close backend part: CHANGELOG entry, docs/arquitectura.md update | inline | done | see Log L12 |
 
 ## Log
@@ -47,4 +47,5 @@ Backend module `abastecimiento`; frontend screens come in T2. Read this whole fi
 - **L13 (evidence, 2026-11-03):** native review `review-55d4db4591d7449f` (risk, resilience, reliability) APPROVED and acknowledged (authority burned). Non-blocking findings for later work: unmapped DataIntegrity/optimistic-lock errors → 500 (R3-unmapped-concurrency-errors, R4-crear-insumo-race, R4-db-check-bypass); `anularCompra` reads the purchase before taking the insumo lock (R3-anular-lock-after-load, R4-anular-stale-read); cantidad/costo precision overflow vs numeric(18,4) (R1-numeric-overflow, R3-cantidad-precision-overflow); null-field NPE paths (R3-null-cantidad-fecha-npe); missing tests for negative cost / null body; cookies still in git history (R1-cookies-history).
 - **L14 (user/decision):** validation split agreed (user proposed 1,4,6,7; corrected to annotations 1,2,3,6,7 on the command, code for 4,5,8,9); `shared` in subpackages; @StandardException; changelog in docs/; keep the old cookie in git history.
 - **L15 (evidence):** review findings fixed + pre-existing test-order bug (spring-security-test csrf() mutates the shared context) fixed; 56/56 green in filesystem and reverse-alphabetical order.
+- **L16 (user, 2026-11-03):** "en cuanto al frontend, en este caso ir clase por clase no me sirve porque yo no se nada de frontend [...] prefiero que lo hagas vos y que me expliques al final cada cosa de forma mas general [...] Backend clase a clase, paso a paso (puedo participar mucho mas)." Standby: re-validating cantidad/costo inside Compra.
 - **L9 (user):** "Prefiero que vos las escribas para ahorrar tiempo pero que me muestres y expliques para no quedarme atras en entendimiento de codigo. Las cosas obvias o que se dan por entendidas no hace falta explicarlas excepto que te lo pida explicitamente."

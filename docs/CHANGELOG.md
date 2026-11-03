@@ -5,6 +5,28 @@ Las entradas más nuevas van arriba.
 
 ---
 
+## 2026-11-03 — R1: pantallas de insumos y compras (frontend)
+
+### Decisiones
+
+- **React Router + TanStack Query entran ahora**, con la primera feature que tiene más de una pantalla. Router: cada pantalla tiene su URL (se puede recargar, volver atrás, abrir un link directo). TanStack Query: cachea lo que viene del servidor, maneja cargando/error y vuelve a pedir los datos cuando cambian.
+- **Invalidación en vez de actualizar el caché a mano.** Después de registrar o anular una compra se marcan como viejas las compras **y** los insumos, porque el costo lo recalcula el backend. El frontend no repite esa lógica: vuelve a preguntar.
+- **El frontend no calcula costos.** Solo formatea lo que devuelve la API. El total de la compra que se ve mientras se carga es una vista previa; el que vale es el del backend.
+- **Pesos en pantalla, centavos en la API.** Se escribe "10.000" o "10000,50" y se convierte a centavos en un solo lugar (`shared/lib/dinero.ts`). El costo unitario se muestra como piensa el dueño ($/kg, $/l, $/u), con el $/g como detalle.
+- **Las fechas de negocio no pasan por `Date`.** `new Date("2026-11-02")` es medianoche UTC, que en Argentina todavía es el 1/11.
+- **Validación en el formulario solo para guiar.** El formulario avisa los errores obvios (renglón sin insumo, cantidad con 5 decimales) y oculta los insumos ya usados. La regla real la sigue aplicando el backend, y sus mensajes se muestran tal cual.
+- **Empleados no ven Insumos ni Compras.** Es una decisión de experiencia de uso; la seguridad sigue siendo el 403 del backend.
+
+### Implementado
+
+- `main.tsx` con `QueryClientProvider` y `BrowserRouter`; `app/queryClient.ts` (sin reintentos para los 4xx); `app/AppRoutes.tsx`, `app/AppLayout.tsx` (navegación) y `app/SoloDuenio.tsx`. Al cerrar sesión se limpia el caché.
+- `features/abastecimiento/`: `abastecimientoApi.ts` (tipos generados desde OpenAPI), `queries.ts`, `unidades.ts`, `InsumosPage` (lista con costo vigente y alta), `ComprasPage` (tickets, total, anular con confirmación), `NuevaCompraPage` (fecha, proveedor, renglones dinámicos, total en vivo).
+- `shared/`: `lib/dinero.ts`, `lib/fechas.ts`, `lib/errores.ts`; `ui/Select`, `ui/PageHeader`, `ui/EmptyState`. Inicio con accesos directos para el dueño.
+- `schema.d.ts` regenerado con los endpoints de abastecimiento.
+- Verificación: lint y build en verde; prueba de humo a través del proxy de Vite (login, alta de insumos, compra de dos renglones, costo recalculado, error 400 con su mensaje, link directo a `/compras/nueva`); helpers de formato probados con los ejemplos reales. **No se probó en un navegador:** falta mirarlo en la tablet.
+
+---
+
 ## 2026-11-03 — Abastecimiento: validación declarativa, `shared` ordenado y hallazgos de la revisión
 
 ### Decisiones
