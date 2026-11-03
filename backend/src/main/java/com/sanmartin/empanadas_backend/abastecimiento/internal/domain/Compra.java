@@ -48,6 +48,10 @@ public class Compra extends Auditable {
     @Column(name = "reemplaza_a")
     private Long reemplazaA;
 
+    /** Sum of the items' costs, set once by calculateTotalCentavos() before saving. */
+    @Column(name = "total_centavos", nullable = false)
+    private long totalCentavos;
+
     @OneToMany(mappedBy = "compra", cascade = CascadeType.PERSIST)
     @OrderBy("id")
     private List<CompraItem> items = new ArrayList<>();
@@ -95,8 +99,9 @@ public class Compra extends Auditable {
         anulada = true;
     }
 
-    public long totalCentavos() {
-        return items.stream().mapToLong(CompraItem::getCostoCentavos).sum();
+    /** Call after the last addItem: the total is stored, not recomputed on every read. */
+    public void calculateTotalCentavos() {
+        totalCentavos = items.stream().mapToLong(CompraItem::getCostoCentavos).sum();
     }
 
     public List<CompraItem> getItems() {

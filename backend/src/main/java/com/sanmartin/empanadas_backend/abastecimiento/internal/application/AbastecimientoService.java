@@ -139,6 +139,7 @@ public class AbastecimientoService {
             }
             compra.agregarItem(insumo, linea.cantidad(), linea.unidad(), linea.costoCentavos());
         }
+        compra.calculateTotalCentavos();
         return compra;
     }
 

@@ -38,6 +38,6 @@ public record CompraResponse(
     /** @param reemplazadaPor id of the correction that replaced this purchase, or null */
     static CompraResponse de(Compra c, Long reemplazadaPor) {
         return new CompraResponse(c.getId(), c.getFecha(), c.getProveedor(), c.getOrigen(), c.isAnulada(),
-                c.totalCentavos(), c.getItems().stream().map(Item::de).toList(), c.getReemplazaA(), reemplazadaPor);
+                c.getTotalCentavos(), c.getItems().stream().map(Item::de).toList(), c.getReemplazaA(), reemplazadaPor);
     }
 }
