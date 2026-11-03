@@ -165,7 +165,7 @@ cd frontend && npm run lint && npm run build # lint + typecheck + build
 ## Documentación
 
 - [Arquitectura y estructura](docs/arquitectura.md)
-- [Changelog: decisiones e implementación por feature](CHANGELOG.md)
+- [Changelog: decisiones e implementación por feature](docs/CHANGELOG.md)
 
 ## Licencia y autor
 
