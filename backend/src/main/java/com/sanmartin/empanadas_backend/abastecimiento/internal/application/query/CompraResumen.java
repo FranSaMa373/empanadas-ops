@@ -1,5 +1,6 @@
 package com.sanmartin.empanadas_backend.abastecimiento.internal.application.query;
 
+import jakarta.validation.constraints.NotNull;
 import com.sanmartin.empanadas_backend.abastecimiento.internal.domain.OrigenCompra;
 
 import java.time.LocalDate;
@@ -15,11 +16,11 @@ import java.time.LocalDate;
  * @param cantidadItems counted in SQL, so the items themselves are not fetched
  */
 public record CompraResumen(
-        Long id,
-        long codigo,
-        LocalDate fecha,
+        @NotNull Long id,
+        @NotNull long codigo,
+        @NotNull LocalDate fecha,
         String proveedor,
-        OrigenCompra origen,
-        boolean anulada,
-        long totalCentavos,
-        int cantidadItems) { }
+        @NotNull OrigenCompra origen,
+        @NotNull boolean anulada,
+        @NotNull long totalCentavos,
+        @NotNull int cantidadItems) { }

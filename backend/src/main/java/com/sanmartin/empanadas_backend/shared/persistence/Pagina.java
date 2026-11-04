@@ -1,5 +1,6 @@
 package com.sanmartin.empanadas_backend.shared.persistence;
 
+import jakarta.validation.constraints.NotNull;
 import org.springframework.data.domain.Page;
 
 import java.util.List;
@@ -14,7 +15,9 @@ import java.util.List;
  * @param total        rows matching the filters, across every page ("de 47 compras")
  * @param totalPaginas how many pages those rows fill (0 when there are none)
  */
-public record Pagina<T>(List<T> contenido, int pagina, int tamanio, long total, int totalPaginas) {
+// @NotNull on primitives too: springdoc reads it to mark the field required in the OpenAPI contract.
+public record Pagina<T>(@NotNull List<T> contenido, @NotNull int pagina, @NotNull int tamanio,
+                        @NotNull long total, @NotNull int totalPaginas) {
 
     public static <T> Pagina<T> de(Page<T> page) {
         return new Pagina<>(page.getContent(), page.getNumber(), page.getSize(),

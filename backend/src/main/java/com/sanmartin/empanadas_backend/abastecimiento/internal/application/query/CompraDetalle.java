@@ -1,5 +1,6 @@
 package com.sanmartin.empanadas_backend.abastecimiento.internal.application.query;
 
+import jakarta.validation.constraints.NotNull;
 import com.sanmartin.empanadas_backend.abastecimiento.internal.domain.Compra;
 import com.sanmartin.empanadas_backend.abastecimiento.internal.domain.CompraItem;
 import com.sanmartin.empanadas_backend.abastecimiento.internal.domain.CostoVigente;
@@ -19,15 +20,15 @@ import java.util.List;
  * @param cargadaEn when it was loaded into the system
  */
 public record CompraDetalle(
-        Long id,
-        long codigo,
-        LocalDate fecha,
-        Instant cargadaEn,
+        @NotNull Long id,
+        @NotNull long codigo,
+        @NotNull LocalDate fecha,
+        @NotNull Instant cargadaEn,
         String proveedor,
-        OrigenCompra origen,
-        boolean anulada,
-        long totalCentavos,
-        List<Item> items) {
+        @NotNull OrigenCompra origen,
+        @NotNull boolean anulada,
+        @NotNull long totalCentavos,
+        @NotNull List<Item> items) {
 
     /**
      * @param cantidad      in the supply's base unit (1500 g)
@@ -35,12 +36,12 @@ public record CompraDetalle(
      * @param costoUnitario what one base unit cost in THIS purchase (not the supply's current cost)
      */
     public record Item(
-            Long insumoId,
-            String insumoNombre,
-            UnidadBase unidadBase,
-            BigDecimal cantidad,
-            long costoCentavos,
-            BigDecimal costoUnitario) {
+            @NotNull Long insumoId,
+            @NotNull String insumoNombre,
+            @NotNull UnidadBase unidadBase,
+            @NotNull BigDecimal cantidad,
+            @NotNull long costoCentavos,
+            @NotNull BigDecimal costoUnitario) {
 
         static Item de(CompraItem i) {
             return new Item(i.getInsumo().getId(), i.getInsumo().getNombre(), i.getInsumo().getUnidadBase(),
