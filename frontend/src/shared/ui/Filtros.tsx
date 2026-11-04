@@ -53,3 +53,23 @@ export function ResumenFiltrado({ mostrando, total, unidad, onLimpiar }: Resumen
     </p>
   )
 }
+
+type ResumenTotalProps = { total: number; unidad: [string, string]; onLimpiar: () => void }
+
+/**
+ * "12 compras con estos filtros · Limpiar filtros": for lists filtered by the
+ * server, where only the matching total is known. Only rendered while filters are active.
+ */
+export function ResumenFiltradoTotal({ total, unidad, onLimpiar }: ResumenTotalProps) {
+  return (
+    <p className="mb-3 flex flex-wrap items-center gap-x-3 text-sm text-soft">
+      <span>
+        <span className="dinero font-semibold text-ink">{total}</span> {total === 1 ? unidad[0] : unidad[1]} con estos
+        filtros
+      </span>
+      <Button variant="ghost" className="-my-1" onClick={onLimpiar}>
+        Limpiar filtros
+      </Button>
+    </p>
+  )
+}

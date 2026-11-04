@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import { MarcaEjemplo } from './MarcaEjemplo'
 
 type Props = {
   etiqueta: string
@@ -7,10 +8,12 @@ type Props = {
   icono: ReactNode
   /** One line under the figure: a comparison or context, only real data. */
   detalle?: ReactNode
+  /** TEMPORARY: the figure is a fixed example, not real data; shows "Datos de ejemplo". */
+  ejemplo?: boolean
 }
 
 /** A KPI panel: small caps label, big tabular figure, one line of context. */
-export function Kpi({ etiqueta, valor, icono, detalle }: Props) {
+export function Kpi({ etiqueta, valor, icono, detalle, ejemplo = false }: Props) {
   return (
     <div className="rounded-panel border border-line bg-panel p-3 shadow-panel sm:p-4">
       <div className="flex items-start justify-between gap-3">
@@ -19,6 +22,7 @@ export function Kpi({ etiqueta, valor, icono, detalle }: Props) {
       </div>
       <p className="dinero mt-2 text-2xl font-semibold tracking-tight break-words sm:text-3xl">{valor}</p>
       {detalle && <p className="mt-1 text-xs text-soft">{detalle}</p>}
+      {ejemplo && <MarcaEjemplo className="mt-2" />}
     </div>
   )
 }

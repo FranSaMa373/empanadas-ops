@@ -84,6 +84,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/compras/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["detalle"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/auth/csrf": {
         parameters: {
             query?: never;
@@ -134,7 +150,41 @@ export interface components {
             proveedor?: string;
             items: components["schemas"]["Linea"][];
         };
-        CompraResponse: {
+        CompraDetalle: {
+            /** Format: int64 */
+            id: number;
+            /** Format: int64 */
+            codigo: number;
+            /** Format: date */
+            fecha: string;
+            /** Format: date-time */
+            cargadaEn: string;
+            proveedor?: string;
+            /** @enum {string} */
+            origen: "MANUAL" | "ASISTENTE";
+            anulada: boolean;
+            /** Format: int64 */
+            totalCentavos: number;
+            items: components["schemas"]["Item"][];
+        };
+        Item: {
+            /** Format: int64 */
+            insumoId: number;
+            insumoNombre: string;
+            /** @enum {string} */
+            unidadBase: "GRAMO" | "MILILITRO" | "UNIDAD";
+            cantidad: number;
+            /** Format: int64 */
+            costoCentavos: number;
+            costoUnitario: number;
+        };
+        MeResponse: {
+            nombre: string;
+            email: string;
+            /** @enum {string} */
+            rol: "DUENIO" | "EMPLEADO";
+        };
+        CompraResumen: {
             /** Format: int64 */
             id: number;
             /** Format: int64 */
@@ -147,27 +197,19 @@ export interface components {
             anulada: boolean;
             /** Format: int64 */
             totalCentavos: number;
-            items: components["schemas"]["Item"][];
-            /** Format: int64 */
-            reemplazaA?: number;
-            /** Format: int64 */
-            reemplazadaPor?: number;
+            /** Format: int32 */
+            cantidadItems: number;
         };
-        Item: {
+        PaginaCompraResumen: {
+            contenido: components["schemas"]["CompraResumen"][];
+            /** Format: int32 */
+            pagina: number;
+            /** Format: int32 */
+            tamanio: number;
             /** Format: int64 */
-            insumoId: number;
-            insumoNombre: string;
-            /** @enum {string} */
-            unidadBase: "GRAMO" | "MILILITRO" | "UNIDAD";
-            cantidad: number;
-            /** Format: int64 */
-            costoCentavos: number;
-        };
-        MeResponse: {
-            nombre: string;
-            email: string;
-            /** @enum {string} */
-            rol: "DUENIO" | "EMPLEADO";
+            total: number;
+            /** Format: int32 */
+            totalPaginas: number;
         };
         CsrfToken: {
             token?: string;
@@ -233,7 +275,14 @@ export interface operations {
     };
     listar_1: {
         parameters: {
-            query?: never;
+            query?: {
+                texto?: string;
+                estado?: "VIGENTES" | "ANULADAS" | "TODAS";
+                desde?: string;
+                hasta?: string;
+                pagina?: number;
+                tamanio?: number;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -246,7 +295,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["CompraResponse"][];
+                    "*/*": components["schemas"]["PaginaCompraResumen"];
                 };
             };
         };
@@ -270,7 +319,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["CompraResponse"];
+                    "*/*": components["schemas"]["CompraDetalle"];
                 };
             };
         };
@@ -296,7 +345,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["CompraResponse"];
+                    "*/*": components["schemas"]["CompraDetalle"];
                 };
             };
         };
@@ -337,6 +386,28 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["MeResponse"];
+                };
+            };
+        };
+    };
+    detalle: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["CompraDetalle"];
                 };
             };
         };

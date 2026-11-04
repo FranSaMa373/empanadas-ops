@@ -1,12 +1,17 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   anularCompra,
   corregirCompra,
   crearInsumo,
+  getCompra,
   listarCompras,
   listarInsumos,
   registrarCompra,
+  TAMANIO_PAGINA,
+  type FiltrosCompras,
 } from './abastecimientoApi'
+
+const COMPRAS = ['abastecimiento', 'compras'] as const
 
 /**
  * Query keys: the "name" of each piece of cached server data.
@@ -14,15 +19,33 @@ import {
  */
 export const claves = {
   insumos: ['abastecimiento', 'insumos'] as const,
-  compras: ['abastecimiento', 'compras'] as const,
+  /** Prefix of every purchases key: invalidating it refreshes lists and details. */
+  compras: COMPRAS,
+  /** One page of the list: filters, page and size are part of the key. */
+  paginaCompras: (filtros: FiltrosCompras, pagina: number, tamanio: number) =>
+    [...COMPRAS, 'lista', { ...filtros, pagina, tamanio }] as const,
+  compra: (id: number) => [...COMPRAS, 'detalle', id] as const,
 }
 
 export function useInsumos() {
   return useQuery({ queryKey: claves.insumos, queryFn: listarInsumos })
 }
 
-export function useCompras() {
-  return useQuery({ queryKey: claves.compras, queryFn: listarCompras })
+/**
+ * One page of purchases. `keepPreviousData` keeps showing the current page
+ * while the next one (or a new filter) loads, so the table never blanks out.
+ */
+export function useCompras(filtros: FiltrosCompras, pagina: number, tamanio = TAMANIO_PAGINA) {
+  return useQuery({
+    queryKey: claves.paginaCompras(filtros, pagina, tamanio),
+    queryFn: () => listarCompras(filtros, pagina, tamanio),
+    placeholderData: keepPreviousData,
+  })
+}
+
+/** A purchase with its items; `id` NaN (a bad URL) never asks the API. */
+export function useCompra(id: number) {
+  return useQuery({ queryKey: claves.compra(id), queryFn: () => getCompra(id), enabled: Number.isInteger(id) && id > 0 })
 }
 
 export function useCrearInsumo() {

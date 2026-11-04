@@ -11,13 +11,15 @@ export function useFiltrosUrl() {
 
   const leer = useCallback((clave: string) => params.get(clave) ?? '', [params])
 
+  /** Sets one value; `ademasBorrar` drops other keys in the same step (e.g. the page when a filter changes). */
   const fijar = useCallback(
-    (clave: string, valor: string) => {
+    (clave: string, valor: string, ademasBorrar: string[] = []) => {
       setParams(
         (previos) => {
           const siguientes = new URLSearchParams(previos)
           if (valor) siguientes.set(clave, valor)
           else siguientes.delete(clave)
+          for (const otra of ademasBorrar) siguientes.delete(otra)
           return siguientes
         },
         { replace: true },

@@ -4,7 +4,8 @@ import { cn } from '../lib/cn'
 /**
  * Inline icons, one stroke weight (1.75) and currentColor, so they follow the
  * text color. They are decorative: the visible label next to them says what
- * the control does, never the icon alone.
+ * the control does. The few icon-only controls (Cerrar, Ver detalles) carry
+ * their own accessible name.
  */
 function Icono({ className, children, ...props }: ComponentProps<'svg'>) {
   return (
@@ -179,5 +180,12 @@ export const IconoMoneda = (p: P) => (
     <circle cx="12" cy="12" r="9" />
     <path d="M14.8 9.2c-.5-.9-1.5-1.4-2.8-1.4-1.6 0-2.8.8-2.8 2s1 1.7 2.8 2.2 2.8.9 2.8 2.2-1.2 2-2.8 2c-1.3 0-2.4-.5-2.9-1.5" />
     <path d="M12 6v1.8M12 16.2V18" />
+  </Icono>
+)
+
+export const IconoOjo = (p: P) => (
+  <Icono {...p}>
+    <path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z" />
+    <circle cx="12" cy="12" r="3" />
   </Icono>
 )

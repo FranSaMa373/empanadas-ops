@@ -1,7 +1,7 @@
-import { useId, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { Outlet, useLocation } from 'react-router'
 import { formatPesos } from '../../shared/lib/dinero'
-import { formatFecha, hoyIso } from '../../shared/lib/fechas'
+import { formatFecha } from '../../shared/lib/fechas'
 import { mensajeDeError } from '../../shared/lib/errores'
 import { cn } from '../../shared/lib/cn'
 import { estadoModal } from '../../shared/lib/useCerrarModal'
@@ -11,15 +11,16 @@ import { Button, ButtonLink } from '../../shared/ui/Button'
 import { EmptyState } from '../../shared/ui/EmptyState'
 import { ErrorState } from '../../shared/ui/ErrorState'
 import { Field } from '../../shared/ui/Field'
-import { BotonFiltros, PanelFiltros, ResumenFiltrado } from '../../shared/ui/Filtros'
+import { BotonFiltros, PanelFiltros, ResumenFiltradoTotal } from '../../shared/ui/Filtros'
 import { Insignia } from '../../shared/ui/Insignia'
 import { Kpi, GrillaKpis } from '../../shared/ui/Kpi'
 import { PageHeader } from '../../shared/ui/PageHeader'
+import { Paginador } from '../../shared/ui/Paginador'
 import { Select } from '../../shared/ui/Select'
 import { Cargando, Esqueleto } from '../../shared/ui/Skeleton'
 import { Cabecera, CabeceraTabla, Celda, Fila, GrupoFilas, Tabla } from '../../shared/ui/Tabla'
+import { Tooltip } from '../../shared/ui/Tooltip'
 import {
-  IconoAbajo,
   IconoAnular,
   IconoBaja,
   IconoCalendario,
@@ -27,61 +28,103 @@ import {
   IconoEditar,
   IconoMas,
   IconoMoneda,
+  IconoOjo,
   IconoPersonas,
   IconoSube,
 } from '../../shared/ui/icons'
-import type { Compra } from './abastecimientoApi'
-import {
-  comprasVisibles,
-  filtrarCompras,
-  formatNumero,
-  resumenCompras,
-  resumenItems,
-  type CompraVista,
-  type EstadoFiltro,
-  type FiltrosCompras,
-} from './comprasVista'
+import { ejemploKpisCompras } from '../inicio/datosDeEjemplo'
+import { TAMANIO_PAGINA, type CompraResumen, type EstadoCompras, type FiltrosCompras } from './abastecimientoApi'
+import { formatCantidadItems, formatNumero } from './comprasVista'
 import { useAnularCompra, useCompras } from './queries'
-import { formatCantidad } from './unidades'
 
+/** URL query keys: filters and the page (1-based in the URL, 0-based for the API). */
 const CLAVES_FILTRO = ['q', 'desde', 'hasta', 'estado']
+const PAGINA = 'pagina'
+const ESPERA_BUSQUEDA_MS = 300
 const porcentaje = new Intl.NumberFormat('es-AR', { maximumFractionDigits: 1, signDisplay: 'exceptZero' })
+
+type EstadoFiltro = 'vigentes' | 'anuladas' | 'todas'
+
+const estadoApi: Record<EstadoFiltro, EstadoCompras> = { vigentes: 'VIGENTES', anuladas: 'ANULADAS', todas: 'TODAS' }
 
 function esEstado(valor: string): valor is EstadoFiltro {
   return valor === 'vigentes' || valor === 'anuladas' || valor === 'todas'
 }
 
+/** "?pagina=2" -> 1; anything that is not a page number -> 0. */
+function leerPagina(valor: string): number {
+  const numero = Number(valor)
+  return Number.isInteger(numero) && numero >= 1 ? numero - 1 : 0
+}
+
 export function ComprasPage() {
-  const compras = useCompras()
-  const anular = useAnularCompra()
   const { leer, fijar, limpiar } = useFiltrosUrl()
   const location = useLocation()
   const idFiltros = useId()
+  const inicioTabla = useRef<HTMLDivElement>(null)
 
   const estadoUrl = leer('estado')
-  const filtros: FiltrosCompras = {
-    q: leer('q'),
-    desde: leer('desde'),
-    hasta: leer('hasta'),
-    estado: esEstado(estadoUrl) ? estadoUrl : 'vigentes',
-  }
-  const activos =
-    (filtros.q ? 1 : 0) + (filtros.desde ? 1 : 0) + (filtros.hasta ? 1 : 0) + (filtros.estado !== 'vigentes' ? 1 : 0)
+  const q = leer('q')
+  const desde = leer('desde')
+  const hasta = leer('hasta')
+  const estado: EstadoFiltro = esEstado(estadoUrl) ? estadoUrl : 'vigentes'
+  const pagina = leerPagina(leer(PAGINA))
+
+  const activos = (q ? 1 : 0) + (desde ? 1 : 0) + (hasta ? 1 : 0) + (estado !== 'vigentes' ? 1 : 0)
   // Open from the start when the URL already carries filters.
   const [abierto, setAbierto] = useState(activos > 0)
 
-  function handleAnular({ compra, numero }: CompraVista) {
+  // What the person types; it reaches the URL (and the API) only after a short pause.
+  const [texto, setTexto] = useState(q)
+  const [qVisto, setQVisto] = useState(q)
+  if (q !== qVisto) {
+    // The URL changed from outside (Limpiar filtros, back): follow it.
+    setQVisto(q)
+    if (q !== texto.trim()) setTexto(q)
+  }
+  useEffect(() => {
+    const buscado = texto.trim()
+    if (buscado === q) return
+    const espera = window.setTimeout(() => fijar('q', buscado, [PAGINA]), ESPERA_BUSQUEDA_MS)
+    return () => window.clearTimeout(espera)
+  }, [texto, q, fijar])
+
+  const filtros: FiltrosCompras = {
+    texto: q || undefined,
+    estado: estadoApi[estado],
+    desde: desde || undefined,
+    hasta: hasta || undefined,
+  }
+  const compras = useCompras(filtros, pagina)
+  const anular = useAnularCompra()
+  const datos = compras.data
+
+  // The page went past the end (e.g. the last purchase of the last page was voided): go to the last one.
+  const totalPaginas = datos?.totalPaginas
+  useEffect(() => {
+    if (totalPaginas != null && totalPaginas > 0 && pagina >= totalPaginas) {
+      fijar(PAGINA, totalPaginas > 1 ? String(totalPaginas) : '')
+    }
+  }, [totalPaginas, pagina, fijar])
+
+  /** Any filter change goes back to the first page. */
+  const fijarFiltro = (clave: string, valor: string) => fijar(clave, valor, [PAGINA])
+  const limpiarFiltros = () => {
+    setTexto('')
+    limpiar([...CLAVES_FILTRO, PAGINA])
+  }
+  function cambiarPagina(nueva: number) {
+    fijar(PAGINA, nueva > 0 ? String(nueva + 1) : '')
+    inicioTabla.current?.scrollIntoView({ block: 'start' })
+  }
+
+  function handleAnular(compra: CompraResumen) {
     const ok = window.confirm(
-      `¿Anular la compra N.º ${formatNumero(numero)} del ${formatFecha(compra.fecha)} por ${formatPesos(compra.totalCentavos)}?\n` +
+      `¿Anular la compra N.º ${formatNumero(compra.codigo)} del ${formatFecha(compra.fecha)} por ${formatPesos(compra.totalCentavos)}?\n` +
         'No se borra: queda registrada como anulada y el costo de sus insumos se recalcula.',
     )
     if (ok) anular.mutate(compra.id)
   }
-
-  const todas = compras.data ? comprasVisibles(compras.data) : []
-  const lista = filtrarCompras(todas, filtros)
-  const resumen = resumenCompras(todas, hoyIso().slice(0, 7))
-  const limpiarFiltros = () => limpiar(CLAVES_FILTRO)
 
   const nuevaCompra = (
     <ButtonLink to={{ pathname: '/compras/nueva', search: location.search }} state={estadoModal}>
@@ -89,6 +132,9 @@ export function ComprasPage() {
       Nueva compra
     </ButtonLink>
   )
+
+  // No filters and nothing comes back: there are no current purchases at all.
+  const sinCompras = datos != null && datos.total === 0 && activos === 0
 
   return (
     <>
@@ -105,129 +151,141 @@ export function ComprasPage() {
 
       {anular.isError && <Alert className="mb-4">{mensajeDeError(anular.error)}</Alert>}
 
+      {!sinCompras && <KpisDeEjemplo />}
+
+      {abierto && (
+        <PanelFiltros id={idFiltros}>
+          <Field
+            label="Buscar"
+            placeholder="Proveedor o insumo"
+            type="search"
+            value={texto}
+            onChange={(e) => setTexto(e.target.value)}
+          />
+          <Field
+            label="Desde"
+            type="date"
+            value={desde}
+            max={hasta || undefined}
+            onChange={(e) => fijarFiltro('desde', e.target.value)}
+          />
+          <Field
+            label="Hasta"
+            type="date"
+            value={hasta}
+            min={desde || undefined}
+            onChange={(e) => fijarFiltro('hasta', e.target.value)}
+          />
+          <div className="space-y-1.5">
+            <label htmlFor={`${idFiltros}-estado`} className="block text-sm font-semibold">
+              Estado
+            </label>
+            <Select
+              id={`${idFiltros}-estado`}
+              value={estado}
+              onChange={(e) => fijarFiltro('estado', e.target.value === 'vigentes' ? '' : e.target.value)}
+            >
+              <option value="vigentes">Vigentes</option>
+              <option value="anuladas">Anuladas</option>
+              <option value="todas">Todas</option>
+            </Select>
+          </div>
+        </PanelFiltros>
+      )}
+
       {compras.isPending ? (
         <Cargando etiqueta="Cargando compras…">
-          <div className="space-y-4">
-            <Esqueleto className="h-24 w-full" />
-            <Esqueleto className="h-64 w-full" />
-          </div>
+          <Esqueleto className="h-64 w-full" />
         </Cargando>
       ) : compras.isError ? (
         <ErrorState error={compras.error} title="No se pudieron cargar las compras" onRetry={() => void compras.refetch()} />
-      ) : todas.length === 0 ? (
+      ) : sinCompras ? (
+        <EmptyState title="Todavía no hay compras cargadas" icon={<IconoCompras className="size-8" />} action={nuevaCompra}>
+          Copiá el ticket del mayorista, un ítem por insumo. El costo de cada insumo se actualiza solo. Si anulaste
+          alguna, la ves en Filtros, con el estado “Anuladas” o “Todas”.
+        </EmptyState>
+      ) : datos.total === 0 ? (
         <EmptyState
-          title="Todavía no hay compras cargadas"
-          icon={<IconoCompras className="size-8" />}
-          action={nuevaCompra}
+          title="Ninguna compra coincide con los filtros"
+          action={
+            <Button variant="secondary" onClick={limpiarFiltros}>
+              Limpiar filtros
+            </Button>
+          }
         >
-          Copiá el ticket del mayorista, un ítem por insumo. El costo de cada insumo se actualiza solo.
+          Probá con otro texto, otras fechas o el estado “Todas”.
         </EmptyState>
       ) : (
-        <>
-          <GrillaKpis>
-            <Kpi
-              etiqueta="Gastado este mes"
-              valor={formatPesos(resumen.gastadoMes)}
-              icono={<IconoMoneda className="size-5" />}
-              detalle={<Variacion variacion={resumen.variacion} />}
-            />
-            <Kpi
-              etiqueta="Compras este mes"
-              valor={String(resumen.comprasMes)}
-              icono={<IconoCompras className="size-5" />}
-              detalle="Sin contar las anuladas"
-            />
-            <Kpi
-              etiqueta="Proveedores este mes"
-              valor={String(resumen.proveedoresMes)}
-              icono={<IconoPersonas className="size-5" />}
-              detalle="Distintos, según las compras cargadas"
-            />
-            <Kpi
-              etiqueta="Última compra"
-              valor={resumen.ultimaFecha ? formatFecha(resumen.ultimaFecha) : '—'}
-              icono={<IconoCalendario className="size-5" />}
-              detalle={
-                resumen.ultima
-                  ? `${formatPesos(resumen.ultima.totalCentavos)}${resumen.ultima.proveedor ? ` · ${resumen.ultima.proveedor}` : ''}`
-                  : 'Todavía no hay compras vigentes'
-              }
-            />
-          </GrillaKpis>
-
-          {abierto && (
-            <PanelFiltros id={idFiltros}>
-              <Field
-                label="Buscar"
-                placeholder="Proveedor o insumo"
-                value={filtros.q}
-                onChange={(e) => fijar('q', e.target.value)}
-              />
-              <Field label="Desde" type="date" value={filtros.desde} max={filtros.hasta || undefined} onChange={(e) => fijar('desde', e.target.value)} />
-              <Field label="Hasta" type="date" value={filtros.hasta} min={filtros.desde || undefined} onChange={(e) => fijar('hasta', e.target.value)} />
-              <div className="space-y-1.5">
-                <label htmlFor={`${idFiltros}-estado`} className="block text-sm font-semibold">
-                  Estado
-                </label>
-                <Select
-                  id={`${idFiltros}-estado`}
-                  value={filtros.estado}
-                  onChange={(e) => fijar('estado', e.target.value === 'vigentes' ? '' : e.target.value)}
-                >
-                  <option value="vigentes">Vigentes</option>
-                  <option value="anuladas">Anuladas</option>
-                  <option value="todas">Todas</option>
-                </Select>
-              </div>
-            </PanelFiltros>
+        <div ref={inicioTabla} className="scroll-mt-20">
+          {activos > 0 && (
+            <ResumenFiltradoTotal total={datos.total} unidad={['compra', 'compras']} onLimpiar={limpiarFiltros} />
           )}
-
-          {activos > 0 && lista.length > 0 && (
-            <ResumenFiltrado
-              mostrando={lista.length}
-              total={todas.length}
-              unidad={['compra', 'compras']}
-              onLimpiar={limpiarFiltros}
-            />
-          )}
-
-          {lista.length === 0 ? (
-            activos > 0 ? (
-              <EmptyState
-                title="Ninguna compra coincide con los filtros"
-                action={
-                  <Button variant="secondary" onClick={limpiarFiltros}>
-                    Limpiar filtros
-                  </Button>
-                }
-              >
-                Probá con otro texto, otras fechas o el estado “Todas”.
-              </EmptyState>
-            ) : (
-              <EmptyState title="Todavía no hay compras vigentes">
-                Las compras anuladas no se muestran: para verlas, abrí Filtros y elegí el estado “Anuladas” o “Todas”.
-              </EmptyState>
-            )
-          ) : (
+          {/* While the next page or filter loads, the current rows stay (keepPreviousData), dimmed. */}
+          <div aria-busy={compras.isPlaceholderData} className={cn('transition-opacity duration-150', compras.isPlaceholderData && 'opacity-60')}>
             <TablaCompras
-              lista={lista}
+              lista={datos.contenido}
               anulandoId={anular.isPending ? anular.variables : undefined}
               onAnular={handleAnular}
               search={location.search}
             />
-          )}
-        </>
+          </div>
+          <Paginador
+            pagina={datos.pagina}
+            totalPaginas={datos.totalPaginas}
+            tamanio={datos.tamanio || TAMANIO_PAGINA}
+            total={datos.total}
+            unidad={['compra', 'compras']}
+            etiqueta="Paginación de compras"
+            onCambiar={cambiarPagina}
+          />
+        </div>
       )}
 
-      {/* /compras/nueva and /compras/:id/editar render their dialog here, over the list. */}
+      {/* /compras/nueva, /compras/:id and /compras/:id/editar render their dialog here, over the list. */}
       <Outlet />
     </>
   )
 }
 
-/** Change vs last month, only when last month has spending to compare with. */
-function Variacion({ variacion }: { variacion: number | null }) {
-  if (variacion == null) return <>Sin gasto el mes anterior para comparar</>
+/** TEMPORARY: fixed example figures until the metrics endpoint exists (see datosDeEjemplo.ts). */
+function KpisDeEjemplo() {
+  const ejemplo = ejemploKpisCompras
+  return (
+    <GrillaKpis>
+      <Kpi
+        etiqueta="Gastado este mes"
+        valor={formatPesos(ejemplo.gastadoMesCentavos)}
+        icono={<IconoMoneda className="size-5" />}
+        detalle={<Variacion variacion={ejemplo.variacion} />}
+        ejemplo
+      />
+      <Kpi
+        etiqueta="Compras este mes"
+        valor={String(ejemplo.comprasMes)}
+        icono={<IconoCompras className="size-5" />}
+        detalle="Sin contar las anuladas"
+        ejemplo
+      />
+      <Kpi
+        etiqueta="Proveedores este mes"
+        valor={String(ejemplo.proveedoresMes)}
+        icono={<IconoPersonas className="size-5" />}
+        detalle="Distintos, según las compras cargadas"
+        ejemplo
+      />
+      <Kpi
+        etiqueta="Última compra"
+        valor={formatFecha(ejemplo.ultima.fecha)}
+        icono={<IconoCalendario className="size-5" />}
+        detalle={`${formatPesos(ejemplo.ultima.totalCentavos)} · ${ejemplo.ultima.proveedor}`}
+        ejemplo
+      />
+    </GrillaKpis>
+  )
+}
+
+/** Change vs last month. */
+function Variacion({ variacion }: { variacion: number }) {
   const Flecha = variacion < 0 ? IconoBaja : IconoSube
   return (
     <span className="inline-flex items-center gap-1">
@@ -239,24 +297,13 @@ function Variacion({ variacion }: { variacion: number | null }) {
 }
 
 type TablaProps = {
-  lista: CompraVista[]
+  lista: CompraResumen[]
   anulandoId: number | undefined
-  onAnular: (vista: CompraVista) => void
+  onAnular: (compra: CompraResumen) => void
   search: string
 }
 
 function TablaCompras({ lista, anulandoId, onAnular, search }: TablaProps) {
-  const [expandidas, setExpandidas] = useState<Set<number>>(new Set())
-  const idBase = useId()
-
-  function alternar(id: number) {
-    setExpandidas((actuales) => {
-      const siguientes = new Set(actuales)
-      if (!siguientes.delete(id)) siguientes.add(id)
-      return siguientes
-    })
-  }
-
   return (
     <Tabla aria-label="Compras">
       <CabeceraTabla>
@@ -271,37 +318,22 @@ function TablaCompras({ lista, anulandoId, onAnular, search }: TablaProps) {
         </Fila>
       </CabeceraTabla>
 
-      {lista.map((vista) => {
-        const { compra, numero } = vista
-        const abierta = expandidas.has(compra.id)
-        const idDetalle = `${idBase}-${compra.id}`
-
+      {lista.map((compra) => {
+        const numero = formatNumero(compra.codigo)
         return (
           <GrupoFilas key={compra.id} className={cn(compra.anulada && 'bg-page text-soft')}>
             <Fila>
               <Celda etiqueta="N.º" className="dinero font-semibold">
-                {formatNumero(numero)}
+                {numero}
               </Celda>
               <Celda etiqueta="Fecha" className="dinero whitespace-nowrap">
                 {formatFecha(compra.fecha)}
               </Celda>
-              <Celda etiqueta="Proveedor">{compra.proveedor ?? <span className="text-soft">Sin proveedor</span>}</Celda>
-              <Celda etiqueta="Ítems">
-                <button
-                  type="button"
-                  aria-expanded={abierta}
-                  aria-controls={idDetalle}
-                  onClick={() => alternar(compra.id)}
-                  className="-mx-2 inline-flex min-h-10 items-center gap-2 rounded-control px-2 text-left hover:bg-wash max-sm:flex-row-reverse"
-                >
-                  <span>
-                    <span className="font-semibold">
-                      {compra.items.length} {compra.items.length === 1 ? 'ítem' : 'ítems'}
-                    </span>
-                    <span className="block text-xs text-soft">{resumenItems(compra)}</span>
-                  </span>
-                  <IconoAbajo className={cn('size-4 shrink-0 transition-transform duration-200', abierta && 'rotate-180')} />
-                </button>
+              <Celda etiqueta="Proveedor" className="break-words">
+                {compra.proveedor ?? <span className="text-soft">Sin proveedor</span>}
+              </Celda>
+              <Celda etiqueta="Ítems" className="dinero whitespace-nowrap">
+                {formatCantidadItems(compra.cantidadItems)}
               </Celda>
               <Celda etiqueta="Total" className="text-right">
                 <span className={cn('dinero font-semibold', compra.anulada && 'line-through')}>
@@ -311,64 +343,47 @@ function TablaCompras({ lista, anulandoId, onAnular, search }: TablaProps) {
               <Celda etiqueta="Estado">
                 {compra.anulada ? <Insignia tono="apagada">Anulada</Insignia> : <Insignia tono="ok">Vigente</Insignia>}
               </Celda>
-              <Celda className={cn('sm:text-right', compra.anulada && 'max-sm:hidden')}>
-                {!compra.anulada && (
-                  <div className="flex gap-2 sm:justify-end">
+              <Celda className="sm:text-right">
+                <div className="flex flex-wrap gap-2 sm:flex-nowrap sm:justify-end">
+                  <Tooltip texto="Ver detalles">
                     <ButtonLink
-                      to={{ pathname: `/compras/${compra.id}/editar`, search }}
+                      to={{ pathname: `/compras/${compra.id}`, search }}
                       state={estadoModal}
                       variant="secondary"
-                      aria-label={`Editar compra N.º ${formatNumero(numero)}`}
+                      className="min-w-10 px-2"
+                      aria-label={`Ver detalles de la compra N.º ${numero}`}
                     >
-                      <IconoEditar className="size-4" />
-                      Editar
+                      <IconoOjo className="size-5" />
                     </ButtonLink>
-                    <Button
-                      variant="danger"
-                      aria-label={`Anular compra N.º ${formatNumero(numero)}`}
-                      onClick={() => onAnular(vista)}
-                      disabled={anulandoId === compra.id}
-                    >
-                      <IconoAnular className="size-4" />
-                      {anulandoId === compra.id ? 'Anulando…' : 'Anular'}
-                    </Button>
-                  </div>
-                )}
+                  </Tooltip>
+                  {!compra.anulada && (
+                    <>
+                      <ButtonLink
+                        to={{ pathname: `/compras/${compra.id}/editar`, search }}
+                        state={estadoModal}
+                        variant="secondary"
+                        aria-label={`Editar compra N.º ${numero}`}
+                      >
+                        <IconoEditar className="size-4" />
+                        Editar
+                      </ButtonLink>
+                      <Button
+                        variant="danger"
+                        aria-label={`Anular compra N.º ${numero}`}
+                        onClick={() => onAnular(compra)}
+                        disabled={anulandoId === compra.id}
+                      >
+                        <IconoAnular className="size-4" />
+                        {anulandoId === compra.id ? 'Anulando…' : 'Anular'}
+                      </Button>
+                    </>
+                  )}
+                </div>
               </Celda>
             </Fila>
-
-            {abierta && (
-              <tr role="row" id={idDetalle}>
-                <td role="cell" colSpan={7} className="bg-wash px-4 py-3 max-sm:block max-sm:-mx-4 max-sm:mt-2">
-                  <DetalleItems compra={compra} />
-                </td>
-              </tr>
-            )}
           </GrupoFilas>
         )
       })}
     </Tabla>
   )
 }
-
-function DetalleItems({ compra }: { compra: Compra }) {
-  return (
-    <div>
-      <ul className="divide-y divide-line">
-        {compra.items.map((item) => (
-          <li key={item.insumoId} className="flex items-baseline justify-between gap-4 py-2">
-            <span className="min-w-0">
-              <span className="block font-medium text-ink">{item.insumoNombre}</span>
-              <span className="dinero block text-xs text-soft">{formatCantidad(item.cantidad, item.unidadBase)}</span>
-            </span>
-            <span className="dinero shrink-0 font-semibold text-ink">{formatPesos(item.costoCentavos)}</span>
-          </li>
-        ))}
-      </ul>
-      <p className="mt-2 text-xs text-soft">
-        {compra.origen === 'ASISTENTE' ? 'Cargada por el asistente' : 'Carga manual'}
-      </p>
-    </div>
-  )
-}
-

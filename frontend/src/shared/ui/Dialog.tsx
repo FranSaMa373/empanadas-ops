@@ -105,10 +105,13 @@ export function CuerpoDialog({ className, children }: { className?: string; chil
   return <div className={cn('min-h-0 flex-1 overflow-y-auto px-4 py-4 sm:px-6 sm:py-5', className)}>{children}</div>
 }
 
-/** Fixed foot of a dialog: actions stay visible while the body scrolls. */
+/**
+ * Fixed foot of a dialog: actions stay visible while the body scrolls.
+ * On phones the children stack in reading order: the summary (a total) first, then the actions.
+ */
 export function PieDialog({ children }: { children: ReactNode }) {
   return (
-    <footer className="flex flex-col-reverse gap-3 border-t border-line bg-panel px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-6">
+    <footer className="flex flex-col gap-3 border-t border-line bg-panel px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-6">
       {children}
     </footer>
   )
