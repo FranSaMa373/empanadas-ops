@@ -172,7 +172,7 @@ Product rules that shape the UI: only real data is shown (no invented numbers, n
 - Navy rail with group labels, filled active item, user block and "Salir" at the foot; breadcrumb top bar on desktop.
 - Light page, white bordered panels, 1px lines, almost no shadow.
 - Inter Variable only; tabular numerals on money, quantities and dates.
-- KPI panels, tables with uppercase column headers, row expansion for items.
+- KPI panels, tables with uppercase column headers, a paginator under paged tables, and a read-only detail dialog for a row's full record.
 - Create and edit happen in route-driven dialogs; filters live in the URL.
 - Highlighter yellow only for a cost that changed since the last visit.
 
@@ -268,7 +268,7 @@ Small and plain: panels, tables and dialogs 8px (`--radius-panel`); buttons, fie
 ### Page header and filters
 - `PageHeader`: `h1` 24px, one-line subtitle in Soft 14px, actions at right.
 - **Filtros button** (secondary, `aria-expanded`): shows or hides the filter bar; with active filters it shows a round Navy count badge (with screen-reader text "activo/activos"). The bar is a Panel with a 1–2–4 column grid of fields.
-- **State lives in the URL query** (Compras: `q`, `desde`, `hasta`, `estado`; Insumos: `q`, `unidad`, `costo`); filtering is client-side. The bar starts open when the URL already carries filters.
+- **State lives in the URL query** (Compras: `q`, `desde`, `hasta`, `estado`, `pagina` (1-based in the URL); Insumos: `q`, `unidad`, `costo`); Compras filters and the page are sent to the API (server-side); Insumos still filters client-side. The bar starts open when the URL already carries filters.
 - **Results summary** (only with active filters): "Mostrando N de M compras" and a ghost "Limpiar filtros".
 - **Filtered-empty state:** "Ninguna compra coincide con los filtros" / "Ningún insumo coincide…" with a "Limpiar filtros" button.
 
@@ -278,7 +278,10 @@ Small and plain: panels, tables and dialogs 8px (`--radius-panel`); buttons, fie
 ### Tables
 - **Panel wrapper:** white, 1px Line, 8px radius, hairline shadow, `overflow: hidden`.
 - **Header cells:** Wash fill, 13px uppercase semibold Soft, tracking 0.05em, 12px 16px padding. Cells: 14px, 12px 16px padding, vertically centred, row dividers 1px Line; one `tbody` per record.
-- **Compras columns:** N.º, Fecha, Proveedor, Ítems, Total (right), Estado, Acciones (right). The Ítems cell is a button (`aria-expanded`, chevron rotates 200ms) showing the count and the first names; expanding adds a Wash detail row with each item's name, quantity and line cost, plus the origin line ("Carga manual" / "Cargada por el asistente"). N.º is the root of the edit chain.
+- **Compras columns:** N.º (the purchase `codigo`, never the id), Fecha, Proveedor, Ítems (count only: "3 ítems"), Total (right), Estado, Acciones (right). Rows do not expand. Actions: an **eye icon button** for "Ver detalles" (icon only, with an `aria-label` naming the purchase and a dark tooltip on hover and focus), then "Editar" and "Anular" with words; voided rows only get the eye.
+- **Paginator:** under the table, "Mostrando 21–40 de 47 compras" (`aria-live`), "Anterior" / "Siguiente" (`aria-disabled` at the ends so focus is kept) and "Página 2 de 3". Hidden when everything fits in one page. While the next page loads, the previous one stays on screen dimmed to 60% (`aria-busy`).
+- **Detail dialog** (`/compras/:id`, route-driven like the other dialogs): read-only; title "Compra N.º 000123" with date and supplier; a definition grid (Fecha, Proveedor, Estado, Cargada el, Origen); the items table (insumo, cantidad in kg/l/u, costo del ítem, costo unitario per kg/l/u with the per-g detail); footer with the total first, then "Editar" (only if vigente) and "Cerrar".
+- **"Datos de ejemplo" badge:** a quiet pill (13px semibold, sentence case, accent on accent-wash) on every KPI panel or chart that shows fixed example figures. Required while the metrics endpoint does not exist (PRODUCT.md, Evidence on Hand); remove the badge and the figures together.
 - **Insumos columns:** Insumo, Unidad, Costo actual (right; main figure plus per-g/ml detail in Soft 13px), Actualizado. A supply with an unseen cost change has the figure on Highlighter and the line "Cambió desde tu última visita". A "Stock" column is deliberately absent until the backend models it; adding it is one header cell and one cell.
 - **Below 640px:** the header is visually hidden, rows are stacked blocks with `data-label` shown as a 13px uppercase label at left and the value at right.
 - **Voided row:** page-grey ground, Soft text, struck-through total, "Anulada" pill, no actions.
@@ -337,7 +340,7 @@ Nothing in components should hard-code a colour; they already read the tokens.
 - **Don't** show stock numbers or a Stock column until the backend models stock.
 - **Don't** use the words "renglón" or "renglones del ticket".
 - **Don't** add eyebrows above headings, gradients, glass, hard offset shadows, colored left-border accents on panels, or a monospace costume.
-- **Don't** use emoji or unicode characters as icons, or icon-only controls.
+- **Don't** use emoji or unicode characters as icons. Icon-only controls only for frequent row actions with a universally recognisable icon (the eye for "Ver detalles"), always with an accessible name and a tooltip; primary and destructive actions keep visible words.
 - **Don't** use Highlighter yellow for anything that has not changed, or colour alone to signal status.
 - **Don't** nest a panel inside a panel, or round beyond 8px (pills excepted).
 - **Don't** animate for decoration or beyond 250ms; honour reduced motion.

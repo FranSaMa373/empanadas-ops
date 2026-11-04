@@ -208,6 +208,16 @@ com.sanmartin.empanadas_backend
 
 Eventos y DTOs como `record`; los eventos como `sealed interface` cuando haya variantes.
 
+### 6.3.1 Listados paginados
+
+- **La base filtra, ordena y pagina.** Los listados que crecen (compras) se consultan con una proyección (`CompraResumen`) que no carga colecciones; a la JVM llegan solo las filas de la página. El detalle (`CompraDetalle`) se pide aparte (`GET /{id}`) y es el único que carga los ítems (`@EntityGraph`).
+- **Contrato:** `GET /api/compras?texto=&estado=VIGENTES|ANULADAS|TODAS&desde=&hasta=&pagina=0&tamanio=20` devuelve `Pagina<T>` (`contenido`, `pagina`, `tamanio`, `total`, `totalPaginas`), un record propio en `shared/persistence`; el `Page` de Spring no se expone.
+- **Límites en el servicio:** tamaño 20 por defecto y 100 como máximo, página ≥ 0, `desde` ≤ `hasta`. Fuera de rango es 400.
+- **Fail fast:** un parámetro inválido (estado desconocido, fecha mal escrita) es 400, nunca se ignora en silencio.
+- **Búsqueda por texto:** `PatronBusqueda.contiene` arma el `LIKE` (`%texto%`, en minúsculas) y escapa `%` y `_` (`ESCAPE '\'`).
+- **Filtros opcionales en JPQL:** `col = COALESCE(:param, col)`, no `(:param IS NULL OR ...)`, que Postgres rechaza ("could not determine data type of parameter").
+- **Contrato estricto:** los records de lectura llevan `@NotNull` (también en primitivos) para que springdoc marque los campos como requeridos y los tipos TypeScript generados no sean opcionales.
+
 ### 6.4 Eventos
 
 - **En proceso** con `@ApplicationModuleListener`: es transaccional y asíncrono, y el **registro de publicación de eventos** guarda el evento hasta que el listener termina bien, siguiendo el patrón *transactional outbox*, así que no se pierde aunque un listener falle. Requiere el starter JPA o JDBC de Modulith.
@@ -729,7 +739,7 @@ Prioridad absoluta: **costeo y precios**, **máquinas de estado** y **permisos**
 - **React 19 + TypeScript 5.9 + Vite 8 + Tailwind 4**, instalable como PWA y pensado para tablet (botones grandes, alerta sonora con botón "Activar sonido", pantalla siempre encendida con Wake Lock).
 - **Tipos generados desde OpenAPI** con `openapi-typescript`. El resultado (`src/api/schema.d.ts`) se commitea porque el CI no levanta el backend; se regenera con `npm run api:types`. Un cambio de contrato en Java rompe la compilación del frontend, no a un usuario. TypeScript queda fijado en 5.9 hasta que el generador soporte TS 7.
 - **Router desde R1 (React Router).** `App.tsx` resuelve la sesión (`useSesion`, máquina de estados `cargando | anonimo | autenticado | error`); con sesión, `AppRoutes` monta las rutas dentro de `AppLayout`. `SoloDuenio` oculta pantallas de dueño: es UX, la autorización real es del backend. En producción Caddy tiene que devolver `index.html` para cualquier ruta del SPA.
-- **TanStack Query desde R1** para el estado del servidor: un `queries.ts` por feature con *query keys* e invalidación después de cada mutación. El estado de los formularios queda en `useState`.
+- **TanStack Query desde R1** para el estado del servidor: un `queries.ts` por feature con *query keys* e invalidación después de cada mutación. El estado de los formularios queda en `useState`. Los listados paginados incluyen filtros y página en la *query key* y usan `placeholderData: keepPreviousData` para que la tabla no se vacíe al cambiar de página; la búsqueda por texto espera ~300 ms antes de pedir.
 - **Un único punto de `fetch`:** `src/api/client.ts` maneja CSRF, cookies, `ProblemDetail` y respuestas 204.
 - **Regla de UI:** las pantallas usan `shared/ui` y tokens de `index.css`; no escriben colores sueltos.
 - **SSE:** al reconectar, refetch del estado; SSE no es la fuente de verdad.

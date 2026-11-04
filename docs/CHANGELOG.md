@@ -5,6 +5,28 @@ Las entradas más nuevas van arriba.
 
 ---
 
+## 2026-11-03 — Compras paginadas en la base, detalle aparte y métricas de ejemplo
+
+### Decisiones
+
+- **La paginación la hace la base de datos.** Filtro, orden y página van en el SQL; a Java llegan solo las 20 filas de la página. La lista no carga ítems: el total está guardado y la cantidad de ítems sale de un `COUNT`.
+- **Dos DTOs de lectura:** `CompraResumen` (lista) y `CompraDetalle` (popup "Ver detalles", con ítems y costo unitario de esa compra). Los ítems se piden solo al abrir el detalle.
+- **"Anuladas" son solo las anuladas a propósito**: las versiones viejas de una edición nunca aparecen (`NOT EXISTS`).
+- **Tope de página: 20 por defecto y 100 como máximo.** Una URL que cualquiera puede escribir no debe poder pedir un millón de filas.
+- **Fail fast:** un estado inexistente o una fecha mal escrita dan 400, en lugar de ignorarse y mostrar datos equivocados sin que nadie lo note.
+- **La búsqueda escapa los comodines:** buscar "50%" encuentra "50%" y no "500".
+- **Métricas de ejemplo con etiqueta visible.** Las tarjetas y el gráfico necesitan un endpoint de métricas que todavía no existe; mientras tanto muestran cifras fijas con la marca "Datos de ejemplo". "Últimas compras" e "Insumos sin costo" ya usan datos reales.
+- **El ojo para "Ver detalles"**, a pedido del dueño: ícono con nombre accesible y tooltip. Editar y Anular siguen con palabras.
+- **Contrato estricto en origen:** se agregó `@NotNull` a los records de lectura en lugar de emparchar los tipos opcionales en el frontend.
+
+### Implementado
+
+- Backend: `CompraRepository.search`, `PatronBusqueda`, `Pagina<T>`, `FiltrosCompra`/`EstadoCompra`, `listCompras`/`getCompra`, `GET /api/compras` paginado y `GET /api/compras/{id}`; alta y edición devuelven `CompraDetalle`. Se borraron `CompraResponse` y el listado completo. 94 tests en verde.
+- Frontend: filtros y página enviados a la API y guardados en la URL, paginador, popup de detalle por ruta (`/compras/:id`), editar carga el detalle, botón con ojo y tooltip, `datosDeEjemplo.ts` como único lugar de las cifras de ejemplo.
+- Verificación en Chromium a 1440, 768 y 390 px con 24 compras: el ojo abre el detalle, Esc vuelve a la lista, "Siguiente" pasa a la página 2 ("Mostrando 21–24 de 24"), sin desborde horizontal ni errores de API. Corregidos al mirar: el número duplicado en el detalle y el total debajo de los botones en el celular.
+
+---
+
 ## 2026-11-03 — Revisión del backend de abastecimiento (clase por clase)
 
 ### Decisiones
