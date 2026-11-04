@@ -1,0 +1,223 @@
+# Changelog
+
+Registro de cada feature o cambio relevante: qué decisiones se tomaron, por qué y qué se implementó.
+Las entradas más nuevas van arriba.
+
+---
+
+## 2026-11-04 — Rediseño v3: bordo y pastel, más compacto y mobile-first real
+
+### Decisiones
+
+- **Paleta bordo y pastel**, a pedido del usuario: barra lateral y botones principales en bordo (`#541203` y derivados), fondo en un tono claro de `#F0D2A8`, paneles crema. Es la versión sobria del rojo y amarillo de "La Casa de las Empanadas". Todos los pares de texto calculados con contraste ≥ 4,5:1.
+- **Más compacto**: 14px de texto desde 640px, filas de ~45px, botones de 36px. En el celular los controles siguen en 44px (mínimo para el dedo) y lo que se achica son los márgenes. Los campos de formulario quedan en 16px en todos los anchos para que la tablet no haga zoom.
+- **Editar y Anular como íconos**, igual que el ojo, con nombre accesible y tooltip; Anular mantiene su color de peligro y la confirmación. En los diálogos los botones siguen con palabras.
+- **Mobile-first de verdad**: en el celular cada compra es una fila de dos líneas (N.º y fecha con el total a la derecha; proveedor, ítems y estado abajo) en lugar de una pila de "etiqueta: valor". Lo mismo en insumos.
+- **"No puedo agregar ni quitar ítems"**: se reprodujo y agregar/quitar funcionaban; los botones estaban deshabilitados a propósito (todos los insumos ya usados, o queda un solo ítem) sin decir por qué. Ahora lo explican.
+- **El nombre del local** aparece en la barra lateral, el login, el título de la pestaña y el favicon.
+
+### Implementado
+
+- Tokens nuevos en `index.css`; botones, campos, tablas, diálogos, KPI, paginador y tooltip ajustados a la nueva densidad; `ListaMovil` para las filas del celular; ícono de acciones de fila; ayudas en el formulario de ítems.
+- `DESIGN.md`, `.impeccable/design.json` y `PRODUCT.md` actualizados.
+- Verificación en Chromium a 1440, 768 y 390 px: el ojo abre el detalle, Anular pide confirmación, el menú del celular abre, sin desborde horizontal ni errores de API.
+
+---
+
+## 2026-11-03 — Compras paginadas en la base, detalle aparte y métricas de ejemplo
+
+### Decisiones
+
+- **La paginación la hace la base de datos.** Filtro, orden y página van en el SQL; a Java llegan solo las 20 filas de la página. La lista no carga ítems: el total está guardado y la cantidad de ítems sale de un `COUNT`.
+- **Dos DTOs de lectura:** `CompraResumen` (lista) y `CompraDetalle` (popup "Ver detalles", con ítems y costo unitario de esa compra). Los ítems se piden solo al abrir el detalle.
+- **"Anuladas" son solo las anuladas a propósito**: las versiones viejas de una edición nunca aparecen (`NOT EXISTS`).
+- **Tope de página: 20 por defecto y 100 como máximo.** Una URL que cualquiera puede escribir no debe poder pedir un millón de filas.
+- **Fail fast:** un estado inexistente o una fecha mal escrita dan 400, en lugar de ignorarse y mostrar datos equivocados sin que nadie lo note.
+- **La búsqueda escapa los comodines:** buscar "50%" encuentra "50%" y no "500".
+- **Métricas de ejemplo con etiqueta visible.** Las tarjetas y el gráfico necesitan un endpoint de métricas que todavía no existe; mientras tanto muestran cifras fijas con la marca "Datos de ejemplo". "Últimas compras" e "Insumos sin costo" ya usan datos reales.
+- **El ojo para "Ver detalles"**, a pedido del dueño: ícono con nombre accesible y tooltip. Editar y Anular siguen con palabras.
+- **Contrato estricto en origen:** se agregó `@NotNull` a los records de lectura en lugar de emparchar los tipos opcionales en el frontend.
+
+### Implementado
+
+- Backend: `CompraRepository.search`, `PatronBusqueda`, `Pagina<T>`, `FiltrosCompra`/`EstadoCompra`, `listCompras`/`getCompra`, `GET /api/compras` paginado y `GET /api/compras/{id}`; alta y edición devuelven `CompraDetalle`. Se borraron `CompraResponse` y el listado completo. 94 tests en verde.
+- Frontend: filtros y página enviados a la API y guardados en la URL, paginador, popup de detalle por ruta (`/compras/:id`), editar carga el detalle, botón con ojo y tooltip, `datosDeEjemplo.ts` como único lugar de las cifras de ejemplo.
+- Verificación en Chromium a 1440, 768 y 390 px con 24 compras: el ojo abre el detalle, Esc vuelve a la lista, "Siguiente" pasa a la página 2 ("Mostrando 21–24 de 24"), sin desborde horizontal ni errores de API. Corregidos al mirar: el número duplicado en el detalle y el total debajo de los botones en el celular.
+
+---
+
+## 2026-11-03 — Revisión del backend de abastecimiento (clase por clase)
+
+### Decisiones
+
+- **Nomenclatura:** verbos técnicos en inglés y conceptos del dominio en español (`updateCosto`, `addItem`, `nextCodigo`; `anular`, `reemplazoDe`).
+- **Invariantes en la entidad, reglas con contexto en el servicio.** "El nombre no puede quedar vacío" y "el total es la suma de los ítems" las garantiza el objeto; "no hay otro insumo con ese nombre" o "no se desactiva si una receta lo usa" las decide el servicio.
+- **El total de una compra se guarda** (`total_centavos`) en vez de recalcularse en cada lectura: la compra es inmutable, así que no puede desincronizarse, y las listas ya no necesitan cargar los ítems. Lo mantiene `addItem`, para que nadie tenga que acordarse de calcularlo.
+- **Código de negocio separado del id.** La gente ve `codigo`; el `id` es técnico. Una edición genera un registro nuevo que **hereda el código**, así para el usuario es la misma compra. Sale de una secuencia propia y es único solo entre las vigentes (índice único parcial). Era además requisito para paginar: el frontend ya no puede reconstruir la cadena de ediciones si la versión vieja no viene en la página.
+- **Lista y detalle separados.** `CompraResumen` para la lista paginada (sin ítems) y `CompraDetalle` para "Ver detalles". Los servicios devuelven records de lectura, no entidades.
+- **Paquetes `application/command` y `application/query`**, agrupados por rol en lugar de una carpeta `dto/`.
+- **Persistencia sin puertos (ADR 13):** se evaluaron los puertos y la separación dominio/entidad; para la base no se pagan solos en este proyecto. Los servicios externos sí van detrás de puertos.
+
+### Implementado
+
+- `V7__compra_total.sql` (columna `bigint`, backfill desde los ítems, `NOT NULL` y `CHECK`) y `V8__compra_codigo.sql` (secuencia, backfill de las cadenas de ediciones con CTE recursiva, `NOT NULL`, índice único parcial). V8 se probó a mano contra Postgres 18 con cadenas de varias ediciones.
+- `Compra.nueva(...)` y `Compra.reemplazoDe(...)` en lugar del constructor más `reemplazarA()`; `CompraRepository.nextCodigo()`; la API expone `codigo` y el frontend lo muestra en lugar del id.
+- `CompraTest` (dominio) y tests HTTP de códigos correlativos y de que editar conserva el código y no gasta un número. 70 tests en verde.
+- Lección: al renombrar o borrar una migración hay que correr `mvn clean`; si no, la copia vieja en `target/` hace que Flyway encuentre dos con la misma versión.
+
+---
+
+## 2026-11-03 — Rediseño v2: panel estilo ERP
+
+### Decisiones
+
+- **El panel sigue la referencia visual del usuario (un ERP clásico)** en lugar del "talonario de comandas": barra lateral azul oscuro agrupada, migas de pan, tarjetas de indicadores, tablas y fuente Inter. La referencia que elige el usuario manda sobre la dirección anterior.
+- **Letra más chica, a pedido del usuario:** base de 15px, nada por debajo de 13px y 16px en los campos de formulario (así el celular no hace zoom). Antes el mínimo era 16px pensando en el dueño; hay que validarlo con él.
+- **Crear y editar en popups**, abiertos por ruta (`/compras/nueva`, `/compras/:id/editar`, `/insumos/nuevo`), para que el botón atrás del navegador los cierre y un link lleve directo al formulario.
+- **Editar es invisible para el usuario:** la compra editada conserva el número de su primera versión (se sigue `reemplazaA` hasta la raíz) y las versiones reemplazadas no aparecen en ninguna lista, indicador ni gráfico. La historia sigue completa en la base.
+- **Las anuladas solo se ven filtrando por estado.**
+- **Filtros del lado del cliente, guardados en la URL.** Alcanza con el volumen actual; si crece, se pasan al backend.
+- **Indicadores y gráfico solo con datos reales**, calculados con lo que ya devuelve la API. El stock no se muestra hasta que el backend lo modele.
+- **"Ítems" en lugar de "renglones del ticket".**
+
+### Implementado
+
+- Componentes compartidos nuevos: `Dialog` (`<dialog>` nativo, foco atrapado, Esc y confirmación si hay cambios sin guardar), `Filtros` + `useFiltrosUrl`, `Tabla` (filas apiladas en el celular), `Kpi`, `Insignia`.
+- Compras: tabla con filas expandibles, indicadores del mes, filtros por texto, fechas y estado. Insumos: tabla, indicadores y filtros por texto, unidad y costo. Inicio: tablero con gasto por mes (SVG con tabla accesible) y últimas compras.
+- `DESIGN.md`, `.impeccable/design.json` y el surface brief reescritos para este estilo; `PRODUCT.md` actualizado con los tamaños nuevos.
+- Verificación: capturas reales a 1440, 768 y 390 px en dos rondas (corregidas las tarjetas apiladas en el celular, la etiqueta del costo partida en dos líneas y el "Limpiar filtros" duplicado); sin desborde horizontal; lint y build en verde.
+- Pendiente: el botón atrás del navegador cierra el popup sin preguntar si hay cambios sin guardar (requiere migrar a `createBrowserRouter`).
+
+---
+
+## 2026-11-03 — Rediseño del panel: "talonario de comandas"
+
+### Decisiones
+
+- **El panel es un talonario de comandas hecho software.** Cada compra es un talón numerado (serie roja, renglones), y una compra editada guarda sus versiones anteriores como copias carbónicas plegadas debajo. Se eligió entre cuatro direcciones; se descartó el CRM gris genérico porque cualquier negocio se vería igual.
+- **Mobile-first con barra lateral:** barra lateral fija desde 1024px; abajo de eso, barra superior con un botón "Menú" (ícono y palabra) que abre la misma barra como cajón. El uso real es PC y tablet del local, con el celular de vez en cuando.
+- **Pensado para un dueño mayor y poco técnico:** texto de 17px como mínimo de cuerpo, controles de 44px o más, etiquetas con palabras (nada de íconos solos), contraste AA y confirmación antes de anular.
+- **"Editar" en vez de "Corregir"**, porque es la palabra que se usa. Por debajo sigue siendo anular y reemplazar.
+- **Las compras anuladas no se muestran** salvo que se active "Ver anuladas". Deshacer una anulación queda como una feature de backend pendiente.
+- **Una sola tipografía (Archivo)**, condensada para series y cifras, con números tabulares en toda la plata. La marca real del local todavía no llegó: `DESIGN.md` explica cómo encajarla en los roles de color.
+
+### Implementado
+
+- Shell nuevo (`AppLayout`) con cajón accesible (foco atrapado, Esc, fondo y "Saltar al contenido"); login, carga y error de sesión rediseñados.
+- `TalonCompra` (talón y copias carbónicas), interruptor "Ver anuladas", ruta `/compras/:id/editar`; insumos con el costo por kg/l/u al frente y resaltado de los costos nuevos hasta que se ven.
+- Íconos SVG propios, skeletons, estados vacíos y de error con "Reintentar".
+- `PRODUCT.md` (verdad del producto) y `DESIGN.md` + `.impeccable/design.json` (sistema visual) para que las pantallas futuras lo hereden.
+- Verificación: capturas en un navegador real a 1440, 768 y 390 px; dos rondas de crítica y corrección (ancho de los talones, campo de costo en el celular, login vacío, rol duplicado); sin desborde horizontal; detector de patrones sin hallazgos; lint y build en verde. **Sin revisor final independiente:** el agente que pide el skill no está disponible en este entorno.
+
+---
+
+## 2026-11-03 — Corregir una compra
+
+### Decisiones
+
+- **Las compras se pueden "editar", pero por debajo no se pisan.** Corregir anula la original y registra el reemplazo **en una sola transacción**, y el reemplazo guarda `reemplaza_a`. Para el usuario es un editar con el formulario ya cargado; en los datos queda la historia completa, como una nota de crédito con su factura nueva. Se descartó editar en el lugar con tiempo límite: borra el "antes" (que necesitan las alertas de inflación y el "deshacer" del chatbot) y el límite es arbitrario.
+- **Sin tiempo límite.** Corregir no pierde nada, así que siempre es seguro.
+- **Cadena de versiones.** Se puede corregir todas las veces que haga falta (1 → 2 → 3). Cada fila se reemplaza una sola vez (`UNIQUE` en `reemplaza_a`), así la cadena tiene un único final válido. El costo ya usa solo compras no anuladas, por lo que "vale lo último" sale solo.
+- **Si el reemplazo es inválido, no cambia nada:** la transacción se revierte y la original sigue vigente.
+- **Se recalcula el costo de los insumos de las dos versiones.** Un insumo que se quitó en la corrección vuelve a su costo anterior.
+
+### Implementado
+
+- `V6__compra_reemplazo.sql`; `Compra.reemplazarA`; `AbastecimientoService.corregirCompra` (lock de la original y de los insumos de ambas versiones, en orden); `POST /api/compras/{id}/corregir`; `CompraResponse` con `reemplazaA` y `reemplazadaPor`.
+- 7 tests nuevos (63 en total, en verde).
+- Frontend: botón "Corregir" en cada compra vigente, pantalla `/compras/:id/corregir` con el formulario precargado (las cantidades enteras en kg o l vuelven a kg o l), y las etiquetas "Corregida" y "corrección de una versión anterior". El formulario de carga pasó a `CompraForm`, compartido entre cargar y corregir.
+- Lint y build en verde. **No se probó en un navegador.**
+
+---
+
+## 2026-11-03 — R1: pantallas de insumos y compras (frontend)
+
+### Decisiones
+
+- **React Router + TanStack Query entran ahora**, con la primera feature que tiene más de una pantalla. Router: cada pantalla tiene su URL (se puede recargar, volver atrás, abrir un link directo). TanStack Query: cachea lo que viene del servidor, maneja cargando/error y vuelve a pedir los datos cuando cambian.
+- **Invalidación en vez de actualizar el caché a mano.** Después de registrar o anular una compra se marcan como viejas las compras **y** los insumos, porque el costo lo recalcula el backend. El frontend no repite esa lógica: vuelve a preguntar.
+- **El frontend no calcula costos.** Solo formatea lo que devuelve la API. El total de la compra que se ve mientras se carga es una vista previa; el que vale es el del backend.
+- **Pesos en pantalla, centavos en la API.** Se escribe "10.000" o "10000,50" y se convierte a centavos en un solo lugar (`shared/lib/dinero.ts`). El costo unitario se muestra como piensa el dueño ($/kg, $/l, $/u), con el $/g como detalle.
+- **Las fechas de negocio no pasan por `Date`.** `new Date("2026-11-02")` es medianoche UTC, que en Argentina todavía es el 1/11.
+- **Validación en el formulario solo para guiar.** El formulario avisa los errores obvios (renglón sin insumo, cantidad con 5 decimales) y oculta los insumos ya usados. La regla real la sigue aplicando el backend, y sus mensajes se muestran tal cual.
+- **Empleados no ven Insumos ni Compras.** Es una decisión de experiencia de uso; la seguridad sigue siendo el 403 del backend.
+
+### Implementado
+
+- `main.tsx` con `QueryClientProvider` y `BrowserRouter`; `app/queryClient.ts` (sin reintentos para los 4xx); `app/AppRoutes.tsx`, `app/AppLayout.tsx` (navegación) y `app/SoloDuenio.tsx`. Al cerrar sesión se limpia el caché.
+- `features/abastecimiento/`: `abastecimientoApi.ts` (tipos generados desde OpenAPI), `queries.ts`, `unidades.ts`, `InsumosPage` (lista con costo vigente y alta), `ComprasPage` (tickets, total, anular con confirmación), `NuevaCompraPage` (fecha, proveedor, renglones dinámicos, total en vivo).
+- `shared/`: `lib/dinero.ts`, `lib/fechas.ts`, `lib/errores.ts`; `ui/Select`, `ui/PageHeader`, `ui/EmptyState`. Inicio con accesos directos para el dueño.
+- `schema.d.ts` regenerado con los endpoints de abastecimiento.
+- Verificación: lint y build en verde; prueba de humo a través del proxy de Vite (login, alta de insumos, compra de dos renglones, costo recalculado, error 400 con su mensaje, link directo a `/compras/nueva`); helpers de formato probados con los ejemplos reales. **No se probó en un navegador:** falta mirarlo en la tablet.
+
+---
+
+## 2026-11-03 — Abastecimiento: validación declarativa, `shared` ordenado y hallazgos de la revisión
+
+### Decisiones
+
+- **Validación en tres niveles, según qué necesita la regla.** El DTO web valida solo la forma (`@NotNull`), porque además define los tipos TypeScript. Las reglas de un campo (cantidad positiva, hasta 4 decimales, fecha no futura, costo positivo, lista no vacía) son anotaciones en el comando `RegistrarCompra`, validado con `@Validated` en el servicio: así el chatbot del dueño (R2) recibe las mismas reglas que la pantalla. Lo que necesita la base de datos o el insumo cargado (que exista, que esté activo, que no esté repetido, que la unidad sea compatible) queda en código: una anotación que consulta la base de datos valida algo que igual se va a cargar, y la respuesta puede cambiar entre la validación y el uso.
+- **`@PastOrPresent` con nuestro reloj.** Hibernate Validator acepta un `ClockProvider`; se lo conecta al `Clock` del sistema con la zona de Argentina, así "hoy" es el del negocio y los tests lo controlan.
+- **`@Digits(integer = 14, fraction = 4)` copia la forma de `numeric(18,4)`.** Sin eso, `0.00001` se redondeaba a 0 y un número gigante desbordaba la columna, y los dos terminaban en un 500. La conversión kg → g multiplica por 1000, así que el dominio también controla el valor ya convertido.
+- **`shared` en subpaquetes** (`exception`, `persistence`, `config`). Como `shared` es un módulo `OPEN`, Modulith expone también sus subpaquetes; en un módulo cerrado haría falta `@NamedInterface`.
+- **Lombok donde saca código repetitivo, no donde define intención.** `@StandardException` para las excepciones; los constructores de entidades siguen escritos a mano porque protegen invariantes (un `@AllArgsConstructor` permitiría inventar el costo o la versión).
+- **Errores de concurrencia con su status real.** Anular bloquea la compra antes de mirar si ya estaba anulada (dos anulaciones simultáneas dan 204 y 409, no 204 dos veces). Un nombre de insumo duplicado por una carrera da 409 (el índice único lo frena). Una edición concurrente (`@Version`) da 409.
+- **La cookie vieja en el historial de Git se deja.** Era una sesión de localhost sin valor; no justifica reescribir el historial, aunque el repo se haga público.
+
+### Implementado
+
+- `RegistrarCompra` con Bean Validation; `AbastecimientoService` con `@Validated`, sin los `if` de campo; `Compra.agregarItem` solo con reglas de contexto y el límite de la cantidad convertida.
+- `ApiExceptionHandler`: `ConstraintViolationException` → 400 y `ObjectOptimisticLockingFailureException` → 409. `ValidationConfig` con el `ClockProvider`.
+- `CompraRepository.bloquear(id)` (`SELECT … FOR UPDATE`) para anular.
+- Tests nuevos: costo negativo, body vacío, cantidad con 5 decimales, cantidad que no entra en la columna y cantidad que desborda al convertir a la unidad base.
+- **Bug de tests corregido:** `SecurityMockMvcRequestPostProcessors.csrf()` reemplaza para siempre el repositorio CSRF del contexto de Spring compartido entre clases de test, y `AuthFlowTest` fallaba si corría después de `AbastecimientoApiTest`. Ahora esos tests usan CSRF real (cookie + header). La suite se verificó en dos órdenes distintos.
+- Revisión externa (riesgo, resiliencia y confiabilidad) aprobada; sus observaciones son las que se resuelven en esta entrada.
+
+---
+
+## 2026-11-03 — R1: insumos y compras (backend)
+
+Primera pieza del costeo: saber cuánto cuesta hoy cada insumo, para después calcular el costo de cada empanada.
+
+### Decisiones
+
+- **Orden de R1: costeo primero.** Insumos y compras → recetas → catálogo; pedidos y comanda después. Trade-off aceptado: el costeo da visibilidad, pero no le saca el papel al local.
+- **La compra es un hecho; el costo por unidad es un dato derivado.** Se guarda lo que pasó ("1 kg de queso por $10.000") y se deriva el costo por gramo. Las compras no se editan ni se borran: se anulan.
+- **Compra = cabecera + detalle.** Un ticket del mayorista trae varios insumos: se anula entero y conserva proveedor y fecha.
+- **`fecha` ≠ `creado_en`.** Cuándo se compró no es cuándo se cargó. El último precio se decide por `fecha`, así un ticket viejo cargado tarde no pisa el costo de una compra más nueva.
+- **Costo de reposición (último precio), no el más alto ni FIFO ni promedio.** FIFO y el promedio ponderado necesitan saber el stock exacto, que no es confiable (merma, errores de carga). "El más alto" se queda pegado ante una oferta o una compra de emergencia cara.
+- **Sin stock en esta etapa.** "Egresos" de insumos y stock quedan para R4; la disponibilidad para vender se resolverá en operación (producidas por jornada − vendidas + botón agotado), pendiente de confirmar cómo produce la cocina.
+- **Compras y gastos son tablas distintas.** Se unifica por comportamiento, no por apariencia: una compra de insumo cambia costos de recetas, la luz no. La vista de "toda la plata que sale" se arma en `finanzas` leyendo ambas. Los costos fijos son configuración, no filas generadas automáticamente.
+- **El costo guardado en el insumo es una caché (desnormalización).** No por rendimiento (con estos volúmenes no importa), sino por fronteras entre módulos (`recetas` no tiene que conocer cómo funcionan las compras) y porque detectar "el costo cambió" necesita un valor anterior. Riesgo: desincronización; se mitiga con un único escritor, una función pura que lo reconstruye y tests.
+- **Pensado para el chatbot del dueño (R2) sin construirlo.** Conversión de unidades y validaciones en el dominio, un único caso de uso para todos los canales y el campo `origen` (`MANUAL` / `ASISTENTE`). Alias de insumos y "100 lucas" quedan para el intérprete de R2.
+- **Solo el dueño** ve y carga insumos y compras (los costos revelan el margen). Se puede abrir a empleados cambiando una regla.
+
+### Implementado
+
+- Migración `V5__abastecimiento.sql`: `insumo` (nombre único sin distinguir mayúsculas, `costo_unitario numeric(18,6)`, `version`), `compra` y `compra_item`, con `CHECK` como red de seguridad.
+- Módulo `abastecimiento` (Modulith, depende solo de `shared` y `usuarios`):
+  - Dominio: `UnidadCompra` (kg→g, l→ml, rechaza unidades incompatibles), `CostoVigente` (función pura, escala 6, `HALF_EVEN`), `Compra.agregarItem` con las validaciones, `Insumo.actualizarCosto`.
+  - Aplicación: `AbastecimientoService` registra y anula compras y recalcula el costo con `SELECT … FOR UPDATE` sobre los insumos afectados.
+  - API (`DUENIO`): `GET/POST /api/insumos`, `GET/POST /api/compras`, `POST /api/compras/{id}/anular`.
+- `shared`: `DatoInvalidoException` (400), `NoEncontradoException` (404), `ConflictoException` (409) y `ClockConfig.ZONA_NEGOCIO`.
+- Tests: dominio puro (conversión y costo, con los ejemplos reales: 1 kg de queso a $10.000 → $10/g; 15 tapas a $15.000 → $1.000/u) y 23 tests HTTP (permisos, ticket viejo, anulación, validaciones sin efectos).
+- Pendiente: pantallas del frontend (próximo paso, clase por clase).
+
+---
+
+## 2026-11-02 — Limpieza posterior a R0
+
+### Decisiones
+
+- **El código manda sobre los documentos de planificación.** Los documentos previos al desarrollo (login con Google, módulo `Dinero`, etc.) quedaron desactualizados; `docs/arquitectura.md` y el `README.md` se alinean con lo que existe hoy y marcan como *(previsto)* o *pendiente* lo que todavía no está.
+- **Un archivo de cookies no se versiona.** `backend/cookies.txt` (cookie `SESSION` generada con curl en pruebas manuales) se sacó del índice de Git y se ignora. Era una sesión de desarrollo contra `localhost`, así que no hace falta reescribir el historial, pero el patrón es peligroso: el mismo comando contra producción filtraría una sesión válida.
+- **No se cambia código por una sospecha.** Se sospechaba que `@ExceptionHandler(Exception.class)` en `ApiExceptionHandler` convertía en 500 las excepciones propias de Spring MVC (`ResponseStatusException`, validación, JSON mal formado, método no permitido). Un test demostró que no: Spring Boot registra su `ProblemDetailsExceptionHandler` con `@Order(0)`, así que se consulta antes que nuestro `@RestControllerAdvice` (que tiene la prioridad más baja por defecto) y resuelve esas excepciones con su status correcto. El handler propio solo atrapa lo realmente inesperado. El test queda como protección por si alguien cambia ese orden.
+- **Sin dependencias ni clases muertas.** Se quitó `spring-boot-starter-security-oauth2-client` (y su starter de test), que había quedado de cuando el login era con Google, y la interfaz `UsuarioService` vacía junto con su implementación. Menos superficie, menos configuración automática que nadie usa.
+
+### Implementado
+
+- `ErrorHandlingTest` + `testsupport/ErrorTestController`: fija que `ResponseStatusException` → su status (409), body inválido → 400, JSON mal formado → 400, método incorrecto → 405 y excepción inesperada → 500 genérico sin filtrar detalles internos. El controller de prueba vive fuera del paquete base para que el *component scan* no lo levante en otros tests.
+- `.gitignore`: ignora `cookies.txt` y `*.cookies`.
+- `pom.xml`: sin los starters de OAuth2.
+- `docs/arquitectura.md`: rol `DUENIO` (como en el código), claves `bigint` identity (como en las migraciones), qué tablas existen hoy, roles por ruta en `SecurityConfig`, y archivos/herramientas previstos marcados como tales (despliegue de producción, MapStruct, ArchUnit explícito, Sentry, hilos virtuales).
+- `README.md`: estructura de `deploy/` y fila de tests alineadas con el estado real.

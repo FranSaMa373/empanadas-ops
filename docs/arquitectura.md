@@ -134,7 +134,8 @@ Tablet (React PWA)─►│   ├─ /api/*  ─────┼─► Spring Boo
 | Validación | Bean Validation | Más validación de dominio propia |
 | Seguridad | Spring Security (form login local) + Spring Session (JDBC) | Cookie `httpOnly`, CSRF con `XSRF-TOKEN`, contraseñas BCrypt 12 |
 | API | springdoc-openapi | Fuente del cliente TypeScript |
-| Errores | `ProblemDetail` | Formato único de errores |
+| Errores | `ProblemDetail` | Formato único de errores. El dominio lanza `DatoInvalidoException` (400), `NoEncontradoException` (404) y `ConflictoException` (409) de `shared.exception`, sin depender de Spring Web |
+| Validación | Bean Validation en dos lugares | En los DTOs web solo `@NotNull` (forma del JSON y tipos TypeScript estrictos). Las reglas de campo (`@Positive`, `@Digits`, `@PastOrPresent`...) van en el **comando de aplicación**, validado con `@Validated` en el servicio, así protegen a todos los canales (REST y chatbot). Las reglas que necesitan datos (existe, activo, unidad compatible) son código del caso de uso o del dominio. `@PastOrPresent` usa el `Clock` del sistema con la zona del negocio |
 | Observabilidad | Actuator (hoy), logging estructurado y Sentry (pendientes) | `/actuator/health` público, el resto de actuator bloqueado |
 | Tests | JUnit 5, Mockito, MockMvc, Testcontainers, `ApplicationModules.verify()`; ArchUnit explícito y `@ApplicationModuleTest` cuando haya reglas de capas y más módulos | Postgres real en pruebas |
 | LLM | Cliente HTTP propio o SDK oficial si existe | Siempre detrás de un puerto |
@@ -173,14 +174,18 @@ Tablet (React PWA)─►│   ├─ /api/*  ─────┼─► Spring Boo
 ```
 com.sanmartin.empanadas_backend
 ├─ EmpanadasBackendApplication.java
-├─ shared/                        # módulo abierto: ProblemDetailWriter, ApiExceptionHandler, Auditable, Clock, OpenAPI
+├─ shared/                        # módulo abierto (OPEN): sus subpaquetes también son públicos
+│  ├─ exception/                  # excepciones de negocio, ApiExceptionHandler, ProblemDetailWriter
+│  ├─ persistence/                # Auditable
+│  └─ config/                     # Clock y zona del negocio, validación (ClockProvider), OpenAPI
+├─ abastecimiento/                # R1: insumos y compras (costo de reposición)
 ├─ usuarios/                      # R0: login, sesión, roles
 │  ├─ Rol.java                    # API pública del módulo
 │  ├─ UsuarioActual.java
 │  ├─ UsuarioActualProvider.java
 │  ├─ internal/
 │  │  ├─ domain/                  # Usuario, Email
-│  │  ├─ application/             # casos de uso y puertos
+│  │  ├─ application/             # casos de uso (servicio), command/ (lo que entra) y query/ (lo que sale)
 │  │  ├─ infrastructure/          # JPA, seguridad (SecurityConfig, UserDetailsService)
 │  │  └─ web/                     # AuthController, MeController y DTOs
 ├─ pedidos/                       # R1: misma forma
@@ -189,13 +194,29 @@ com.sanmartin.empanadas_backend
 └─ …
 ```
 
-**Qué va en cada capa (hexagonal)**
-- `domain`: reglas y cálculos puros. No importa Spring ni JPA (salvo lo que decidas para entidades).
-- `application`: casos de uso, que orquestan dominio y puertos.
-- `infrastructure`: JPA, clientes HTTP, adaptadores.
-- `web`: controllers, DTOs y mapeos.
+**Qué va en cada capa (hexagonal pragmático, ver ADR 13)**
+- `domain`: reglas y cálculos puros, y las **invariantes** de cada objeto (por ejemplo, el total de una compra lo mantiene `addItem`). Las entidades llevan anotaciones JPA; su lógica no llama a JPA.
+- `application`: casos de uso, que orquestan el dominio y las **reglas que necesitan contexto** (que algo exista, que no esté repetido en la base, que otro módulo lo permita).
+  - `command/`: lo que entra para cambiar algo (`RegistrarCompra`), con Bean Validation, validado con `@Validated` en el servicio para que todos los canales (REST, chatbot) reciban las mismas reglas.
+  - `query/`: lo que sale para leer (`CompraResumen`, `CompraDetalle`). Los servicios devuelven estos records, no entidades: la entidad JPA no sale de la transacción.
+- `infrastructure`: repositorios de Spring Data y adaptadores de servicios externos (WhatsApp, LLM, pagos), estos últimos siempre detrás de un puerto.
+- `web`: controllers y DTOs de la API; la validación web es solo de forma (`@NotNull`).
+
+**Convenciones de nombres:** los verbos técnicos van en inglés (`get`, `update`, `add`, `lockByIds`, `nextCodigo`) y los conceptos del dominio en español (`Compra`, `Insumo`, `anular`, `reemplazoDe`).
+
+**Identificadores:** el `id` es una clave técnica y nunca se muestra. Lo que ve la gente es un **código de negocio** propio (por ejemplo `compra.codigo`, de la secuencia `compra_codigo_seq`), que se conserva cuando una edición reemplaza un registro.
 
 Eventos y DTOs como `record`; los eventos como `sealed interface` cuando haya variantes.
+
+### 6.3.1 Listados paginados
+
+- **La base filtra, ordena y pagina.** Los listados que crecen (compras) se consultan con una proyección (`CompraResumen`) que no carga colecciones; a la JVM llegan solo las filas de la página. El detalle (`CompraDetalle`) se pide aparte (`GET /{id}`) y es el único que carga los ítems (`@EntityGraph`).
+- **Contrato:** `GET /api/compras?texto=&estado=VIGENTES|ANULADAS|TODAS&desde=&hasta=&pagina=0&tamanio=20` devuelve `Pagina<T>` (`contenido`, `pagina`, `tamanio`, `total`, `totalPaginas`), un record propio en `shared/persistence`; el `Page` de Spring no se expone.
+- **Límites en el servicio:** tamaño 20 por defecto y 100 como máximo, página ≥ 0, `desde` ≤ `hasta`. Fuera de rango es 400.
+- **Fail fast:** un parámetro inválido (estado desconocido, fecha mal escrita) es 400, nunca se ignora en silencio.
+- **Búsqueda por texto:** `PatronBusqueda.contiene` arma el `LIKE` (`%texto%`, en minúsculas) y escapa `%` y `_` (`ESCAPE '\'`).
+- **Filtros opcionales en JPQL:** `col = COALESCE(:param, col)`, no `(:param IS NULL OR ...)`, que Postgres rechaza ("could not determine data type of parameter").
+- **Contrato estricto:** los records de lectura llevan `@NotNull` (también en primitivos) para que springdoc marque los campos como requeridos y los tipos TypeScript generados no sean opcionales.
 
 ### 6.4 Eventos
 
@@ -217,7 +238,7 @@ Eventos y DTOs como `record`; los eventos como `sealed interface` cuando haya va
 
 ## 8. Modelo de datos
 
-Implementado hoy (V1–V4): `event_publication`, `spring_session*`, `usuario`, `canal` y `configuracion`; el resto de las tablas es el diseño previsto. Las claves primarias son `bigint GENERATED BY DEFAULT AS IDENTITY`.
+Implementado hoy (V1–V5): `event_publication`, `spring_session*`, `usuario`, `canal`, `configuracion`, `insumo`, `compra` y `compra_item`; el resto de las tablas es el diseño previsto. Las claves primarias son `bigint GENERATED BY DEFAULT AS IDENTITY`.
 
 Convenciones: **dinero en centavos (`bigint` / `long`)**, **costos unitarios de insumos en `numeric(18,6)`** (un gramo de sal no entra en centavos enteros) calculados con `BigDecimal` y redondeados al final, fechas en UTC (`timestamptz`), historial **append-only**, borrado lógico con `activo` o `anulado`.
 
@@ -232,6 +253,7 @@ Enum estado_conversacion { ARMANDO_PEDIDO CONFIRMANDO ESPERANDO_PAGO DERIVADA_A_
 Enum direccion_mensaje { ENTRANTE SALIENTE }
 Enum estado_proceso { PENDIENTE PROCESANDO PROCESADO ERROR }
 Enum unidad_base { GRAMO MILILITRO UNIDAD }
+Enum origen_compra { MANUAL ASISTENTE }
 Enum categoria_gasto { SERVICIOS ALQUILER SUELDOS MANTENIMIENTO PUBLICIDAD IMPUESTOS OTROS }
 Enum origen_registro { MANUAL ASISTENTE IMPORTACION }
 Enum estado_accion { PROPUESTA CONFIRMADA RECHAZADA DESHECHA EXPIRADA }
@@ -295,13 +317,15 @@ Table producto {
 
 Table insumo {
   id bigint [pk, increment]
-  nombre text [not null, unique]
+  nombre text [not null, note: 'único sin distinguir mayúsculas: índice sobre lower(nombre)']
   unidad_base unidad_base [not null]
-  alias text[]
-  costo_unitario_actual numeric(18,6) [note: 'centavos por unidad base; último costo de compra']
+  costo_unitario numeric(18,6) [note: 'caché derivada: centavos por unidad base de la última compra válida (por fecha); null sin compras']
   costo_actualizado_en timestamptz
-  stock_minimo numeric(18,4)
   activo boolean [not null, default: true]
+  version bigint [not null, default: 0, note: 'optimistic locking']
+  creado_en timestamptz [not null]
+  actualizado_en timestamptz [not null]
+  // alias (R2) y stock_minimo (R4) se agregan cuando haga falta
 }
 
 Table receta {
@@ -332,21 +356,24 @@ Table receta_costo_historial {
 // ---------- Abastecimiento y gastos ----------
 Table compra {
   id bigint [pk, increment]
-  fecha timestamptz [not null]
+  fecha date [not null, note: 'cuándo se compró; distinto de creado_en (cuándo se cargó)']
   proveedor text
-  total_centavos bigint [not null]
-  origen origen_registro [not null]
-  registrada_por bigint
+  origen origen_compra [not null]
   anulada boolean [not null, default: false]
-  nota text
+  registrada_por bigint [not null]
+  creado_en timestamptz [not null]
+  actualizado_en timestamptz [not null]
+  // el total se calcula sumando los ítems
 }
 
 Table compra_item {
   id bigint [pk, increment]
   compra_id bigint [not null]
   insumo_id bigint [not null]
-  cantidad numeric(18,4) [not null, note: 'en unidad base']
-  costo_total_centavos bigint [not null]
+  cantidad numeric(18,4) [not null, note: 'ya convertida a la unidad base; > 0']
+  costo_centavos bigint [not null, note: 'costo total de la línea; > 0']
+
+  indexes { (compra_id, insumo_id) [unique] }
 }
 
 Table gasto {
@@ -559,7 +586,8 @@ Podés pegar el bloque en dbdiagram.io para ver el diagrama.
 ### 8.1 Decisiones de datos
 - **Dos escalas de dinero:** totales y precios en centavos (`long`); costos unitarios de insumos en `numeric(18,6)` y `BigDecimal`. Se redondea una sola vez, al final de la cuenta.
 - **Unidad base:** todo insumo se guarda en gramos, mililitros o unidades. Al comprar se convierte (1 kg = 1.000 g; un paquete de 25 tapas = 25 unidades).
-- **Último costo de compra** (costo de reposición) como costo actual del insumo, con **historial** para promedios. Con inflación, el costo actual es el que importa para fijar precios.
+- **Último costo de compra** (costo de reposición) como costo actual del insumo, con **historial** para promedios. Con inflación, el costo actual es el que importa para fijar precios. "La última" se decide por `compra.fecha` (y por `id` si hay empate), así un ticket viejo cargado tarde no pisa el costo de una compra más nueva; anular una compra recalcula el costo desde el historial. FIFO y promedio ponderado se descartaron porque necesitan un stock exacto que no se lleva.
+- **El costo del insumo es una caché:** solo lo escriben los casos de uso de `abastecimiento`, en la misma transacción que la compra, con `SELECT … FOR UPDATE` sobre los insumos afectados; `CostoVigente` (función pura) lo puede reconstruir siempre desde las compras.
 - **Snapshots en el pedido:** precio, nombre, comisión del canal y **costo** del producto. Así el margen histórico no cambia si después cambian precios o costos.
 - **Historial de estados append-only** (`pedido_evento`) y **registro de acciones del asistente** (`asistente_accion`). Deshacer no borra: crea un movimiento inverso.
 - **Jornada:** una noche que cruza la medianoche es una sola; "ventas de hoy" no es `fecha = hoy`.
@@ -710,8 +738,8 @@ Prioridad absoluta: **costeo y precios**, **máquinas de estado** y **permisos**
 
 - **React 19 + TypeScript 5.9 + Vite 8 + Tailwind 4**, instalable como PWA y pensado para tablet (botones grandes, alerta sonora con botón "Activar sonido", pantalla siempre encendida con Wake Lock).
 - **Tipos generados desde OpenAPI** con `openapi-typescript`. El resultado (`src/api/schema.d.ts`) se commitea porque el CI no levanta el backend; se regenera con `npm run api:types`. Un cambio de contrato en Java rompe la compilación del frontend, no a un usuario. TypeScript queda fijado en 5.9 hasta que el generador soporte TS 7.
-- **Sin router en R0:** `App.tsx` renderiza login, home o error según el estado de sesión. El router entra en R1 con las pantallas de pedidos.
-- **TanStack Query entra en R1.** En R0, `useSesion` es una máquina de estados explícita (`cargando | anonimo | autenticado | error`).
+- **Router desde R1 (React Router).** `App.tsx` resuelve la sesión (`useSesion`, máquina de estados `cargando | anonimo | autenticado | error`); con sesión, `AppRoutes` monta las rutas dentro de `AppLayout`. `SoloDuenio` oculta pantallas de dueño: es UX, la autorización real es del backend. En producción Caddy tiene que devolver `index.html` para cualquier ruta del SPA.
+- **TanStack Query desde R1** para el estado del servidor: un `queries.ts` por feature con *query keys* e invalidación después de cada mutación. El estado de los formularios queda en `useState`. Los listados paginados incluyen filtros y página en la *query key* y usan `placeholderData: keepPreviousData` para que la tabla no se vacíe al cambiar de página; la búsqueda por texto espera ~300 ms antes de pedir.
 - **Un único punto de `fetch`:** `src/api/client.ts` maneja CSRF, cookies, `ProblemDetail` y respuestas 204.
 - **Regla de UI:** las pantallas usan `shared/ui` y tokens de `index.css`; no escriben colores sueltos.
 - **SSE:** al reconectar, refetch del estado; SSE no es la fuente de verdad.
@@ -745,6 +773,7 @@ Prioridad absoluta: **costeo y precios**, **máquinas de estado** y **permisos**
 | 10 | Delivery propio fuera; PedidosYa por resumen diario | Integración con la API de partners | Integración requiere ser partner y es un proyecto en sí | Peso de PedidosYa en las ventas |
 | 11 | Monorepo | Repos separados | Un solo mantenedor, contrato front/back sincronizado | Varios clientes con configuración propia |
 | 12 | VPS siempre encendido | Planes gratuitos que duermen | Un webhook perdido es un pedido perdido | — |
+| 13 | Persistencia sin puertos: los servicios usan los repositorios de Spring Data y la entidad JPA es también el objeto de dominio (sin `CompraEntity` ni mappers) | Puertos y adaptadores para la base (nivel 1); dominio y entidad separados con mappers (nivel 2) | Spring Data ya es una interfaz; los tests con Testcontainers prueban lo que importa (locks, secuencias, migraciones) y un *fake* en memoria no; Modulith ya impide que otro módulo toque los repositorios; un solo mantenedor. Es un atajo elegido, no hexagonal estricto. Los **servicios externos** (WhatsApp, LLM, pagos) sí van siempre detrás de un puerto | Una segunda fuente de datos, un dominio cuya lógica empiece a depender de la persistencia, o tests de servicio que necesiten correr sin base |
 
 ## 18. Supuestos y pendientes
 

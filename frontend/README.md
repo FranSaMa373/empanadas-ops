@@ -50,6 +50,22 @@ colores sueltos. Así un rediseño se hace en `index.css` y `shared/ui`.
   del compilador de TypeScript, que la versión 7 (nativa) ya no expone igual
   (`ts.factory` / `ts.SyntaxKind` quedan `undefined`). Revisar cuando
   `openapi-typescript` publique soporte para TS 7.
-- **No hay router todavía.** Con login y una sola pantalla alcanza un render
-  condicional. Entra cuando existan pedidos, catálogo y finanzas.
+- **Los campos opcionales llegan como `null`, no como `undefined`.** El tipo
+  generado dice `costoUnitario?: number`, pero Jackson manda `null`. Compará con
+  `== null` (cubre los dos casos), nunca con `=== undefined`.
+- **Router (React Router) y TanStack Query desde R1.** `App.tsx` decide entre
+  carga, error, login o la app; con sesión, `AppRoutes` arma las rutas dentro de
+  `AppLayout`. `SoloDuenio` oculta pantallas al empleado, pero es UX: la
+  seguridad real es el 403 del backend.
+- **Estado del servidor = TanStack Query; estado del formulario = `useState`.**
+  Cada feature tiene su `queries.ts` con las *query keys* y los hooks. Después
+  de una mutación se invalidan las keys afectadas (registrar una compra
+  invalida compras **e** insumos, porque el backend recalcula el costo).
+- **Fechas de negocio (`"2026-11-02"`) no se convierten a `Date`.** `new Date`
+  las interpreta como medianoche UTC, que en Argentina todavía es el día
+  anterior. Usar `shared/lib/fechas.ts`.
+- **Plata:** la API habla en centavos; `shared/lib/dinero.ts` formatea y
+  parsea pesos en formato argentino (`10.000`, `10000,50`).
+- **Sin `crypto.randomUUID()`:** solo existe en HTTPS o localhost, y la tablet
+  abre la app por HTTP en la LAN.
 

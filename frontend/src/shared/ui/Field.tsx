@@ -14,24 +14,19 @@ export function Field({ label, error, hint, id, ...props }: Props) {
   const describedBy = error ? `${inputId}-error` : hint ? `${inputId}-hint` : undefined
 
   return (
-    <div className="space-y-1.5">
-      <label htmlFor={inputId} className="block text-sm font-medium text-ink">
+    <div className="space-y-1">
+      <label htmlFor={inputId} className="block text-sm font-semibold text-ink">
         {label}
       </label>
 
-      <Input
-        id={inputId}
-        aria-invalid={error ? true : undefined}
-        aria-describedby={describedBy}
-        {...props}
-      />
+      <Input id={inputId} aria-invalid={error ? true : undefined} aria-describedby={describedBy} {...props} />
 
       {error ? (
         <p id={`${inputId}-error`} className="text-sm text-danger">
           {error}
         </p>
       ) : hint ? (
-        <p id={`${inputId}-hint`} className="text-sm text-muted">
+        <p id={`${inputId}-hint`} className="text-sm text-soft">
           {hint}
         </p>
       ) : null}

@@ -53,7 +53,7 @@ Dueño (WhatsApp) ──► Asistente ─► acción propuesta ─► confirmaci
 |---|---|
 | Backend | Java 25, Spring Boot 4.1, Spring Modulith, Spring Security (login local), Spring Data JPA |
 | Base de datos | PostgreSQL 18, Flyway |
-| Frontend | React 19, TypeScript 5.9, Vite 8, Tailwind CSS 4, TanStack Query (desde R1) |
+| Frontend | React 19, TypeScript 5.9, Vite 8, Tailwind CSS 4, React Router, TanStack Query |
 | Contrato de API | OpenAPI (springdoc) con tipos TypeScript generados (`openapi-typescript`) |
 | Tests | JUnit 5, Mockito, MockMvc, Testcontainers, Spring Modulith (verificación de módulos) |
 | Infraestructura | Docker Compose, Caddy, GitHub Actions |
@@ -165,7 +165,7 @@ cd frontend && npm run lint && npm run build # lint + typecheck + build
 ## Documentación
 
 - [Arquitectura y estructura](docs/arquitectura.md)
-- [Changelog: decisiones e implementación por feature](CHANGELOG.md)
+- [Changelog: decisiones e implementación por feature](docs/CHANGELOG.md)
 
 ## Licencia y autor
 

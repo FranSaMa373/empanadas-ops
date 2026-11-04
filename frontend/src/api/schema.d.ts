@@ -4,6 +4,70 @@
  */
 
 export interface paths {
+    "/api/insumos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listar"];
+        put?: never;
+        post: operations["crear"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/compras": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listar_1"];
+        put?: never;
+        post: operations["registrar"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/compras/{id}/corregir": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["corregir"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/compras/{id}/anular": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["anular"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/me": {
         parameters: {
             query?: never;
@@ -12,6 +76,22 @@ export interface paths {
             cookie?: never;
         };
         get: operations["me"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/compras/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["detalle"];
         put?: never;
         post?: never;
         delete?: never;
@@ -40,11 +120,96 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        CrearInsumoRequest: {
+            nombre: string;
+            /** @enum {string} */
+            unidadBase: "GRAMO" | "MILILITRO" | "UNIDAD";
+        };
+        InsumoResponse: {
+            /** Format: int64 */
+            id: number;
+            nombre: string;
+            /** @enum {string} */
+            unidadBase: "GRAMO" | "MILILITRO" | "UNIDAD";
+            costoUnitario?: number;
+            /** Format: date-time */
+            costoActualizadoEn?: string;
+        };
+        Linea: {
+            /** Format: int64 */
+            insumoId: number;
+            cantidad: number;
+            /** @enum {string} */
+            unidad: "KILOGRAMO" | "GRAMO" | "LITRO" | "MILILITRO" | "UNIDAD";
+            /** Format: int64 */
+            costoCentavos: number;
+        };
+        RegistrarCompraRequest: {
+            /** Format: date */
+            fecha: string;
+            proveedor?: string;
+            items: components["schemas"]["Linea"][];
+        };
+        CompraDetalle: {
+            /** Format: int64 */
+            id: number;
+            /** Format: int64 */
+            codigo: number;
+            /** Format: date */
+            fecha: string;
+            /** Format: date-time */
+            cargadaEn: string;
+            proveedor?: string;
+            /** @enum {string} */
+            origen: "MANUAL" | "ASISTENTE";
+            anulada: boolean;
+            /** Format: int64 */
+            totalCentavos: number;
+            items: components["schemas"]["Item"][];
+        };
+        Item: {
+            /** Format: int64 */
+            insumoId: number;
+            insumoNombre: string;
+            /** @enum {string} */
+            unidadBase: "GRAMO" | "MILILITRO" | "UNIDAD";
+            cantidad: number;
+            /** Format: int64 */
+            costoCentavos: number;
+            costoUnitario: number;
+        };
         MeResponse: {
             nombre: string;
             email: string;
             /** @enum {string} */
             rol: "DUENIO" | "EMPLEADO";
+        };
+        CompraResumen: {
+            /** Format: int64 */
+            id: number;
+            /** Format: int64 */
+            codigo: number;
+            /** Format: date */
+            fecha: string;
+            proveedor?: string;
+            /** @enum {string} */
+            origen: "MANUAL" | "ASISTENTE";
+            anulada: boolean;
+            /** Format: int64 */
+            totalCentavos: number;
+            /** Format: int32 */
+            cantidadItems: number;
+        };
+        PaginaCompraResumen: {
+            contenido: components["schemas"]["CompraResumen"][];
+            /** Format: int32 */
+            pagina: number;
+            /** Format: int32 */
+            tamanio: number;
+            /** Format: int64 */
+            total: number;
+            /** Format: int32 */
+            totalPaginas: number;
         };
         CsrfToken: {
             token?: string;
@@ -64,6 +229,147 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    listar: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["InsumoResponse"][];
+                };
+            };
+        };
+    };
+    crear: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CrearInsumoRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["InsumoResponse"];
+                };
+            };
+        };
+    };
+    listar_1: {
+        parameters: {
+            query?: {
+                texto?: string;
+                estado?: "VIGENTES" | "ANULADAS" | "TODAS";
+                desde?: string;
+                hasta?: string;
+                pagina?: number;
+                tamanio?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PaginaCompraResumen"];
+                };
+            };
+        };
+    };
+    registrar: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RegistrarCompraRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["CompraDetalle"];
+                };
+            };
+        };
+    };
+    corregir: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RegistrarCompraRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["CompraDetalle"];
+                };
+            };
+        };
+    };
+    anular: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     me: {
         parameters: {
             query?: never;
@@ -80,6 +386,28 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["MeResponse"];
+                };
+            };
+        };
+    };
+    detalle: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["CompraDetalle"];
                 };
             };
         };

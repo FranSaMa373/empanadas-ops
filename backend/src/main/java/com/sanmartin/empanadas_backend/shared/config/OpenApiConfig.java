@@ -1,4 +1,4 @@
-package com.sanmartin.empanadas_backend.shared;
+package com.sanmartin.empanadas_backend.shared.config;
 
 import io.swagger.v3.oas.models.OpenAPI;
 import io.swagger.v3.oas.models.info.Info;

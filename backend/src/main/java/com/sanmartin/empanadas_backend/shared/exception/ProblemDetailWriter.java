@@ -1,4 +1,4 @@
-package com.sanmartin.empanadas_backend.shared;
+package com.sanmartin.empanadas_backend.shared.exception;
 
 import tools.jackson.databind.ObjectMapper;
 import jakarta.servlet.http.HttpServletResponse;

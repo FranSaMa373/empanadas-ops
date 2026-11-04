@@ -1,4 +1,4 @@
-package com.sanmartin.empanadas_backend.shared;
+package com.sanmartin.empanadas_backend.shared.persistence;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.EntityListeners;
