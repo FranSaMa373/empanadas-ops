@@ -5,6 +5,25 @@ Las entradas más nuevas van arriba.
 
 ---
 
+## 2026-11-04 — Rediseño v3: bordo y pastel, más compacto y mobile-first real
+
+### Decisiones
+
+- **Paleta bordo y pastel**, a pedido del usuario: barra lateral y botones principales en bordo (`#541203` y derivados), fondo en un tono claro de `#F0D2A8`, paneles crema. Es la versión sobria del rojo y amarillo de "La Casa de las Empanadas". Todos los pares de texto calculados con contraste ≥ 4,5:1.
+- **Más compacto**: 14px de texto desde 640px, filas de ~45px, botones de 36px. En el celular los controles siguen en 44px (mínimo para el dedo) y lo que se achica son los márgenes. Los campos de formulario quedan en 16px en todos los anchos para que la tablet no haga zoom.
+- **Editar y Anular como íconos**, igual que el ojo, con nombre accesible y tooltip; Anular mantiene su color de peligro y la confirmación. En los diálogos los botones siguen con palabras.
+- **Mobile-first de verdad**: en el celular cada compra es una fila de dos líneas (N.º y fecha con el total a la derecha; proveedor, ítems y estado abajo) en lugar de una pila de "etiqueta: valor". Lo mismo en insumos.
+- **"No puedo agregar ni quitar ítems"**: se reprodujo y agregar/quitar funcionaban; los botones estaban deshabilitados a propósito (todos los insumos ya usados, o queda un solo ítem) sin decir por qué. Ahora lo explican.
+- **El nombre del local** aparece en la barra lateral, el login, el título de la pestaña y el favicon.
+
+### Implementado
+
+- Tokens nuevos en `index.css`; botones, campos, tablas, diálogos, KPI, paginador y tooltip ajustados a la nueva densidad; `ListaMovil` para las filas del celular; ícono de acciones de fila; ayudas en el formulario de ítems.
+- `DESIGN.md`, `.impeccable/design.json` y `PRODUCT.md` actualizados.
+- Verificación en Chromium a 1440, 768 y 390 px: el ojo abre el detalle, Anular pide confirmación, el menú del celular abre, sin desborde horizontal ni errores de API.
+
+---
+
 ## 2026-11-03 — Compras paginadas en la base, detalle aparte y métricas de ejemplo
 
 ### Decisiones

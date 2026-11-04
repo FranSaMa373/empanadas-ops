@@ -18,6 +18,7 @@ import { PageHeader } from '../../shared/ui/PageHeader'
 import { Paginador } from '../../shared/ui/Paginador'
 import { Select } from '../../shared/ui/Select'
 import { Cargando, Esqueleto } from '../../shared/ui/Skeleton'
+import { ItemMovil, ListaMovil } from '../../shared/ui/ListaMovil'
 import { Cabecera, CabeceraTabla, Celda, Fila, GrupoFilas, Tabla } from '../../shared/ui/Tabla'
 import { Tooltip } from '../../shared/ui/Tooltip'
 import {
@@ -128,7 +129,7 @@ export function ComprasPage() {
 
   const nuevaCompra = (
     <ButtonLink to={{ pathname: '/compras/nueva', search: location.search }} state={estadoModal}>
-      <IconoMas className="size-5" />
+      <IconoMas className="size-4" />
       Nueva compra
     </ButtonLink>
   )
@@ -176,7 +177,7 @@ export function ComprasPage() {
             min={desde || undefined}
             onChange={(e) => fijarFiltro('hasta', e.target.value)}
           />
-          <div className="space-y-1.5">
+          <div className="space-y-1">
             <label htmlFor={`${idFiltros}-estado`} className="block text-sm font-semibold">
               Estado
             </label>
@@ -200,7 +201,7 @@ export function ComprasPage() {
       ) : compras.isError ? (
         <ErrorState error={compras.error} title="No se pudieron cargar las compras" onRetry={() => void compras.refetch()} />
       ) : sinCompras ? (
-        <EmptyState title="Todavía no hay compras cargadas" icon={<IconoCompras className="size-8" />} action={nuevaCompra}>
+        <EmptyState title="Todavía no hay compras cargadas" icon={<IconoCompras className="size-7" />} action={nuevaCompra}>
           Copiá el ticket del mayorista, un ítem por insumo. El costo de cada insumo se actualiza solo. Si anulaste
           alguna, la ves en Filtros, con el estado “Anuladas” o “Todas”.
         </EmptyState>
@@ -216,13 +217,19 @@ export function ComprasPage() {
           Probá con otro texto, otras fechas o el estado “Todas”.
         </EmptyState>
       ) : (
-        <div ref={inicioTabla} className="scroll-mt-20">
+        <div ref={inicioTabla} className="scroll-mt-16">
           {activos > 0 && (
             <ResumenFiltradoTotal total={datos.total} unidad={['compra', 'compras']} onLimpiar={limpiarFiltros} />
           )}
           {/* While the next page or filter loads, the current rows stay (keepPreviousData), dimmed. */}
           <div aria-busy={compras.isPlaceholderData} className={cn('transition-opacity duration-150', compras.isPlaceholderData && 'opacity-60')}>
             <TablaCompras
+              lista={datos.contenido}
+              anulandoId={anular.isPending ? anular.variables : undefined}
+              onAnular={handleAnular}
+              search={location.search}
+            />
+            <ListaComprasMovil
               lista={datos.contenido}
               anulandoId={anular.isPending ? anular.variables : undefined}
               onAnular={handleAnular}
@@ -255,28 +262,28 @@ function KpisDeEjemplo() {
       <Kpi
         etiqueta="Gastado este mes"
         valor={formatPesos(ejemplo.gastadoMesCentavos)}
-        icono={<IconoMoneda className="size-5" />}
+        icono={<IconoMoneda className="size-4.5" />}
         detalle={<Variacion variacion={ejemplo.variacion} />}
         ejemplo
       />
       <Kpi
         etiqueta="Compras este mes"
         valor={String(ejemplo.comprasMes)}
-        icono={<IconoCompras className="size-5" />}
+        icono={<IconoCompras className="size-4.5" />}
         detalle="Sin contar las anuladas"
         ejemplo
       />
       <Kpi
         etiqueta="Proveedores este mes"
         valor={String(ejemplo.proveedoresMes)}
-        icono={<IconoPersonas className="size-5" />}
+        icono={<IconoPersonas className="size-4.5" />}
         detalle="Distintos, según las compras cargadas"
         ejemplo
       />
       <Kpi
         etiqueta="Última compra"
         valor={formatFecha(ejemplo.ultima.fecha)}
-        icono={<IconoCalendario className="size-5" />}
+        icono={<IconoCalendario className="size-4.5" />}
         detalle={`${formatPesos(ejemplo.ultima.totalCentavos)} · ${ejemplo.ultima.proveedor}`}
         ejemplo
       />
@@ -289,7 +296,7 @@ function Variacion({ variacion }: { variacion: number }) {
   const Flecha = variacion < 0 ? IconoBaja : IconoSube
   return (
     <span className="inline-flex items-center gap-1">
-      {variacion !== 0 && <Flecha className="size-4" />}
+      {variacion !== 0 && <Flecha className="size-3.5" />}
       <span className="dinero font-semibold text-ink">{variacion === 0 ? '0 %' : `${porcentaje.format(variacion)} %`}</span>
       vs. mes anterior
     </span>
@@ -303,9 +310,64 @@ type TablaProps = {
   search: string
 }
 
-function TablaCompras({ lista, anulandoId, onAnular, search }: TablaProps) {
+/**
+ * The three row actions as icon buttons (Ver detalles, Editar, Anular), each
+ * with an accessible name that names the purchase and a visible tooltip.
+ * Voided purchases only get "Ver detalles". Anular still asks for confirmation.
+ */
+function AccionesCompra({ compra, anulandoId, onAnular, search }: Omit<TablaProps, 'lista'> & { compra: CompraResumen }) {
+  const numero = formatNumero(compra.codigo)
+  const anulando = anulandoId === compra.id
   return (
-    <Tabla aria-label="Compras">
+    <div className="flex gap-2 sm:justify-end sm:gap-1.5">
+      <Tooltip texto="Ver detalles">
+        <ButtonLink
+          to={{ pathname: `/compras/${compra.id}`, search }}
+          state={estadoModal}
+          variant="secondary"
+          icono
+          aria-label={`Ver detalles de la compra N.º ${numero}`}
+        >
+          <IconoOjo className="size-4.5" />
+        </ButtonLink>
+      </Tooltip>
+      {!compra.anulada && (
+        <>
+          <Tooltip texto="Editar">
+            <ButtonLink
+              to={{ pathname: `/compras/${compra.id}/editar`, search }}
+              state={estadoModal}
+              variant="secondary"
+              icono
+              aria-label={`Editar compra N.º ${numero}`}
+            >
+              <IconoEditar className="size-4.5" />
+            </ButtonLink>
+          </Tooltip>
+          <Tooltip texto={anulando ? 'Anulando…' : 'Anular'}>
+            <Button
+              variant="danger-quiet"
+              icono
+              aria-label={anulando ? `Anulando compra N.º ${numero}` : `Anular compra N.º ${numero}`}
+              onClick={() => onAnular(compra)}
+              disabled={anulando}
+            >
+              <IconoAnular className="size-4.5" />
+            </Button>
+          </Tooltip>
+        </>
+      )}
+    </div>
+  )
+}
+
+function EstadoCompra({ anulada }: { anulada: boolean }) {
+  return anulada ? <Insignia tono="apagada">Anulada</Insignia> : <Insignia tono="ok">Vigente</Insignia>
+}
+
+function TablaCompras({ lista, ...acciones }: TablaProps) {
+  return (
+    <Tabla aria-label="Compras" soloEscritorio>
       <CabeceraTabla>
         <Fila>
           <Cabecera>N.º</Cabecera>
@@ -318,72 +380,69 @@ function TablaCompras({ lista, anulandoId, onAnular, search }: TablaProps) {
         </Fila>
       </CabeceraTabla>
 
-      {lista.map((compra) => {
-        const numero = formatNumero(compra.codigo)
-        return (
-          <GrupoFilas key={compra.id} className={cn(compra.anulada && 'bg-page text-soft')}>
-            <Fila>
-              <Celda etiqueta="N.º" className="dinero font-semibold">
-                {numero}
-              </Celda>
-              <Celda etiqueta="Fecha" className="dinero whitespace-nowrap">
-                {formatFecha(compra.fecha)}
-              </Celda>
-              <Celda etiqueta="Proveedor" className="break-words">
-                {compra.proveedor ?? <span className="text-soft">Sin proveedor</span>}
-              </Celda>
-              <Celda etiqueta="Ítems" className="dinero whitespace-nowrap">
-                {formatCantidadItems(compra.cantidadItems)}
-              </Celda>
-              <Celda etiqueta="Total" className="text-right">
-                <span className={cn('dinero font-semibold', compra.anulada && 'line-through')}>
-                  {formatPesos(compra.totalCentavos)}
-                </span>
-              </Celda>
-              <Celda etiqueta="Estado">
-                {compra.anulada ? <Insignia tono="apagada">Anulada</Insignia> : <Insignia tono="ok">Vigente</Insignia>}
-              </Celda>
-              <Celda className="sm:text-right">
-                <div className="flex flex-wrap gap-2 sm:flex-nowrap sm:justify-end">
-                  <Tooltip texto="Ver detalles">
-                    <ButtonLink
-                      to={{ pathname: `/compras/${compra.id}`, search }}
-                      state={estadoModal}
-                      variant="secondary"
-                      className="min-w-10 px-2"
-                      aria-label={`Ver detalles de la compra N.º ${numero}`}
-                    >
-                      <IconoOjo className="size-5" />
-                    </ButtonLink>
-                  </Tooltip>
-                  {!compra.anulada && (
-                    <>
-                      <ButtonLink
-                        to={{ pathname: `/compras/${compra.id}/editar`, search }}
-                        state={estadoModal}
-                        variant="secondary"
-                        aria-label={`Editar compra N.º ${numero}`}
-                      >
-                        <IconoEditar className="size-4" />
-                        Editar
-                      </ButtonLink>
-                      <Button
-                        variant="danger"
-                        aria-label={`Anular compra N.º ${numero}`}
-                        onClick={() => onAnular(compra)}
-                        disabled={anulandoId === compra.id}
-                      >
-                        <IconoAnular className="size-4" />
-                        {anulandoId === compra.id ? 'Anulando…' : 'Anular'}
-                      </Button>
-                    </>
-                  )}
-                </div>
-              </Celda>
-            </Fila>
-          </GrupoFilas>
-        )
-      })}
+      {lista.map((compra) => (
+        <GrupoFilas key={compra.id} className={cn(compra.anulada && 'bg-page text-soft')}>
+          <Fila>
+            <Celda etiqueta="N.º" className="dinero font-semibold">
+              {formatNumero(compra.codigo)}
+            </Celda>
+            <Celda etiqueta="Fecha" className="dinero whitespace-nowrap">
+              {formatFecha(compra.fecha)}
+            </Celda>
+            <Celda etiqueta="Proveedor" className="break-words">
+              {compra.proveedor ?? <span className="text-soft">Sin proveedor</span>}
+            </Celda>
+            <Celda etiqueta="Ítems" className="dinero whitespace-nowrap text-soft">
+              {formatCantidadItems(compra.cantidadItems)}
+            </Celda>
+            <Celda etiqueta="Total" className="text-right whitespace-nowrap">
+              <span className={cn('dinero font-semibold', compra.anulada && 'line-through')}>
+                {formatPesos(compra.totalCentavos)}
+              </span>
+            </Celda>
+            <Celda etiqueta="Estado">
+              <EstadoCompra anulada={compra.anulada} />
+            </Celda>
+            <Celda className="py-1 sm:text-right">
+              <AccionesCompra compra={compra} {...acciones} />
+            </Celda>
+          </Fila>
+        </GrupoFilas>
+      ))}
     </Tabla>
+  )
+}
+
+/**
+ * Below 640px: one compact row-card per purchase. N.º and fecha with the total
+ * on the first line, proveedor · ítems and the status on the second, then the
+ * three icon actions (44px).
+ */
+function ListaComprasMovil({ lista, ...acciones }: TablaProps) {
+  return (
+    <ListaMovil aria-label="Compras">
+      {lista.map((compra) => (
+        <ItemMovil key={compra.id} className={cn(compra.anulada && 'bg-page text-soft')}>
+          <div className="flex items-baseline justify-between gap-3">
+            <p className="dinero min-w-0">
+              <span className="font-semibold">N.º {formatNumero(compra.codigo)}</span>
+              <span className="text-sm text-soft"> · {formatFecha(compra.fecha)}</span>
+            </p>
+            <p className={cn('dinero shrink-0 text-lg font-semibold', compra.anulada && 'line-through')}>
+              {formatPesos(compra.totalCentavos)}
+            </p>
+          </div>
+          <div className="mt-0.5 flex items-center justify-between gap-3">
+            <p className="min-w-0 truncate text-sm text-soft">
+              {compra.proveedor ?? 'Sin proveedor'} · <span className="dinero">{formatCantidadItems(compra.cantidadItems)}</span>
+            </p>
+            <EstadoCompra anulada={compra.anulada} />
+          </div>
+          <div className="mt-2">
+            <AccionesCompra compra={compra} {...acciones} />
+          </div>
+        </ItemMovil>
+      ))}
+    </ListaMovil>
   )
 }

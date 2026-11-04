@@ -8,7 +8,7 @@ export function Insignia({ tono, children }: Props) {
   return (
     <span
       className={cn(
-        'inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-semibold',
+        'inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-xs font-semibold whitespace-nowrap',
         tono === 'ok' ? 'bg-ok-wash text-ok' : 'bg-wash text-soft',
       )}
     >

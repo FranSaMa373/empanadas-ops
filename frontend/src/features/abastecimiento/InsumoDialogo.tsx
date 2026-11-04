@@ -54,7 +54,7 @@ function NuevoInsumoForm() {
           }}
         />
 
-        <div className="space-y-1.5">
+        <div className="space-y-1">
           <label htmlFor="unidad-base" className="block text-sm font-semibold">
             Se mide en
           </label>

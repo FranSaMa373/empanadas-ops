@@ -26,7 +26,7 @@ function Cargandose() {
   return (
     <CuerpoDialog>
       <Cargando etiqueta="Cargando…">
-        <div className="space-y-4">
+        <div className="space-y-3">
           <Esqueleto className="h-12 w-full" />
           <Esqueleto className="h-40 w-full" />
         </div>
@@ -74,7 +74,7 @@ export function NuevaCompraDialogo() {
           <CuerpoDialog>
             <EmptyState
               title="Primero hace falta al menos un insumo"
-              icon={<IconoInsumos className="size-8" />}
+              icon={<IconoInsumos className="size-7" />}
               action={
                 <ButtonLink to="/insumos/nuevo" replace>
                   Crear un insumo
@@ -172,7 +172,7 @@ export function DetalleCompraDialogo() {
           <PieDialog>
             <p className="flex items-baseline gap-3 text-sm font-semibold">
               Total
-              <span className={cn('dinero text-2xl font-semibold', compra.data.anulada && 'text-soft line-through')}>
+              <span className={cn('dinero text-3xl font-semibold tracking-tight', compra.data.anulada && 'text-soft line-through')}>
                 {formatPesos(compra.data.totalCentavos)}
               </span>
             </p>
@@ -187,7 +187,7 @@ export function DetalleCompraDialogo() {
                   state={location.state}
                   replace
                 >
-                  <IconoEditar className="size-5" />
+                  <IconoEditar className="size-4" />
                   Editar
                 </ButtonLink>
               )}
@@ -201,7 +201,7 @@ export function DetalleCompraDialogo() {
 
 function DatosCompra({ compra }: { compra: CompraDetalle }) {
   return (
-    <dl className="grid grid-cols-2 gap-x-6 gap-y-3 sm:grid-cols-3">
+    <dl className="grid grid-cols-2 gap-x-4 gap-y-3 rounded-control bg-page p-3 sm:grid-cols-3 sm:gap-x-6">
       <Dato etiqueta="Fecha">
         <span className="dinero">{formatFecha(compra.fecha)}</span>
       </Dato>
@@ -229,11 +229,11 @@ function Dato({ etiqueta, children }: { etiqueta: string; children: ReactNode })
 function ItemsCompra({ compra }: { compra: CompraDetalle }) {
   return (
     <section aria-labelledby="titulo-items-detalle">
-      <h3 id="titulo-items-detalle" className="mb-2 text-lg font-semibold">
+      <h3 id="titulo-items-detalle" className="mb-1.5 text-lg font-semibold">
         {`Ítems de la compra (${compra.items.length})`}
       </h3>
       {/* The table primitives without their panel: a dialog is already a panel. Stacks below 640px. */}
-      <table role="table" className="w-full border-collapse text-left text-sm max-sm:block">
+      <table role="table" className="w-full border-collapse text-left text-base max-sm:block">
         <CabeceraTabla>
           <Fila>
             <Cabecera>Insumo</Cabecera>

@@ -28,7 +28,7 @@ export function Paginador({ pagina, totalPaginas, tamanio, total, unidad, etique
   return (
     <nav
       aria-label={etiqueta}
-      className="mt-4 flex flex-col gap-3 text-sm text-soft sm:flex-row sm:items-center sm:justify-between"
+      className="mt-3 flex flex-col gap-2 text-sm text-soft sm:flex-row sm:items-center sm:justify-between"
     >
       <p aria-live="polite">
         Mostrando{' '}

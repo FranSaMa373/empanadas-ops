@@ -14,7 +14,7 @@ export function Field({ label, error, hint, id, ...props }: Props) {
   const describedBy = error ? `${inputId}-error` : hint ? `${inputId}-hint` : undefined
 
   return (
-    <div className="space-y-1.5">
+    <div className="space-y-1">
       <label htmlFor={inputId} className="block text-sm font-semibold text-ink">
         {label}
       </label>

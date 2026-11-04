@@ -4,8 +4,8 @@ import type { GastoMensual } from '../abastecimiento/comprasVista'
 
 type Props = { datos: GastoMensual[] }
 
-const ALTO = 240
-const MARGEN = { arriba: 24, derecha: 8, abajo: 28, izquierda: 56 }
+const ALTO = 220
+const MARGEN = { arriba: 22, derecha: 8, abajo: 26, izquierda: 52 }
 
 const compacto = new Intl.NumberFormat('es-AR', { notation: 'compact', maximumFractionDigits: 1 })
 const formatoMes = new Intl.DateTimeFormat('es-AR', { month: 'short' })
@@ -62,7 +62,7 @@ export function GraficoGastoMensual({ datos }: Props) {
           {marcas.map((valor) => (
             <g key={valor}>
               <line x1={MARGEN.izquierda} x2={ancho - MARGEN.derecha} y1={y(valor)} y2={y(valor)} className="stroke-line" strokeWidth={1} />
-              <text x={MARGEN.izquierda - 8} y={y(valor) + 4} textAnchor="end" className="fill-soft" fontSize={13}>
+              <text x={MARGEN.izquierda - 8} y={y(valor) + 4} textAnchor="end" className="dinero fill-soft" fontSize={12}>
                 {valor === 0 ? '0' : `$ ${compacto.format(valor)}`}
               </text>
             </g>
@@ -75,13 +75,13 @@ export function GraficoGastoMensual({ datos }: Props) {
             const alto = Math.max(pesos > 0 ? 2 : 0, y(0) - y(pesos))
             return (
               <g key={d.mes}>
-                <rect x={x} y={y(0) - alto} width={barra} height={alto} rx={3} className={actual ? 'fill-navy' : 'fill-accent'} />
+                <rect x={x} y={y(0) - alto} width={barra} height={alto} rx={3} className={actual ? 'fill-bordo' : 'fill-tan'} />
                 {conValores && pesos > 0 && (
-                  <text x={x + barra / 2} y={y(0) - alto - 6} textAnchor="middle" className="fill-ink" fontSize={13} fontWeight={600}>
+                  <text x={x + barra / 2} y={y(0) - alto - 6} textAnchor="middle" className="dinero fill-ink" fontSize={12} fontWeight={600}>
                     {`$ ${compacto.format(pesos)}`}
                   </text>
                 )}
-                <text x={x + barra / 2} y={ALTO - 8} textAnchor="middle" className="fill-soft" fontSize={13}>
+                <text x={x + barra / 2} y={ALTO - 8} textAnchor="middle" className={actual ? 'fill-ink' : 'fill-soft'} fontSize={12} fontWeight={actual ? 600 : 400}>
                   {formatoMes.format(fechaDeMes(d.mes)).replace('.', '')}
                 </text>
               </g>
@@ -92,11 +92,11 @@ export function GraficoGastoMensual({ datos }: Props) {
 
       <figcaption className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-soft">
         <span className="inline-flex items-center gap-1.5">
-          <span aria-hidden="true" className="size-2.5 rounded-sm bg-accent" />
+          <span aria-hidden="true" className="size-2.5 rounded-sm bg-tan" />
           Meses anteriores
         </span>
         <span className="inline-flex items-center gap-1.5">
-          <span aria-hidden="true" className="size-2.5 rounded-sm bg-navy" />
+          <span aria-hidden="true" className="size-2.5 rounded-sm bg-bordo" />
           Mes en curso
         </span>
       </figcaption>

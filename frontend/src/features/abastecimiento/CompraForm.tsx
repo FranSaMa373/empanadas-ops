@@ -1,5 +1,7 @@
-import { useState } from 'react'
+import { useId, useState } from 'react'
 import type { FormEvent } from 'react'
+import { Link } from 'react-router'
+import { cn } from '../../shared/lib/cn'
 import { formatPesos, parsePesos } from '../../shared/lib/dinero'
 import { hoyIso } from '../../shared/lib/fechas'
 import { mensajeDeError } from '../../shared/lib/errores'
@@ -9,6 +11,7 @@ import { CuerpoDialog, PieDialog } from '../../shared/ui/Dialog'
 import { Field } from '../../shared/ui/Field'
 import { Input } from '../../shared/ui/Input'
 import { Select } from '../../shared/ui/Select'
+import { Tooltip } from '../../shared/ui/Tooltip'
 import { useDialogo } from '../../shared/ui/useDialogo'
 import { IconoMas, IconoQuitar } from '../../shared/ui/icons'
 import type { Insumo, LineaCompra, NuevaCompra, UnidadCompra } from './abastecimientoApi'
@@ -27,6 +30,13 @@ export type LineaBorrador = {
 // localhost, and the shop's tablet opens the app over plain HTTP on the LAN.
 let siguienteClave = 1
 const lineaVacia = (): LineaBorrador => ({ clave: siguienteClave++, insumoId: '', cantidad: '', unidad: '', costo: '' })
+
+/**
+ * Item grid. Phones: Insumo on its own line, then Cantidad + Unidad, then Costo
+ * with the remove button. From 640px: one line per item.
+ */
+const columnasItem =
+  'grid grid-cols-6 gap-x-2 gap-y-2 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_5.5rem_minmax(0,1.3fr)_2.25rem] sm:items-center'
 
 /** "1,5" or "1.5" -> 1.5; at most 4 decimals, like the column numeric(18,4). */
 function parseCantidad(texto: string): number | null {
@@ -48,7 +58,8 @@ type Props = {
 
 /** The purchase form, meant to live inside <Dialog>: it marks the dialog dirty and closes it after saving. */
 export function CompraForm({ insumos, inicial, textoGuardar, guardando, error, onGuardar }: Props) {
-  const { marcarSucio, solicitarCierre, cerrar } = useDialogo()
+  const { marcarSucio, solicitarCierre, cerrar, puedeSalir } = useDialogo()
+  const idAyuda = useId()
   const [fecha, setFecha] = useState(inicial?.fecha ?? hoyIso())
   const [proveedor, setProveedor] = useState(inicial?.proveedor ?? '')
   const [lineas, setLineas] = useState<LineaBorrador[]>(() =>
@@ -104,11 +115,14 @@ export function CompraForm({ insumos, inicial, textoGuardar, guardando, error, o
   }
 
   const usados = new Set(lineas.map((l) => l.insumoId))
+  // A supply can appear only once per purchase (backend rule), so there can be at most one item per supply.
+  const sinInsumosLibres = lineas.length >= insumos.length
+  const ultimoItem = lineas.length === 1
 
   return (
     <form onSubmit={handleSubmit} className="flex min-h-0 flex-1 flex-col">
       <CuerpoDialog className="space-y-5">
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid gap-3 sm:grid-cols-2">
           <Field
             label="Fecha de la compra"
             type="date"
@@ -132,89 +146,142 @@ export function CompraForm({ insumos, inicial, textoGuardar, guardando, error, o
           />
         </div>
 
-        <section aria-labelledby="titulo-items" className="space-y-4">
+        <section aria-labelledby="titulo-items" className="space-y-2">
           <h3 id="titulo-items" className="text-lg font-semibold">
             Ítems de la compra
           </h3>
 
-          {lineas.map((linea, i) => {
-            const insumo = porId.get(linea.insumoId)
-            const unidades = insumo ? unidadesDeCompra[insumo.unidadBase] : []
+          {/* From 640px each item is one line: these are the column titles (the real labels stay on each field). */}
+          <div aria-hidden="true" className={cn(columnasItem, 'border-b border-line pb-1.5 max-sm:hidden')}>
+            {['Insumo', 'Cantidad', 'Unidad', 'Costo del ítem ($)'].map((titulo) => (
+              <span key={titulo} className="text-xs font-semibold tracking-wider text-soft uppercase">
+                {titulo}
+              </span>
+            ))}
+          </div>
 
-            return (
-              <fieldset
-                key={linea.clave}
-                className="grid grid-cols-2 gap-3 border-t border-line pt-4 first-of-type:border-t-0 first-of-type:pt-0 md:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_5.5rem_minmax(0,1.4fr)_auto] md:items-end"
-              >
-                <legend className="sr-only">Ítem {i + 1}</legend>
+          {ultimoItem && (
+            <span id={idAyuda} className="sr-only">
+              Una compra necesita al menos un ítem
+            </span>
+          )}
 
-                <label className="col-span-2 space-y-1.5 md:col-span-1">
-                  <span className="block text-sm font-semibold">Insumo</span>
-                  <Select value={linea.insumoId} onChange={(e) => elegirInsumo(linea.clave, e.target.value)}>
-                    <option value="">Elegí…</option>
-                    {insumos.map((op) => (
-                      // A supply can appear only once per purchase (backend rule): hide the ones already used.
-                      <option key={op.id} value={op.id} disabled={op.id !== Number(linea.insumoId) && usados.has(String(op.id))}>
-                        {op.nombre}
-                      </option>
-                    ))}
-                  </Select>
-                </label>
+          <div className="max-sm:divide-y max-sm:divide-line sm:space-y-2">
+            {lineas.map((linea, i) => {
+              const insumo = porId.get(linea.insumoId)
+              const unidades = insumo ? unidadesDeCompra[insumo.unidadBase] : []
 
-                <label className="space-y-1.5">
-                  <span className="block text-sm font-semibold">Cantidad</span>
-                  <Input inputMode="decimal" placeholder="1,5" value={linea.cantidad} onChange={(e) => actualizar(linea.clave, { cantidad: e.target.value })} />
-                </label>
+              return (
+                <fieldset key={linea.clave} className={cn(columnasItem, 'max-sm:py-3 max-sm:first:pt-0')}>
+                  <legend className="sr-only">Ítem {i + 1}</legend>
 
-                <label className="space-y-1.5">
-                  <span className="block text-sm font-semibold">Unidad</span>
-                  <Select
-                    value={linea.unidad}
-                    disabled={!insumo}
-                    onChange={(e) => actualizar(linea.clave, { unidad: e.target.value as UnidadCompra })}
-                  >
-                    {!insumo && <option value="">—</option>}
-                    {unidades.map((u) => (
-                      <option key={u} value={u}>
-                        {nombreUnidad[u]}
-                      </option>
-                    ))}
-                  </Select>
-                </label>
+                  <label className="col-span-6 space-y-1 sm:col-span-1 sm:space-y-0">
+                    <span className="block text-sm font-semibold sm:sr-only">Insumo</span>
+                    <Select value={linea.insumoId} onChange={(e) => elegirInsumo(linea.clave, e.target.value)}>
+                      <option value="">Elegí…</option>
+                      {insumos.map((op) => (
+                        // Supplies already used in another item are disabled.
+                        <option
+                          key={op.id}
+                          value={op.id}
+                          disabled={op.id !== Number(linea.insumoId) && usados.has(String(op.id))}
+                        >
+                          {op.nombre}
+                        </option>
+                      ))}
+                    </Select>
+                  </label>
 
-                <label className="col-span-2 space-y-1.5 md:col-span-1">
-                  <span className="block text-sm font-semibold">Costo del ítem ($)</span>
-                  <Input inputMode="decimal" placeholder="10.000" value={linea.costo} onChange={(e) => actualizar(linea.clave, { costo: e.target.value })} />
-                </label>
+                  <label className="col-span-3 space-y-1 sm:col-span-1 sm:space-y-0">
+                    <span className="block text-sm font-semibold sm:sr-only">Cantidad</span>
+                    <Input
+                      inputMode="decimal"
+                      placeholder="1,5"
+                      value={linea.cantidad}
+                      onChange={(e) => actualizar(linea.clave, { cantidad: e.target.value })}
+                    />
+                  </label>
 
-                <Button
-                  variant="ghost"
-                  className="col-span-2 self-end justify-self-end md:col-span-1"
-                  aria-label={`Quitar ítem ${i + 1}`}
-                  disabled={lineas.length === 1}
-                  onClick={() => {
-                    marcarSucio()
-                    setLineas((actuales) => actuales.filter((l) => l.clave !== linea.clave))
+                  <label className="col-span-3 space-y-1 sm:col-span-1 sm:space-y-0">
+                    <span className="block text-sm font-semibold sm:sr-only">Unidad</span>
+                    <Select
+                      value={linea.unidad}
+                      disabled={!insumo}
+                      onChange={(e) => actualizar(linea.clave, { unidad: e.target.value as UnidadCompra })}
+                    >
+                      {!insumo && <option value="">—</option>}
+                      {unidades.map((u) => (
+                        <option key={u} value={u}>
+                          {nombreUnidad[u]}
+                        </option>
+                      ))}
+                    </Select>
+                  </label>
+
+                  <label className="col-span-5 space-y-1 sm:col-span-1 sm:space-y-0">
+                    <span className="block text-sm font-semibold sm:sr-only">Costo del ítem ($)</span>
+                    <Input
+                      inputMode="decimal"
+                      placeholder="10.000"
+                      value={linea.costo}
+                      onChange={(e) => actualizar(linea.clave, { costo: e.target.value })}
+                    />
+                  </label>
+
+                  <div className="col-span-1 flex justify-end self-end">
+                    <Tooltip texto={ultimoItem ? 'Una compra necesita al menos un ítem' : 'Quitar ítem'} alinear="fin">
+                      {/* aria-disabled, not disabled: it keeps focus and the hint that explains why. */}
+                      <Button
+                        variant="ghost"
+                        icono
+                        className="text-soft hover:text-danger"
+                        aria-label={`Quitar ítem ${i + 1}`}
+                        aria-disabled={ultimoItem}
+                        aria-describedby={ultimoItem ? idAyuda : undefined}
+                        onClick={() => {
+                          if (ultimoItem) return
+                          marcarSucio()
+                          setLineas((actuales) => actuales.filter((l) => l.clave !== linea.clave))
+                        }}
+                      >
+                        <IconoQuitar className="size-4.5" />
+                      </Button>
+                    </Tooltip>
+                  </div>
+                </fieldset>
+              )
+            })}
+          </div>
+
+          <div className="flex flex-col items-start gap-2 pt-1 sm:flex-row sm:items-center sm:gap-3">
+            <Button
+              variant="secondary"
+              disabled={sinInsumosLibres}
+              aria-describedby={sinInsumosLibres ? `${idAyuda}-agregar` : undefined}
+              onClick={() => {
+                marcarSucio()
+                setLineas((actuales) => [...actuales, lineaVacia()])
+              }}
+            >
+              <IconoMas className="size-4" />
+              Agregar ítem
+            </Button>
+            {sinInsumosLibres && (
+              <p id={`${idAyuda}-agregar`} className="text-sm text-soft">
+                Ya usaste todos los insumos cargados.{' '}
+                <Link
+                  to="/insumos/nuevo"
+                  replace
+                  className="font-semibold text-accent underline hover:text-bordo"
+                  onClick={(event) => {
+                    if (!puedeSalir()) event.preventDefault()
                   }}
                 >
-                  <IconoQuitar className="size-5" />
-                  Quitar
-                </Button>
-              </fieldset>
-            )
-          })}
-
-          <Button
-            variant="secondary"
-            disabled={lineas.length >= insumos.length}
-            onClick={() => {
-              marcarSucio()
-              setLineas((actuales) => [...actuales, lineaVacia()])
-            }}
-          >
-            <IconoMas className="size-5" />
-            Agregar ítem
-          </Button>
+                  Creá uno nuevo en Insumos.
+                </Link>
+              </p>
+            )}
+          </div>
         </section>
 
         {(errorLocal || error != null) && <Alert>{errorLocal ?? mensajeDeError(error)}</Alert>}
@@ -223,7 +290,7 @@ export function CompraForm({ insumos, inicial, textoGuardar, guardando, error, o
       <PieDialog>
         <p className="flex items-baseline gap-3 text-sm font-semibold">
           Total
-          <span className="dinero text-2xl font-semibold">{formatPesos(total)}</span>
+          <span className="dinero text-3xl font-semibold tracking-tight">{formatPesos(total)}</span>
         </p>
         <div className="flex flex-col-reverse gap-2 sm:flex-row">
           <Button variant="secondary" onClick={solicitarCierre}>

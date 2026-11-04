@@ -1,64 +1,71 @@
 ---
-name: Empanadas Ops
-description: A classic ERP panel for the shop. Navy sidebar, light page, white bordered panels, tables, one blue accent.
+name: La Casa de las Empanadas · Gestión
+description: A classic ERP panel in the shop's warm palette. Bordo sidebar, warm pastel page, cream bordered panels, tables, one brick accent. Dense on desktop, touch-sized on phones.
 colors:
-  page: "#f5f7fb"
-  panel: "#ffffff"
-  wash: "#eef2f8"
-  ink: "#0f1c33"
-  soft: "#4a5a73"
-  navy: "#0f2a52"
-  navy-strong: "#0a1d3a"
-  accent: "#2b62c4"
-  accent-wash: "#e8f0fc"
-  rail: "#0b1a33"
-  rail-ink: "#e9eff9"
-  rail-soft: "#a3b6d4"
-  rail-line: "#213558"
-  rail-active: "#1a3562"
-  line: "#e1e6ef"
-  line-strong: "#7c8ba3"
-  ok: "#0b6e44"
-  ok-wash: "#e3f4eb"
-  danger: "#b3261e"
-  danger-wash: "#fdecea"
-  mark: "#ffec99"
-  focus: "#2b62c4"
+  page: "#faf0e2"
+  panel: "#fffcf7"
+  wash: "#f6e3c8"
+  pastel: "#f0d2a8"
+  ink: "#2b1910"
+  soft: "#6a5244"
+  bordo: "#7a1c08"
+  bordo-strong: "#541203"
+  accent: "#9a3412"
+  accent-wash: "#f9e3d8"
+  rail: "#541203"
+  rail-ink: "#fbefe2"
+  rail-soft: "#e6c3ab"
+  rail-line: "#7d3220"
+  rail-active: "#74230f"
+  line: "#ebdcc6"
+  line-strong: "#9c8170"
+  ok: "#2e6a2c"
+  ok-wash: "#e5efda"
+  danger: "#c8241c"
+  danger-wash: "#fde7e2"
+  tan: "#b07f5b"
+  mark: "#ffe48a"
+  focus: "#9a3412"
 typography:
   display:
     fontFamily: "Inter Variable, ui-sans-serif, system-ui, sans-serif"
-    fontSize: "1.75rem"
+    fontSize: "1.5rem"
     fontWeight: 600
-    lineHeight: 1.2
+    lineHeight: 1.25
     letterSpacing: "-0.025em"
     fontFeature: "tnum"
   headline:
     fontFamily: "Inter Variable, ui-sans-serif, system-ui, sans-serif"
-    fontSize: "1.5rem"
+    fontSize: "1.375rem"
     fontWeight: 600
     lineHeight: 1.3
     letterSpacing: "-0.025em"
   title:
     fontFamily: "Inter Variable, ui-sans-serif, system-ui, sans-serif"
-    fontSize: "1.0625rem"
+    fontSize: "1rem"
     fontWeight: 600
-    lineHeight: 1.5
+    lineHeight: 1.4
   body:
     fontFamily: "Inter Variable, ui-sans-serif, system-ui, sans-serif"
-    fontSize: "0.9375rem"
+    fontSize: "0.875rem"
     fontWeight: 400
     lineHeight: 1.5
-  label:
+  secondary:
     fontFamily: "Inter Variable, ui-sans-serif, system-ui, sans-serif"
     fontSize: "0.8125rem"
+    fontWeight: 400
+    lineHeight: 1.45
+  label:
+    fontFamily: "Inter Variable, ui-sans-serif, system-ui, sans-serif"
+    fontSize: "0.75rem"
     fontWeight: 600
-    lineHeight: 1.5
+    lineHeight: 1.4
     letterSpacing: "0.05em"
   input:
     fontFamily: "Inter Variable, ui-sans-serif, system-ui, sans-serif"
     fontSize: "1rem"
     fontWeight: 400
-    lineHeight: 1.5
+    lineHeight: 1.4
 rounded:
   control: "0.375rem"
   panel: "0.5rem"
@@ -66,82 +73,107 @@ rounded:
 spacing:
   xs: "4px"
   sm: "8px"
-  md: "16px"
-  lg: "24px"
-  xl: "40px"
+  md: "12px"
+  lg: "16px"
+  xl: "24px"
 components:
   button-primary:
-    backgroundColor: "{colors.navy}"
+    backgroundColor: "{colors.bordo}"
     textColor: "#ffffff"
     rounded: "{rounded.control}"
-    padding: "8px 16px"
-    height: "44px"
+    padding: "6px 14px"
+    height: "36px (44px below 640px)"
   button-primary-hover:
-    backgroundColor: "{colors.navy-strong}"
+    backgroundColor: "{colors.bordo-strong}"
   button-secondary:
     backgroundColor: "{colors.panel}"
     textColor: "{colors.ink}"
     rounded: "{rounded.control}"
-    padding: "8px 16px"
-    height: "40px"
+    padding: "6px 14px"
+    height: "36px (44px below 640px)"
   button-secondary-hover:
     backgroundColor: "{colors.wash}"
+  button-icon:
+    backgroundColor: "{colors.panel}"
+    textColor: "{colors.ink}"
+    rounded: "{rounded.control}"
+    size: "36px × 36px (44px × 44px below 640px)"
   button-danger:
     backgroundColor: "{colors.panel}"
     textColor: "{colors.danger}"
     rounded: "{rounded.control}"
-    padding: "8px 16px"
-    height: "40px"
+    padding: "6px 14px"
+    height: "36px (44px below 640px)"
   button-danger-hover:
     backgroundColor: "{colors.danger-wash}"
+  button-danger-quiet:
+    backgroundColor: "{colors.panel}"
+    textColor: "{colors.danger}"
+    borderColor: "{colors.line-strong}"
+    rounded: "{rounded.control}"
   button-rail:
     textColor: "{colors.rail-ink}"
     rounded: "{rounded.control}"
-    padding: "8px 16px"
-    height: "40px"
+    padding: "6px 14px"
+    height: "36px (44px below 640px)"
   input:
     backgroundColor: "{colors.panel}"
     textColor: "{colors.ink}"
     typography: "{typography.input}"
     rounded: "{rounded.control}"
     padding: "0 12px"
-    height: "44px"
+    height: "38px (44px below 640px)"
   nav-link:
     textColor: "{colors.rail-soft}"
     rounded: "{rounded.control}"
-    padding: "0 12px"
-    height: "44px"
+    padding: "0 10px"
+    height: "36px (44px in the drawer)"
   nav-link-active:
     backgroundColor: "{colors.rail-active}"
     textColor: "#ffffff"
+    indicator: "3px {colors.pastel} bar on the left"
   panel:
     backgroundColor: "{colors.panel}"
     rounded: "{rounded.panel}"
-    padding: "20px"
+    padding: "16px (12px below 640px)"
   kpi:
     backgroundColor: "{colors.panel}"
     textColor: "{colors.ink}"
     rounded: "{rounded.panel}"
-    padding: "16px"
+    padding: "16px (12px below 640px)"
   table-header:
-    backgroundColor: "{colors.wash}"
+    backgroundColor: "{colors.pastel}"
     textColor: "{colors.soft}"
     typography: "{typography.label}"
-    padding: "12px 16px"
+    padding: "8px 12px"
+  table-cell:
+    typography: "{typography.body}"
+    padding: "12px"
+    height: "~45px"
   badge-ok:
     backgroundColor: "{colors.ok-wash}"
     textColor: "{colors.ok}"
     rounded: "{rounded.full}"
-    padding: "2px 10px"
+    padding: "2px 8px"
   badge-voided:
     backgroundColor: "{colors.wash}"
     textColor: "{colors.soft}"
     rounded: "{rounded.full}"
-    padding: "2px 10px"
+    padding: "2px 8px"
+  badge-example:
+    backgroundColor: "{colors.pastel}"
+    textColor: "{colors.bordo}"
+    rounded: "{rounded.full}"
+    padding: "2px 8px"
   dialog:
     backgroundColor: "{colors.panel}"
     textColor: "{colors.ink}"
     rounded: "{rounded.panel}"
+  tooltip:
+    backgroundColor: "{colors.ink}"
+    textColor: "#ffffff"
+    rounded: "{rounded.control}"
+    padding: "4px 8px"
   changed-mark:
     backgroundColor: "{colors.mark}"
     textColor: "{colors.ink}"
@@ -151,56 +183,60 @@ components:
     backgroundColor: "{colors.danger-wash}"
     textColor: "{colors.danger}"
     rounded: "{rounded.control}"
-    padding: "12px 16px"
+    padding: "10px 12px"
 ---
 
-# Design System: Empanadas Ops
+# Design System: La Casa de las Empanadas · Gestión
 
-This records what is built in `frontend/src` (tokens in `frontend/src/index.css`, components in `frontend/src/shared/ui`, shell in `frontend/src/app/AppLayout.tsx`). The frontmatter is normative; "Empanadas Ops" is the working name of the system, not the shop's brand (see Brand slot). It replaces the earlier "comanda carbon pad" look, following the user's ERP reference screenshot (spec `odd/tasks/rediseno-erp.md`).
+This records what is built in `frontend/src` (tokens in `frontend/src/index.css`, components in `frontend/src/shared/ui`, shell in `frontend/src/app/AppLayout.tsx`). The frontmatter is normative. The shop is **"La Casa de las Empanadas"** and that is the name the screens show; "Empanadas Ops" is the working name of the system and appears only as the small product name on the login screen. Redesign v3 (spec `odd/tasks/rediseno-v3-bordo.md`) replaced the navy/blue palette with bordo and a warm pastel, and made the panel denser.
 
 ## Overview
 
 **Creative North Star: "The Back-Office Ledger"**
 
-A classic ERP panel: a dark navy sidebar with grouped navigation, a light grey page, and white panels with a 1px border and a small radius. Everything is a table, a KPI panel or a dialog. It is plain on purpose: the owner already knows how an ERP reads, so the screen should look like the tools they expect, with Inter at ordinary business sizes.
+A classic ERP panel: a bordo sidebar with grouped navigation, a warm pastel page, and cream panels with a 1px border and a small radius. Everything is a table, a KPI panel or a dialog. It is plain on purpose: the owner already knows how an ERP reads, so the screen should look like the tools they expect, with Inter at ordinary business sizes. The warm palette evokes the shop's yellow-and-red brand without using it literally.
 
-The density is moderate: body 15px, table cells 14px, nothing below 13px, form controls 16px (so iOS does not zoom), touch targets at least 40px and 44px for primary actions. One blue accent and one navy for primary actions. Statuses are a pill with a dot and a word, never colour alone.
+**Density.** Mobile-first. From 640px the panel is compact: body and table cells 14px, secondary text 12–13px (never below 12px), page title 22px, KPI figure 24px, panel padding 16px, buttons 36px tall (icon buttons 36×36), inputs 38px. Below 640px touch comes first: buttons, icon buttons and fields are 44px, body text is 15px, and space is saved on paddings and margins instead. Inputs are 16px everywhere so iOS never zooms.
+
+Statuses are a pill with a dot and a word, never colour alone.
 
 Product rules that shape the UI: only real data is shown (no invented numbers, no stock until the backend models it, no controls that do nothing); an edited purchase looks like the same purchase (it keeps the number of its first version, shows no "Editada" badge and no earlier versions); voided purchases are hidden until the Estado filter asks for them.
 
 **Key Characteristics:**
-- Navy rail with group labels, filled active item, user block and "Salir" at the foot; breadcrumb top bar on desktop.
-- Light page, white bordered panels, 1px lines, almost no shadow.
+- Bordo rail with group labels, a lighter-bordo active item with a pastel bar on its left, user block and "Salir" at the foot; breadcrumb top bar on desktop; bordo top bar on phones and tablets.
+- Warm pastel page, cream bordered panels, 1px lines, no shadow on panels.
 - Inter Variable only; tabular numerals on money, quantities and dates.
-- KPI panels, tables with uppercase column headers, a paginator under paged tables, and a read-only detail dialog for a row's full record.
+- KPI panels, tables with uppercase column headers on the pastel wash, icon-only row actions, a paginator under paged tables, and a read-only detail dialog.
+- Real phone lists: below 640px each record is one compact row-card, not a label/value stack.
 - Create and edit happen in route-driven dialogs; filters live in the URL.
 - Highlighter yellow only for a cost that changed since the last visit.
 
 ## Colors
 
-A restrained cool palette: navy, one accent blue, greys with a blue cast, green and red for status, yellow for "changed".
+A warm palette: bordo, one brick accent, cream and pastel neutrals with a brown cast, warm green and a brighter red for status, yellow for "changed". Contrast ratios below are computed WCAG 2 ratios.
 
 ### Primary
-- **Navy** (#0f2a52): primary buttons, the count badge on Filtros, the current month's bar in the chart, caret and native control accent. **Navy Pressed** (#0a1d3a) is its hover/active state.
-- **Accent Blue** (#2b62c4, 5.9:1 on white): links ("Ver todas"), KPI icons, empty-state icons, past-month bars, the product mark, the focus ring and the focused field border. **Accent Wash** (#e8f0fc) is reserved for light accent fills.
+- **Bordo** (#7a1c08, white on it 10.5:1): primary buttons, the count badge on Filtros, the current month's bar in the chart, the "Datos de ejemplo" text, caret and native control accent. **Bordo Strong** (#541203, white 14.3:1) is its hover/active state and the same hue as the rail.
+- **Brick Accent** (#9a3412; 7.1:1 on panel, 6.5:1 on page, 5.0:1 on pastel): links ("Ver todas", "Creá uno nuevo en Insumos."), KPI and empty-state icons, the focus ring and the focused field border. **Accent Wash** (#f9e3d8) is reserved for light accent fills.
 
 ### Secondary
-- **Status Green** (#0b6e44) on **Green Wash** (#e3f4eb): the "Vigente" pill only.
-- **Danger Red** (#b3261e) on **Danger Wash** (#fdecea): errors, Anular, alerts.
+- **Status Green** (#2e6a2c) on **Green Wash** (#e5efda), 5.5:1: the "Vigente" pill only.
+- **Danger Red** (#c8241c; 5.5:1 on panel, 4.8:1 on Danger Wash #fde7e2): errors, Anular, alerts. It is a brighter, cooler red than the bordo, and it always comes with its icon and a word or an accessible name, so danger never reads as brand.
 
 ### Tertiary
-- **Highlighter** (#ffec99): a supply cost not yet seen by the user, and text selection. Always under dark ink, always with a text cue ("Cambió desde tu última visita").
+- **Highlighter** (#ffe48a, ink on it 13.4:1): a supply cost not yet seen by the user, and text selection. Always under dark ink, always with a text cue ("Cambió desde tu última visita").
+- **Tan** (#b07f5b, 3.4:1 on panel as a non-text mark): previous months in the chart.
 
 ### Neutral
-- **Page** (#f5f7fb): content ground. **Panel** (#ffffff): panels, tables, dialogs, inputs. **Wash** (#eef2f8): table header, hover fills, disabled fields, the voided pill.
-- **Ink** (#0f1c33, 16.6:1 on page): body text. **Soft Ink** (#4a5a73, 6.7:1): secondary text, column headers, captions.
-- **Line** (#e1e6ef): panel borders and row dividers. **Line Strong** (#7c8ba3, 3.4:1 on white): control borders, dashed empty-state border, scrollbar thumb.
-- **Rail** (#0b1a33), **Rail Ink** (#e9eff9, 15:1), **Rail Soft** (#a3b6d4, 8:1), **Rail Line** (#213558), **Rail Active** (#1a3562): the sidebar, the user avatar tile and the login brand surface.
+- **Page** (#faf0e2): content ground, a light tint of #f0d2a8. **Panel** (#fffcf7): panels, tables, dialogs, inputs (a tone step lighter than the page). **Wash** (#f6e3c8): hover fills (row hover at 45%), disabled fields, skeletons, the voided pill. **Pastel** (#f0d2a8): table header, the "Datos de ejemplo" badge, the initials mark and the active-nav bar.
+- **Ink** (#2b1910; 14.9:1 on page, 16.4:1 on panel, 11.6:1 on pastel): body text. **Soft Ink** (#6a5244; 6.4:1 on page, 7.1:1 on panel, 5.8:1 on wash, 5.0:1 on pastel): secondary text, column headers, captions.
+- **Line** (#ebdcc6): panel borders and row dividers (decorative). **Line Strong** (#9c8170; 3.6:1 on panel, 3.2:1 on page): control borders, dashed empty-state border, scrollbar thumb.
+- **Rail** (#541203), **Rail Ink** (#fbefe2, 12.7:1), **Rail Soft** (#e6c3ab, 8.7:1 on rail, 6.4:1 on Rail Active), **Rail Line** (#7d3220), **Rail Active** (#74230f, Rail Ink 9.3:1 and white 10.6:1 on it): the sidebar, the phone top bar, the user avatar tile and the login brand surface.
 
 ### Named Rules
 **The Highlighter Rule.** Yellow means "this cost changed since you last looked" and nothing else.
-**The One Accent Rule.** Navy acts, Accent Blue links and marks; there is no third brand colour. Green and red are status only.
-**The Contrast Floor Rule.** Text is at least 4.5:1; control borders use Line Strong, not Line.
+**The One Accent Rule.** Bordo acts, Brick links and marks; there is no third brand colour. Green and red are status only, and red is never used without its icon and word.
+**The Contrast Floor Rule.** Text is at least 4.5:1; control borders use Line Strong (≥3:1), not Line.
 
 ## Typography
 
@@ -209,139 +245,147 @@ A restrained cool palette: navy, one accent blue, greys with a blue cast, green 
 **Character:** neutral business sans. Hierarchy comes from size and weight (400 body, 600 for everything that leads), not from a second face.
 
 ### Hierarchy
-- **Display / KPI figure** (600, 1.75rem/28px from `sm`, 24px on phones, tracking -0.025em, tabular): the figure in a KPI panel.
-- **Headline / page title** (600, 1.5rem/24px, tracking -0.025em): the page `h1`; the dialog title is 20px (`text-xl`, 600).
-- **Title** (600, 1.0625rem/17px): panel titles ("Gasto por mes", "Últimas compras"), empty-state titles.
-- **Body** (400, 0.9375rem/15px, 1.5): running text. Table cells, buttons, secondary text and nav links are 14px (`text-sm`); button text is 600, nav 500.
-- **Label** (600, 0.8125rem/13px, uppercase, tracking 0.05em): table column headers, KPI labels, sidebar group labels. 13px is the smallest size in the system; captions, details and pills use it.
-- **Input** (400, 1rem/16px): every field, select and date input.
+- **Display / KPI figure** (600, 24px from `sm`, 18px on phones, tracking -0.025em, tabular). The dialog total is 24px too.
+- **Headline / page title** (600, 22px from `sm`, 18px on phones, tracking -0.025em): the page `h1`; the dialog title is 18px (`text-xl`, 600).
+- **Title** (600, 16px): panel titles ("Gasto por mes", "Últimas compras", "Ítems de la compra"), empty-state titles.
+- **Body** (400, 14px from `sm`, 15px on phones, 1.5): running text, table cells, buttons (600), nav links (500), alerts.
+- **Secondary** (400, 13px): descriptions, field labels (600), hints, errors, the breadcrumb, paginator and results summary.
+- **Label** (600, 12px, uppercase, tracking 0.05em): table column headers, KPI labels, sidebar group labels. 12px is the smallest size in the system; pills, tooltips and captions use it in sentence case.
+- **Input** (400, 16px): every field, select and date input, at every width.
 
-Scale tokens: xs 0.8125rem, sm 0.875rem, base 0.9375rem, lg 1.0625rem, xl 1.25rem, 2xl 1.5rem, 3xl 1.75rem, input 1rem. Chart axis and value text is 13px.
+Scale tokens: xs 0.75rem, sm 0.8125rem, base 0.875rem, lg 1rem, xl 1.125rem, 2xl 1.375rem, 3xl 1.5rem, input 1rem. Chart axis and value text is 12px.
 
 ### Named Rules
 **The Tabular Money Rule.** Every peso amount, quantity, count and date uses `font-variant-numeric: tabular-nums` (utility `dinero`).
-**The 13px Floor Rule.** No text is smaller than 0.8125rem; inputs are never smaller than 1rem.
+**The 12px Floor Rule.** No text is smaller than 0.75rem; inputs are never smaller than 1rem.
 
 ## Layout
 
-Mobile-first. From 1024px a fixed 256px sidebar on the left and a sticky 56px top bar (breadcrumb) over the content; the content column is centred at `max-width: 80rem` with padding 16px (mobile), 24px (`sm`), 40px (`lg`), offset 256px. Below 1024px the sidebar becomes a drawer opened from a sticky top bar that carries the product mark and a "Menú" button. Spacing is Tailwind's 4px base; KPI grids and panel grids use 12–16px gaps; KPI rows have a 24px bottom margin.
+Mobile-first: phones are styled first, then `sm` (640px), `lg` (1024px) and `xl` (1280px). From 1024px a fixed 240px sidebar on the left and a sticky 48px top bar (breadcrumb) over the content; the content column is centred at `max-width: 80rem` with padding 12px (phones), 24px (`sm`), 32px (`lg`), offset 240px. Below 1024px the sidebar becomes a drawer opened from a sticky bordo top bar that carries the shop block and a "Menú" button. Spacing is Tailwind's 4px base; KPI and panel grids use 8px gaps on phones and 12px from `sm`; KPI rows have a 16–20px bottom margin, the page header 16–20px.
 
-Page rhythm: breadcrumb (desktop), then a page header (title and one-line subtitle at left; on the right a secondary "Filtros" button and the primary "+ Nueva compra" / "+ Nuevo insumo"; stacked on phones), then KPI panels, then the filter bar when open, then the results summary when filters are active, then the table. Inicio (owner) is KPIs, then a two-column grid at `xl` (chart 3fr, last purchases 2fr). KPI grids are 2 columns from phones, 4 (or 3) at `xl`.
+Page rhythm: breadcrumb (desktop), then a page header (title and one-line subtitle at left; on the right a secondary "Filtros" button and the primary "+ Nueva compra" / "+ Nuevo insumo"; stacked on phones), then KPI panels, then the filter bar when open, then the results summary when filters are active, then the list. Inicio (owner) is KPIs, then a two-column grid at `xl` (chart 3fr, last purchases 2fr). KPI grids are 2 columns from phones (compact: 12px padding, 18px figure, no icon), 4 (or 3) at `xl`.
 
-Tables are real tables from 640px; below that each row becomes a stacked block (column label on the left, value on the right), with no horizontal scroll. Dialogs are a centred panel (max 32rem, or 48rem for the purchase form) from 640px and a full-screen sheet below.
+Lists are real tables from 640px. Below 640px Compras and Insumos render a phone list instead (`ListaMovil`, one compact row-card per record, no horizontal scroll); other tables (the items of a purchase detail) stack each row as label/value blocks. Dialogs are a centred panel (max 32rem, or 48rem for purchase dialogs) from 640px and a full-screen sheet below.
 
 ## Elevation & Depth
 
-Flat. Borders do the work; depth is a 1px Line border on white over the light page.
+Flat. Borders do the work; depth is a 1px Line border on cream over the warm page. Only floating surfaces cast a shadow.
 
 ### Shadow Vocabulary
-- **Panel** (`box-shadow: 0 1px 2px rgb(15 28 51 / 0.04)`): panels, KPI panels, tables, filter bar. Barely visible.
-- **Dialog** (`box-shadow: 0 24px 48px -12px rgb(15 28 51 / 0.35)`): the modal dialog, over a backdrop of Ink at 50%.
+- **Popover** (`box-shadow: 0 4px 12px -2px rgb(43 25 16 / 0.22)`): tooltips.
+- **Dialog** (`box-shadow: 0 24px 48px -12px rgb(43 25 16 / 0.4)`): the modal dialog, over a backdrop of Ink at 50%.
 - The mobile drawer scrim is Ink at 50% (`bg-ink/50`).
 
 ### Named Rules
-**The Flat Panel Rule.** A panel is white, 1px Line, 8px radius, hairline shadow. Never nest a panel inside a panel; inside a panel use dividers.
+**The Flat Panel Rule.** A panel is cream, 1px Line, 8px radius, no shadow. Never nest a panel inside a panel; inside a panel use dividers or a Page-tinted block (the detail dialog's data grid).
 
 ## Shapes
 
-Small and plain: panels, tables and dialogs 8px (`--radius-panel`); buttons, fields, nav links and the avatar tile 6px (`--radius-control`); pills and the filter count badge fully round; chart bars 3px; the highlighter mark 2px. Empty states use a 1px dashed Line Strong border.
+Small and plain: panels, tables and dialogs 8px (`--radius-panel`); buttons, fields, nav links, tooltips and the avatar/initials tiles 6px (`--radius-control`); pills and the filter count badge fully round; chart bars 3px; the highlighter mark 2px. Empty states use a 1px dashed Line Strong border.
 
 ## Components
 
 ### Buttons
-- **Shape:** 6px radius, padding 8px 16px, 14px semibold, icon (20px) plus word with 8px gap. Primary is 44px high; secondary, ghost, danger and rail are 40px.
-- **Primary:** Navy fill, white text. **Secondary:** white with Line Strong border. **Ghost:** transparent, ink. **Danger:** white with Danger border and text. **Rail:** transparent with Rail Line border, for the sidebar.
-- **States:** hover and active go to Navy Pressed (primary), Wash (secondary, ghost), Danger Wash (danger), 10% white (rail), over 150ms. Disabled and `aria-disabled`: 50% opacity, `not-allowed`. Pending buttons change their label ("Guardando…", "Anulando…") and disable. Links styled as buttons (`ButtonLink`) share the classes.
-- Row actions in tables ("Editar", "Anular") carry an `aria-label` with the purchase number.
+- **Shape:** 6px radius, padding 6px 14px, 14px semibold, icon (16px) plus word with 6px gap. Every variant is 44px tall below 640px and 36px from 640px. **Icon buttons** (`icono` prop) are square: 44×44, then 36×36, with an 18px icon and a required `aria-label`.
+- **Primary:** Bordo fill, white text. **Secondary:** cream with Line Strong border. **Ghost:** transparent, ink. **Danger:** cream with Danger border and text. **Danger quiet:** Line Strong border with a Danger icon, for the Anular row action. **Rail:** transparent with Rail Line border, for the bordo surfaces.
+- **States:** hover and active go to Bordo Strong (primary), Wash (secondary, ghost), Danger Wash plus Danger border (danger, danger quiet), 10% white (rail), over 150ms. Disabled and `aria-disabled`: 50% opacity, `not-allowed`. Pending buttons change their label ("Guardando…", "Anulando…") and disable. Links styled as buttons (`ButtonLink`) share the classes.
 
 ### Fields
-- **Style:** `Input` and `Select`: 44px high, white, 1px Line Strong border, 6px radius, 12px side padding, 16px text. Label above, 14px semibold; hint or error below, 14px.
-- **Focus:** border becomes Accent Blue plus the global 3px focus ring (Accent Blue, 2px offset; Rail Ink on the sidebar).
+- **Style:** `Input` and `Select`: 44px high on phones, 38px from 640px, cream, 1px Line Strong border (Soft on hover), 6px radius, 12px side padding, 16px text. Label above, 13px semibold; hint or error below, 13px.
+- **Focus:** border becomes Brick plus the global 2px focus ring (Brick, 2px offset; Rail Ink on bordo surfaces).
 - **Error / Disabled:** `aria-invalid` gives a Danger border and a Danger message linked by `aria-describedby`; disabled is Wash fill with Soft text.
 
 ### Navigation (shell)
-- **Sidebar:** fixed 256px from 1024px, Rail background. Product block at top (36px Accent tile "EO", "Empanadas Ops" semibold and "Gestión del local" in Rail Soft 13px), a Rail Line divider, then grouped nav: a group label (13px uppercase Rail Soft) over its links ("General": Inicio; "Abastecimiento": Insumos, Compras, owner-only; groups with no visible links disappear). Links: 44px high, 12px padding, 20px icon plus label; default Rail Soft, hover 5% white and Rail Ink, **active is filled Rail Active with white text and a 2px white bar on the left**. At the foot: a user block (initials avatar tile, name, role "Dueño" / "Empleado" when different from the name) and a Rail "Salir" button.
-- **Breadcrumb:** desktop top bar, `ol` with "/" separators, e.g. "Abastecimiento / Compras"; the last item is semibold Ink with `aria-current="page"`, earlier ones Soft. Derived from the first URL segment.
-- **Below 1024px:** sticky white top bar with the product block and a secondary "Menú" button that opens the same sidebar as a drawer (288px, max 85vw, 200ms slide). While open it is a modal dialog: focus moves in and is trapped, Esc and scrim click close it, it closes on navigation, body scroll is locked, focus returns to Menú; closed, it is `inert`.
-- A "Saltar al contenido" skip link appears on focus.
+- **Sidebar:** fixed 240px from 1024px, Rail background. Shop block at top (32px Pastel tile with "CE" in Bordo, "La Casa de las Empanadas" semibold 14px in Rail Ink, may wrap to two lines, and "Gestión del local" in Rail Soft 12px), a Rail Line divider, then grouped nav: a group label (12px uppercase Rail Soft) over its links ("General": Inicio; "Abastecimiento": Insumos, Compras, owner-only; groups with no visible links disappear). Links: 36px high in the fixed sidebar and 44px in the drawer, 10px padding, 18px icon plus 14px label; default Rail Soft, hover 8% white and Rail Ink; **active is filled Rail Active, semibold white, with a 3px Pastel bar on the left**. At the foot: a user block (initials avatar tile, name, role "Dueño" / "Empleado" when different from the name) and a Rail "Salir" button.
+- **Breadcrumb:** desktop 48px top bar on Panel, `ol` with "/" separators, e.g. "Abastecimiento / Compras"; the last item is semibold Ink with `aria-current="page"`, earlier ones Soft. Derived from the first URL segment.
+- **Below 1024px:** sticky Rail top bar with the shop block and a Rail "Menú" button that opens the same sidebar as a drawer (288px, max 85vw, 200ms slide). While open it is a modal dialog: focus moves in and is trapped, Esc and scrim click close it, it closes on navigation, body scroll is locked, focus returns to Menú; closed, it is `inert`. `theme-color` is the rail bordo.
+- A "Saltar al contenido" skip link (Bordo) appears on focus.
+- **Document title:** "La Casa de las Empanadas · Gestión".
+
+### Login
+Two columns from 1024px (stacked on phones): a Rail panel with the CE tile and "Empanadas Ops" as the small product name (13px Rail Soft), then the visible title `h1` **"La Casa de las Empanadas"** (22px phones, 24px `sm`, 32px `lg`) and one line "Gestión del local: compras, insumos y costos, en un solo lugar."; beside it, on Page, a cream panel (max 24rem) with "Ingresar", Email, Contraseña and the primary "Ingresar" button. The connection-error screen uses the same bordo header with the shop name.
 
 ### Page header and filters
-- `PageHeader`: `h1` 24px, one-line subtitle in Soft 14px, actions at right.
-- **Filtros button** (secondary, `aria-expanded`): shows or hides the filter bar; with active filters it shows a round Navy count badge (with screen-reader text "activo/activos"). The bar is a Panel with a 1–2–4 column grid of fields.
+- `PageHeader`: `h1` 18/22px, one-line subtitle in Soft 13px, actions at right (stacked under the title on phones).
+- **Filtros button** (secondary, `aria-expanded`): shows or hides the filter bar; with active filters it shows a round Bordo count badge (with screen-reader text "activo/activos"). The bar is a Panel (12/16px padding) with a 1–2–4 column grid of fields.
 - **State lives in the URL query** (Compras: `q`, `desde`, `hasta`, `estado`, `pagina` (1-based in the URL); Insumos: `q`, `unidad`, `costo`); Compras filters and the page are sent to the API (server-side); Insumos still filters client-side. The bar starts open when the URL already carries filters.
 - **Results summary** (only with active filters): "Mostrando N de M compras" and a ghost "Limpiar filtros".
 - **Filtered-empty state:** "Ninguna compra coincide con los filtros" / "Ningún insumo coincide…" with a "Limpiar filtros" button.
 
 ### KPI panels
-`Kpi`: Panel with a 13px uppercase Soft label, an Accent icon at top right (20px, decorative), a 24/28px semibold tabular figure, and one 13px Soft line of real context (a comparison, a count basis). Only values computed from the loaded API data are shown; a comparison appears only when there is data to compare ("Sin gasto el mes anterior para comparar" otherwise). Compras: gastado este mes (with % vs previous month, arrow icon plus signed number), compras este mes, proveedores este mes, última compra (date, total and supplier). Insumos: activos, sin costo cargado, costos actualizados (last 7 days). Inicio: gasto del mes, compras del mes, insumos sin costo.
+`Kpi`: Panel (12px padding on phones, 16px from `sm`) with a 12px uppercase Soft label, a Brick icon at top right (18px, decorative, hidden on phones), an 18/24px semibold tabular figure, and one 12/13px Soft line of real context. Only values computed from the loaded API data are shown; a comparison appears only when there is data to compare ("Sin gasto el mes anterior para comparar" otherwise). Compras: gastado este mes (with % vs previous month, arrow icon plus signed number), compras este mes, proveedores este mes, última compra (date, total and supplier). Insumos: activos, sin costo cargado, costos actualizados (last 7 days). Inicio: gasto del mes, compras del mes, insumos sin costo.
 
 ### Tables
-- **Panel wrapper:** white, 1px Line, 8px radius, hairline shadow, `overflow: hidden`.
-- **Header cells:** Wash fill, 13px uppercase semibold Soft, tracking 0.05em, 12px 16px padding. Cells: 14px, 12px 16px padding, vertically centred, row dividers 1px Line; one `tbody` per record.
-- **Compras columns:** N.º (the purchase `codigo`, never the id), Fecha, Proveedor, Ítems (count only: "3 ítems"), Total (right), Estado, Acciones (right). Rows do not expand. Actions: an **eye icon button** for "Ver detalles" (icon only, with an `aria-label` naming the purchase and a dark tooltip on hover and focus), then "Editar" and "Anular" with words; voided rows only get the eye.
-- **Paginator:** under the table, "Mostrando 21–40 de 47 compras" (`aria-live`), "Anterior" / "Siguiente" (`aria-disabled` at the ends so focus is kept) and "Página 2 de 3". Hidden when everything fits in one page. While the next page loads, the previous one stays on screen dimmed to 60% (`aria-busy`).
-- **Detail dialog** (`/compras/:id`, route-driven like the other dialogs): read-only; title "Compra N.º 000123" with date and supplier; a definition grid (Fecha, Proveedor, Estado, Cargada el, Origen); the items table (insumo, cantidad in kg/l/u, costo del ítem, costo unitario per kg/l/u with the per-g detail); footer with the total first, then "Editar" (only if vigente) and "Cerrar".
-- **"Datos de ejemplo" badge:** a quiet pill (13px semibold, sentence case, accent on accent-wash) on every KPI panel or chart that shows fixed example figures. Required while the metrics endpoint does not exist (PRODUCT.md, Evidence on Hand); remove the badge and the figures together.
-- **Insumos columns:** Insumo, Unidad, Costo actual (right; main figure plus per-g/ml detail in Soft 13px), Actualizado. A supply with an unseen cost change has the figure on Highlighter and the line "Cambió desde tu última visita". A "Stock" column is deliberately absent until the backend models it; adding it is one header cell and one cell.
-- **Below 640px:** the header is visually hidden, rows are stacked blocks with `data-label` shown as a 13px uppercase label at left and the value at right.
-- **Voided row:** page-grey ground, Soft text, struck-through total, "Anulada" pill, no actions.
-- **Status pill** (`Insignia`): fully round, 13px semibold, a 6px dot plus a word. "Vigente" is Green on Green Wash; "Anulada" is Soft on Wash.
+- **Panel wrapper:** cream, 1px Line, 8px radius, no shadow, `overflow: hidden`. `soloEscritorio` hides it below 640px when the screen renders its own phone list.
+- **Header cells:** Pastel fill, 12px uppercase semibold Soft, tracking 0.05em, 8px 12px padding, no wrap. Cells: 14px, 12px padding (rows about 45px), vertically centred, row dividers 1px Line; one `tbody` per record; rows get a Wash 45% hover.
+- **Compras columns:** N.º (the purchase `codigo`, never the id), Fecha, Proveedor, Ítems (count only, Soft: "3 ítems"), Total (right), Estado, Acciones (right). Rows do not expand. **Actions are three icon buttons**: eye "Ver detalles", pencil "Editar" and ban "Anular" (Danger quiet, Danger icon). Each has an `aria-label` naming the purchase ("Ver detalles de la compra N.º 000123", "Editar compra N.º 000123", "Anular compra N.º 000123") and a dark tooltip on hover and focus ("Ver detalles", "Editar", "Anular"; "Anulando…" while pending). Anular keeps its confirmation. Voided rows only get the eye. The actions cell has 4px vertical padding so the 36px buttons keep the row at about 45px.
+- **Compras below 640px:** a `ListaMovil` panel; each purchase is one row-card: "N.º 000123 · 02/11/2026" on the left and the total (16px semibold) on the right; then "Proveedor · 3 ítems" (Soft 13px, truncated) and the status pill; then the three 44px icon actions in a row, aligned left so their tooltips stay inside the screen.
+- **Paginator:** under the list, "Mostrando 21–40 de 47 compras" (`aria-live`), "Anterior" / "Siguiente" (`aria-disabled` at the ends so focus is kept) and "Página 2 de 3". Hidden when everything fits in one page. While the next page loads, the previous one stays on screen dimmed to 60% (`aria-busy`).
+- **Detail dialog** (`/compras/:id`, route-driven like the other dialogs): read-only; title "Compra N.º 000123" with date and supplier; a definition grid on a Page-tinted block (Fecha, Proveedor, Estado, Cargada el, Origen); the items table (insumo, cantidad in kg/l/u, costo del ítem, costo unitario per kg/l/u with the per-g detail), stacked label/value below 640px; footer with the total first, then "Editar" with its word (only if vigente) and "Cerrar".
+- **"Datos de ejemplo" badge:** a quiet pill (12px semibold, sentence case, Bordo on Pastel, 7.3:1) on every KPI panel or chart that shows fixed example figures. Required while the metrics endpoint does not exist (PRODUCT.md, Evidence on Hand); remove the badge and the figures together.
+- **Insumos columns:** Insumo, Unidad (Soft), Costo actual (right; main figure plus per-g/ml detail in Soft 12px), Actualizado. A supply with an unseen cost change has the figure on Highlighter and the line "Cambió desde tu última visita". A "Stock" column is deliberately absent until the backend models it; adding it is one header cell and one cell.
+- **Insumos below 640px:** one row-card per supply: name (semibold) on the left and the cost per kg/l/u on the right (with its detail and the changed cue); second line "Gramos (g) · Actualizado 02/11/26 10:30" (or "Sin compras") in Soft 13px.
+- **Voided row:** Page ground, Soft text, struck-through total, "Anulada" pill, only the eye.
+- **Status pill** (`Insignia`): fully round, 12px semibold, a 6px dot plus a word. "Vigente" is Green on Green Wash; "Anulada" is Soft on Wash.
 
 ### Dialogs (create / edit)
 - Native `<dialog>` with `showModal()`: focus trapped, the page behind inert, body scroll locked. Opened by routes (`/compras/nueva`, `/compras/:id/editar`, `/insumos/nuevo`) rendered over the list via `Outlet`, so browser back closes it. Focus goes to the first `[data-autofocus]` control and returns to the trigger.
-- **Structure:** header (title 20px semibold, optional Soft description, ghost close button with screen-reader label "Cerrar"), scrollable body (16–24px padding), fixed footer with actions (stacked, primary last on phones; side by side from `sm`). Panel 8px radius, Dialog shadow, Ink 50% backdrop, 200ms fade-and-drop (`aparecer`). Full-screen sheet on phones (`h-dvh`).
-- **Closing:** Esc, the close button and "Cancelar" all go through the unsaved-changes check; a dirty form asks "Hay cambios sin guardar. ¿Cerrar y descartarlos?".
-- **Purchase form:** supplier and date, then "Ítems de la compra" with one fieldset per ítem (Insumo, Cantidad, Unidad, "Costo del ítem ($)", Quitar), "Agregar ítem", and the running Total (24px semibold tabular) in the footer.
+- **Structure:** header (title 18px semibold, optional Soft 13px description, ghost icon close button with screen-reader label "Cerrar"), scrollable body (16px padding, 20px side padding from `sm`), fixed footer with actions (stacked, primary last on phones; side by side from `sm`). Panel 8px radius, Dialog shadow, Ink 50% backdrop, 200ms fade-and-drop (`aparecer`). Full-screen sheet on phones (`h-dvh`).
+- **Closing:** Esc, the close button and "Cancelar" all go through the unsaved-changes check; a dirty form asks "Hay cambios sin guardar. ¿Cerrar y descartarlos?". Links that leave the dialog (`puedeSalir()` in `useDialogo`) ask the same question.
+- **Purchase form:** supplier and date, then "Ítems de la compra". From 640px each ítem is **one line** (Insumo, Cantidad, Unidad, "Costo del ítem ($)", a 36px trash icon button) under a single row of 12px uppercase column titles; the field labels stay on each control for assistive tech. Below 640px each ítem is a block divided by a line: Insumo, then Cantidad + Unidad, then Costo with the 44px trash button. Then "Agregar ítem" and the running Total (24px semibold tabular) in the footer.
+  - **Remove ("Quitar ítem N"):** with a single ítem left it is `aria-disabled` (keeps focus), its tooltip says "Una compra necesita al menos un ítem", and the same sentence is its accessible description.
+  - **"Agregar ítem" disabled** (every loaded supply is already used, because a supply can appear only once per purchase): beside it, "Ya usaste todos los insumos cargados. Creá uno nuevo en Insumos." with the second sentence as a link to `/insumos/nuevo` (it asks before discarding unsaved changes).
 
 ### Chart (Gasto por mes)
-SVG bar chart, last 6 months of valid purchases, sized to its container so text stays 13px. Past months Accent Blue, the current month Navy, bars 3px rounded, Line gridlines, compact peso ticks ("$ 1,5 M"), value labels on bars when there is room. `role="img"` with an `aria-label` that lists every month, a legend, and a visually hidden data table (Mes, Gasto, Compras).
+SVG bar chart, last 6 months of valid purchases, 220px tall, sized to its container so text stays 12px. Previous months Tan, the current month Bordo (its month label semibold Ink), bars 3px rounded, Line gridlines, compact peso ticks ("$ 1,5 M", tabular), value labels on bars when there is room. `role="img"` with an `aria-label` that lists every month, a legend, and a visually hidden data table (Mes, Gasto, Compras).
 
 ### Cards, empty, error, loading
-- **Panel / Card:** white, 1px Line, 8px radius, padding 16px (20px from `sm`).
-- **Empty state:** dashed Line Strong border, optional 32px Accent icon, 17px semibold title, a 14px Soft sentence that teaches, and the next action. Left aligned on phones, centred from `sm`.
-- **Error:** `Alert` (Danger Wash, Danger border and text, alert icon) with the backend message and a secondary "Reintentar".
+- **Panel / Card:** cream, 1px Line, 8px radius, padding 12px (16px from `sm`).
+- **Empty state:** dashed Line Strong border, optional 28px Brick icon, 16px semibold title, a 14px Soft sentence that teaches, and the next action. Left aligned on phones, centred from `sm`.
+- **Error:** `Alert` (Danger Wash, Danger border and text, alert icon, 14px) with the backend message and a secondary "Reintentar".
 - **Loading:** Wash skeleton blocks with `animate-pulse` inside a `role="status"` region with a screen-reader label.
 
 ### Icons
-Authored inline SVG, 24px box scaled to 16–20px, a single 1.75 stroke, round caps and joins, `currentColor`, decorative (`aria-hidden`). Set: Inicio, Insumos, Compras, Menú, Cerrar, Salir, Más, Editar, Anular, Quitar, Flecha, Abajo, Alerta, Reintentar, Check, Filtros, Sube, Baja, Calendario, Personas, Reloj, Moneda. Always beside a visible word, except the close buttons, which carry a screen-reader label.
+Authored inline SVG, 24px box scaled to 14–18px (16px in text buttons, 18px in icon buttons and nav), a single 1.75 stroke, round caps and joins, `currentColor`, decorative (`aria-hidden`). Set: Inicio, Insumos, Compras, Menú, Cerrar, Salir, Más, Editar (pencil), Anular (ban), Quitar (trash), Flecha, Abajo, Alerta, Reintentar, Check, Filtros, Sube, Baja, Calendario, Personas, Reloj, Moneda, Ojo. Icon-only controls always carry an accessible name and, for row and item actions, a visible tooltip.
 
 ### Motion
-Only for state, 150–200ms: colour transitions 150ms; drawer, scrim, and chevron rotation 200ms; dialog entrance `aparecer` 200ms with `cubic-bezier(0.16, 1, 0.3, 1)` (opacity and a 4px drop). `prefers-reduced-motion: reduce` collapses all animation and transition durations to 0.01ms.
+Only for state, 150–200ms: colour transitions 150ms (buttons, fields, row hover, tooltip fade); drawer, scrim 200ms; dialog entrance `aparecer` 200ms with `cubic-bezier(0.16, 1, 0.3, 1)` (opacity and a 4px drop). `prefers-reduced-motion: reduce` collapses all animation and transition durations to 0.01ms.
 
 ### Theming details
-`::selection` is Highlighter on Ink; caret and native control accent are Navy; scrollbars are thin Line Strong on Page; `color-scheme: light`. Light only; no dark theme.
+`::selection` is Highlighter on Ink; caret and native control accent are Bordo; link underline offset 3px; scrollbars are thin Line Strong on Page; `color-scheme: light`; `theme-color` #541203. Light only; no dark theme.
 
 ## Brand slot
 
-The shop's real brand (name, logo, colours) is **not provided yet**; "Empanadas Ops" is a working name, the "EO" tile is a placeholder mark and no logo exists. When it arrives, map it onto roles rather than adding new colours:
-- **Name / logo** replaces the product block in the sidebar and the mobile top bar (`Producto` in `AppLayout`) and the login brand panel.
-- **Brand dominant colour** replaces Navy and the Rail family (`--color-navy`, `--color-navy-strong`, `--color-rail`, `--color-rail-line`, `--color-rail-active`); re-check Rail Ink contrast (15:1 now) and primary-button contrast at 4.5:1.
-- **Brand accent** replaces Accent Blue (`--color-accent`, also the focus ring) only if it reaches 4.5:1 on white and 3:1 as a non-text mark.
-- **Pale tints** (Page, Wash, Line, Accent Wash) should be re-derived from the brand hue at low chroma, keeping them cool-or-neutral and white-based.
-- Green, red and Highlighter yellow stay semantic and are not brand-assignable.
+The shop's name is in place ("La Casa de las Empanadas", with the "CE" initials tile as a placeholder mark); no logo exists yet. The palette evokes the brand's yellow and red through bordo, brick and a warm pastel rather than the literal colours. When the logo arrives:
+- **Logo** replaces the CE tile in the sidebar, the phone top bar (`Producto` in `AppLayout`) and the login brand panel.
+- **A literal brand colour**, if wanted later, maps onto roles: dominant → Bordo and the Rail family (`--color-bordo`, `--color-bordo-strong`, `--color-rail*`), re-checking Rail Ink and white-on-primary at 4.5:1; accent → Brick (`--color-accent`, also the focus ring) only if it reaches 4.5:1 on Panel and 3:1 as a mark.
+- Green, red and Highlighter yellow stay semantic and are not brand-assignable; danger must stay distinguishable from the brand.
 - If the brand carries a typeface, it replaces Inter as the one face; keep tabular numerals available for money.
-Nothing in components should hard-code a colour; they already read the tokens.
+Nothing in components hard-codes a colour; they read the tokens.
 
 ## Do's and Don'ts
 
 ### Do:
-- **Do** keep the ERP structure: grouped navy sidebar, breadcrumb, page header with Filtros and one primary action, KPI panels, then a table.
+- **Do** keep the ERP structure: grouped bordo sidebar, breadcrumb, page header with Filtros and one primary action, KPI panels, then a table (a row-card list on phones).
+- **Do** style phones first: 44px targets and 16px inputs below 640px; save space on padding there, not on targets.
 - **Do** show only real data in KPIs and charts; omit a comparison when there is nothing to compare with.
 - **Do** open create and edit in route-driven dialogs with focus trapped, Esc and "Cancelar", an unsaved-changes check, and a full-screen sheet on phones.
 - **Do** keep filter state in the URL query and give every filter set a count, "Limpiar filtros" and its own empty state.
 - **Do** make an edited purchase look like the same purchase: show the root's number, no "Editada" badge, no earlier versions.
-- **Do** hide voided purchases by default and show them only through the Estado filter, muted, with the "Anulada" pill and no actions.
+- **Do** hide voided purchases by default and show them only through the Estado filter, muted, with the "Anulada" pill and only "Ver detalles".
+- **Do** explain a disabled control next to it or in its tooltip ("Ya usaste todos los insumos cargados.", "Una compra necesita al menos un ítem").
 - **Do** use "Ítems" ("Ítems de la compra", "Agregar ítem"), "Editar" and "Anular", in neutral Argentine Spanish.
-- **Do** keep body 15px, nothing below 13px, inputs 16px, targets 40px (44px primary), text at 4.5:1 or better.
+- **Do** keep text at 12px or larger, inputs 16px, text at 4.5:1 or better, meaningful borders at 3:1.
 - **Do** give every screen a skeleton, a teaching empty state, a retry error and pending buttons.
 
 ### Don't:
 - **Don't** add controls that do nothing: no global search box, no notification bell, no links to sections that do not exist yet.
 - **Don't** show stock numbers or a Stock column until the backend models stock.
 - **Don't** use the words "renglón" or "renglones del ticket".
-- **Don't** add eyebrows above headings, gradients, glass, hard offset shadows, colored left-border accents on panels, or a monospace costume.
-- **Don't** use emoji or unicode characters as icons. Icon-only controls only for frequent row actions with a universally recognisable icon (the eye for "Ver detalles"), always with an accessible name and a tooltip; primary and destructive actions keep visible words.
-- **Don't** use Highlighter yellow for anything that has not changed, or colour alone to signal status.
+- **Don't** add eyebrows above headings, gradients, glass, hard offset shadows, shadows on panels, colored left-border accents on panels (the active-nav bar is the one indicator), or a monospace costume.
+- **Don't** use emoji or unicode characters as icons. Icon-only controls are for frequent row and item actions with a recognisable icon (eye, pencil, ban, trash), always with an accessible name and a tooltip; primary actions, page actions and dialog footers keep visible words.
+- **Don't** render a phone list as a stack of label/value cards; give it a real row-card layout.
+- **Don't** use Highlighter yellow for anything that has not changed, or colour alone to signal status; never use danger red without its icon and word.
 - **Don't** nest a panel inside a panel, or round beyond 8px (pills excepted).
 - **Don't** animate for decoration or beyond 250ms; honour reduced motion.
 - **Don't** hard-code hex values in components; use the tokens.

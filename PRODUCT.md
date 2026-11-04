@@ -41,7 +41,7 @@ Built alongside one real family business, not a generic SaaS: pragmatic decision
 
 ## Brand Commitments
 
-- The shop is **"La Casa de las Empanadas"**. Its brand colours are **yellow and red**. Whether the panel adopts them as its own palette is undecided: the owner is open to well-chosen tones that evoke them rather than the literal colours.
+- The shop is **"La Casa de las Empanadas"**. Its brand colours are **yellow and red**. The panel evokes them rather than using them literally: the owner chose a bordo (`#541203`) for the sidebar and primary actions and a warm pastel (`#F0D2A8`) for the page and washes (redesign v3). The screens show the shop's name, "La Casa de las Empanadas".
 - The logo does not exist yet: leave room for it.
 - "Empanadas Ops" remains the working name of the system; the shop's name is what its users recognise.
 
@@ -61,6 +61,7 @@ Built alongside one real family business, not a generic SaaS: pragmatic decision
 
 ## Accessibility & Inclusion
 
-- Primary user is older and non-technical: generous text sizes (base 15px, nothing below 13px, form inputs 16px), high contrast, large touch and click targets (44px for primary actions and fields, 40px minimum for secondary buttons), plain language, and confirmation before destructive actions.
-- The owner wants frequent row actions to be more visual: a recognisable icon (an eye for "Ver detalles") may replace the word, always with an accessible name and a tooltip. Primary and destructive actions (Nueva compra, Guardar, Anular) keep visible words.
+- Primary user is older and non-technical: readable text at a compact business density (body 14px on PC and tablet and 15px on phones, nothing below 12px, form inputs always 16px), high contrast (text 4.5:1, meaningful borders 3:1), plain language, and confirmation before destructive actions. The owner asked for a denser panel ("todo está demasiado grande"), so on PC and tablet buttons and fields are 36–38px; on phones every button, icon button and field stays 44px.
+- The owner wants row actions to be visual, without words ("si vas a hacer los botones editar y anular no hace falta escribirlo"): in lists, "Ver detalles", "Editar" and "Anular" are icon buttons (eye, pencil, ban), each with an accessible name that names the record and a tooltip; Anular keeps its danger colour and its confirmation. Page actions (Nueva compra), form actions (Guardar, Cancelar) and dialog footers keep visible words.
+- A disabled control says why, next to it or in its tooltip.
 - Target WCAG 2.2 AA.

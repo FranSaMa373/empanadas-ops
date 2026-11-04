@@ -13,10 +13,10 @@ type BotonProps = {
 export function BotonFiltros({ abierto, activos, controla, onClick }: BotonProps) {
   return (
     <Button variant="secondary" aria-expanded={abierto} aria-controls={controla} onClick={onClick}>
-      <IconoFiltros className="size-5" />
+      <IconoFiltros className="size-4" />
       Filtros
       {activos > 0 && (
-        <span className="dinero grid min-w-5 place-items-center rounded-full bg-navy px-1.5 text-xs text-white">
+        <span className="dinero grid min-w-5 place-items-center rounded-full bg-bordo px-1.5 text-xs text-white">
           {activos}
           <span className="sr-only"> {activos === 1 ? 'activo' : 'activos'}</span>
         </span>
@@ -30,7 +30,7 @@ type PanelProps = { id: string; children: ReactNode }
 /** The filter bar: a panel with the filter controls. */
 export function PanelFiltros({ id, children }: PanelProps) {
   return (
-    <section id={id} aria-label="Filtros" className="mb-4 rounded-panel border border-line bg-panel p-4 shadow-panel">
+    <section id={id} aria-label="Filtros" className="mb-4 rounded-panel border border-line bg-panel p-3 sm:p-4">
       {/* "Limpiar filtros" lives in the results summary below, visible even with this panel closed. */}
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">{children}</div>
     </section>

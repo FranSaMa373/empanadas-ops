@@ -15,8 +15,8 @@ export function ErrorState({ error, title = 'No se pudo cargar', onRetry }: Prop
     <Alert className="items-center">
       <p className="font-semibold">{title}</p>
       <p>{mensajeDeError(error)}</p>
-      <Button variant="secondary" className="mt-3" onClick={onRetry}>
-        <IconoReintentar />
+      <Button variant="secondary" className="mt-2" onClick={onRetry}>
+        <IconoReintentar className="size-4" />
         Reintentar
       </Button>
     </Alert>

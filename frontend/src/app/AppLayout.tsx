@@ -15,12 +15,12 @@ type Enlace = { to: string; label: string; icono: ReactNode; soloDuenio?: boolea
 type Grupo = { etiqueta: string; enlaces: Enlace[] }
 
 const grupos: Grupo[] = [
-  { etiqueta: 'General', enlaces: [{ to: '/', label: 'Inicio', icono: <IconoInicio className="size-5" /> }] },
+  { etiqueta: 'General', enlaces: [{ to: '/', label: 'Inicio', icono: <IconoInicio className="size-4.5" /> }] },
   {
     etiqueta: 'Abastecimiento',
     enlaces: [
-      { to: '/insumos', label: 'Insumos', icono: <IconoInsumos className="size-5" />, soloDuenio: true },
-      { to: '/compras', label: 'Compras', icono: <IconoCompras className="size-5" />, soloDuenio: true },
+      { to: '/insumos', label: 'Insumos', icono: <IconoInsumos className="size-4.5" />, soloDuenio: true },
+      { to: '/compras', label: 'Compras', icono: <IconoCompras className="size-4.5" />, soloDuenio: true },
     ],
   },
 ]
@@ -42,19 +42,22 @@ function iniciales(nombre: string): string {
   return letras || '?'
 }
 
-/** The product block: initials mark, name and subtitle. */
-function Producto({ oscuro }: { oscuro: boolean }) {
+/**
+ * The shop block on the bordo surfaces (sidebar and phone top bar): initials
+ * mark (a placeholder until the logo exists), the shop's name and a subtitle.
+ */
+function Producto() {
   return (
-    <div className="flex min-w-0 items-center gap-3">
+    <div className="flex min-w-0 items-center gap-2.5">
       <span
         aria-hidden="true"
-        className="grid size-9 shrink-0 place-items-center rounded-control bg-accent text-sm font-semibold text-white"
+        className="grid size-8 shrink-0 place-items-center rounded-control bg-pastel text-sm font-bold tracking-tight text-bordo"
       >
-        EO
+        CE
       </span>
       <div className="min-w-0 leading-tight">
-        <p className={cn('truncate font-semibold', oscuro ? 'text-rail-ink' : 'text-ink')}>Empanadas Ops</p>
-        <p className={cn('truncate text-xs', oscuro ? 'text-rail-soft' : 'text-soft')}>Gestión del local</p>
+        <p className="text-base font-semibold text-rail-ink">La Casa de las Empanadas</p>
+        <p className="truncate text-xs text-rail-soft">Gestión del local</p>
       </div>
     </div>
   )
@@ -140,28 +143,32 @@ export function AppLayout({ usuario, onLogout }: Props) {
     <div className="min-h-dvh">
       <a
         href="#contenido"
-        className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded-control focus:bg-navy focus:px-4 focus:py-2 focus:font-semibold focus:text-white"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded-control focus:bg-bordo focus:px-4 focus:py-2 focus:font-semibold focus:text-white"
       >
         Saltar al contenido
       </a>
 
-      {/* Below 1024px: product name and the button that opens the sidebar as a drawer. */}
-      <header className="sticky top-0 z-20 flex items-center justify-between gap-3 border-b border-line bg-panel px-4 py-2 sm:px-6 lg:hidden">
-        <Producto oscuro={false} />
+      {/* Below 1024px: the shop block on bordo and the button that opens the sidebar as a drawer. */}
+      <header
+        data-rail
+        className="sticky top-0 z-20 flex items-center justify-between gap-3 bg-rail px-4 py-2 sm:px-6 lg:hidden"
+      >
+        <Producto />
         <Button
           ref={botonMenuRef}
-          variant="secondary"
+          variant="rail"
+          className="shrink-0"
           aria-expanded={abierto}
           aria-controls="panel-lateral"
           onClick={() => setAbierto(true)}
         >
-          <IconoMenu className="size-5" />
+          <IconoMenu className="size-4.5" />
           Menú
         </Button>
       </header>
 
       {/* From 1024px: top bar with the breadcrumb. */}
-      <header className="sticky top-0 z-20 hidden h-14 items-center border-b border-line bg-panel px-10 lg:ml-64 lg:flex">
+      <header className="sticky top-0 z-20 hidden h-12 items-center border-b border-line bg-panel px-8 lg:ml-60 lg:flex">
         <nav aria-label="Ruta">
           <ol className="flex items-center gap-2 text-sm">
             {ruta.map((miga, i) => {
@@ -202,22 +209,22 @@ export function AppLayout({ usuario, onLogout }: Props) {
         inert={!escritorio && !abierto}
         className={cn(
           'fixed inset-y-0 left-0 z-40 flex w-72 max-w-[85vw] flex-col bg-rail text-rail-ink',
-          'transition-transform duration-200 ease-out lg:w-64 lg:max-w-none lg:translate-x-0',
+          'transition-transform duration-200 ease-out lg:w-60 lg:max-w-none lg:translate-x-0',
           abierto ? 'translate-x-0' : '-translate-x-full',
         )}
       >
-        <div className="flex items-center justify-between gap-2 border-b border-rail-line px-4 py-4">
-          <Producto oscuro />
-          <Button variant="rail" className="lg:hidden" onClick={() => setAbierto(false)}>
-            <IconoCerrar className="size-5" />
+        <div className="flex items-center justify-between gap-2 border-b border-rail-line px-4 py-3.5">
+          <Producto />
+          <Button variant="rail" icono className="lg:hidden" onClick={() => setAbierto(false)}>
+            <IconoCerrar className="size-4.5" />
             <span className="sr-only">Cerrar menú</span>
           </Button>
         </div>
 
-        <nav aria-label="Principal" className="flex-1 space-y-5 overflow-y-auto px-3 py-4">
+        <nav aria-label="Principal" className="flex-1 space-y-4 overflow-y-auto px-3 py-4">
           {gruposVisibles.map((grupo) => (
             <div key={grupo.etiqueta}>
-              <p className="px-3 pb-1.5 text-xs font-semibold tracking-wider text-rail-soft uppercase">{grupo.etiqueta}</p>
+              <p className="px-2.5 pb-1 text-xs font-semibold tracking-wider text-rail-soft uppercase">{grupo.etiqueta}</p>
               <ul className="space-y-0.5">
                 {grupo.enlaces.map((enlace) => (
                   <li key={enlace.to}>
@@ -227,10 +234,11 @@ export function AppLayout({ usuario, onLogout }: Props) {
                       onClick={() => setAbierto(false)}
                       className={({ isActive }) =>
                         cn(
-                          'relative flex min-h-11 items-center gap-3 rounded-control px-3 text-sm font-medium transition-colors duration-150',
+                          // 44px touch rows in the drawer, 36px in the fixed sidebar.
+                          'relative flex min-h-11 items-center gap-2.5 rounded-control px-2.5 text-base font-medium transition-colors duration-150 lg:min-h-9',
                           isActive
-                            ? 'bg-rail-active text-white before:absolute before:inset-y-2 before:left-0 before:w-0.5 before:rounded-full before:bg-white'
-                            : 'text-rail-soft hover:bg-white/5 hover:text-rail-ink',
+                            ? 'bg-rail-active font-semibold text-white before:absolute before:inset-y-1.5 before:left-0 before:w-[3px] before:rounded-full before:bg-pastel'
+                            : 'text-rail-soft hover:bg-white/8 hover:text-rail-ink',
                         )
                       }
                     >
@@ -244,28 +252,28 @@ export function AppLayout({ usuario, onLogout }: Props) {
           ))}
         </nav>
 
-        <div className="space-y-3 border-t border-rail-line px-4 py-4">
-          <div className="flex items-center gap-3">
+        <div className="space-y-3 border-t border-rail-line px-4 py-3.5">
+          <div className="flex items-center gap-2.5">
             <span
               aria-hidden="true"
-              className="grid size-9 shrink-0 place-items-center rounded-control bg-rail-active text-sm font-semibold"
+              className="grid size-8 shrink-0 place-items-center rounded-control bg-rail-active text-sm font-semibold"
             >
               {iniciales(usuario.nombre)}
             </span>
             <div className="min-w-0 leading-tight">
-              <p className="truncate text-sm font-semibold">{usuario.nombre}</p>
+              <p className="truncate text-base font-semibold">{usuario.nombre}</p>
               {usuario.nombre !== rolVisible && <p className="truncate text-xs text-rail-soft">{rolVisible}</p>}
             </div>
           </div>
           <Button variant="rail" className="w-full" onClick={handleLogout} disabled={saliendo}>
-            <IconoSalir className="size-5" />
+            <IconoSalir className="size-4.5" />
             {saliendo ? 'Saliendo…' : 'Salir'}
           </Button>
         </div>
       </aside>
 
-      <main id="contenido" tabIndex={-1} className="focus-visible:outline-none lg:pl-64">
-        <div className="mx-auto max-w-[80rem] px-4 py-6 sm:px-6 lg:px-10 lg:py-8">
+      <main id="contenido" tabIndex={-1} className="focus-visible:outline-none lg:pl-60">
+        <div className="mx-auto max-w-[80rem] px-3 py-4 sm:px-6 sm:py-5 lg:px-8 lg:py-6">
           <Outlet />
         </div>
       </main>

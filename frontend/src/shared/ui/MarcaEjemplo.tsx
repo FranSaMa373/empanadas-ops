@@ -8,7 +8,7 @@ export function MarcaEjemplo({ className }: { className?: string }) {
   return (
     <span
       className={cn(
-        'inline-flex items-center rounded-full bg-accent-wash px-2.5 py-0.5 text-xs font-semibold text-accent',
+        'inline-flex items-center rounded-full bg-pastel px-2 py-0.5 text-xs font-semibold whitespace-nowrap text-bordo',
         className,
       )}
     >

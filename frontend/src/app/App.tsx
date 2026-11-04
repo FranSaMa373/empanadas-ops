@@ -17,11 +17,12 @@ export default function App() {
 
   if (estado.fase === 'cargando') {
     return (
-      <main className="min-h-dvh lg:pl-64">
-        <div className="fixed inset-y-0 left-0 hidden w-64 bg-rail lg:block" aria-hidden="true" />
+      <main className="min-h-dvh lg:pl-60">
+        <div className="h-12 bg-rail lg:hidden" aria-hidden="true" />
+        <div className="fixed inset-y-0 left-0 hidden w-60 bg-rail lg:block" aria-hidden="true" />
         <Cargando etiqueta="Cargando…">
-          <div className="mx-auto max-w-[80rem] space-y-4 px-4 py-8 sm:px-6 lg:px-10">
-            <Esqueleto className="h-8 w-48" />
+          <div className="mx-auto max-w-[80rem] space-y-3 px-3 py-5 sm:px-6 lg:px-8 lg:pt-18">
+            <Esqueleto className="h-7 w-48" />
             <Esqueleto className="h-4 w-full max-w-md" />
             <Esqueleto className="h-24 w-full" />
             <Esqueleto className="h-64 w-full" />
@@ -34,18 +35,19 @@ export default function App() {
   if (estado.fase === 'error') {
     return (
       <main className="grid min-h-dvh place-items-center p-4 sm:p-6">
-        <div className="w-full max-w-md overflow-hidden rounded-panel border border-line bg-panel shadow-panel">
-          <div className="bg-rail px-6 py-4 text-rail-ink">
-            <p className="text-lg font-semibold">Empanadas Ops</p>
+        <div className="w-full max-w-md overflow-hidden rounded-panel border border-line bg-panel">
+          <div className="bg-rail px-5 py-3.5 text-rail-ink">
+            <p className="text-lg font-semibold">La Casa de las Empanadas</p>
+            <p className="text-xs text-rail-soft">Empanadas Ops</p>
           </div>
-          <div className="space-y-4 p-6">
-            <div className="flex items-center gap-3 text-danger">
-              <IconoAlerta />
+          <div className="space-y-3 p-5">
+            <div className="flex items-center gap-2.5 text-danger">
+              <IconoAlerta className="size-5" />
               <h1 className="text-xl font-semibold">No se pudo conectar</h1>
             </div>
-            <p className="text-sm text-soft">{estado.mensaje}</p>
+            <p className="text-base text-soft">{estado.mensaje}</p>
             <Button className="w-full" onClick={reintentar}>
-              <IconoReintentar className="size-5" />
+              <IconoReintentar className="size-4" />
               Reintentar
             </Button>
           </div>

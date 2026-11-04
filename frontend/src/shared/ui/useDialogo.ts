@@ -7,6 +7,8 @@ export type ControlDialogo = {
   solicitarCierre: () => void
   /** Close now, no questions (after saving). */
   cerrar: () => void
+  /** Before leaving through a link: true if there is nothing unsaved or the person agrees to discard it. */
+  puedeSalir: () => boolean
 }
 
 export const DialogoContexto = createContext<ControlDialogo | null>(null)

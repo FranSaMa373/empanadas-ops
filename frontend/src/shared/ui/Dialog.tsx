@@ -55,6 +55,7 @@ export function Dialog({ titulo, descripcion, onCerrar, ancho = 'md', children }
         if (!sucio.current || window.confirm(MENSAJE_DESCARTAR)) onCerrar()
       },
       cerrar: onCerrar,
+      puedeSalir: () => !sucio.current || window.confirm(MENSAJE_DESCARTAR),
     }),
     [onCerrar],
   )
@@ -78,19 +79,19 @@ export function Dialog({ titulo, descripcion, onCerrar, ancho = 'md', children }
           ancho === 'lg' ? 'sm:max-w-3xl' : 'sm:max-w-lg',
         )}
       >
-        <header className="flex items-start justify-between gap-4 border-b border-line px-4 py-4 sm:px-6">
+        <header className="flex items-start justify-between gap-3 border-b border-line px-4 py-3 sm:px-5">
           <div className="min-w-0">
             <h2 id={idTitulo} className="text-xl font-semibold tracking-tight">
               {titulo}
             </h2>
             {descripcion && (
-              <p id={idDescripcion} className="mt-1 text-sm text-soft">
+              <p id={idDescripcion} className="mt-0.5 text-sm text-soft">
                 {descripcion}
               </p>
             )}
           </div>
-          <Button variant="ghost" className="-mt-1 -mr-2 min-w-10 px-2" onClick={control.solicitarCierre}>
-            <IconoCerrar className="size-5" />
+          <Button variant="ghost" icono className="-mt-1 -mr-2 sm:-mt-0.5" onClick={control.solicitarCierre}>
+            <IconoCerrar className="size-4.5" />
             <span className="sr-only">Cerrar</span>
           </Button>
         </header>
@@ -102,7 +103,7 @@ export function Dialog({ titulo, descripcion, onCerrar, ancho = 'md', children }
 
 /** Scrollable middle of a dialog. */
 export function CuerpoDialog({ className, children }: { className?: string; children: ReactNode }) {
-  return <div className={cn('min-h-0 flex-1 overflow-y-auto px-4 py-4 sm:px-6 sm:py-5', className)}>{children}</div>
+  return <div className={cn('min-h-0 flex-1 overflow-y-auto px-4 py-4 sm:px-5', className)}>{children}</div>
 }
 
 /**
@@ -111,7 +112,7 @@ export function CuerpoDialog({ className, children }: { className?: string; chil
  */
 export function PieDialog({ children }: { children: ReactNode }) {
   return (
-    <footer className="flex flex-col gap-3 border-t border-line bg-panel px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-6">
+    <footer className="flex flex-col gap-2.5 border-t border-line bg-panel px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-5">
       {children}
     </footer>
   )

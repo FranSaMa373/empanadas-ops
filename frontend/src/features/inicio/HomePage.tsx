@@ -51,7 +51,7 @@ function TableroDuenio() {
         description="Cómo viene el mes: gasto, compras y costos."
         actions={
           <ButtonLink to="/compras/nueva" state={estadoModal}>
-            <IconoMas className="size-5" />
+            <IconoMas className="size-4" />
             Nueva compra
           </ButtonLink>
         }
@@ -61,34 +61,34 @@ function TableroDuenio() {
         <Kpi
           etiqueta="Gasto del mes"
           valor={formatPesos(ejemplo.gastoMesCentavos)}
-          icono={<IconoMoneda className="size-5" />}
+          icono={<IconoMoneda className="size-4.5" />}
           detalle="Compras vigentes de este mes"
           ejemplo
         />
         <Kpi
           etiqueta="Compras del mes"
           valor={String(ejemplo.comprasMes)}
-          icono={<IconoCompras className="size-5" />}
+          icono={<IconoCompras className="size-4.5" />}
           detalle="Sin contar las anuladas"
           ejemplo
         />
         <Kpi
           etiqueta="Insumos sin costo"
           valor={insumosSinCosto == null ? '—' : String(insumosSinCosto)}
-          icono={<IconoAlerta className="size-5" />}
+          icono={<IconoAlerta className="size-4.5" />}
           detalle={insumosSinCosto == null ? 'No se pudo calcular' : 'Todavía no tienen una compra'}
         />
       </GrillaKpis>
 
-      <div className="grid gap-4 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
-        <section aria-labelledby="titulo-gasto" className="rounded-panel border border-line bg-panel p-4 shadow-panel sm:p-5">
+      <div className="grid gap-3 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+        <section aria-labelledby="titulo-gasto" className="min-w-0 rounded-panel border border-line bg-panel p-3 sm:p-4">
           <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
             <h2 id="titulo-gasto" className="text-lg font-semibold">
               Gasto por mes
             </h2>
             <MarcaEjemplo />
           </div>
-          <p className="mb-3 text-xs text-soft">Últimos 6 meses, compras vigentes.</p>
+          <p className="mb-2 text-sm text-soft">Últimos 6 meses, compras vigentes.</p>
           <GraficoGastoMensual datos={meses} />
         </section>
 
@@ -103,36 +103,39 @@ function UltimasCompras() {
   const compras = useCompras({ estado: 'VIGENTES' }, 0, 5)
 
   return (
-    <section aria-labelledby="titulo-ultimas" className="rounded-panel border border-line bg-panel p-4 shadow-panel sm:p-5">
-      <div className="mb-2 flex items-baseline justify-between gap-3">
+    <section aria-labelledby="titulo-ultimas" className="min-w-0 rounded-panel border border-line bg-panel p-3 sm:p-4">
+      <div className="mb-1 flex items-center justify-between gap-3">
         <h2 id="titulo-ultimas" className="text-lg font-semibold">
           Últimas compras
         </h2>
-        <Link to="/compras" className="inline-flex min-h-10 items-center gap-1 text-sm font-semibold text-accent hover:underline">
+        <Link
+          to="/compras"
+          className="-mr-1 inline-flex min-h-11 items-center gap-1 rounded-control px-1 text-sm font-semibold text-accent hover:text-bordo hover:underline sm:min-h-9"
+        >
           Ver todas
-          <IconoFlecha className="size-4" />
+          <IconoFlecha className="size-3.5" />
         </Link>
       </div>
 
       {compras.isPending ? (
         <Cargando etiqueta="Cargando las últimas compras…">
-          <div className="space-y-3 py-2">
-            <Esqueleto className="h-10 w-full" />
-            <Esqueleto className="h-10 w-full" />
-            <Esqueleto className="h-10 w-full" />
+          <div className="space-y-2 py-2">
+            <Esqueleto className="h-9 w-full" />
+            <Esqueleto className="h-9 w-full" />
+            <Esqueleto className="h-9 w-full" />
           </div>
         </Cargando>
       ) : compras.isError ? (
         <ErrorState error={compras.error} title="No se pudieron cargar las compras" onRetry={() => void compras.refetch()} />
       ) : compras.data.contenido.length === 0 ? (
-        <p className="py-10 text-center text-sm text-soft">Todavía no hay compras cargadas.</p>
+        <p className="py-8 text-center text-sm text-soft">Todavía no hay compras cargadas.</p>
       ) : (
         <ul className="divide-y divide-line">
           {compras.data.contenido.map((compra) => (
-            <li key={compra.id} className="flex items-baseline justify-between gap-4 py-3">
+            <li key={compra.id} className="flex items-baseline justify-between gap-3 py-2.5">
               <span className="min-w-0">
                 <span className="block truncate font-medium">{compra.proveedor ?? 'Sin proveedor'}</span>
-                <span className="dinero block text-xs text-soft">
+                <span className="dinero block text-sm text-soft">
                   N.º {formatNumero(compra.codigo)} · {formatFecha(compra.fecha)}
                 </span>
               </span>

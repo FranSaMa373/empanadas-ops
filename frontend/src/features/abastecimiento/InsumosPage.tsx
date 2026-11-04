@@ -13,6 +13,7 @@ import { GrillaKpis, Kpi } from '../../shared/ui/Kpi'
 import { PageHeader } from '../../shared/ui/PageHeader'
 import { Select } from '../../shared/ui/Select'
 import { Cargando, Esqueleto } from '../../shared/ui/Skeleton'
+import { ItemMovil, ListaMovil } from '../../shared/ui/ListaMovil'
 import { Cabecera, CabeceraTabla, Celda, Fila, GrupoFilas, Tabla } from '../../shared/ui/Tabla'
 import { IconoAlerta, IconoInsumos, IconoMas, IconoReloj } from '../../shared/ui/icons'
 import type { Insumo } from './abastecimientoApi'
@@ -50,7 +51,7 @@ export function InsumosPage() {
 
   const nuevoInsumo = (
     <ButtonLink to={{ pathname: '/insumos/nuevo', search: location.search }} state={estadoModal}>
-      <IconoMas className="size-5" />
+      <IconoMas className="size-4" />
       Nuevo insumo
     </ButtonLink>
   )
@@ -70,32 +71,32 @@ export function InsumosPage() {
 
       {insumos.isPending ? (
         <Cargando etiqueta="Cargando insumos…">
-          <div className="space-y-4">
-            <Esqueleto className="h-24 w-full" />
+          <div className="space-y-3">
+            <Esqueleto className="h-20 w-full" />
             <Esqueleto className="h-64 w-full" />
           </div>
         </Cargando>
       ) : insumos.isError ? (
         <ErrorState error={insumos.error} title="No se pudieron cargar los insumos" onRetry={() => void insumos.refetch()} />
       ) : todos.length === 0 ? (
-        <EmptyState title="Todavía no hay insumos" icon={<IconoInsumos className="size-8" />} action={nuevoInsumo}>
+        <EmptyState title="Todavía no hay insumos" icon={<IconoInsumos className="size-7" />} action={nuevoInsumo}>
           Un insumo es algo que comprás para cocinar: harina, queso, aceite. Creá el primero y después cargá una compra para
           ver cuánto cuesta hoy.
         </EmptyState>
       ) : (
         <>
           <GrillaKpis columnas={3}>
-            <Kpi etiqueta="Insumos activos" valor={String(resumen.activos)} icono={<IconoInsumos className="size-5" />} />
+            <Kpi etiqueta="Insumos activos" valor={String(resumen.activos)} icono={<IconoInsumos className="size-4.5" />} />
             <Kpi
               etiqueta="Sin costo cargado"
               valor={String(resumen.sinCosto)}
-              icono={<IconoAlerta className="size-5" />}
+              icono={<IconoAlerta className="size-4.5" />}
               detalle="Todavía no tienen una compra"
             />
             <Kpi
               etiqueta="Costos actualizados"
               valor={String(resumen.actualizadosSemana)}
-              icono={<IconoReloj className="size-5" />}
+              icono={<IconoReloj className="size-4.5" />}
               detalle="En los últimos 7 días"
             />
           </GrillaKpis>
@@ -103,7 +104,7 @@ export function InsumosPage() {
           {abierto && (
             <PanelFiltros id={idFiltros}>
               <Field label="Buscar" placeholder="Nombre del insumo" value={filtros.q} onChange={(e) => fijar('q', e.target.value)} />
-              <div className="space-y-1.5">
+              <div className="space-y-1">
                 <label htmlFor={`${idFiltros}-unidad`} className="block text-sm font-semibold">
                   Unidad
                 </label>
@@ -116,7 +117,7 @@ export function InsumosPage() {
                   ))}
                 </Select>
               </div>
-              <div className="space-y-1.5">
+              <div className="space-y-1">
                 <label htmlFor={`${idFiltros}-costo`} className="block text-sm font-semibold">
                   Costo
                 </label>
@@ -145,7 +146,10 @@ export function InsumosPage() {
               Probá con otro nombre, otra unidad o quitá el filtro de costo.
             </EmptyState>
           ) : (
-            <TablaInsumos lista={lista} nuevos={nuevos} />
+            <>
+              <TablaInsumos lista={lista} nuevos={nuevos} />
+              <ListaInsumosMovil lista={lista} nuevos={nuevos} />
+            </>
           )}
         </>
       )}
@@ -156,13 +160,37 @@ export function InsumosPage() {
   )
 }
 
+type ListaProps = { lista: Insumo[]; nuevos: Set<number> }
+
+/** The current cost (right-aligned), its per-g/ml detail and the "changed" cue. */
+function CostoInsumo({ insumo, cambio }: { insumo: Insumo; cambio: boolean }) {
+  // The API sends null (not undefined) before the first purchase: `== null` covers both.
+  const costo = insumo.costoUnitario == null ? null : formatCostoUnitario(insumo.costoUnitario, insumo.unidadBase)
+  if (!costo) return <span className="text-soft">Sin costo todavía</span>
+  return (
+    <>
+      <span
+        className={cn('dinero inline-block rounded-sm font-semibold whitespace-nowrap', cambio && '-mr-1.5 bg-mark px-1.5')}
+      >
+        {costo.principal}
+      </span>
+      {costo.detalle && <span className="dinero block text-xs text-soft">{costo.detalle}</span>}
+      {cambio && <span className="block text-xs font-semibold">Cambió desde tu última visita</span>}
+    </>
+  )
+}
+
+function actualizado(insumo: Insumo): string {
+  return insumo.costoActualizadoEn ? formatInstante(insumo.costoActualizadoEn) : 'Sin compras'
+}
+
 /**
  * A "Stock" column will go between "Costo actual" and "Actualizado" once the
  * backend models stock (T3): one <Cabecera> and one <Celda>. Nothing is shown until then.
  */
-function TablaInsumos({ lista, nuevos }: { lista: Insumo[]; nuevos: Set<number> }) {
+function TablaInsumos({ lista, nuevos }: ListaProps) {
   return (
-    <Tabla aria-label="Insumos">
+    <Tabla aria-label="Insumos" soloEscritorio>
       <CabeceraTabla>
         <Fila>
           <Cabecera>Insumo</Cabecera>
@@ -172,38 +200,48 @@ function TablaInsumos({ lista, nuevos }: { lista: Insumo[]; nuevos: Set<number> 
         </Fila>
       </CabeceraTabla>
 
-      {lista.map((insumo) => {
-        // The API sends null (not undefined) before the first purchase: `== null` covers both.
-        const costo = insumo.costoUnitario == null ? null : formatCostoUnitario(insumo.costoUnitario, insumo.unidadBase)
-        const cambio = nuevos.has(insumo.id)
-
-        return (
-          <GrupoFilas key={insumo.id}>
-            <Fila>
-              <Celda etiqueta="Insumo" className="font-semibold">
-                {insumo.nombre}
-              </Celda>
-              <Celda etiqueta="Unidad">{etiquetaUnidadBase[insumo.unidadBase]}</Celda>
-              <Celda etiqueta="Costo actual" className="text-right">
-                {costo ? (
-                  <>
-                    <span className={cn('dinero inline-block rounded-sm px-1.5 font-semibold', cambio && 'bg-mark')}>
-                      {costo.principal}
-                    </span>
-                    {costo.detalle && <span className="dinero block text-xs text-soft">{costo.detalle}</span>}
-                    {cambio && <span className="block text-xs font-semibold">Cambió desde tu última visita</span>}
-                  </>
-                ) : (
-                  <span className="text-soft">Sin costo todavía</span>
-                )}
-              </Celda>
-              <Celda etiqueta="Actualizado" className="dinero text-soft">
-                {insumo.costoActualizadoEn ? formatInstante(insumo.costoActualizadoEn) : 'Sin compras'}
-              </Celda>
-            </Fila>
-          </GrupoFilas>
-        )
-      })}
+      {lista.map((insumo) => (
+        <GrupoFilas key={insumo.id}>
+          <Fila>
+            <Celda etiqueta="Insumo" className="font-semibold">
+              {insumo.nombre}
+            </Celda>
+            <Celda etiqueta="Unidad" className="text-soft">
+              {etiquetaUnidadBase[insumo.unidadBase]}
+            </Celda>
+            <Celda etiqueta="Costo actual" className="text-right">
+              <CostoInsumo insumo={insumo} cambio={nuevos.has(insumo.id)} />
+            </Celda>
+            <Celda etiqueta="Actualizado" className="dinero text-soft">
+              {actualizado(insumo)}
+            </Celda>
+          </Fila>
+        </GrupoFilas>
+      ))}
     </Tabla>
+  )
+}
+
+/** Below 640px: name and cost on one line; unidad and "actualizado" on the second. */
+function ListaInsumosMovil({ lista, nuevos }: ListaProps) {
+  return (
+    <ListaMovil aria-label="Insumos">
+      {lista.map((insumo) => (
+        <ItemMovil key={insumo.id}>
+          <div className="flex items-start justify-between gap-3">
+            <p className="min-w-0 font-semibold break-words">{insumo.nombre}</p>
+            <div className="shrink-0 text-right">
+              <CostoInsumo insumo={insumo} cambio={nuevos.has(insumo.id)} />
+            </div>
+          </div>
+          <p className="mt-0.5 text-sm text-soft">
+            {etiquetaUnidadBase[insumo.unidadBase]} ·{' '}
+            <span className="dinero">
+              {insumo.costoActualizadoEn ? `Actualizado ${actualizado(insumo)}` : 'Sin compras'}
+            </span>
+          </p>
+        </ItemMovil>
+      ))}
+    </ListaMovil>
   )
 }

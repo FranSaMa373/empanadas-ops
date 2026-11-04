@@ -1,9 +1,9 @@
 import type { ReactNode } from 'react'
 import { cn } from '../lib/cn'
 
-/** A grey block that stands where content will be. */
+/** A quiet block that stands where content will be. */
 export function Esqueleto({ className }: { className?: string }) {
-  return <div aria-hidden="true" className={cn('animate-pulse rounded-control bg-line', className)} />
+  return <div aria-hidden="true" className={cn('animate-pulse rounded-control bg-wash', className)} />
 }
 
 /** Announces the loading state to assistive tech; the blocks themselves are hidden. */

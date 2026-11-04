@@ -2,67 +2,86 @@
 @import "tailwindcss";
 
 /*
- * Design tokens: a classic ERP panel.
- * Navy rail, light grey page, white panels with a 1px border, one blue accent.
- * Every color, radius, shadow and type size of the app comes from here.
+ * Design tokens: a classic ERP panel in the shop's warm palette.
+ * Bordo rail and primary actions, warm pastel page, cream panels with a 1px
+ * border, one brick accent. Every color, radius, shadow and type size of the
+ * app comes from here; components never hard-code a hex.
+ * Contrast ratios are WCAG 2 relative-luminance ratios, computed for each pair.
  */
 @theme {
-  /* Surfaces */
-  --color-page: #f5f7fb; /* content ground */
-  --color-panel: #ffffff; /* cards, tables, dialogs */
-  --color-wash: #eef2f8; /* hover, table header, quiet fills */
+  /* Surfaces: a tone step apart so panels separate from the page. */
+  --color-page: #faf0e2; /* content ground, tint of #f0d2a8 */
+  --color-panel: #fffcf7; /* panels, tables, dialogs, fields */
+  --color-wash: #f6e3c8; /* hover fills, disabled fields, quiet pills */
+  --color-pastel: #f0d2a8; /* table header, "Datos de ejemplo", selected wash */
 
-  /* Ink */
-  --color-ink: #0f1c33; /* body text 16.6:1 on page */
-  --color-soft: #4a5a73; /* secondary text 6.7:1 on page */
+  /* Ink: warm near-black and warm grey */
+  --color-ink: #2b1910; /* 14.9:1 on page, 16.4:1 on panel, 11.6:1 on pastel */
+  --color-soft: #6a5244; /* 6.4:1 on page, 7.1:1 on panel, 5.8:1 on wash, 5.0:1 on pastel */
 
-  /* Navy: primary actions */
-  --color-navy: #0f2a52;
-  --color-navy-strong: #0a1d3a;
+  /* Bordo: primary actions, the current month, brand marks */
+  --color-bordo: #7a1c08; /* white on it 10.5:1; 7.3:1 on pastel */
+  --color-bordo-strong: #541203; /* hover/pressed; white on it 14.3:1 */
 
-  /* Accent blue: links, chart, focus */
-  --color-accent: #2b62c4; /* 5.9:1 on white */
-  --color-accent-wash: #e8f0fc;
+  /* Brick accent: links, KPI icons, focus ring */
+  --color-accent: #9a3412; /* 7.1:1 on panel, 6.5:1 on page, 5.0:1 on pastel */
+  --color-accent-wash: #f9e3d8;
 
-  /* Sidebar rail */
-  --color-rail: #0b1a33;
-  --color-rail-ink: #e9eff9; /* 15:1 on rail */
-  --color-rail-soft: #a3b6d4; /* 8:1 on rail */
-  --color-rail-line: #213558;
-  --color-rail-active: #1a3562;
+  /* Sidebar rail (and the phone top bar) */
+  --color-rail: #541203;
+  --color-rail-ink: #fbefe2; /* 12.7:1 on rail */
+  --color-rail-soft: #e6c3ab; /* 8.7:1 on rail, 6.4:1 on rail-active */
+  --color-rail-line: #7d3220; /* dividers and the rail button border */
+  --color-rail-active: #74230f; /* active nav item; rail-ink 9.3:1 on it */
 
   /* Lines */
-  --color-line: #e1e6ef; /* panel and row dividers */
-  --color-line-strong: #7c8ba3; /* control borders, 3.4:1 on white */
+  --color-line: #ebdcc6; /* panel and row dividers (decorative) */
+  --color-line-strong: #9c8170; /* control borders: 3.6:1 on panel, 3.2:1 on page */
 
-  /* Status */
-  --color-ok: #0b6e44;
-  --color-ok-wash: #e3f4eb;
-  --color-danger: #b3261e;
-  --color-danger-wash: #fdecea;
+  /* Status: semantic, tuned warm. Danger is a brighter red than the bordo and
+     always comes with an icon and a word. */
+  --color-ok: #2e6a2c; /* 5.5:1 on ok-wash */
+  --color-ok-wash: #e5efda;
+  --color-danger: #c8241c; /* 5.5:1 on panel, 4.8:1 on danger-wash */
+  --color-danger-wash: #fde7e2;
+
+  /* Chart: previous months (non-text, 3.4:1 on panel) */
+  --color-tan: #b07f5b;
 
   /* Highlight: a cost changed since the last visit */
-  --color-mark: #ffec99;
+  --color-mark: #ffe48a; /* ink on it 13.4:1 */
 
-  --color-focus: #2b62c4;
+  --color-focus: #9a3412;
 
   --font-sans: "Inter Variable", ui-sans-serif, system-ui, sans-serif;
 
-  /* Type scale: body 15px, nothing below 13px, inputs 16px (no iOS zoom) */
-  --text-xs: 0.8125rem; /* 13px: column headers, captions */
-  --text-sm: 0.875rem; /* 14px: secondary text, table cells */
-  --text-base: 0.9375rem; /* 15px: body */
-  --text-lg: 1.0625rem; /* 17px: panel titles */
-  --text-xl: 1.25rem; /* 20px */
-  --text-2xl: 1.5rem; /* 24px: page title */
-  --text-3xl: 1.75rem; /* 28px: KPI figures */
+  /*
+   * Type scale: body 14px from 640px (15px on phones), nothing below 12px,
+   * inputs always 16px (no iOS zoom).
+   */
+  --text-xs: 0.75rem; /* 12px: column headers, pills, captions */
+  --text-xs--line-height: 1.4;
+  --text-sm: 0.8125rem; /* 13px: secondary text, hints */
+  --text-sm--line-height: 1.45;
+  --text-base: 0.875rem; /* 14px: body, table cells, buttons, nav */
+  --text-base--line-height: 1.5;
+  --text-lg: 1rem; /* 16px: panel titles */
+  --text-lg--line-height: 1.4;
+  --text-xl: 1.125rem; /* 18px: dialog title, KPI figure on phones */
+  --text-xl--line-height: 1.35;
+  --text-2xl: 1.375rem; /* 22px: page title */
+  --text-2xl--line-height: 1.3;
+  --text-3xl: 1.5rem; /* 24px: KPI figure, dialog total */
+  --text-3xl--line-height: 1.25;
   --text-input: 1rem; /* 16px: form controls */
+  --text-input--line-height: 1.4;
 
   --radius-panel: 0.5rem;
   --radius-control: 0.375rem;
 
-  --shadow-panel: 0 1px 2px rgb(15 28 51 / 0.04);
-  --shadow-dialog: 0 24px 48px -12px rgb(15 28 51 / 0.35);
+  /* Only floating surfaces cast a shadow. */
+  --shadow-popover: 0 4px 12px -2px rgb(43 25 16 / 0.22);
+  --shadow-dialog: 0 24px 48px -12px rgb(43 25 16 / 0.4);
 
   --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
 
@@ -87,15 +106,22 @@
     scrollbar-width: thin;
   }
 
+  /* Phones first: 15px body; 14px from 640px, where the panel gets denser. */
   body {
     background-color: var(--color-page);
     color: var(--color-ink);
     font-family: var(--font-sans);
-    font-size: var(--text-base);
+    font-size: 0.9375rem;
     line-height: 1.5;
-    caret-color: var(--color-navy);
+    caret-color: var(--color-bordo);
     -webkit-font-smoothing: antialiased;
     -webkit-tap-highlight-color: transparent;
+  }
+
+  @media (min-width: 40rem) {
+    body {
+      font-size: var(--text-base);
+    }
   }
 
   ::selection {
@@ -104,7 +130,7 @@
   }
 
   :focus-visible {
-    outline: 3px solid var(--color-focus);
+    outline: 2px solid var(--color-focus);
     outline-offset: 2px;
   }
 
@@ -118,7 +144,11 @@
   textarea,
   button {
     font: inherit;
-    accent-color: var(--color-navy);
+    accent-color: var(--color-bordo);
+  }
+
+  a {
+    text-underline-offset: 3px;
   }
 
   h1,
