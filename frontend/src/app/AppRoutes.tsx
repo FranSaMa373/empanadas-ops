@@ -5,6 +5,10 @@ import { DetalleCompraDialogo, EditarCompraDialogo, NuevaCompraDialogo } from '.
 import { InsumosPage } from '../features/abastecimiento/InsumosPage'
 import { EditarInsumoDialogo, NuevoInsumoDialogo } from '../features/abastecimiento/InsumoDialogo'
 import { HomePage } from '../features/inicio/HomePage'
+import { EditarProductoDialogo, NuevoProductoDialogo } from '../features/productos/ProductoDialogos'
+import { ProductoPage } from '../features/productos/ProductoPage'
+import { ProductosPage } from '../features/productos/ProductosPage'
+import { RecetaDialogo } from '../features/productos/RecetaDialogo'
 import { AppLayout } from './AppLayout'
 import { SoloDuenio } from './SoloDuenio'
 
@@ -30,6 +34,14 @@ export function AppRoutes({ usuario, onLogout }: Props) {
             <Route path="nueva" element={<NuevaCompraDialogo />} />
             <Route path=":id" element={<DetalleCompraDialogo />} />
             <Route path=":id/editar" element={<EditarCompraDialogo />} />
+          </Route>
+          <Route path="productos" element={<ProductosPage />}>
+            <Route path="nuevo" element={<NuevoProductoDialogo />} />
+            <Route path=":id/editar" element={<EditarProductoDialogo />} />
+          </Route>
+          {/* The product is a page of its own (recipe and cost); the recipe editor opens over it. */}
+          <Route path="productos/:id" element={<ProductoPage />}>
+            <Route path="receta" element={<RecetaDialogo />} />
           </Route>
         </Route>
 

@@ -22,8 +22,8 @@ Out of scope here: stock of empanadas (separate module and slice: movements INGR
 | T1 | S1 public cost API | inline (agent writes, user reviews at the end — L4) | done | aea3e7b |
 | T2 | S2–S4 migration + domain | inline (L4) | done | 0993669 |
 | T3 | S5–S6 repository, service, controller, tests | inline (L4); security route in d45e4ae | done | d45e4ae, 0993669 |
-| T4 | S7 frontend | agent, explained at the end | pending | — |
-| T5 | S8 checks and docs | parent | pending | — |
+| T4 | S7 frontend | worker (data layer, stopped by quota) + parent inline (screens) | done | see L7 |
+| T5 | S8 checks and docs | parent | done | see L7 |
 
 ## Log
 
@@ -32,3 +32,5 @@ Out of scope here: stock of empanadas (separate module and slice: movements INGR
 - **L3 (open):** supply deactivated while used by a recipe — there is a `TODO(recetas)` in `AbastecimientoService` from the supplies slice.
 - **L4 (user):** "Avanza mostrandome todas las clases que vas haciendo como recien y de ultima te la discuto, se que quiero aprender y quiero que mantegas esta metodologia (no lo cambies) pero por ahora hace esta excepcion ya que no tengo tanto tiempo y quiero avanzar te parece?" → one-off exception for this backend; the class-by-class method stays the default.
 - **L5 (evidence):** `./mvnw -q clean verify` green, 183 tests (25 new). Slice boundary: backend is ~1620 authored lines in 3 commits (aea3e7b API, d45e4ae security, 0993669 productos); suggest delivering as chained PRs (API + security, then productos backend, then frontend).
+- **L6 (user):** "SI avanza con el frontend y discutimos el backend al final, en cuanto a la entrega te permito que gestiones el git" → agent manages delivery (chained branches/PRs); merge stays with the user.
+- **L7 (evidence):** the worker stopped on quota after the data layer (productosApi.ts, queries.ts, productosVista.ts, schema.d.ts, Insignia `aviso`); the parent wrote the screens. `npm run lint` and `npm run build` green. Text-only Playwright run (backend 8081, vite 5174, no screenshots) at 1440/390: list shows $ 12 / Incompleto / Sin receta, detail with quantities, unit costs and "Sin compra", editor removes an ingredient and recomputes, no-op save sends no request, rinde 0 rejected client-side, new product opens its page, no page errors or 5xx, no horizontal overflow. One FAIL at 390 was test order (the 1440 pass had completed that recipe).

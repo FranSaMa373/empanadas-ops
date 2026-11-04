@@ -21,6 +21,8 @@ Las entradas más nuevas van arriba.
 - V9 (`producto`, `receta`, `receta_ingrediente`). `Producto`, `Receta`, `IngredienteReceta`, `CostoReceta` (función pura), `ProductosService`, `ProductoController`.
 - API: `GET /api/productos` (paginado, `texto`, `estado`), `GET /{id}`, `POST`, `PUT /{id}` (renombrar), `POST /{id}/desactivar|reactivar`, `PUT /{id}/receta` (crea o reemplaza), `DELETE /{id}/receta?version=`. Solo el dueño.
 - Tests: `CostoRecetaTest`, `ProductoTest` y `ProductosApiTest` por HTTP.
+- Frontend: entrada **Productos** (grupo Cocina) con listado paginado (búsqueda y estado en la URL), costo por empanada solo de insumos (monto, "Incompleto" con el motivo o "Sin receta"), acciones con íconos (ver, editar nombre, desactivar/reactivar). Página del producto en `/productos/:id` con la receta (cantidad, costo unitario, subtotal, insumo inactivo marcado) y editor de receta en `/productos/:id/receta`: rinde, ingredientes en la unidad base del insumo, sin repetir insumos; guardar sin cambios no envía nada. Crear un producto lleva directo a su página para cargarle la receta.
+- `Insignia` suma el tono `aviso`; ícono nuevo `IconoProductos`.
 
 ---
 
