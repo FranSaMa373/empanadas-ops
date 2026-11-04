@@ -19,9 +19,9 @@ Out of scope here: stock of empanadas (separate module and slice: movements INGR
 
 | ID | Specs | Route | Status | Commit |
 |---|---|---|---|---|
-| T1 | S1 public cost API | inline, class by class with the user | pending | — |
-| T2 | S2–S4 migration + domain | inline, class by class with the user | pending | — |
-| T3 | S5–S6 repository, service, controller, tests | inline, class by class with the user | pending | — |
+| T1 | S1 public cost API | inline (agent writes, user reviews at the end — L4) | done | aea3e7b |
+| T2 | S2–S4 migration + domain | inline (L4) | done | 0993669 |
+| T3 | S5–S6 repository, service, controller, tests | inline (L4); security route in d45e4ae | done | d45e4ae, 0993669 |
 | T4 | S7 frontend | agent, explained at the end | pending | — |
 | T5 | S8 checks and docs | parent | pending | — |
 
@@ -30,3 +30,5 @@ Out of scope here: stock of empanadas (separate module and slice: movements INGR
 - **L1 (user):** "Retomamos empanadas-ops, revisá la memoria. Arrancamos con el módulo de recetas, backend clase por clase. Sin capturas."
 - **L2 (decisions in plan, 2026-11-04):** cost computed on read, so a public query API and no event yet; product = empanada, catalog items get another name; module `productos`; recipe as separate tables inside the `Producto` aggregate; raw quantities, `merma` dropped; stock is another module shown on the same screen ("concuerdo que se vean en al misma pantalla pero sean dos modulos"). Branch `feat/productos` from main 26bcd45.
 - **L3 (open):** supply deactivated while used by a recipe — there is a `TODO(recetas)` in `AbastecimientoService` from the supplies slice.
+- **L4 (user):** "Avanza mostrandome todas las clases que vas haciendo como recien y de ultima te la discuto, se que quiero aprender y quiero que mantegas esta metodologia (no lo cambies) pero por ahora hace esta excepcion ya que no tengo tanto tiempo y quiero avanzar te parece?" → one-off exception for this backend; the class-by-class method stays the default.
+- **L5 (evidence):** `./mvnw -q clean verify` green, 183 tests (25 new). Slice boundary: backend is ~1620 authored lines in 3 commits (aea3e7b API, d45e4ae security, 0993669 productos); suggest delivering as chained PRs (API + security, then productos backend, then frontend).
