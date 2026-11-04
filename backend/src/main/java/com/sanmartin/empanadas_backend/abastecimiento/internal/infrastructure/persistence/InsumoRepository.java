@@ -14,7 +14,12 @@ public interface InsumoRepository extends JpaRepository<Insumo, Long> {
 
     boolean existsByNombreIgnoreCase(String nombre);
 
-    List<Insumo> findAllByActivoTrueOrderByNombreAsc();
+    /** Uniqueness when renaming: the supply being renamed does not collide with itself. */
+    boolean existsByNombreIgnoreCaseAndIdNot(String nombre, Long id);
+
+    /** {@code activo}: true = active only, false = inactive only, null = both. */
+    @Query("select i from Insumo i where i.activo = coalesce(:activo, i.activo) order by i.nombre")
+    List<Insumo> findAllByActivo(@Param("activo") Boolean activo);
 
     /**
      * SELECT ... FOR UPDATE: two purchases touching the same supply run one after
