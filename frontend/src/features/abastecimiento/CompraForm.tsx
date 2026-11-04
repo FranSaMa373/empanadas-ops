@@ -58,7 +58,7 @@ type Props = {
 
 /** The purchase form, meant to live inside <Dialog>: it marks the dialog dirty and closes it after saving. */
 export function CompraForm({ insumos, inicial, textoGuardar, guardando, error, onGuardar }: Props) {
-  const { marcarSucio, solicitarCierre, cerrar, puedeSalir } = useDialogo()
+  const { marcarSucio, estaSucio, solicitarCierre, cerrar, puedeSalir } = useDialogo()
   const idAyuda = useId()
   const [fecha, setFecha] = useState(inicial?.fecha ?? hoyIso())
   const [proveedor, setProveedor] = useState(inicial?.proveedor ?? '')
@@ -99,6 +99,12 @@ export function CompraForm({ insumos, inicial, textoGuardar, guardando, error, o
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     setErrorLocal(null)
+
+    // Editing and nothing was touched: there is nothing to save, so no request; just close.
+    if (inicial && !estaSucio()) {
+      cerrar()
+      return
+    }
 
     const items = armarItems()
     if (typeof items === 'string') {
@@ -186,7 +192,7 @@ export function CompraForm({ insumos, inicial, textoGuardar, guardando, error, o
                           value={op.id}
                           disabled={op.id !== Number(linea.insumoId) && usados.has(String(op.id))}
                         >
-                          {op.nombre}
+                          {op.activo ? op.nombre : `${op.nombre} (inactivo)`}
                         </option>
                       ))}
                     </Select>

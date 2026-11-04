@@ -3,6 +3,8 @@ import { createContext, useContext } from 'react'
 export type ControlDialogo = {
   /** Call from change handlers: the form now has unsaved changes. */
   marcarSucio: () => void
+  /** Whether anything was changed since the dialog opened (an edit form with no changes can skip saving). */
+  estaSucio: () => boolean
   /** Ask to close: confirms first if there are unsaved changes. */
   solicitarCierre: () => void
   /** Close now, no questions (after saving). */

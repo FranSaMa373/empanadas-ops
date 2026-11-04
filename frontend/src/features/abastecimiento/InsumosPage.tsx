@@ -2,31 +2,46 @@ import { useId, useState } from 'react'
 import { Outlet, useLocation } from 'react-router'
 import { formatInstante } from '../../shared/lib/fechas'
 import { cn } from '../../shared/lib/cn'
+import { mensajeDeError } from '../../shared/lib/errores'
 import { estadoModal } from '../../shared/lib/useCerrarModal'
 import { useFiltrosUrl } from '../../shared/lib/useFiltrosUrl'
+import { Alert } from '../../shared/ui/Alert'
 import { Button, ButtonLink } from '../../shared/ui/Button'
 import { EmptyState } from '../../shared/ui/EmptyState'
 import { ErrorState } from '../../shared/ui/ErrorState'
 import { Field } from '../../shared/ui/Field'
 import { BotonFiltros, PanelFiltros, ResumenFiltrado } from '../../shared/ui/Filtros'
+import { Insignia } from '../../shared/ui/Insignia'
 import { GrillaKpis, Kpi } from '../../shared/ui/Kpi'
 import { PageHeader } from '../../shared/ui/PageHeader'
 import { Select } from '../../shared/ui/Select'
 import { Cargando, Esqueleto } from '../../shared/ui/Skeleton'
 import { ItemMovil, ListaMovil } from '../../shared/ui/ListaMovil'
 import { Cabecera, CabeceraTabla, Celda, Fila, GrupoFilas, Tabla } from '../../shared/ui/Tabla'
-import { IconoAlerta, IconoInsumos, IconoMas, IconoReloj } from '../../shared/ui/icons'
+import { Tooltip } from '../../shared/ui/Tooltip'
+import {
+  IconoAlerta,
+  IconoAnular,
+  IconoEditar,
+  IconoInsumos,
+  IconoMas,
+  IconoReactivar,
+  IconoReloj,
+} from '../../shared/ui/icons'
 import type { Insumo } from './abastecimientoApi'
-import { esUnidadBase, etiquetaUnidadBase, filtrarInsumos, type FiltrosInsumos } from './insumosVista'
+import { esEstadoInsumos, esUnidadBase, etiquetaUnidadBase, filtrarInsumos, type FiltrosInsumos } from './insumosVista'
 import { resumenInsumos } from './comprasVista'
 import { useCostosNuevos } from './insumosVistos'
-import { useInsumos } from './queries'
+import { useDesactivarInsumo, useInsumos, useReactivarInsumo } from './queries'
 import { formatCostoUnitario } from './unidades'
 
-const CLAVES_FILTRO = ['q', 'unidad', 'costo']
+const CLAVES_FILTRO = ['q', 'unidad', 'costo', 'estado']
 
 export function InsumosPage() {
-  const insumos = useInsumos()
+  // Every status: the Estado filter, like the others on this screen, is applied here (few rows).
+  const insumos = useInsumos('TODOS')
+  const desactivar = useDesactivarInsumo()
+  const reactivar = useReactivarInsumo()
   const nuevos = useCostosNuevos(insumos.data)
   const { leer, fijar, limpiar } = useFiltrosUrl()
   const location = useLocation()
@@ -36,18 +51,42 @@ export function InsumosPage() {
 
   const unidadUrl = leer('unidad')
   const costoUrl = leer('costo')
+  const estadoUrl = leer('estado')
   const filtros: FiltrosInsumos = {
     q: leer('q'),
     unidad: esUnidadBase(unidadUrl) ? unidadUrl : '',
     costo: costoUrl === 'con' || costoUrl === 'sin' ? costoUrl : '',
+    estado: esEstadoInsumos(estadoUrl) ? estadoUrl : '',
   }
-  const activos = (filtros.q ? 1 : 0) + (filtros.unidad ? 1 : 0) + (filtros.costo ? 1 : 0)
+  const activos = (filtros.q ? 1 : 0) + (filtros.unidad ? 1 : 0) + (filtros.costo ? 1 : 0) + (filtros.estado ? 1 : 0)
   const [abierto, setAbierto] = useState(activos > 0)
   const limpiarFiltros = () => limpiar(CLAVES_FILTRO)
 
   const todos = insumos.data ?? []
   const lista = filtrarInsumos(todos, filtros)
-  const resumen = resumenInsumos(todos, ahora)
+  const deEseEstado = filtrarInsumos(todos, { q: '', unidad: '', costo: '', estado: filtros.estado })
+  // KPIs speak about the supplies in use, whatever the list shows.
+  const resumen = resumenInsumos(
+    todos.filter((i) => i.activo),
+    ahora,
+  )
+
+  function handleDesactivar(insumo: Insumo) {
+    const ok = window.confirm(
+      `¿Desactivar el insumo ${insumo.nombre}?\n` +
+        'No se borra: deja de aparecer al cargar compras y sus compras pasadas quedan como están. ' +
+        'Lo podés reactivar desde Filtros, con el estado “Inactivos”.',
+    )
+    if (ok) desactivar.mutate(insumo.id)
+  }
+
+  const acciones: Acciones = {
+    search: location.search,
+    ocupadoId: desactivar.isPending ? desactivar.variables : reactivar.isPending ? reactivar.variables : undefined,
+    onDesactivar: handleDesactivar,
+    onReactivar: (insumo) => reactivar.mutate(insumo.id),
+  }
+  const errorAccion = desactivar.error ?? reactivar.error
 
   const nuevoInsumo = (
     <ButtonLink to={{ pathname: '/insumos/nuevo', search: location.search }} state={estadoModal}>
@@ -68,6 +107,8 @@ export function InsumosPage() {
           </>
         }
       />
+
+      {errorAccion != null && <Alert className="mb-4">{mensajeDeError(errorAccion)}</Alert>}
 
       {insumos.isPending ? (
         <Cargando etiqueta="Cargando insumos…">
@@ -127,14 +168,35 @@ export function InsumosPage() {
                   <option value="sin">Sin costo</option>
                 </Select>
               </div>
+              <div className="space-y-1">
+                <label htmlFor={`${idFiltros}-estado`} className="block text-sm font-semibold">
+                  Estado
+                </label>
+                <Select id={`${idFiltros}-estado`} value={filtros.estado} onChange={(e) => fijar('estado', e.target.value)}>
+                  <option value="">Activos</option>
+                  <option value="inactivos">Inactivos</option>
+                  <option value="todos">Todos</option>
+                </Select>
+              </div>
             </PanelFiltros>
           )}
 
           {activos > 0 && lista.length > 0 && (
-            <ResumenFiltrado mostrando={lista.length} total={todos.length} unidad={['insumo', 'insumos']} onLimpiar={limpiarFiltros} />
+            <ResumenFiltrado
+              mostrando={lista.length}
+              total={deEseEstado.length}
+              unidad={['insumo', 'insumos']}
+              onLimpiar={limpiarFiltros}
+            />
           )}
 
-          {lista.length === 0 ? (
+          {lista.length === 0 && activos === 0 ? (
+            // Only inactive supplies exist: the default view (active ones) is empty.
+            <EmptyState title="No hay insumos activos" icon={<IconoInsumos className="size-7" />} action={nuevoInsumo}>
+              Los insumos desactivados no se ofrecen al cargar compras. Los ves en Filtros, con el estado “Inactivos”,
+              y desde ahí los podés reactivar.
+            </EmptyState>
+          ) : lista.length === 0 ? (
             <EmptyState
               title="Ningún insumo coincide con los filtros"
               action={
@@ -143,24 +205,84 @@ export function InsumosPage() {
                 </Button>
               }
             >
-              Probá con otro nombre, otra unidad o quitá el filtro de costo.
+              Probá con otro nombre, otra unidad, otro estado o quitá el filtro de costo.
             </EmptyState>
           ) : (
             <>
-              <TablaInsumos lista={lista} nuevos={nuevos} />
-              <ListaInsumosMovil lista={lista} nuevos={nuevos} />
+              <TablaInsumos lista={lista} nuevos={nuevos} acciones={acciones} />
+              <ListaInsumosMovil lista={lista} nuevos={nuevos} acciones={acciones} />
             </>
           )}
         </>
       )}
 
-      {/* /insumos/nuevo renders its dialog here, over the list. */}
+      {/* /insumos/nuevo and /insumos/:id/editar render their dialog here, over the list. */}
       <Outlet />
     </>
   )
 }
 
-type ListaProps = { lista: Insumo[]; nuevos: Set<number> }
+type Acciones = {
+  search: string
+  /** The supply being deactivated or reactivated right now. */
+  ocupadoId: number | undefined
+  onDesactivar: (insumo: Insumo) => void
+  onReactivar: (insumo: Insumo) => void
+}
+
+type ListaProps = { lista: Insumo[]; nuevos: Set<number>; acciones: Acciones }
+
+/**
+ * Row actions as icon buttons, like Compras: pencil "Editar", then ban "Desactivar"
+ * (with confirmation) for active supplies or undo "Reactivar" for inactive ones.
+ */
+function AccionesInsumo({ insumo, acciones }: { insumo: Insumo; acciones: Acciones }) {
+  const ocupado = acciones.ocupadoId === insumo.id
+  return (
+    <div className="flex gap-2 sm:justify-end sm:gap-1.5">
+      <Tooltip texto="Editar">
+        <ButtonLink
+          to={{ pathname: `/insumos/${insumo.id}/editar`, search: acciones.search }}
+          state={estadoModal}
+          variant="secondary"
+          icono
+          aria-label={`Editar insumo ${insumo.nombre}`}
+        >
+          <IconoEditar className="size-4.5" />
+        </ButtonLink>
+      </Tooltip>
+      {insumo.activo ? (
+        <Tooltip texto={ocupado ? 'Desactivando…' : 'Desactivar'}>
+          <Button
+            variant="danger-quiet"
+            icono
+            aria-label={ocupado ? `Desactivando insumo ${insumo.nombre}` : `Desactivar insumo ${insumo.nombre}`}
+            onClick={() => acciones.onDesactivar(insumo)}
+            disabled={ocupado}
+          >
+            <IconoAnular className="size-4.5" />
+          </Button>
+        </Tooltip>
+      ) : (
+        <Tooltip texto={ocupado ? 'Reactivando…' : 'Reactivar'}>
+          <Button
+            variant="secondary"
+            icono
+            aria-label={ocupado ? `Reactivando insumo ${insumo.nombre}` : `Reactivar insumo ${insumo.nombre}`}
+            onClick={() => acciones.onReactivar(insumo)}
+            disabled={ocupado}
+          >
+            <IconoReactivar className="size-4.5" />
+          </Button>
+        </Tooltip>
+      )}
+    </div>
+  )
+}
+
+function Inactivo() {
+  return <Insignia tono="apagada">Inactivo</Insignia>
+}
 
 /** The current cost (right-aligned), its per-g/ml detail and the "changed" cue. */
 function CostoInsumo({ insumo, cambio }: { insumo: Insumo; cambio: boolean }) {
@@ -188,7 +310,7 @@ function actualizado(insumo: Insumo): string {
  * A "Stock" column will go between "Costo actual" and "Actualizado" once the
  * backend models stock (T3): one <Cabecera> and one <Celda>. Nothing is shown until then.
  */
-function TablaInsumos({ lista, nuevos }: ListaProps) {
+function TablaInsumos({ lista, nuevos, acciones }: ListaProps) {
   return (
     <Tabla aria-label="Insumos" soloEscritorio>
       <CabeceraTabla>
@@ -197,14 +319,18 @@ function TablaInsumos({ lista, nuevos }: ListaProps) {
           <Cabecera>Unidad</Cabecera>
           <Cabecera className="text-right">Costo actual</Cabecera>
           <Cabecera>Actualizado</Cabecera>
+          <Cabecera className="text-right">Acciones</Cabecera>
         </Fila>
       </CabeceraTabla>
 
       {lista.map((insumo) => (
-        <GrupoFilas key={insumo.id}>
+        <GrupoFilas key={insumo.id} className={cn(!insumo.activo && 'bg-page text-soft')}>
           <Fila>
             <Celda etiqueta="Insumo" className="font-semibold">
-              {insumo.nombre}
+              <span className="inline-flex flex-wrap items-center gap-x-2 gap-y-1">
+                {insumo.nombre}
+                {!insumo.activo && <Inactivo />}
+              </span>
             </Celda>
             <Celda etiqueta="Unidad" className="text-soft">
               {etiquetaUnidadBase[insumo.unidadBase]}
@@ -215,6 +341,9 @@ function TablaInsumos({ lista, nuevos }: ListaProps) {
             <Celda etiqueta="Actualizado" className="dinero text-soft">
               {actualizado(insumo)}
             </Celda>
+            <Celda className="py-1 sm:text-right">
+              <AccionesInsumo insumo={insumo} acciones={acciones} />
+            </Celda>
           </Fila>
         </GrupoFilas>
       ))}
@@ -222,14 +351,16 @@ function TablaInsumos({ lista, nuevos }: ListaProps) {
   )
 }
 
-/** Below 640px: name and cost on one line; unidad and "actualizado" on the second. */
-function ListaInsumosMovil({ lista, nuevos }: ListaProps) {
+/** Below 640px: name and cost on one line; unidad and "actualizado" on the second; then the actions. */
+function ListaInsumosMovil({ lista, nuevos, acciones }: ListaProps) {
   return (
     <ListaMovil aria-label="Insumos">
       {lista.map((insumo) => (
-        <ItemMovil key={insumo.id}>
+        <ItemMovil key={insumo.id} className={cn(!insumo.activo && 'bg-page text-soft')}>
           <div className="flex items-start justify-between gap-3">
-            <p className="min-w-0 font-semibold break-words">{insumo.nombre}</p>
+            <p className="min-w-0 font-semibold break-words">
+              {insumo.nombre} {!insumo.activo && <Inactivo />}
+            </p>
             <div className="shrink-0 text-right">
               <CostoInsumo insumo={insumo} cambio={nuevos.has(insumo.id)} />
             </div>
@@ -240,6 +371,9 @@ function ListaInsumosMovil({ lista, nuevos }: ListaProps) {
               {insumo.costoActualizadoEn ? `Actualizado ${actualizado(insumo)}` : 'Sin compras'}
             </span>
           </p>
+          <div className="mt-2">
+            <AccionesInsumo insumo={insumo} acciones={acciones} />
+          </div>
         </ItemMovil>
       ))}
     </ListaMovil>

@@ -35,7 +35,7 @@ import {
 } from '../../shared/ui/icons'
 import { ejemploKpisCompras } from '../inicio/datosDeEjemplo'
 import { TAMANIO_PAGINA, type CompraResumen, type EstadoCompras, type FiltrosCompras } from './abastecimientoApi'
-import { formatCantidadItems, formatNumero } from './comprasVista'
+import { formatCantidadItems } from './comprasVista'
 import { useAnularCompra, useCompras } from './queries'
 
 /** URL query keys: filters and the page (1-based in the URL, 0-based for the API). */
@@ -121,7 +121,7 @@ export function ComprasPage() {
 
   function handleAnular(compra: CompraResumen) {
     const ok = window.confirm(
-      `¿Anular la compra N.º ${formatNumero(compra.codigo)} del ${formatFecha(compra.fecha)} por ${formatPesos(compra.totalCentavos)}?\n` +
+      `¿Anular la compra ${compra.codigoVisible} del ${formatFecha(compra.fecha)} por ${formatPesos(compra.totalCentavos)}?\n` +
         'No se borra: queda registrada como anulada y el costo de sus insumos se recalcula.',
     )
     if (ok) anular.mutate(compra.id)
@@ -158,7 +158,7 @@ export function ComprasPage() {
         <PanelFiltros id={idFiltros}>
           <Field
             label="Buscar"
-            placeholder="Proveedor o insumo"
+            placeholder="Proveedor, insumo o código (CO-12)"
             type="search"
             value={texto}
             onChange={(e) => setTexto(e.target.value)}
@@ -316,7 +316,7 @@ type TablaProps = {
  * Voided purchases only get "Ver detalles". Anular still asks for confirmation.
  */
 function AccionesCompra({ compra, anulandoId, onAnular, search }: Omit<TablaProps, 'lista'> & { compra: CompraResumen }) {
-  const numero = formatNumero(compra.codigo)
+  const codigo = compra.codigoVisible
   const anulando = anulandoId === compra.id
   return (
     <div className="flex gap-2 sm:justify-end sm:gap-1.5">
@@ -326,7 +326,7 @@ function AccionesCompra({ compra, anulandoId, onAnular, search }: Omit<TablaProp
           state={estadoModal}
           variant="secondary"
           icono
-          aria-label={`Ver detalles de la compra N.º ${numero}`}
+          aria-label={`Ver detalles de la compra ${codigo}`}
         >
           <IconoOjo className="size-4.5" />
         </ButtonLink>
@@ -339,7 +339,7 @@ function AccionesCompra({ compra, anulandoId, onAnular, search }: Omit<TablaProp
               state={estadoModal}
               variant="secondary"
               icono
-              aria-label={`Editar compra N.º ${numero}`}
+              aria-label={`Editar compra ${codigo}`}
             >
               <IconoEditar className="size-4.5" />
             </ButtonLink>
@@ -348,7 +348,7 @@ function AccionesCompra({ compra, anulandoId, onAnular, search }: Omit<TablaProp
             <Button
               variant="danger-quiet"
               icono
-              aria-label={anulando ? `Anulando compra N.º ${numero}` : `Anular compra N.º ${numero}`}
+              aria-label={anulando ? `Anulando compra ${codigo}` : `Anular compra ${codigo}`}
               onClick={() => onAnular(compra)}
               disabled={anulando}
             >
@@ -370,7 +370,7 @@ function TablaCompras({ lista, ...acciones }: TablaProps) {
     <Tabla aria-label="Compras" soloEscritorio>
       <CabeceraTabla>
         <Fila>
-          <Cabecera>N.º</Cabecera>
+          <Cabecera>Código</Cabecera>
           <Cabecera>Fecha</Cabecera>
           <Cabecera>Proveedor</Cabecera>
           <Cabecera>Ítems</Cabecera>
@@ -383,8 +383,8 @@ function TablaCompras({ lista, ...acciones }: TablaProps) {
       {lista.map((compra) => (
         <GrupoFilas key={compra.id} className={cn(compra.anulada && 'bg-page text-soft')}>
           <Fila>
-            <Celda etiqueta="N.º" className="dinero font-semibold">
-              {formatNumero(compra.codigo)}
+            <Celda etiqueta="Código" className="dinero font-semibold whitespace-nowrap">
+              {compra.codigoVisible}
             </Celda>
             <Celda etiqueta="Fecha" className="dinero whitespace-nowrap">
               {formatFecha(compra.fecha)}
@@ -414,7 +414,7 @@ function TablaCompras({ lista, ...acciones }: TablaProps) {
 }
 
 /**
- * Below 640px: one compact row-card per purchase. N.º and fecha with the total
+ * Below 640px: one compact row-card per purchase. Code and fecha with the total
  * on the first line, proveedor · ítems and the status on the second, then the
  * three icon actions (44px).
  */
@@ -425,7 +425,7 @@ function ListaComprasMovil({ lista, ...acciones }: TablaProps) {
         <ItemMovil key={compra.id} className={cn(compra.anulada && 'bg-page text-soft')}>
           <div className="flex items-baseline justify-between gap-3">
             <p className="dinero min-w-0">
-              <span className="font-semibold">N.º {formatNumero(compra.codigo)}</span>
+              <span className="font-semibold">{compra.codigoVisible}</span>
               <span className="text-sm text-soft"> · {formatFecha(compra.fecha)}</span>
             </p>
             <p className={cn('dinero shrink-0 text-lg font-semibold', compra.anulada && 'line-through')}>

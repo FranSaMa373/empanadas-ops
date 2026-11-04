@@ -6,6 +6,9 @@ export type Insumo = components['schemas']['InsumoResponse']
 export type NuevaCompra = components['schemas']['RegistrarCompraRequest']
 export type LineaCompra = components['schemas']['Linea']
 export type NuevoInsumo = components['schemas']['CrearInsumoRequest']
+/** PUT /api/insumos/{id}: `unidadBase` optional (kept when absent), `version` as read from the list. */
+export type CambiosInsumo = components['schemas']['ActualizarInsumoRequest']
+export type EstadoInsumos = NonNullable<NonNullable<paths['/api/insumos']['get']['parameters']['query']>['estado']>
 export type UnidadBase = Insumo['unidadBase']
 export type UnidadCompra = LineaCompra['unidad']
 
@@ -27,8 +30,22 @@ export type FiltrosCompras = {
 
 export const TAMANIO_PAGINA = 20
 
-export function listarInsumos(): Promise<Insumo[]> {
-  return apiFetch<Insumo[]>('/api/insumos')
+/** Active supplies by default (what the purchase form offers); inactive ones only when asked for. */
+export function listarInsumos(estado: EstadoInsumos = 'ACTIVOS'): Promise<Insumo[]> {
+  return apiFetch<Insumo[]>(`/api/insumos?estado=${estado}`)
+}
+
+export function actualizarInsumo(id: number, cambios: CambiosInsumo): Promise<Insumo> {
+  return apiFetch<Insumo>(`/api/insumos/${id}`, { method: 'PUT', json: cambios })
+}
+
+/** Soft delete: the supply keeps its history but is no longer offered in purchases. */
+export function desactivarInsumo(id: number): Promise<void> {
+  return apiFetch<void>(`/api/insumos/${id}/desactivar`, { method: 'POST' })
+}
+
+export function reactivarInsumo(id: number): Promise<void> {
+  return apiFetch<void>(`/api/insumos/${id}/reactivar`, { method: 'POST' })
 }
 
 export function crearInsumo(insumo: NuevoInsumo): Promise<Insumo> {
