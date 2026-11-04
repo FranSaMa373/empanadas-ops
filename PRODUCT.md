@@ -8,7 +8,7 @@ web
 
 ## Users
 
-- **Owner (primary):** an older, non-technical owner of a long-running family empanada shop. He loads purchases from supplier tickets, checks what each supply costs today, and will manage the menu, recipes and costs. He needs large text, few steps and no technical jargon.
+- **Owner (primary):** an older, non-technical owner of a long-running family empanada shop. He loads purchases from supplier tickets, checks what each supply costs today, and will manage the menu, recipes and costs. He needs readable text, few steps and no technical jargon.
 - **Employees (secondary):** a couple of staff with mixed comfort with technology. Today they have no access to costs or purchases (owner-only); later they will load phone and counter orders.
 
 ## Product Purpose
@@ -29,22 +29,27 @@ Built alongside one real family business, not a generic SaaS: pragmatic decision
 
 ## Capabilities and Constraints
 
-- Today: login (owner/employee roles), supplies with their current replacement cost, purchases (register, void, correct) with automatic cost recalculation.
-- Next: recipes and cost per empanada/dozen, catalog with prices, fixed costs and break-even, orders and kitchen board (real time), WhatsApp.
+- Today: login (owner/employee roles), supplies with their current replacement cost, purchases (register, edit, void) with automatic cost recalculation. The purchases list is paged, filtered and sorted in the backend; a purchase's items load only when its detail is opened.
+- Editing a purchase is invisible to the user: it keeps its code (`codigo`, the number people see; the database id is never shown) and the earlier version is kept only as history.
+- Next: recipes and cost per empanada/dozen, catalog with prices, fixed costs and break-even, metrics for the dashboard, orders and kitchen board (real time), WhatsApp.
+- Planned, not yet defined: **stock control** of supplies. How stock is measured is still undecided; the owner will provide more details.
 - Money is shown in pesos and handled in centavos; unit costs are shown per kg / l / unit.
-- Purchases are never edited in place or deleted: they are voided or corrected (the history is kept).
+- Purchases are never edited in place or deleted: an edit replaces the row and a void marks it (the history is kept).
 - Owner-only areas: costs, purchases, users, finances. Employees must never see them.
 - UI copy is in neutral Spanish (Argentina).
 - Stack: React 19, TypeScript, Vite, Tailwind CSS 4, React Router, TanStack Query.
 
 ## Brand Commitments
 
-- The shop has a real brand (name, logo and/or colours). **Not provided yet**: future visual work must leave room for it and adopt it when it arrives. "Empanadas Ops" is a working name for the system.
+- The shop is **"La Casa de las Empanadas"**. Its brand colours are **yellow and red**. Whether the panel adopts them as its own palette is undecided: the owner is open to well-chosen tones that evoke them rather than the literal colours.
+- The logo does not exist yet: leave room for it.
+- "Empanadas Ops" remains the working name of the system; the shop's name is what its users recognise.
 
 ## Evidence on Hand
 
 - No real business figures are committed to the repository: menu, prices and costs in examples are fictitious.
 - No customer testimonials, metrics or logos exist; none may be invented.
+- **Exception, temporary:** until a metrics endpoint exists, the dashboard and the KPI panels show fixed example figures, and every such panel carries a clearly visible "Datos de ejemplo" label so the owner never mistakes them for his real numbers. Remove the label and the figures together when real metrics arrive.
 
 ## Product Principles
 
@@ -56,5 +61,6 @@ Built alongside one real family business, not a generic SaaS: pragmatic decision
 
 ## Accessibility & Inclusion
 
-- Primary user is older and non-technical: generous text sizes (base 15px, nothing below 13px, form inputs 16px), high contrast, large touch and click targets (44px for primary actions and fields, 40px minimum for secondary buttons), plain language, explicit labels instead of icon-only controls, and confirmation before destructive actions.
+- Primary user is older and non-technical: generous text sizes (base 15px, nothing below 13px, form inputs 16px), high contrast, large touch and click targets (44px for primary actions and fields, 40px minimum for secondary buttons), plain language, and confirmation before destructive actions.
+- The owner wants frequent row actions to be more visual: a recognisable icon (an eye for "Ver detalles") may replace the word, always with an accessible name and a tooltip. Primary and destructive actions (Nueva compra, Guardar, Anular) keep visible words.
 - Target WCAG 2.2 AA.
