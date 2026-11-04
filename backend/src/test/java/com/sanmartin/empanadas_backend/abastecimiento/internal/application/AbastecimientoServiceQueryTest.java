@@ -7,7 +7,7 @@ import com.sanmartin.empanadas_backend.abastecimiento.internal.application.query
 import com.sanmartin.empanadas_backend.abastecimiento.internal.application.query.EstadoCompra;
 import com.sanmartin.empanadas_backend.abastecimiento.internal.application.query.FiltrosCompra;
 import com.sanmartin.empanadas_backend.abastecimiento.internal.domain.OrigenCompra;
-import com.sanmartin.empanadas_backend.abastecimiento.internal.domain.UnidadBase;
+import com.sanmartin.empanadas_backend.abastecimiento.UnidadBase;
 import com.sanmartin.empanadas_backend.abastecimiento.internal.domain.UnidadCompra;
 import com.sanmartin.empanadas_backend.shared.exception.DatoInvalidoException;
 import com.sanmartin.empanadas_backend.shared.exception.NoEncontradoException;

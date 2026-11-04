@@ -1,7 +1,7 @@
 package com.sanmartin.empanadas_backend.abastecimiento.internal.web;
 
 import com.sanmartin.empanadas_backend.abastecimiento.internal.domain.Insumo;
-import com.sanmartin.empanadas_backend.abastecimiento.internal.domain.UnidadBase;
+import com.sanmartin.empanadas_backend.abastecimiento.UnidadBase;
 import jakarta.validation.constraints.NotNull;
 
 import java.math.BigDecimal;
