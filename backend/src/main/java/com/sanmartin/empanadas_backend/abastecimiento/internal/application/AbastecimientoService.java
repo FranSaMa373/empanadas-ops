@@ -1,6 +1,9 @@
 package com.sanmartin.empanadas_backend.abastecimiento.internal.application;
 
 import com.sanmartin.empanadas_backend.abastecimiento.internal.application.command.RegistrarCompra;
+import com.sanmartin.empanadas_backend.abastecimiento.internal.application.query.CompraDetalle;
+import com.sanmartin.empanadas_backend.abastecimiento.internal.application.query.CompraResumen;
+import com.sanmartin.empanadas_backend.abastecimiento.internal.application.query.FiltrosCompra;
 import com.sanmartin.empanadas_backend.abastecimiento.internal.domain.Compra;
 import com.sanmartin.empanadas_backend.abastecimiento.internal.domain.CostoVigente;
 import com.sanmartin.empanadas_backend.abastecimiento.internal.domain.Insumo;
@@ -10,11 +13,16 @@ import com.sanmartin.empanadas_backend.abastecimiento.internal.infrastructure.pe
 import com.sanmartin.empanadas_backend.shared.exception.ConflictoException;
 import com.sanmartin.empanadas_backend.shared.exception.DatoInvalidoException;
 import com.sanmartin.empanadas_backend.shared.exception.NoEncontradoException;
+import com.sanmartin.empanadas_backend.shared.persistence.Pagina;
+import com.sanmartin.empanadas_backend.shared.persistence.PatronBusqueda;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import lombok.RequiredArgsConstructor;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.validation.annotation.Validated;
@@ -65,6 +73,34 @@ public class AbastecimientoService {
     @Transactional(readOnly = true)
     public List<Compra> listarCompras() {
         return compras.findAllByOrderByFechaDescIdDesc();
+    }
+
+    /** Rows per page when the caller does not say. */
+    public static final int TAMANIO_PAGINA = 20;
+    /** Upper bound: a bigger page is a load risk (a URL anyone can type), not a feature. */
+    public static final int TAMANIO_PAGINA_MAXIMO = 100;
+
+    /** One page of the purchases list, filtered and sorted in the database; items are not loaded. */
+    @Transactional(readOnly = true)
+    public Pagina<CompraResumen> listCompras(
+            @NotNull FiltrosCompra filtros,
+            @Min(value = 0, message = "La página no puede ser negativa") int pagina,
+            @Min(value = 1, message = "El tamaño de página debe ser al menos 1")
+            @Max(value = TAMANIO_PAGINA_MAXIMO, message = "El tamaño de página no puede superar " + TAMANIO_PAGINA_MAXIMO)
+            int tamanio) {
+        if (filtros.desde() != null && filtros.hasta() != null && filtros.desde().isAfter(filtros.hasta())) {
+            throw new DatoInvalidoException("La fecha \"desde\" no puede ser posterior a \"hasta\"");
+        }
+        return Pagina.de(compras.search(filtros.anulada(), filtros.desde(), filtros.hasta(),
+                PatronBusqueda.contiene(filtros.texto()), PageRequest.of(pagina, tamanio)));
+    }
+
+    /** Everything about one purchase, items included, for the detail dialog. */
+    @Transactional(readOnly = true)
+    public CompraDetalle getCompra(@NotNull Long compraId) {
+        return compras.findWithItemsById(compraId)
+                .map(CompraDetalle::de)
+                .orElseThrow(() -> new NoEncontradoException("No existe la compra %d".formatted(compraId)));
     }
 
     @Transactional

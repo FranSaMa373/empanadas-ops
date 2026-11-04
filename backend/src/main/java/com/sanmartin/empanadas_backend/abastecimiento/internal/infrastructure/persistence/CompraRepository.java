@@ -68,6 +68,10 @@ public interface CompraRepository extends JpaRepository<Compra, Long> {
                                @Param("patron") String patron,
                                Pageable pageable);
 
+    /** One purchase with its items and their supplies, for the detail view (a single query). */
+    @EntityGraph(attributePaths = {"items", "items.insumo"})
+    Optional<Compra> findWithItemsById(Long id);
+
     /** Next business code (V8). A sequence is safe under concurrency and never hands out a code twice. */
     @Query(value = "SELECT nextval('compra_codigo_seq')", nativeQuery = true)
     long nextCodigo();
