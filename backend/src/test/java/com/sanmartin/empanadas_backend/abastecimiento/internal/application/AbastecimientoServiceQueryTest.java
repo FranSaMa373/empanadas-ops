@@ -68,7 +68,7 @@ class AbastecimientoServiceQueryTest {
 
     private long comprar(BigDecimal kilos, long costo) {
         return service.registrarCompra(new RegistrarCompra(HOY, "Diarco", OrigenCompra.MANUAL, usuarioId,
-                List.of(new RegistrarCompra.Linea(queso, kilos, UnidadCompra.KILOGRAMO, costo)))).getId();
+                List.of(new RegistrarCompra.Linea(queso, kilos, UnidadCompra.KILOGRAMO, costo)))).id();
     }
 
     @Test

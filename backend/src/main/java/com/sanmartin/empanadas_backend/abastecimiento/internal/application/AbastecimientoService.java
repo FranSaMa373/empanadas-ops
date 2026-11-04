@@ -70,11 +70,6 @@ public class AbastecimientoService {
         return insumos.findAllByActivoTrueOrderByNombreAsc();
     }
 
-    @Transactional(readOnly = true)
-    public List<Compra> listarCompras() {
-        return compras.findAllByOrderByFechaDescIdDesc();
-    }
-
     /** Rows per page when the caller does not say. */
     public static final int TAMANIO_PAGINA = 20;
     /** Upper bound: a bigger page is a load risk (a URL anyone can type), not a feature. */
@@ -104,14 +99,14 @@ public class AbastecimientoService {
     }
 
     @Transactional
-    public Compra registrarCompra(@Valid RegistrarCompra cmd) {
+    public CompraDetalle registrarCompra(@Valid RegistrarCompra cmd) {
         Map<Long, Insumo> bloqueados = lockInsumos(idsDe(cmd));
         Compra compra = Compra.nueva(compras.nextCodigo(), cmd.fecha(), cmd.proveedor(), cmd.origen(),
                 cmd.registradaPor());
         addItems(compra, cmd, bloqueados);
         compras.saveAndFlush(compra);
         recalcularCostos(bloqueados.values());
-        return compra;
+        return CompraDetalle.de(compra);
     }
 
     @Transactional
@@ -132,7 +127,7 @@ public class AbastecimientoService {
      * transaction rolls back and the original stays valid.
      */
     @Transactional
-    public Compra corregirCompra(@NotNull Long compraId, @Valid RegistrarCompra cmd) {
+    public CompraDetalle corregirCompra(@NotNull Long compraId, @Valid RegistrarCompra cmd) {
         Compra original = lockCompra(compraId);
 
         // Supplies of both versions: one that was removed in the correction must fall
@@ -150,7 +145,7 @@ public class AbastecimientoService {
         compras.saveAndFlush(reemplazo);
 
         recalcularCostos(bloqueados.values());
-        return reemplazo;
+        return CompraDetalle.de(reemplazo);
     }
 
     private Compra lockCompra(Long compraId) {

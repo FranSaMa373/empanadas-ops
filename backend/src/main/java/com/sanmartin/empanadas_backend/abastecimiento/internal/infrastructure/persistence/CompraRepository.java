@@ -18,9 +18,6 @@ import java.util.Optional;
 
 public interface CompraRepository extends JpaRepository<Compra, Long> {
 
-    @EntityGraph(attributePaths = {"items", "items.insumo"})
-    List<Compra> findAllByOrderByFechaDescIdDesc();
-
     /**
      * One page of the purchases list, filtered and sorted in the database: only the
      * rows of the page reach the JVM, and no item is loaded (total is stored, the

@@ -122,9 +122,9 @@ class AbastecimientoApiTest {
     }
 
     private void assertSinCompras() throws Exception {
-        mvc.perform(get("/api/compras").with(duenio))
+        mvc.perform(get("/api/compras").param("estado", "TODAS").with(duenio))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$", hasSize(0)));
+                .andExpect(jsonPath("$.total").value(0));
     }
 
     // ---------- S9: security ----------
@@ -158,9 +158,9 @@ class AbastecimientoApiTest {
                 .andExpect(status().isForbidden());
 
         // nothing changed: one valid purchase, original cost
-        mvc.perform(get("/api/compras").with(duenio))
-                .andExpect(jsonPath("$", hasSize(1)))
-                .andExpect(jsonPath("$[0].anulada").value(false));
+        mvc.perform(get("/api/compras").param("estado", "TODAS").with(duenio))
+                .andExpect(jsonPath("$.contenido", hasSize(1)))
+                .andExpect(jsonPath("$.contenido[0].anulada").value(false));
         insumos().andExpect(jsonPath("$[0].costoUnitario").value(1000.0));
     }
 
@@ -265,9 +265,10 @@ class AbastecimientoApiTest {
                 .andExpect(status().isNoContent());
 
         insumos().andExpect(jsonPath("$[0].costoUnitario").value(1000.0));
-        mvc.perform(get("/api/compras").with(duenio))
-                .andExpect(jsonPath("$[0].id").value(nueva))
-                .andExpect(jsonPath("$[0].anulada").value(true));
+        mvc.perform(get("/api/compras").param("estado", "ANULADAS").with(duenio))
+                .andExpect(jsonPath("$.contenido", hasSize(1)))
+                .andExpect(jsonPath("$.contenido[0].id").value(nueva))
+                .andExpect(jsonPath("$.contenido[0].anulada").value(true));
     }
 
     @Test
@@ -314,16 +315,14 @@ class AbastecimientoApiTest {
 
         long nueva = idDe(corregir(original, compra(HOY, queso, "1", "KILOGRAMO", 1_000_000))
                 .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.reemplazaA").value(original))
                 .andExpect(jsonPath("$.anulada").value(false)));
 
         insumos().andExpect(jsonPath("$[0].costoUnitario").value(1000.0));
-        mvc.perform(get("/api/compras").with(duenio))
-                .andExpect(jsonPath("$", hasSize(2)))
-                .andExpect(jsonPath("$[0].id").value(nueva))
-                .andExpect(jsonPath("$[1].id").value(original))
-                .andExpect(jsonPath("$[1].anulada").value(true))
-                .andExpect(jsonPath("$[1].reemplazadaPor").value(nueva));
+        // For the user it is one purchase: the replaced version never shows up, not even with every status.
+        mvc.perform(get("/api/compras").param("estado", "TODAS").with(duenio))
+                .andExpect(jsonPath("$.contenido", hasSize(1)))
+                .andExpect(jsonPath("$.contenido[0].id").value(nueva))
+                .andExpect(jsonPath("$.contenido[0].anulada").value(false));
     }
 
     private long codigoDe(ResultActions result) throws Exception {
@@ -366,7 +365,7 @@ class AbastecimientoApiTest {
 
         corregir(v2, compra(HOY, queso, "1", "KILOGRAMO", 1_100_000))
                 .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.reemplazaA").value(v2));
+                .andExpect(jsonPath("$.anulada").value(false));
 
         insumos().andExpect(jsonPath("$[0].costoUnitario").value(1100.0));
     }
@@ -379,7 +378,7 @@ class AbastecimientoApiTest {
 
         corregir(v1, compra(HOY, queso, "1", "KILOGRAMO", 9_000_000)).andExpect(status().isConflict());
 
-        mvc.perform(get("/api/compras").with(duenio)).andExpect(jsonPath("$", hasSize(2)));
+        mvc.perform(get("/api/compras").param("estado", "TODAS").with(duenio)).andExpect(jsonPath("$.total").value(1));
         insumos().andExpect(jsonPath("$[0].costoUnitario").value(1100.0));
     }
 
@@ -398,9 +397,9 @@ class AbastecimientoApiTest {
         corregir(original, compra(HOY, queso, "1", "LITRO", 1_000_000)).andExpect(status().isBadRequest());
         corregir(original, compra(HOY, queso, "0", "KILOGRAMO", 1_000_000)).andExpect(status().isBadRequest());
 
-        mvc.perform(get("/api/compras").with(duenio))
-                .andExpect(jsonPath("$", hasSize(1)))
-                .andExpect(jsonPath("$[0].anulada").value(false));
+        mvc.perform(get("/api/compras").param("estado", "TODAS").with(duenio))
+                .andExpect(jsonPath("$.contenido", hasSize(1)))
+                .andExpect(jsonPath("$.contenido[0].anulada").value(false));
         insumos().andExpect(jsonPath("$[0].costoUnitario").value(1000.0));
     }
 
@@ -431,7 +430,73 @@ class AbastecimientoApiTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(compra(HOY, queso, "1", "KILOGRAMO", 2_000_000)))
                 .andExpect(status().isForbidden());
-        mvc.perform(get("/api/compras").with(duenio)).andExpect(jsonPath("$", hasSize(1)));
+        mvc.perform(get("/api/compras").param("estado", "TODAS").with(duenio)).andExpect(jsonPath("$.total").value(1));
+    }
+
+    // ---------- paged list and detail ----------
+
+    @Test
+    void el_listado_es_paginado_y_trae_el_resumen_sin_items() throws Exception {
+        long queso = crearInsumo("Queso", "GRAMO");
+        for (int i = 0; i < 3; i++) {
+            comprar(compra(HOY.minusDays(i), queso, "1", "KILOGRAMO", 1_000_000 + i)).andExpect(status().isCreated());
+        }
+
+        mvc.perform(get("/api/compras").param("pagina", "1").param("tamanio", "2").with(duenio))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.contenido", hasSize(1)))
+                .andExpect(jsonPath("$.pagina").value(1))
+                .andExpect(jsonPath("$.tamanio").value(2))
+                .andExpect(jsonPath("$.total").value(3))
+                .andExpect(jsonPath("$.totalPaginas").value(2))
+                .andExpect(jsonPath("$.contenido[0].cantidadItems").value(1))
+                .andExpect(jsonPath("$.contenido[0].totalCentavos").value(1_000_002))
+                .andExpect(jsonPath("$.contenido[0].items").doesNotExist());
+    }
+
+    @Test
+    void filtra_por_texto_desde_la_url() throws Exception {
+        long queso = crearInsumo("Queso", "GRAMO");
+        comprar(compra(HOY, queso, "1", "KILOGRAMO", 1_000_000)).andExpect(status().isCreated());   // proveedor "Mayorista"
+
+        mvc.perform(get("/api/compras").param("texto", "MAYOR").with(duenio)).andExpect(jsonPath("$.total").value(1));
+        mvc.perform(get("/api/compras").param("texto", "carnicería").with(duenio)).andExpect(jsonPath("$.total").value(0));
+    }
+
+    @Test
+    void un_estado_inexistente_o_una_fecha_mal_escrita_dan_400() throws Exception {
+        mvc.perform(get("/api/compras").param("estado", "cualquiercosa").with(duenio))
+                .andExpect(status().isBadRequest())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON));
+        mvc.perform(get("/api/compras").param("desde", "ayer").with(duenio))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void un_tamanio_de_pagina_por_encima_de_100_da_400() throws Exception {
+        mvc.perform(get("/api/compras").param("tamanio", "1000000").with(duenio))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.detail").value(org.hamcrest.Matchers.containsString("no puede superar 100")));
+    }
+
+    @Test
+    void el_detalle_trae_los_items() throws Exception {
+        long queso = crearInsumo("Queso", "GRAMO");
+        long id = idDe(comprar(compra(HOY, queso, "5", "KILOGRAMO", 4_250_000)).andExpect(status().isCreated()));
+
+        mvc.perform(get("/api/compras/{id}", id).with(duenio))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items", hasSize(1)))
+                .andExpect(jsonPath("$.items[0].insumoNombre").value("Queso"))
+                .andExpect(jsonPath("$.items[0].costoUnitario").value(850.0));
+        mvc.perform(get("/api/compras/{id}", 999_999).with(duenio)).andExpect(status().isNotFound());
+    }
+
+    @Test
+    void empleado_no_puede_ver_el_detalle() throws Exception {
+        long queso = crearInsumo("Queso", "GRAMO");
+        long id = idDe(comprar(compra(HOY, queso, "1", "KILOGRAMO", 1_000_000)).andExpect(status().isCreated()));
+        mvc.perform(get("/api/compras/{id}", id).with(empleado)).andExpect(status().isForbidden());
     }
 
     // ---------- S8: validation, nothing persisted ----------
@@ -540,7 +605,7 @@ class AbastecimientoApiTest {
                 .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON));
 
         insumos().andExpect(jsonPath("$[0].costoUnitario").value(1000.0));
-        mvc.perform(get("/api/compras").with(duenio)).andExpect(jsonPath("$", hasSize(1)));
+        mvc.perform(get("/api/compras").param("estado", "TODAS").with(duenio)).andExpect(jsonPath("$.total").value(1));
     }
 
     @Test

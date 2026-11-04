@@ -77,9 +77,9 @@ class CompraRepositorySearchTest {
 
     @Test
     void sin_filtros_trae_vigentes_y_anuladas_pero_nunca_versiones_reemplazadas() {
-        long editada = service.registrarCompra(compra(HOY, "Diarco", queso, 1_000_000)).getId();
-        long reemplazo = service.corregirCompra(editada, compra(HOY, "Diarco", queso, 1_100_000)).getId();
-        long anulada = service.registrarCompra(compra(HOY, "Almacén", tapas, 50_000)).getId();
+        long editada = service.registrarCompra(compra(HOY, "Diarco", queso, 1_000_000)).id();
+        long reemplazo = service.corregirCompra(editada, compra(HOY, "Diarco", queso, 1_100_000)).id();
+        long anulada = service.registrarCompra(compra(HOY, "Almacén", tapas, 50_000)).id();
         service.anularCompra(anulada);
 
         assertThat(buscar(null, null, null, null).getContent())
@@ -88,9 +88,9 @@ class CompraRepositorySearchTest {
 
     @Test
     void filtra_por_estado() {
-        long editada = service.registrarCompra(compra(HOY, "Diarco", queso, 1_000_000)).getId();
-        long reemplazo = service.corregirCompra(editada, compra(HOY, "Diarco", queso, 1_100_000)).getId();
-        long anulada = service.registrarCompra(compra(HOY, "Almacén", tapas, 50_000)).getId();
+        long editada = service.registrarCompra(compra(HOY, "Diarco", queso, 1_000_000)).id();
+        long reemplazo = service.corregirCompra(editada, compra(HOY, "Diarco", queso, 1_100_000)).id();
+        long anulada = service.registrarCompra(compra(HOY, "Almacén", tapas, 50_000)).id();
         service.anularCompra(anulada);
 
         assertThat(buscar(false, null, null, null).getContent()).extracting(CompraResumen::id).containsExactly(reemplazo);
@@ -101,7 +101,7 @@ class CompraRepositorySearchTest {
     @Test
     void filtra_por_rango_de_fechas() {
         service.registrarCompra(compra(HOY.minusDays(10), "Diarco", queso, 1_000_000));
-        long enRango = service.registrarCompra(compra(HOY.minusDays(3), "Diarco", queso, 1_000_000)).getId();
+        long enRango = service.registrarCompra(compra(HOY.minusDays(3), "Diarco", queso, 1_000_000)).id();
         service.registrarCompra(compra(HOY, "Diarco", queso, 1_000_000));
 
         assertThat(buscar(null, HOY.minusDays(5), HOY.minusDays(1), null).getContent())
@@ -110,8 +110,8 @@ class CompraRepositorySearchTest {
 
     @Test
     void busca_por_proveedor_o_por_nombre_de_insumo_sin_importar_mayusculas() {
-        long deDiarco = service.registrarCompra(compra(HOY, "Mayorista Diarco", tapas, 50_000)).getId();
-        long conQueso = service.registrarCompra(compra(HOY, null, queso, 1_000_000)).getId();
+        long deDiarco = service.registrarCompra(compra(HOY, "Mayorista Diarco", tapas, 50_000)).id();
+        long conQueso = service.registrarCompra(compra(HOY, null, queso, 1_000_000)).id();
 
         assertThat(buscar(null, null, null, "%diarco%").getContent()).extracting(CompraResumen::id).containsExactly(deDiarco);
         assertThat(buscar(null, null, null, "%muzza%").getContent()).extracting(CompraResumen::id).containsExactly(conQueso);
@@ -119,7 +119,7 @@ class CompraRepositorySearchTest {
 
     @Test
     void un_porcentaje_escrito_por_el_usuario_se_busca_literal_y_no_como_comodin() {
-        long conDescuento = service.registrarCompra(compra(HOY, "Oferta 50% off", tapas, 50_000)).getId();
+        long conDescuento = service.registrarCompra(compra(HOY, "Oferta 50% off", tapas, 50_000)).id();
         service.registrarCompra(compra(HOY, "Oferta 500 unidades", tapas, 50_000));
 
         assertThat(buscar(null, null, null, PatronBusqueda.contiene("50%")).getContent())
