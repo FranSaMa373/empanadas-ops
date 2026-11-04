@@ -3,7 +3,7 @@ import type { Me } from '../api/client'
 import { ComprasPage } from '../features/abastecimiento/ComprasPage'
 import { DetalleCompraDialogo, EditarCompraDialogo, NuevaCompraDialogo } from '../features/abastecimiento/CompraDialogos'
 import { InsumosPage } from '../features/abastecimiento/InsumosPage'
-import { NuevoInsumoDialogo } from '../features/abastecimiento/InsumoDialogo'
+import { EditarInsumoDialogo, NuevoInsumoDialogo } from '../features/abastecimiento/InsumoDialogo'
 import { HomePage } from '../features/inicio/HomePage'
 import { AppLayout } from './AppLayout'
 import { SoloDuenio } from './SoloDuenio'
@@ -24,6 +24,7 @@ export function AppRoutes({ usuario, onLogout }: Props) {
           {/* Create/detail/edit are dialogs: these routes render the list with the dialog open on top. */}
           <Route path="insumos" element={<InsumosPage />}>
             <Route path="nuevo" element={<NuevoInsumoDialogo />} />
+            <Route path=":id/editar" element={<EditarInsumoDialogo />} />
           </Route>
           <Route path="compras" element={<ComprasPage />}>
             <Route path="nueva" element={<NuevaCompraDialogo />} />

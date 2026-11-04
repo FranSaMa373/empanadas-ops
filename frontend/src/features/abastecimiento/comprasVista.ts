@@ -1,14 +1,5 @@
 import type { Insumo } from './abastecimientoApi'
 
-/**
- * "N.º 000123" without the prefix. The number people see is the purchase's
- * business code (`codigo`), shared by every version of an edited purchase;
- * the database id is never shown.
- */
-export function formatNumero(codigo: number): string {
-  return String(codigo).padStart(6, '0')
-}
-
 /** "1 ítem", "3 ítems" */
 export function formatCantidadItems(cantidad: number): string {
   return `${cantidad} ${cantidad === 1 ? 'ítem' : 'ítems'}`

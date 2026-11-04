@@ -13,6 +13,9 @@ import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.stream.Collectors;
 
 /** A purchase ticket. Immutable once registered: it can only be voided. */
 @Getter
@@ -117,6 +120,38 @@ public class Compra extends Auditable {
             throw new ConflictoException("La compra ya estaba anulada");
         }
         anulada = true;
+    }
+
+    /**
+     * Whether {@code otra} says exactly what this purchase says: same date, same supplier
+     * (both normalised by the constructor) and the same set of items, in any order. Items match
+     * by supply, quantity in the base unit (compareTo, so 1000 and 1000.0000 are equal) and cost.
+     * Not {@code equals}: entities keep identity equality; this is a content comparison used to
+     * detect an edit without changes. Origin, author and code are not content.
+     */
+    public boolean isSameAs(Compra otra) {
+        if (!fecha.equals(otra.fecha) || !Objects.equals(proveedor, otra.proveedor)) {
+            return false;
+        }
+        Map<Long, ContenidoItem> mios = contenidoPorInsumo();
+        Map<Long, ContenidoItem> suyos = otra.contenidoPorInsumo();
+        return mios.size() == suyos.size()
+                && mios.entrySet().stream().allMatch(e -> e.getValue().isSameAs(suyos.get(e.getKey())));
+    }
+
+    /** The items keyed by supply id (a supply appears at most once per purchase, see addItem). */
+    private Map<Long, ContenidoItem> contenidoPorInsumo() {
+        return items.stream().collect(Collectors.toMap(
+                i -> i.getInsumo().getId(),
+                i -> new ContenidoItem(i.getCantidad(), i.getCostoCentavos())));
+    }
+
+    /** What an item says, without its identity: the value compared by {@link Compra#isSameAs}. */
+    private record ContenidoItem(BigDecimal cantidad, long costoCentavos) {
+
+        boolean isSameAs(ContenidoItem otro) {
+            return otro != null && cantidad.compareTo(otro.cantidad) == 0 && costoCentavos == otro.costoCentavos;
+        }
     }
 
     public List<CompraItem> getItems() {

@@ -1,13 +1,18 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
+  actualizarInsumo,
   anularCompra,
   corregirCompra,
   crearInsumo,
+  desactivarInsumo,
   getCompra,
   listarCompras,
   listarInsumos,
+  reactivarInsumo,
   registrarCompra,
   TAMANIO_PAGINA,
+  type CambiosInsumo,
+  type EstadoInsumos,
   type FiltrosCompras,
 } from './abastecimientoApi'
 
@@ -18,7 +23,9 @@ const COMPRAS = ['abastecimiento', 'compras'] as const
  * Invalidating a key marks it stale, so every screen showing it refetches.
  */
 export const claves = {
+  /** Prefix of every supplies key: invalidating it refreshes every status list. */
   insumos: ['abastecimiento', 'insumos'] as const,
+  listaInsumos: (estado: EstadoInsumos) => ['abastecimiento', 'insumos', estado] as const,
   /** Prefix of every purchases key: invalidating it refreshes lists and details. */
   compras: COMPRAS,
   /** One page of the list: filters, page and size are part of the key. */
@@ -27,8 +34,9 @@ export const claves = {
   compra: (id: number) => [...COMPRAS, 'detalle', id] as const,
 }
 
-export function useInsumos() {
-  return useQuery({ queryKey: claves.insumos, queryFn: listarInsumos })
+/** Active supplies by default: what the purchase form and Inicio need. */
+export function useInsumos(estado: EstadoInsumos = 'ACTIVOS') {
+  return useQuery({ queryKey: claves.listaInsumos(estado), queryFn: () => listarInsumos(estado) })
 }
 
 /**
@@ -85,4 +93,28 @@ export function useCorregirCompra(id: number) {
     mutationFn: (compra: Parameters<typeof corregirCompra>[1]) => corregirCompra(id, compra),
     onSuccess: invalidar,
   })
+}
+
+/**
+ * Editing, deactivating or reactivating a supply changes the supplies lists and
+ * what purchases show (a purchase's items display the supply's current name).
+ */
+export function useActualizarInsumo(id: number) {
+  const invalidar = useInvalidarAbastecimiento()
+  return useMutation({
+    mutationFn: (cambios: CambiosInsumo) => actualizarInsumo(id, cambios),
+    onSuccess: invalidar,
+    // A 409 may mean the version was stale: refetch so the next try sends the current one.
+    onError: invalidar,
+  })
+}
+
+export function useDesactivarInsumo() {
+  const invalidar = useInvalidarAbastecimiento()
+  return useMutation({ mutationFn: desactivarInsumo, onSuccess: invalidar })
+}
+
+export function useReactivarInsumo() {
+  const invalidar = useInvalidarAbastecimiento()
+  return useMutation({ mutationFn: reactivarInsumo, onSuccess: invalidar })
 }

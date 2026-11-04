@@ -11,7 +11,6 @@ import { PageHeader } from '../../shared/ui/PageHeader'
 import { MarcaEjemplo } from '../../shared/ui/MarcaEjemplo'
 import { Cargando, Esqueleto } from '../../shared/ui/Skeleton'
 import { IconoAlerta, IconoCompras, IconoFlecha, IconoMas, IconoMoneda } from '../../shared/ui/icons'
-import { formatNumero } from '../abastecimiento/comprasVista'
 import { useCompras, useInsumos } from '../abastecimiento/queries'
 import { ejemploGastoPorMes, ejemploKpisInicio } from './datosDeEjemplo'
 import { GraficoGastoMensual } from './GraficoGastoMensual'
@@ -136,7 +135,7 @@ function UltimasCompras() {
               <span className="min-w-0">
                 <span className="block truncate font-medium">{compra.proveedor ?? 'Sin proveedor'}</span>
                 <span className="dinero block text-sm text-soft">
-                  N.º {formatNumero(compra.codigo)} · {formatFecha(compra.fecha)}
+                  {compra.codigoVisible} · {formatFecha(compra.fecha)}
                 </span>
               </span>
               <span className="dinero shrink-0 font-semibold">{formatPesos(compra.totalCentavos)}</span>

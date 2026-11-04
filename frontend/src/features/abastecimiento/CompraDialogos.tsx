@@ -16,7 +16,7 @@ import { IconoEditar, IconoInsumos } from '../../shared/ui/icons'
 import type { CompraDetalle, CompraItem, UnidadCompra } from './abastecimientoApi'
 import { CompraForm } from './CompraForm'
 import type { LineaBorrador } from './CompraForm'
-import { formatNumero, nombreOrigen } from './comprasVista'
+import { nombreOrigen } from './comprasVista'
 import { useCompra, useCorregirCompra, useInsumos, useRegistrarCompra } from './queries'
 import { formatCantidad, formatCostoUnitario } from './unidades'
 
@@ -147,7 +147,7 @@ export function DetalleCompraDialogo() {
 
   return (
     <Dialog
-      titulo={detalle ? `Compra N.º ${formatNumero(detalle.codigo)}` : 'Detalle de la compra'}
+      titulo={detalle ? `Compra ${detalle.codigoVisible}` : 'Detalle de la compra'}
       descripcion={detalle ? `Del ${formatFecha(detalle.fecha)}${detalle.proveedor ? `, ${detalle.proveedor}` : ''}.` : undefined}
       ancho="lg"
       onCerrar={cerrar}
@@ -280,11 +280,14 @@ export function EditarCompraDialogo() {
   const id = Number(useParams().id)
   const cerrar = useCerrarModal(LISTA)
   const compra = useCompra(id)
-  const insumos = useInsumos()
+  // Every status: a supply deactivated after this purchase must still show its name in its item.
+  const insumos = useInsumos('TODOS')
   const corregir = useCorregirCompra(id)
 
   const original = compra.data
-  const titulo = original ? `Editar compra N.º ${formatNumero(original.codigo)}` : 'Editar compra'
+  const titulo = original ? `Editar compra ${original.codigoVisible}` : 'Editar compra'
+  const enLaCompra = new Set(original?.items.map((i) => i.insumoId))
+  const ofrecidos = insumos.data?.filter((i) => i.activo || enLaCompra.has(i.id)) ?? []
 
   return (
     <Dialog
@@ -319,7 +322,7 @@ export function EditarCompraDialogo() {
         </>
       ) : (
         <CompraForm
-          insumos={insumos.data}
+          insumos={ofrecidos}
           inicial={{
             fecha: compra.data.fecha,
             proveedor: compra.data.proveedor ?? '',

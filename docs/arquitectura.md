@@ -206,15 +206,22 @@ com.sanmartin.empanadas_backend
 
 **Identificadores:** el `id` es una clave técnica y nunca se muestra. Lo que ve la gente es un **código de negocio** propio (por ejemplo `compra.codigo`, de la secuencia `compra_codigo_seq`), que se conserva cuando una edición reemplaza un registro.
 
+**Formato del código de compra:** el value object `CodigoCompra` (en `abastecimiento/internal/domain`) es el único que conoce el texto: el número 12 se muestra `CO-12` (prefijo `CO-`, sin ceros a la izquierda) y `CodigoCompra.parse` lee `CO-12`, `co-12`, ` CO-12 ` o `12` (lo demás no es un código: `Optional.empty()`, sin excepción). La base guarda el número (`bigint`, para ordenar y para la secuencia); la API expone `codigo` (número) y `codigoVisible` (texto), así el frontend no formatea. La búsqueda del listado usa el mismo `parse`: si el texto entero es un código, filtra por ese código exacto en lugar del `LIKE`.
+
+**Reglas de edición de un insumo:** el nombre se cambia siempre (`Insumo.rename`; único sin importar mayúsculas, excluyéndose a sí mismo); la unidad base solo si el insumo no tiene ningún ítem de compra, anulada o no (lo decide el servicio, porque necesita datos). Desactivar/reactivar es un borrado lógico (`deactivate`/`activate`, 409 si ya estaba así); un insumo inactivo no se lista por defecto (`?estado=ACTIVOS|INACTIVOS|TODOS`) y `Compra.addItem` lo rechaza. La edición concurrente se detecta con la `version` que manda el cliente (409 si no coincide); el servicio bloquea la fila (`lockByIds`) para que una compra simultánea no se cuele entre el chequeo de "tiene compras" y el cambio de unidad.
+
+**Editar sin cambios:** `corregirCompra` arma una compra transitoria con lo que llegó (mismas reglas de `addItem`, sin pedir código a la secuencia, nunca se guarda) y le pregunta a la original `isSameAs`; si es igual, devuelve la original sin anular ni crear nada. La comparación es contenido, no identidad: las entidades JPA no redefinen `equals`/`hashCode`.
+
 Eventos y DTOs como `record`; los eventos como `sealed interface` cuando haya variantes.
 
 ### 6.3.1 Listados paginados
 
 - **La base filtra, ordena y pagina.** Los listados que crecen (compras) se consultan con una proyección (`CompraResumen`) que no carga colecciones; a la JVM llegan solo las filas de la página. El detalle (`CompraDetalle`) se pide aparte (`GET /{id}`) y es el único que carga los ítems (`@EntityGraph`).
-- **Contrato:** `GET /api/compras?texto=&estado=VIGENTES|ANULADAS|TODAS&desde=&hasta=&pagina=0&tamanio=20` devuelve `Pagina<T>` (`contenido`, `pagina`, `tamanio`, `total`, `totalPaginas`), un record propio en `shared/persistence`; el `Page` de Spring no se expone.
+- **Contrato:** `GET /api/compras?texto=&estado=VIGENTES|ANULADAS|TODAS&desde=&hasta=&pagina=0&tamanio=20` (`texto` puede ser un código, `CO-12`) devuelve `Pagina<T>` (`contenido`, `pagina`, `tamanio`, `total`, `totalPaginas`), un record propio en `shared/persistence`; el `Page` de Spring no se expone.
 - **Límites en el servicio:** tamaño 20 por defecto y 100 como máximo, página ≥ 0, `desde` ≤ `hasta`. Fuera de rango es 400.
 - **Fail fast:** un parámetro inválido (estado desconocido, fecha mal escrita) es 400, nunca se ignora en silencio.
 - **Búsqueda por texto:** `PatronBusqueda.contiene` arma el `LIKE` (`%texto%`, en minúsculas) y escapa `%` y `_` (`ESCAPE '\'`).
+- **Búsqueda por código:** si el texto entero es un código (`CodigoCompra.parse`), el servicio manda `codigo` y no el patrón: `c.codigo = COALESCE(:codigo, c.codigo)`, con los demás filtros y sin versiones reemplazadas.
 - **Filtros opcionales en JPQL:** `col = COALESCE(:param, col)`, no `(:param IS NULL OR ...)`, que Postgres rechaza ("could not determine data type of parameter").
 - **Contrato estricto:** los records de lectura llevan `@NotNull` (también en primitivos) para que springdoc marque los campos como requeridos y los tipos TypeScript generados no sean opcionales.
 

@@ -72,7 +72,7 @@ class CompraRepositorySearchTest {
     }
 
     private Page<CompraResumen> buscar(Boolean anulada, LocalDate desde, LocalDate hasta, String patron) {
-        return compras.search(anulada, desde, hasta, patron, PageRequest.of(0, 20));
+        return compras.search(anulada, desde, hasta, null, patron, PageRequest.of(0, 20));
     }
 
     @Test
@@ -145,8 +145,8 @@ class CompraRepositorySearchTest {
             service.registrarCompra(compra(HOY.minusDays(i), "Diarco", queso, 1_000_000 + i));
         }
 
-        Page<CompraResumen> primera = compras.search(null, null, null, null, PageRequest.of(0, 2));
-        Page<CompraResumen> ultima = compras.search(null, null, null, null, PageRequest.of(2, 2));
+        Page<CompraResumen> primera = compras.search(null, null, null, null, null, PageRequest.of(0, 2));
+        Page<CompraResumen> ultima = compras.search(null, null, null, null, null, PageRequest.of(2, 2));
 
         assertThat(primera.getTotalElements()).isEqualTo(5);
         assertThat(primera.getTotalPages()).isEqualTo(3);

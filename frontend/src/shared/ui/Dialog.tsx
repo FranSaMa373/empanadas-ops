@@ -51,6 +51,7 @@ export function Dialog({ titulo, descripcion, onCerrar, ancho = 'md', children }
       marcarSucio: () => {
         sucio.current = true
       },
+      estaSucio: () => sucio.current,
       solicitarCierre: () => {
         if (!sucio.current || window.confirm(MENSAJE_DESCARTAR)) onCerrar()
       },

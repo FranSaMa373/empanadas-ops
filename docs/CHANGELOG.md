@@ -90,6 +90,26 @@ Las entradas más nuevas van arriba.
 
 ---
 
+## 2026-11-04 — Código CO-12, insumos editables y ediciones sin cambios
+
+### Decisiones
+
+- **El código de una compra se ve como `CO-12`**, sin ceros a la izquierda (lo pidió el dueño: "CO-1" en vez de "000001"). El formato es del backend: el value object `CodigoCompra` convierte el número en texto y el texto en número. La columna `compra.codigo` sigue siendo `bigint` (orden y secuencia); la API manda los dos, `codigo` (número) y `codigoVisible` (texto).
+- **Buscar por código:** si todo lo que se escribió en "Buscar" es un código (`CO-12`, `co-12`, `12`, también `CO-000012`), se busca esa compra exacta (su versión actual, con los demás filtros). Cualquier otro texto sigue buscando por proveedor o insumo.
+- **Un insumo se puede renombrar siempre.** Las compras pasadas muestran el nombre nuevo porque apuntan al insumo por id: es el mismo insumo. El nombre sigue siendo único sin importar mayúsculas.
+- **La unidad solo se cambia si el insumo no tiene ninguna compra** (ni siquiera anulada): las cantidades guardadas están en esa unidad. Si ya tiene, la salida es crear uno nuevo y desactivar este.
+- **Desactivar es un borrado lógico.** El insumo conserva su historia y su costo, pero no se ofrece al cargar compras y el backend lo rechaza. Se ve y se reactiva desde el filtro "Estado". Cuando existan recetas, no se va a poder desactivar uno que use una receta activa (queda un `TODO(recetas)`).
+- **Edición concurrente de un insumo:** el cliente manda la `version` que leyó; si no coincide, 409 "Otra persona modificó estos datos…". Registrar o anular una compra recalcula el costo del insumo y también cambia su versión.
+- **Editar una compra sin cambios no crea una versión.** Si la fecha, el proveedor (normalizado) y los ítems (insumo, cantidad en unidad base comparada con `compareTo`, costo; en cualquier orden) son iguales, no se anula ni se registra nada y se devuelve la misma compra. La comparación es `Compra.isSameAs`, contra una compra transitoria que nunca se guarda ni consume un código. En la pantalla, "Guardar cambios" sin tocar nada directamente cierra el diálogo, sin pedido.
+
+### Implementado
+
+- Backend: `CodigoCompra`, `codigoVisible` en `CompraResumen` y `CompraDetalle`, filtro `codigo` en `CompraRepository.search`; `PUT /api/insumos/{id}`, `POST /api/insumos/{id}/desactivar` y `/reactivar`, `GET /api/insumos?estado=ACTIVOS|INACTIVOS|TODOS`; `activo` y `version` en `InsumoResponse`; `Insumo.rename/changeUnidadBase/deactivate/activate`; `Compra.isSameAs`. Sin migración nueva.
+- Tests: unitarios de `CodigoCompra`, `Insumo` y `Compra.isSameAs`; de API para cada endpoint nuevo (401, 403, caso feliz, cada error con su estado y comprobando por GET que no cambió nada), búsqueda por código y edición sin cambios (no suma filas ni consume la secuencia).
+- Frontend: columna "Código" con `CO-12` en tabla, lista del celular, detalle, título de edición e Inicio; acciones de insumo con íconos (editar, desactivar con confirmación, reactivar), diálogo `/insumos/:id/editar`, filtro "Estado" (Activos / Inactivos / Todos), filas inactivas apagadas con la insignia "Inactivo"; `schema.d.ts` regenerado.
+
+---
+
 ## 2026-11-03 — Rediseño del panel: "talonario de comandas"
 
 ### Decisiones

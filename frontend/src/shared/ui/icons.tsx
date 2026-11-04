@@ -127,6 +127,14 @@ export const IconoReintentar = (p: P) => (
   </Icono>
 )
 
+/** Undo arrow: bring something back (reactivate a supply). */
+export const IconoReactivar = (p: P) => (
+  <Icono {...p}>
+    <path d="M9 14 4 9l5-5" />
+    <path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11" />
+  </Icono>
+)
+
 export const IconoCheck = (p: P) => (
   <Icono {...p}>
     <path d="m5 12.5 4.5 4.5L19 7" />

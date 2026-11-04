@@ -1,6 +1,7 @@
 package com.sanmartin.empanadas_backend.abastecimiento.internal.application.query;
 
 import jakarta.validation.constraints.NotNull;
+import com.sanmartin.empanadas_backend.abastecimiento.internal.domain.CodigoCompra;
 import com.sanmartin.empanadas_backend.abastecimiento.internal.domain.Compra;
 import com.sanmartin.empanadas_backend.abastecimiento.internal.domain.CompraItem;
 import com.sanmartin.empanadas_backend.abastecimiento.internal.domain.CostoVigente;
@@ -16,12 +17,14 @@ import java.util.List;
  * Everything about one purchase, for the "Ver detalles" dialog. Only requested
  * when it is opened, so the list never pays for loading items.
  *
+ * @param codigoVisible the code as people see it ("CO-12"); {@code codigo} is its number
  * @param fecha     when it was bought
  * @param cargadaEn when it was loaded into the system
  */
 public record CompraDetalle(
         @NotNull Long id,
         @NotNull long codigo,
+        @NotNull String codigoVisible,
         @NotNull LocalDate fecha,
         @NotNull Instant cargadaEn,
         String proveedor,
@@ -51,7 +54,7 @@ public record CompraDetalle(
 
     /** Must be called inside the transaction that loaded the purchase: it reads the items. */
     public static CompraDetalle de(Compra c) {
-        return new CompraDetalle(c.getId(), c.getCodigo(), c.getFecha(), c.getCreadoEn(), c.getProveedor(),
+        return new CompraDetalle(c.getId(), c.getCodigo(), CodigoCompra.de(c.getCodigo()).formato(), c.getFecha(), c.getCreadoEn(), c.getProveedor(),
                 c.getOrigen(), c.isAnulada(), c.getTotalCentavos(), c.getItems().stream().map(Item::de).toList());
     }
 }

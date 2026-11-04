@@ -23,11 +23,13 @@ import java.time.LocalDate;
 import java.time.ZoneId;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.nullValue;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -615,5 +617,414 @@ class AbastecimientoApiTest {
 
         Long registradaPor = jdbc.queryForObject("SELECT registrada_por FROM compra", Long.class);
         assertThat(registradaPor).isEqualTo(usuarios.findByEmail(DUENIO_EMAIL).orElseThrow().getId());
+    }
+
+    // ---------- codigo-insumos-edicion S2: the code as text ----------
+
+    @Test
+    void la_compra_expone_su_codigo_como_texto_en_el_alta_el_listado_y_el_detalle() throws Exception {
+        long queso = crearInsumo("Queso", "GRAMO");
+        ResultActions alta = comprar(compra(HOY, queso, "1", "KILOGRAMO", 1_000_000)).andExpect(status().isCreated());
+        long id = idDe(alta);
+        long codigo = codigoDe(alta);
+        alta.andExpect(jsonPath("$.codigoVisible").value("CO-" + codigo));
+
+        mvc.perform(get("/api/compras").with(duenio))
+                .andExpect(jsonPath("$.contenido[0].codigo").value(codigo))
+                .andExpect(jsonPath("$.contenido[0].codigoVisible").value("CO-" + codigo));
+        mvc.perform(get("/api/compras/{id}", id).with(duenio))
+                .andExpect(jsonPath("$.codigoVisible").value("CO-" + codigo));
+    }
+
+    // ---------- codigo-insumos-edicion S3: search by code ----------
+
+    private ResultActions buscarCompras(String texto, String... estado) throws Exception {
+        var request = get("/api/compras").param("texto", texto).with(duenio);
+        if (estado.length > 0) {
+            request.param("estado", estado[0]);
+        }
+        return mvc.perform(request).andExpect(status().isOk());
+    }
+
+    @Test
+    void buscar_por_codigo_encuentra_esa_compra_y_no_otras() throws Exception {
+        long queso = crearInsumo("Queso", "GRAMO");
+        comprar("""
+                {"fecha":"%s","proveedor":"Diarco","items":[
+                  {"insumoId":%d,"cantidad":1,"unidad":"KILOGRAMO","costoCentavos":1000000}]}
+                """.formatted(HOY, queso)).andExpect(status().isCreated());
+        ResultActions buscada = comprar(compra(HOY, queso, "1", "KILOGRAMO", 1_100_000)).andExpect(status().isCreated());
+        long codigo = codigoDe(buscada);
+        comprar(compra(HOY, queso, "1", "KILOGRAMO", 1_200_000)).andExpect(status().isCreated());
+
+        for (String texto : new String[] {"CO-" + codigo, "co-" + codigo, " CO-" + codigo + " ", String.valueOf(codigo)}) {
+            buscarCompras(texto)
+                    .andExpect(jsonPath("$.total").value(1))
+                    .andExpect(jsonPath("$.contenido[0].codigo").value(codigo));
+        }
+        // Not a code: the supplier/supply search runs as before.
+        buscarCompras("Diarco").andExpect(jsonPath("$.total").value(1))
+                .andExpect(jsonPath("$.contenido[0].proveedor").value("Diarco"));
+        buscarCompras("CO-").andExpect(jsonPath("$.total").value(0));
+        buscarCompras("CO-999999999").andExpect(jsonPath("$.total").value(0));
+    }
+
+    @Test
+    void buscar_por_codigo_trae_la_version_actual_y_respeta_los_demas_filtros() throws Exception {
+        long queso = crearInsumo("Queso", "GRAMO");
+        ResultActions alta = comprar(compra(HOY, queso, "1", "KILOGRAMO", 1_000_000)).andExpect(status().isCreated());
+        long codigo = codigoDe(alta);
+        long actual = idDe(corregir(idDe(alta), compra(HOY, queso, "1", "KILOGRAMO", 1_100_000))
+                .andExpect(status().isCreated()));
+
+        buscarCompras("CO-" + codigo, "TODAS")
+                .andExpect(jsonPath("$.total").value(1))
+                .andExpect(jsonPath("$.contenido[0].id").value(actual));
+        buscarCompras("CO-" + codigo, "ANULADAS").andExpect(jsonPath("$.total").value(0));
+        mvc.perform(get("/api/compras").param("texto", "CO-" + codigo).param("hasta", HOY.minusDays(1).toString())
+                        .with(duenio))
+                .andExpect(jsonPath("$.total").value(0));
+    }
+
+    // ---------- codigo-insumos-edicion S7: an edit without changes ----------
+
+    private int filasDelCodigo(long codigo) {
+        return jdbc.queryForObject("SELECT count(*) FROM compra WHERE codigo = ?", Integer.class, codigo);
+    }
+
+    private String quesoYTapas(String proveedor, long costoQueso, long queso, long tapas, boolean alReves) {
+        String q = "{\"insumoId\":%d,\"cantidad\":1,\"unidad\":\"KILOGRAMO\",\"costoCentavos\":%d}".formatted(queso, costoQueso);
+        String t = "{\"insumoId\":%d,\"cantidad\":15,\"unidad\":\"UNIDAD\",\"costoCentavos\":1500000}".formatted(tapas);
+        return "{\"fecha\":\"%s\",\"proveedor\":\"%s\",\"items\":[%s,%s]}"
+                .formatted(HOY, proveedor, alReves ? t : q, alReves ? q : t);
+    }
+
+    @Test
+    void editar_sin_cambios_devuelve_la_misma_compra_y_no_crea_una_version() throws Exception {
+        long queso = crearInsumo("Queso", "GRAMO");
+        long tapas = crearInsumo("Tapas", "UNIDAD");
+        ResultActions alta = comprar(quesoYTapas("Diarco", 1_000_000, queso, tapas, false)).andExpect(status().isCreated());
+        long id = idDe(alta);
+        long codigo = codigoDe(alta);
+        String costoAntes = insumos().andReturn().getResponse().getContentAsString();
+
+        corregir(id, quesoYTapas("Diarco", 1_000_000, queso, tapas, false))
+                .andExpect(jsonPath("$.id").value(id))
+                .andExpect(jsonPath("$.codigo").value(codigo))
+                .andExpect(jsonPath("$.anulada").value(false))
+                .andExpect(jsonPath("$.items", hasSize(2)));
+
+        assertThat(filasDelCodigo(codigo)).isEqualTo(1);
+        mvc.perform(get("/api/compras/{id}", id).with(duenio)).andExpect(jsonPath("$.anulada").value(false));
+        assertThat(insumos().andReturn().getResponse().getContentAsString()).isEqualTo(costoAntes);
+    }
+
+    @Test
+    void editar_con_los_items_en_otro_orden_y_el_proveedor_con_espacios_tampoco_crea_una_version() throws Exception {
+        long queso = crearInsumo("Queso", "GRAMO");
+        long tapas = crearInsumo("Tapas", "UNIDAD");
+        ResultActions alta = comprar(quesoYTapas("Diarco", 1_000_000, queso, tapas, false)).andExpect(status().isCreated());
+        long id = idDe(alta);
+
+        corregir(id, quesoYTapas("  Diarco ", 1_000_000, queso, tapas, true)).andExpect(jsonPath("$.id").value(id));
+
+        assertThat(filasDelCodigo(codigoDe(alta))).isEqualTo(1);
+    }
+
+    @Test
+    void editar_sin_cambios_no_consume_un_codigo_de_la_secuencia() throws Exception {
+        long queso = crearInsumo("Queso", "GRAMO");
+        String ticket = compra(HOY, queso, "1", "KILOGRAMO", 1_000_000);
+        ResultActions alta = comprar(ticket).andExpect(status().isCreated());
+        long codigo = codigoDe(alta);
+
+        corregir(idDe(alta), ticket).andExpect(jsonPath("$.id").value(idDe(alta)));
+
+        long siguiente = codigoDe(comprar(compra(HOY, queso, "1", "KILOGRAMO", 900_000)).andExpect(status().isCreated()));
+        assertThat(siguiente).isEqualTo(codigo + 1);
+    }
+
+    @Test
+    void editar_un_solo_costo_crea_una_version_nueva() throws Exception {
+        long queso = crearInsumo("Queso", "GRAMO");
+        long tapas = crearInsumo("Tapas", "UNIDAD");
+        ResultActions alta = comprar(quesoYTapas("Diarco", 1_000_000, queso, tapas, false)).andExpect(status().isCreated());
+        long id = idDe(alta);
+
+        long nueva = idDe(corregir(id, quesoYTapas("Diarco", 1_100_000, queso, tapas, false))
+                .andExpect(status().isCreated()));
+
+        assertThat(nueva).isNotEqualTo(id);
+        assertThat(filasDelCodigo(codigoDe(alta))).isEqualTo(2);
+        insumos().andExpect(jsonPath("$[0].costoUnitario").value(1100.0));
+    }
+
+    @Test
+    void editar_sin_cambios_una_compra_ya_anulada_sigue_dando_409() throws Exception {
+        long queso = crearInsumo("Queso", "GRAMO");
+        String ticket = compra(HOY, queso, "1", "KILOGRAMO", 1_000_000);
+        ResultActions alta = comprar(ticket).andExpect(status().isCreated());
+        long id = idDe(alta);
+        mvc.perform(post("/api/compras/{id}/anular", id).with(duenio).with(csrf())).andExpect(status().isNoContent());
+
+        corregir(id, ticket).andExpect(status().isConflict());
+
+        assertThat(filasDelCodigo(codigoDe(alta))).isEqualTo(1);
+    }
+
+    // ---------- codigo-insumos-edicion S4 / S5: editing a supply ----------
+
+    private ResultActions editarInsumo(RequestPostProcessor quien, long id, String json) throws Exception {
+        return mvc.perform(put("/api/insumos/{id}", id).with(quien).with(csrf())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(json));
+    }
+
+    private ResultActions editarInsumo(long id, String json) throws Exception {
+        return editarInsumo(duenio, id, json);
+    }
+
+    private ResultActions todosLosInsumos() throws Exception {
+        return mvc.perform(get("/api/insumos").param("estado", "TODOS").with(duenio)).andExpect(status().isOk());
+    }
+
+    /** The version a client would read right now (a purchase updates the cached cost and bumps it). */
+    private int versionDe(long id) throws Exception {
+        String body = todosLosInsumos().andReturn().getResponse().getContentAsString();
+        return JsonPath.<java.util.List<Integer>>read(body, "$[?(@.id == %d)].version".formatted(id)).getFirst();
+    }
+
+    /** Asserts the supply is exactly as it was: name, unit and version (nothing was written). */
+    private void assertInsumoIntacto(long id, String nombre, String unidad, int version) throws Exception {
+        todosLosInsumos()
+                .andExpect(jsonPath("$[?(@.id == %d)].nombre".formatted(id)).value(contains(nombre)))
+                .andExpect(jsonPath("$[?(@.id == %d)].unidadBase".formatted(id)).value(contains(unidad)))
+                .andExpect(jsonPath("$[?(@.id == %d)].version".formatted(id)).value(contains(version)));
+    }
+
+    @Test
+    void editar_un_insumo_anonimo_da_401_y_empleado_403_sin_cambiar_nada() throws Exception {
+        long queso = crearInsumo("Queso", "GRAMO");
+        String json = "{\"nombre\":\"Otro\",\"version\":0}";
+
+        mvc.perform(put("/api/insumos/{id}", queso).with(csrf()).contentType(MediaType.APPLICATION_JSON).content(json))
+                .andExpect(status().isUnauthorized());
+        editarInsumo(empleado, queso, json).andExpect(status().isForbidden());
+
+        assertInsumoIntacto(queso, "Queso", "GRAMO", 0);
+    }
+
+    @Test
+    void renombrar_un_insumo_cambia_su_nombre_tambien_en_las_compras_pasadas() throws Exception {
+        long queso = crearInsumo("Queso muzzarella", "GRAMO");
+        long compraId = idDe(comprar(compra(HOY, queso, "1", "KILOGRAMO", 1_000_000)).andExpect(status().isCreated()));
+        int version = versionDe(queso);
+
+        editarInsumo(queso, "{\"nombre\":\"  Queso muzzarella Benavidez \",\"version\":%d}".formatted(version))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(queso))
+                .andExpect(jsonPath("$.nombre").value("Queso muzzarella Benavidez"))
+                .andExpect(jsonPath("$.unidadBase").value("GRAMO"))
+                .andExpect(jsonPath("$.activo").value(true))
+                .andExpect(jsonPath("$.version").value(version + 1));
+
+        insumos().andExpect(jsonPath("$[0].nombre").value("Queso muzzarella Benavidez"))
+                .andExpect(jsonPath("$[0].costoUnitario").value(1000.0));
+        mvc.perform(get("/api/compras/{id}", compraId).with(duenio))
+                .andExpect(jsonPath("$.items[0].insumoNombre").value("Queso muzzarella Benavidez"));
+    }
+
+    @Test
+    void renombrar_cambiando_solo_mayusculas_no_choca_consigo_mismo() throws Exception {
+        long queso = crearInsumo("queso", "GRAMO");
+
+        editarInsumo(queso, "{\"nombre\":\"Queso\",\"version\":0}")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.nombre").value("Queso"));
+    }
+
+    @Test
+    void renombrar_con_el_nombre_de_otro_insumo_da_409_y_no_cambia_nada() throws Exception {
+        long queso = crearInsumo("Queso", "GRAMO");
+        crearInsumo("Tapas", "UNIDAD");
+
+        editarInsumo(queso, "{\"nombre\":\" TAPAS \",\"version\":0}")
+                .andExpect(status().isConflict())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath("$.detail").value("Ya existe un insumo llamado 'TAPAS'"));
+
+        assertInsumoIntacto(queso, "Queso", "GRAMO", 0);
+    }
+
+    @Test
+    void renombrar_con_un_nombre_vacio_o_sin_version_da_400_y_no_cambia_nada() throws Exception {
+        long queso = crearInsumo("Queso", "GRAMO");
+
+        editarInsumo(queso, "{\"nombre\":\"   \",\"version\":0}")
+                .andExpect(status().isBadRequest())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON));
+        editarInsumo(queso, "{\"nombre\":\"Otro\"}").andExpect(status().isBadRequest());
+        editarInsumo(queso, "{\"version\":0}").andExpect(status().isBadRequest());
+
+        assertInsumoIntacto(queso, "Queso", "GRAMO", 0);
+    }
+
+    @Test
+    void editar_con_una_version_vieja_da_409_y_no_pisa_el_cambio_del_otro() throws Exception {
+        long queso = crearInsumo("Queso", "GRAMO");
+        editarInsumo(queso, "{\"nombre\":\"Queso Benavidez\",\"version\":0}").andExpect(status().isOk());
+
+        editarInsumo(queso, "{\"nombre\":\"Queso Mimito\",\"version\":0}")
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.detail").value("Otra persona modificó estos datos al mismo tiempo. Volvé a intentarlo."));
+
+        assertInsumoIntacto(queso, "Queso Benavidez", "GRAMO", 1);
+    }
+
+    @Test
+    void editar_un_insumo_inexistente_da_404() throws Exception {
+        editarInsumo(999_999, "{\"nombre\":\"Otro\",\"version\":0}")
+                .andExpect(status().isNotFound())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON));
+        todosLosInsumos().andExpect(jsonPath("$", hasSize(0)));
+    }
+
+    @Test
+    void sin_compras_se_puede_cambiar_la_unidad() throws Exception {
+        long aceite = crearInsumo("Aceite", "GRAMO");
+
+        editarInsumo(aceite, "{\"nombre\":\"Aceite\",\"unidadBase\":\"MILILITRO\",\"version\":0}")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.unidadBase").value("MILILITRO"));
+
+        assertInsumoIntacto(aceite, "Aceite", "MILILITRO", 1);
+        // The new unit is the one purchases must use now.
+        comprar(compra(HOY, aceite, "1", "LITRO", 500_000)).andExpect(status().isCreated());
+    }
+
+    @Test
+    void con_compras_aunque_esten_anuladas_no_se_puede_cambiar_la_unidad() throws Exception {
+        long aceite = crearInsumo("Aceite", "GRAMO");
+        long compraId = idDe(comprar(compra(HOY, aceite, "1", "KILOGRAMO", 500_000)).andExpect(status().isCreated()));
+        mvc.perform(post("/api/compras/{id}/anular", compraId).with(duenio).with(csrf())).andExpect(status().isNoContent());
+        int version = versionDe(aceite);
+
+        editarInsumo(aceite, "{\"nombre\":\"Aceite girasol\",\"unidadBase\":\"MILILITRO\",\"version\":%d}".formatted(version))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.detail").value(
+                        "No se puede cambiar la unidad de un insumo que ya tiene compras. Creá un insumo nuevo y desactivá este."));
+
+        // Rejected as a whole: the name in the same request was not applied either.
+        assertInsumoIntacto(aceite, "Aceite", "GRAMO", version);
+    }
+
+    @Test
+    void con_compras_mandar_la_misma_unidad_no_es_un_cambio() throws Exception {
+        long queso = crearInsumo("Queso", "GRAMO");
+        comprar(compra(HOY, queso, "1", "KILOGRAMO", 1_000_000)).andExpect(status().isCreated());
+
+        editarInsumo(queso, "{\"nombre\":\"Queso Mimito\",\"unidadBase\":\"GRAMO\",\"version\":%d}"
+                .formatted(versionDe(queso)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.nombre").value("Queso Mimito"))
+                .andExpect(jsonPath("$.unidadBase").value("GRAMO"));
+    }
+
+    // ---------- codigo-insumos-edicion S6: deactivate / reactivate ----------
+
+    private ResultActions desactivar(RequestPostProcessor quien, long id) throws Exception {
+        return mvc.perform(post("/api/insumos/{id}/desactivar", id).with(quien).with(csrf()));
+    }
+
+    private ResultActions reactivar(RequestPostProcessor quien, long id) throws Exception {
+        return mvc.perform(post("/api/insumos/{id}/reactivar", id).with(quien).with(csrf()));
+    }
+
+    @Test
+    void desactivar_lo_saca_del_listado_por_defecto_y_lo_muestra_con_el_filtro() throws Exception {
+        long queso = crearInsumo("Queso", "GRAMO");
+        long tapas = crearInsumo("Tapas", "UNIDAD");
+
+        desactivar(duenio, queso).andExpect(status().isNoContent());
+
+        insumos().andExpect(jsonPath("$", hasSize(1)))
+                .andExpect(jsonPath("$[0].id").value(tapas))
+                .andExpect(jsonPath("$[0].activo").value(true));
+        mvc.perform(get("/api/insumos").param("estado", "ACTIVOS").with(duenio))
+                .andExpect(jsonPath("$", hasSize(1)));
+        mvc.perform(get("/api/insumos").param("estado", "INACTIVOS").with(duenio))
+                .andExpect(jsonPath("$", hasSize(1)))
+                .andExpect(jsonPath("$[0].id").value(queso))
+                .andExpect(jsonPath("$[0].activo").value(false));
+        todosLosInsumos().andExpect(jsonPath("$", hasSize(2)));
+
+        // An inactive supply cannot be bought.
+        comprar(compra(HOY, queso, "1", "KILOGRAMO", 1_000_000)).andExpect(status().isBadRequest());
+        assertSinCompras();
+    }
+
+    @Test
+    void reactivar_lo_devuelve_al_listado() throws Exception {
+        long queso = crearInsumo("Queso", "GRAMO");
+        desactivar(duenio, queso).andExpect(status().isNoContent());
+
+        reactivar(duenio, queso).andExpect(status().isNoContent());
+
+        insumos().andExpect(jsonPath("$", hasSize(1)))
+                .andExpect(jsonPath("$[0].activo").value(true));
+        comprar(compra(HOY, queso, "1", "KILOGRAMO", 1_000_000)).andExpect(status().isCreated());
+    }
+
+    @Test
+    void desactivar_uno_inactivo_o_reactivar_uno_activo_da_409_y_no_cambia_nada() throws Exception {
+        long queso = crearInsumo("Queso", "GRAMO");
+        long tapas = crearInsumo("Tapas", "UNIDAD");
+        desactivar(duenio, tapas).andExpect(status().isNoContent());
+
+        reactivar(duenio, queso).andExpect(status().isConflict())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath("$.detail").value("El insumo 'Queso' ya está activo"));
+        desactivar(duenio, tapas).andExpect(status().isConflict())
+                .andExpect(jsonPath("$.detail").value("El insumo 'Tapas' ya está inactivo"));
+
+        mvc.perform(get("/api/insumos").param("estado", "INACTIVOS").with(duenio))
+                .andExpect(jsonPath("$", hasSize(1)))
+                .andExpect(jsonPath("$[0].id").value(tapas));
+        insumos().andExpect(jsonPath("$", hasSize(1))).andExpect(jsonPath("$[0].id").value(queso));
+    }
+
+    @Test
+    void desactivar_o_reactivar_un_insumo_inexistente_da_404() throws Exception {
+        desactivar(duenio, 999_999).andExpect(status().isNotFound());
+        reactivar(duenio, 999_999).andExpect(status().isNotFound());
+    }
+
+    @Test
+    void desactivar_y_reactivar_anonimo_da_401_y_empleado_403_sin_cambiar_nada() throws Exception {
+        long queso = crearInsumo("Queso", "GRAMO");
+        long tapas = crearInsumo("Tapas", "UNIDAD");
+        desactivar(duenio, tapas).andExpect(status().isNoContent());
+
+        mvc.perform(post("/api/insumos/{id}/desactivar", queso).with(csrf())).andExpect(status().isUnauthorized());
+        mvc.perform(post("/api/insumos/{id}/reactivar", tapas).with(csrf())).andExpect(status().isUnauthorized());
+        desactivar(empleado, queso).andExpect(status().isForbidden());
+        reactivar(empleado, tapas).andExpect(status().isForbidden());
+
+        insumos().andExpect(jsonPath("$", hasSize(1))).andExpect(jsonPath("$[0].id").value(queso));
+    }
+
+    @Test
+    void un_estado_de_insumo_inexistente_da_400() throws Exception {
+        mvc.perform(get("/api/insumos").param("estado", "BORRADOS").with(duenio))
+                .andExpect(status().isBadRequest())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON));
+    }
+
+    @Test
+    void el_listado_de_insumos_trae_activo_y_version() throws Exception {
+        crearInsumo("Queso", "GRAMO");
+
+        insumos().andExpect(jsonPath("$[0].activo").value(true))
+                .andExpect(jsonPath("$[0].version").value(0));
     }
 }

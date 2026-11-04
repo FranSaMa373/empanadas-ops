@@ -3,7 +3,9 @@ package com.sanmartin.empanadas_backend.abastecimiento.internal.application;
 import com.sanmartin.empanadas_backend.abastecimiento.internal.application.command.RegistrarCompra;
 import com.sanmartin.empanadas_backend.abastecimiento.internal.application.query.CompraDetalle;
 import com.sanmartin.empanadas_backend.abastecimiento.internal.application.query.CompraResumen;
+import com.sanmartin.empanadas_backend.abastecimiento.internal.application.query.EstadoInsumo;
 import com.sanmartin.empanadas_backend.abastecimiento.internal.application.query.FiltrosCompra;
+import com.sanmartin.empanadas_backend.abastecimiento.internal.domain.CodigoCompra;
 import com.sanmartin.empanadas_backend.abastecimiento.internal.domain.Compra;
 import com.sanmartin.empanadas_backend.abastecimiento.internal.domain.CostoVigente;
 import com.sanmartin.empanadas_backend.abastecimiento.internal.domain.Insumo;
@@ -65,9 +67,58 @@ public class AbastecimientoService {
         }
     }
 
+    /** {@code estado} null = {@link EstadoInsumo#ACTIVOS}: the purchase form only offers active supplies. */
     @Transactional(readOnly = true)
-    public List<Insumo> listarInsumos() {
-        return insumos.findAllByActivoTrueOrderByNombreAsc();
+    public List<Insumo> listarInsumos(EstadoInsumo estado) {
+        return insumos.findAllByActivo((estado == null ? EstadoInsumo.ACTIVOS : estado).comoActivo());
+    }
+
+    /**
+     * Fixes a supply: the name always; the unit only while no purchase uses it.
+     *
+     * @param unidadBase null = keep the current unit
+     * @param version    the version the client read; a different one means someone else changed it (409)
+     */
+    @Transactional
+    public Insumo updateInsumo(@NotNull Long insumoId,
+                               @NotBlank(message = "El nombre es obligatorio") String nombre,
+                               UnidadBase unidadBase,
+                               @NotNull(message = "Falta la versión") Long version) {
+        // Locked: a purchase being registered for this supply at the same time cannot slip
+        // past the "has purchases" check below (registrarCompra locks the same row).
+        Insumo insumo = lockInsumo(insumoId);
+        if (insumo.getVersion() != version) {
+            throw new ConflictoException(EDICION_CONCURRENTE);
+        }
+        if (insumos.existsByNombreIgnoreCaseAndIdNot(nombre.strip(), insumoId)) {
+            throw nombreDuplicado(nombre);
+        }
+        if (unidadBase != null && unidadBase != insumo.getUnidadBase()) {
+            if (compras.existsItemByInsumoId(insumoId)) {
+                throw new ConflictoException("No se puede cambiar la unidad de un insumo que ya tiene compras. "
+                        + "Creá un insumo nuevo y desactivá este.");
+            }
+            insumo.changeUnidadBase(unidadBase);
+        }
+        insumo.rename(nombre);
+        try {
+            return insumos.saveAndFlush(insumo);
+        } catch (DataIntegrityViolationException e) {
+            // Another request took the name between the check and the flush; the unique index stopped this one.
+            throw nombreDuplicado(nombre);
+        }
+    }
+
+    /** Soft delete: the supply keeps its history and cost, but is no longer offered or accepted in purchases. */
+    @Transactional
+    public void desactivarInsumo(@NotNull Long insumoId) {
+        // TODO(recetas): reject (409) when an active recipe uses this supply.
+        lockInsumo(insumoId).deactivate();
+    }
+
+    @Transactional
+    public void reactivarInsumo(@NotNull Long insumoId) {
+        lockInsumo(insumoId).activate();
     }
 
     /** Rows per page when the caller does not say. */
@@ -86,8 +137,11 @@ public class AbastecimientoService {
         if (filtros.desde() != null && filtros.hasta() != null && filtros.desde().isAfter(filtros.hasta())) {
             throw new DatoInvalidoException("La fecha \"desde\" no puede ser posterior a \"hasta\"");
         }
-        return Pagina.de(compras.search(filtros.anulada(), filtros.desde(), filtros.hasta(),
-                PatronBusqueda.contiene(filtros.texto()), PageRequest.of(pagina, tamanio)));
+        // A code ("CO-12", "12") is an exact lookup; any other text is the supplier/supply search.
+        Long codigo = filtros.codigo().map(CodigoCompra::numero).orElse(null);
+        String patron = codigo == null ? PatronBusqueda.contiene(filtros.texto()) : null;
+        return Pagina.de(compras.search(filtros.anulada(), filtros.desde(), filtros.hasta(), codigo, patron,
+                PageRequest.of(pagina, tamanio)));
     }
 
     /** Everything about one purchase, items included, for the detail dialog. */
@@ -125,6 +179,8 @@ public class AbastecimientoService {
      * "Edit" for the user, void + replace for the data: the original is voided and the
      * replacement registered in ONE transaction. If the replacement is invalid, the whole
      * transaction rolls back and the original stays valid.
+     * An edit that changes nothing ({@link Compra#isSameAs}) voids and creates nothing: the
+     * current purchase is returned as it is (same id).
      */
     @Transactional
     public CompraDetalle corregirCompra(@NotNull Long compraId, @Valid RegistrarCompra cmd) {
@@ -136,6 +192,10 @@ public class AbastecimientoService {
         ids.addAll(idsDe(cmd));
         Map<Long, Insumo> bloqueados = lockInsumos(ids);
 
+        if (!original.isAnulada() && original.isSameAs(propuesta(original, cmd, bloqueados))) {
+            return CompraDetalle.de(original);
+        }
+
         original.anular();
         compras.flush();
 
@@ -146,6 +206,24 @@ public class AbastecimientoService {
 
         recalcularCostos(bloqueados.values());
         return CompraDetalle.de(reemplazo);
+    }
+
+    /**
+     * What the edit would register, only to compare it with the original. Transient on purpose:
+     * it reuses the original's code (no nextCodigo, so no sequence value is consumed), it is never
+     * saved, and nothing attached cascades to it (Insumo has no association back to items).
+     * It goes through addItem, so it is normalised exactly like a real replacement.
+     */
+    private static Compra propuesta(Compra original, RegistrarCompra cmd, Map<Long, Insumo> bloqueados) {
+        Compra propuesta = Compra.nueva(original.getCodigo(), cmd.fecha(), cmd.proveedor(), cmd.origen(),
+                cmd.registradaPor());
+        addItems(propuesta, cmd, bloqueados);
+        return propuesta;
+    }
+
+    private Insumo lockInsumo(Long insumoId) {
+        return insumos.lockByIds(List.of(insumoId)).stream().findFirst()
+                .orElseThrow(() -> new NoEncontradoException("No existe el insumo %d".formatted(insumoId)));
     }
 
     private Compra lockCompra(Long compraId) {
@@ -183,6 +261,9 @@ public class AbastecimientoService {
             insumo.updateCosto(costo.orElse(null), ahora);
         }
     }
+
+    private static final String EDICION_CONCURRENTE =
+            "Otra persona modificó estos datos al mismo tiempo. Volvé a intentarlo.";
 
     private static ConflictoException nombreDuplicado(String nombre) {
         return new ConflictoException("Ya existe un insumo llamado '%s'".formatted(nombre.strip()));

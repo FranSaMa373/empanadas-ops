@@ -29,6 +29,8 @@ public interface CompraRepository extends JpaRepository<Compra, Long> {
      * <ul>
      *   <li>Replaced versions of an edited purchase never appear, whatever the filters.</li>
      *   <li>{@code anulada}: false = valid only, true = voided on purpose, null = both.</li>
+     *   <li>{@code codigo}: the business number of one purchase (the user typed "CO-12");
+     *       the service sends either this or {@code patron}, never both.</li>
      *   <li>{@code patron}: a lowercase LIKE pattern built by {@code PatronBusqueda.contiene}
      *       ("%queso%", with % and _ escaped by a backslash), matched against the supplier
      *       and the names of the purchase's supplies.</li>
@@ -43,6 +45,7 @@ public interface CompraRepository extends JpaRepository<Compra, Long> {
               and c.anulada = coalesce(:anulada, c.anulada)
               and c.fecha >= coalesce(:desde, c.fecha)
               and c.fecha <= coalesce(:hasta, c.fecha)
+              and c.codigo = coalesce(:codigo, c.codigo)
               and (:patron is null
                    or lower(coalesce(c.proveedor, '')) like :patron escape '\\'
                    or exists (select 1 from CompraItem i where i.compra = c and lower(i.insumo.nombre) like :patron escape '\\'))
@@ -55,6 +58,7 @@ public interface CompraRepository extends JpaRepository<Compra, Long> {
               and c.anulada = coalesce(:anulada, c.anulada)
               and c.fecha >= coalesce(:desde, c.fecha)
               and c.fecha <= coalesce(:hasta, c.fecha)
+              and c.codigo = coalesce(:codigo, c.codigo)
               and (:patron is null
                    or lower(coalesce(c.proveedor, '')) like :patron escape '\\'
                    or exists (select 1 from CompraItem i where i.compra = c and lower(i.insumo.nombre) like :patron escape '\\'))
@@ -62,6 +66,7 @@ public interface CompraRepository extends JpaRepository<Compra, Long> {
     Page<CompraResumen> search(@Param("anulada") Boolean anulada,
                                @Param("desde") LocalDate desde,
                                @Param("hasta") LocalDate hasta,
+                               @Param("codigo") Long codigo,
                                @Param("patron") String patron,
                                Pageable pageable);
 
@@ -77,6 +82,10 @@ public interface CompraRepository extends JpaRepository<Compra, Long> {
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select c from Compra c where c.id = :id")
     Optional<Compra> lockById(@Param("id") Long id);
+
+    /** Whether any purchase, voided or not, has a line of this supply (its unit can no longer change). */
+    @Query("select count(i) > 0 from CompraItem i where i.insumo.id = :insumoId")
+    boolean existsItemByInsumoId(@Param("insumoId") Long insumoId);
 
     /** Valid (non-voided) purchase lines of one supply: the input of CostoVigente. */
     @Query("""
