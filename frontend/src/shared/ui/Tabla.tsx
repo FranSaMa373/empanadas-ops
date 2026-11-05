@@ -13,7 +13,22 @@ import { IconoBaja, IconoOrdenable, IconoSube } from './icons'
  *
  * Adding a column (e.g. "Stock" in supplies) is one <Cabecera> plus one <Celda>.
  * A column that sorts the list uses <CabeceraOrdenable> instead of <Cabecera>.
+ *
+ * Column layout, the same in every table:
+ * - Identity on the left: at most the code and the name (`lado="identidad"`). The name is
+ *   `lado="principal"`: it takes all the free width, so the rest packs to the right.
+ * - Everything else is right-aligned (the default), ordered from the right edge inwards:
+ *   actions, status, dates, money, then other data (unit, ingredients, items).
  */
+
+/** Where a column sits: identity columns on the left, the rest packed to the right. */
+export type Lado = 'identidad' | 'principal' | 'derecha'
+
+function claseLado(lado: Lado): string {
+  if (lado === 'principal') return 'sm:w-full sm:text-left'
+  if (lado === 'identidad') return 'sm:text-left'
+  return 'sm:text-right'
+}
 
 type TablaProps = ComponentProps<'table'> & {
   /** Hidden below 640px: the screen renders its own phone list. */
@@ -47,13 +62,16 @@ export function Fila({ className, ...props }: ComponentProps<'tr'>) {
   return <tr role="row" className={cn('max-sm:block max-sm:px-3 max-sm:py-2.5', className)} {...props} />
 }
 
-export function Cabecera({ className, ...props }: ComponentProps<'th'>) {
+type CabeceraProps = ComponentProps<'th'> & { lado?: Lado }
+
+export function Cabecera({ lado = 'derecha', className, ...props }: CabeceraProps) {
   return (
     <th
       role="columnheader"
       scope="col"
       className={cn(
         'border-b border-line bg-pastel px-3 py-2 text-xs font-semibold tracking-wider whitespace-nowrap text-soft uppercase',
+        claseLado(lado),
         className,
       )}
       {...props}
@@ -61,7 +79,7 @@ export function Cabecera({ className, ...props }: ComponentProps<'th'>) {
   )
 }
 
-type CabeceraOrdenableProps = Omit<ComponentProps<'th'>, 'onClick'> & {
+type CabeceraOrdenableProps = Omit<CabeceraProps, 'onClick'> & {
   /** How this column sorts the list right now; null when another column does. */
   direccion: Direccion | null
   onOrdenar: () => void
@@ -83,8 +101,9 @@ export function CabeceraOrdenable({ direccion, onOrdenar, className, children, .
       <button
         type="button"
         onClick={onOrdenar}
+        // `uppercase` again: Tailwind's reset sets text-transform: none on buttons, so it is not inherited.
         className={cn(
-          '-mx-1.5 inline-flex min-h-8 items-center gap-1 rounded-sm px-1.5',
+          '-mx-1.5 inline-flex min-h-8 items-center gap-1 rounded-sm px-1.5 uppercase',
           'transition-colors duration-150 hover:bg-wash hover:text-ink',
           direccion && 'text-ink',
         )}
@@ -99,15 +118,20 @@ export function CabeceraOrdenable({ direccion, onOrdenar, className, children, .
 type CeldaProps = ComponentProps<'td'> & {
   /** Column name, shown as the label when the row is stacked on phones. */
   etiqueta?: string
+  /** Same as its header's: identity on the left, the rest on the right. */
+  lado?: Lado
 }
 
-export function Celda({ etiqueta, className, children, ...props }: CeldaProps) {
+export function Celda({ etiqueta, lado = 'derecha', className, children, ...props }: CeldaProps) {
   return (
     <td
       role="cell"
       data-label={etiqueta}
       className={cn(
         'px-3 py-3 align-middle',
+        claseLado(lado),
+        // cn() does not merge classes: only default to nowrap when the caller did not choose.
+        lado === 'derecha' && !className?.includes('whitespace-') && 'sm:whitespace-nowrap',
         'max-sm:flex max-sm:items-baseline max-sm:justify-between max-sm:gap-4 max-sm:px-0 max-sm:py-1',
         'max-sm:before:shrink-0 max-sm:before:text-xs max-sm:before:font-semibold max-sm:before:tracking-wider max-sm:before:text-soft max-sm:before:uppercase max-sm:before:content-[attr(data-label)]',
         className,

@@ -392,42 +392,44 @@ function TablaCompras({ lista, orden, onOrdenar, ...acciones }: TablaOrdenablePr
     <Tabla aria-label="Compras" soloEscritorio>
       <CabeceraTabla>
         <Fila>
-          <CabeceraOrdenable {...ordenable('codigo')}>Código</CabeceraOrdenable>
-          <CabeceraOrdenable {...ordenable('fecha')}>Fecha</CabeceraOrdenable>
-          <CabeceraOrdenable {...ordenable('proveedor')}>Proveedor</CabeceraOrdenable>
-          <Cabecera>Ítems</Cabecera>
-          <CabeceraOrdenable className="text-right" {...ordenable('total')}>
-            Total
+          <CabeceraOrdenable lado="identidad" {...ordenable('codigo')}>
+            Código
           </CabeceraOrdenable>
+          <CabeceraOrdenable lado="principal" {...ordenable('proveedor')}>
+            Proveedor
+          </CabeceraOrdenable>
+          <Cabecera>Ítems</Cabecera>
+          <CabeceraOrdenable {...ordenable('total')}>Total</CabeceraOrdenable>
+          <CabeceraOrdenable {...ordenable('fecha')}>Fecha</CabeceraOrdenable>
           <Cabecera>Estado</Cabecera>
-          <Cabecera className="text-right">Acciones</Cabecera>
+          <Cabecera>Acciones</Cabecera>
         </Fila>
       </CabeceraTabla>
 
       {lista.map((compra) => (
         <GrupoFilas key={compra.id} className={cn(compra.anulada && 'bg-page text-soft')}>
           <Fila>
-            <Celda etiqueta="Código" className="dinero font-semibold whitespace-nowrap">
+            <Celda etiqueta="Código" lado="identidad" className="dinero font-semibold whitespace-nowrap">
               {compra.codigoVisible}
             </Celda>
-            <Celda etiqueta="Fecha" className="dinero whitespace-nowrap">
-              {formatFecha(compra.fecha)}
-            </Celda>
-            <Celda etiqueta="Proveedor" className="break-words">
+            <Celda etiqueta="Proveedor" lado="principal" className="break-words">
               {compra.proveedor ?? <span className="text-soft">Sin proveedor</span>}
             </Celda>
-            <Celda etiqueta="Ítems" className="dinero whitespace-nowrap text-soft">
+            <Celda etiqueta="Ítems" className="dinero text-soft">
               {formatCantidadItems(compra.cantidadItems)}
             </Celda>
-            <Celda etiqueta="Total" className="text-right whitespace-nowrap">
+            <Celda etiqueta="Total">
               <span className={cn('dinero font-semibold', compra.anulada && 'line-through')}>
                 {formatPesos(compra.totalCentavos)}
               </span>
             </Celda>
+            <Celda etiqueta="Fecha" className="dinero">
+              {formatFecha(compra.fecha)}
+            </Celda>
             <Celda etiqueta="Estado">
               <EstadoCompra anulada={compra.anulada} />
             </Celda>
-            <Celda className="py-1 sm:text-right">
+            <Celda className="py-1">
               <AccionesCompra compra={compra} {...acciones} />
             </Celda>
           </Fila>

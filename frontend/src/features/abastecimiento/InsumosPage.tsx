@@ -50,8 +50,8 @@ const CLAVES_FILTRO = ['q', 'unidad', 'costo', 'estado']
 /** Sorted in the browser (see ordenarInsumos); without `orden` in the URL, by name as the API sends them. */
 const COLUMNAS_ORDEN: readonly ColumnaOrden<CampoOrdenInsumos>[] = [
   { campo: 'nombre', etiqueta: 'Nombre', desc: 'de la Z a la A', asc: 'de la A a la Z' },
-  { campo: 'costo', etiqueta: 'Costo actual', desc: 'de mayor a menor', asc: 'de menor a mayor' },
-  { campo: 'actualizado', etiqueta: 'Actualizado', desc: 'más recientes primero', asc: 'más antiguos primero' },
+  { campo: 'costo', etiqueta: 'Costo', desc: 'de mayor a menor', asc: 'de menor a mayor' },
+  { campo: 'actualizado', etiqueta: 'Última actualización', desc: 'más recientes primero', asc: 'más antiguos primero' },
 ]
 const CAMPOS_ORDEN = COLUMNAS_ORDEN.map((c) => c.campo)
 const ORDEN_POR_DEFECTO: Orden<CampoOrdenInsumos> = { campo: 'nombre', direccion: 'asc' }
@@ -328,7 +328,7 @@ function actualizado(insumo: Insumo): string {
 }
 
 /**
- * A "Stock" column will go between "Costo actual" and "Actualizado" once the
+ * A "Stock" column will go between "Unidad" and "Costo" (other data sits left of money) once the
  * backend models stock (T3): one <Cabecera> and one <Celda>. Nothing is shown until then.
  */
 type TablaProps = ListaProps & {
@@ -345,20 +345,20 @@ function TablaInsumos({ lista, nuevos, acciones, orden, onOrdenar }: TablaProps)
     <Tabla aria-label="Insumos" soloEscritorio>
       <CabeceraTabla>
         <Fila>
-          <CabeceraOrdenable {...ordenable('nombre')}>Insumo</CabeceraOrdenable>
-          <Cabecera>Unidad</Cabecera>
-          <CabeceraOrdenable className="text-right" {...ordenable('costo')}>
-            Costo actual
+          <CabeceraOrdenable lado="principal" {...ordenable('nombre')}>
+            Insumo
           </CabeceraOrdenable>
-          <CabeceraOrdenable {...ordenable('actualizado')}>Actualizado</CabeceraOrdenable>
-          <Cabecera className="text-right">Acciones</Cabecera>
+          <Cabecera>Unidad</Cabecera>
+          <CabeceraOrdenable {...ordenable('costo')}>Costo</CabeceraOrdenable>
+          <CabeceraOrdenable {...ordenable('actualizado')}>Última actualización</CabeceraOrdenable>
+          <Cabecera>Acciones</Cabecera>
         </Fila>
       </CabeceraTabla>
 
       {lista.map((insumo) => (
         <GrupoFilas key={insumo.id} className={cn(!insumo.activo && 'bg-page text-soft')}>
           <Fila>
-            <Celda etiqueta="Insumo" className="font-semibold">
+            <Celda etiqueta="Insumo" lado="principal" className="font-semibold">
               <span className="inline-flex flex-wrap items-center gap-x-2 gap-y-1">
                 {insumo.nombre}
                 {!insumo.activo && <Inactivo />}
@@ -367,13 +367,14 @@ function TablaInsumos({ lista, nuevos, acciones, orden, onOrdenar }: TablaProps)
             <Celda etiqueta="Unidad" className="text-soft">
               {etiquetaUnidadBase[insumo.unidadBase]}
             </Celda>
-            <Celda etiqueta="Costo actual" className="text-right">
+            {/* May wrap: "Cambió desde tu última visita" goes under the figure. */}
+            <Celda etiqueta="Costo" className="sm:whitespace-normal">
               <CostoInsumo insumo={insumo} cambio={nuevos.has(insumo.id)} />
             </Celda>
-            <Celda etiqueta="Actualizado" className="dinero text-soft">
+            <Celda etiqueta="Última actualización" className="dinero text-soft">
               {actualizado(insumo)}
             </Celda>
-            <Celda className="py-1 sm:text-right">
+            <Celda className="py-1">
               <AccionesInsumo insumo={insumo} acciones={acciones} />
             </Celda>
           </Fila>

@@ -207,6 +207,7 @@ Product rules that shape the UI: only real data is shown (no invented numbers, n
 - Warm pastel page, cream bordered panels, 1px lines, no shadow on panels.
 - Inter Variable only; tabular numerals on money, quantities and dates.
 - KPI panels, tables with uppercase column headers on the pastel wash, icon-only row actions, a paginator under paged tables, and a read-only detail dialog.
+- **Column order, the same in every table:** identity on the left, at most the code and the name; the name column takes all free width, so every other column packs to the right edge and is right-aligned. From the right edge inwards: actions, status, dates, money, then other data (unit, ingredients, items). Headers are short and assume the obvious: "Costo", not "Costo actual"; "Última actualización" for the date of the last change. In code: `lado="identidad" | "principal"` on `Cabecera`/`Celda`, everything else defaults to the right.
 - Real phone lists: below 640px each record is one compact row-card, not a label/value stack.
 - Create and edit happen in route-driven dialogs; filters live in the URL.
 - Highlighter yellow only for a cost that changed since the last visit.

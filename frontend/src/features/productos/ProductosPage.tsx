@@ -302,19 +302,19 @@ function TablaProductos({ lista, acciones, orden, onOrdenar }: TablaProps) {
     <Tabla aria-label="Productos" soloEscritorio>
       <CabeceraTabla>
         <Fila>
-          <CabeceraOrdenable direccion={direccionDe(orden, 'nombre')} onOrdenar={onOrdenar}>
+          <CabeceraOrdenable lado="principal" direccion={direccionDe(orden, 'nombre')} onOrdenar={onOrdenar}>
             Producto
           </CabeceraOrdenable>
           <Cabecera>Receta</Cabecera>
-          <Cabecera className="text-right">Costo por unidad</Cabecera>
-          <Cabecera className="text-right">Acciones</Cabecera>
+          <Cabecera>Costo por unidad</Cabecera>
+          <Cabecera>Acciones</Cabecera>
         </Fila>
       </CabeceraTabla>
 
       {lista.map((producto) => (
         <GrupoFilas key={producto.id} className={cn(!producto.activo && 'bg-page text-soft')}>
           <Fila>
-            <Celda etiqueta="Producto" className="font-semibold">
+            <Celda etiqueta="Producto" lado="principal" className="font-semibold">
               <span className="inline-flex flex-wrap items-center gap-x-2 gap-y-1">
                 {producto.nombre}
                 {!producto.activo && <Inactivo />}
@@ -323,14 +323,14 @@ function TablaProductos({ lista, acciones, orden, onOrdenar }: TablaProps) {
             <Celda etiqueta="Receta" className="text-soft">
               {ingredientes(producto)}
             </Celda>
-            <Celda etiqueta="Costo" className="text-right">
+            <Celda etiqueta="Costo">
               <CostoProducto
                 estado={producto.estadoCosto}
                 costoCentavos={producto.costoCentavos}
                 insumosSinCosto={producto.insumosSinCosto}
               />
             </Celda>
-            <Celda className="py-1 sm:text-right">
+            <Celda className="py-1">
               <AccionesProducto producto={producto} acciones={acciones} />
             </Celda>
           </Fila>
