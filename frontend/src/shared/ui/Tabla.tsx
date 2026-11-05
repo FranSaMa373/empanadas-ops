@@ -114,10 +114,9 @@ export function CabeceraOrdenable({ direccion, onOrdenar, lado = 'derecha', clas
         )}
       >
         {children}
-        {/* size-3.5! wins over the icons' default size-6 (cn() does not merge classes). */}
         <Flecha
           className={cn(
-            'size-3.5!',
+            'size-3.5',
             lado === 'derecha' && 'absolute top-1/2 left-full ml-1 -translate-y-1/2',
             !direccion && 'opacity-60',
           )}

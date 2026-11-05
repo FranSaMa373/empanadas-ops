@@ -18,7 +18,9 @@ function Icono({ className, children, ...props }: ComponentProps<'svg'>) {
       strokeLinejoin="round"
       aria-hidden="true"
       focusable="false"
-      className={cn('size-6 shrink-0', className)}
+      // Default size only when the caller gives none: cn() does not merge classes, and with both
+      // present the CSS order decides (size-6 used to win over every size-4.5 / size-4).
+      className={cn(!className?.includes('size-') && 'size-6', 'shrink-0', className)}
       {...props}
     >
       {children}

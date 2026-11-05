@@ -25,6 +25,7 @@ Las entradas más nuevas van arriba.
 
 ## 2026-11-04 — Menú: grupo Gestión
 
+- **Íconos al tamaño pedido:** el componente base aplicaba `size-6` (24 px) además del tamaño que se le pasaba, y `cn()` no reemplaza clases, así que el orden del CSS decidía y ganaba 24 px. Ahora el tamaño por defecto solo se usa cuando no se pide otro. Verificado en Inicio, Insumos, Compras y Productos: 43 íconos con su tamaño (14, 16, 18 y 28 px).
 - En las columnas alineadas a la derecha, la flecha de orden va siempre a la derecha del título, colgando en el espacio entre columnas: así el título termina donde terminan los valores. Compras muestra solo el número de ítems (la columna ya dice "Ítems"). Productos ya no muestra la cantidad de ingredientes.
 - **Columnas ordenadas igual en todas las tablas:** código y nombre a la izquierda; el resto pegado a la derecha y alineado a la derecha, desde el borde hacia adentro: acciones, estado, fechas, montos y otros datos. Compras pasa a Código · Proveedor · Ítems · Total · Fecha · Estado · Acciones; el detalle de una compra muestra el costo unitario antes del costo del ítem, como la receta. En insumos, "Costo actual" pasa a "Costo" y "Actualizado" a "Última actualización".
 - El cuadrado "CE" se reemplaza por el dibujo del favicon (componente `Logo`), como marcador hasta que exista el logo real. Se quitó el subtítulo "Gestión del local" de la barra lateral: repetía el grupo de abajo.
