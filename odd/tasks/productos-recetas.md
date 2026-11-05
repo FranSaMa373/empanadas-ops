@@ -22,8 +22,8 @@ Out of scope here: stock of empanadas (separate module and slice: movements INGR
 | T1 | S1 public cost API | inline (agent writes, user reviews at the end — L4) | done | aea3e7b |
 | T2 | S2–S4 migration + domain | inline (L4) | done | 0993669 |
 | T3 | S5–S6 repository, service, controller, tests | inline (L4); security route in d45e4ae | done | d45e4ae, 0993669 |
-| T4 | S7 frontend | worker (data layer, stopped by quota) + parent inline (screens) | done | see L7 |
-| T5 | S8 checks and docs | parent | done | see L7 |
+| T4 | S7 frontend | agent, explained at the end | pending | — |
+| T5 | S8 checks and docs | parent | pending | — |
 
 ## Log
 
@@ -32,8 +32,3 @@ Out of scope here: stock of empanadas (separate module and slice: movements INGR
 - **L3 (open):** supply deactivated while used by a recipe — there is a `TODO(recetas)` in `AbastecimientoService` from the supplies slice.
 - **L4 (user):** "Avanza mostrandome todas las clases que vas haciendo como recien y de ultima te la discuto, se que quiero aprender y quiero que mantegas esta metodologia (no lo cambies) pero por ahora hace esta excepcion ya que no tengo tanto tiempo y quiero avanzar te parece?" → one-off exception for this backend; the class-by-class method stays the default.
 - **L5 (evidence):** `./mvnw -q clean verify` green, 183 tests (25 new). Slice boundary: backend is ~1620 authored lines in 3 commits (aea3e7b API, d45e4ae security, 0993669 productos); suggest delivering as chained PRs (API + security, then productos backend, then frontend).
-- **L6 (user):** "SI avanza con el frontend y discutimos el backend al final, en cuanto a la entrega te permito que gestiones el git" → agent manages delivery (chained branches/PRs); merge stays with the user.
-- **L7 (evidence):** the worker stopped on quota after the data layer (productosApi.ts, queries.ts, productosVista.ts, schema.d.ts, Insignia `aviso`); the parent wrote the screens. `npm run lint` and `npm run build` green. Text-only Playwright run (backend 8081, vite 5174, no screenshots) at 1440/390: list shows $ 12 / Incompleto / Sin receta, detail with quantities, unit costs and "Sin compra", editor removes an ingredient and recomputes, no-op save sends no request, rinde 0 rejected client-side, new product opens its page, no page errors or 5xx, no horizontal overflow. One FAIL at 390 was test order (the 1440 pass had completed that recipe).
-- **L8 (user):** "1) Mantene los popups para ver detalles, la receta es parte de los detalles de la empanada [...] 2) En la receta en vez de que se llame insumo la columna, que se llame Ingrediente, pega mas.3) el costo unitario cuando haces una compra tarda en actualizarse [...] 4) La columna que diga costo, se presupone que es por unidad o pone costo por unidad en vez de costo por empanada (insumos). En total en la pagina lo aclaraste en 3 descripciones, saca las aclaraciones de mas. y esta bien que dejes espacios porque ahi va el control de stock en el futuro." → detail and recipe editor as dialogs over the list; column "Ingrediente"; root cause of 3: 30 s staleTime and purchases never invalidate products, fixed with staleTime 0 on product queries; header "Costo por unidad", one clarification left (page description).
-- **L9 (user, new request):** "quiero que en las columnas se pueda reordenar. Tipioc reordanmiento que si toco a la derecha de la columna fecha o costos o etc pueda ordenar de mayor a menor y si lo vuelvo a tocar de menor a mayor." → pending a design decision (server-side sort on paginated lists; cost of products cannot be sorted in the database).
-- **L10 (evidence):** L8 fixes verified in Chromium (text only): details dialog over the list, "Ingrediente" column, "Costo por unidad $ 12", editor cancel returns to details, closing returns to the list, a new purchase updates the cost to $ 22 without reload, no page errors or 5xx. lint + build green.
