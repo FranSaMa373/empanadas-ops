@@ -58,10 +58,7 @@ function Producto() {
       >
         CE
       </span>
-      <div className="min-w-0 leading-tight">
-        <p className="text-base font-semibold text-rail-ink">La Casa de las Empanadas</p>
-        <p className="truncate text-xs text-rail-soft">Gestión del local</p>
-      </div>
+      <p className="min-w-0 text-base leading-tight font-semibold text-rail-ink">La Casa de las Empanadas</p>
     </div>
   )
 }
