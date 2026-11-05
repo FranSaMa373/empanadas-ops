@@ -5,6 +5,7 @@ import type { Me } from '../api/client'
 import { cn } from '../shared/lib/cn'
 import { Button } from '../shared/ui/Button'
 import { IconoCerrar, IconoCompras, IconoInicio, IconoInsumos, IconoMenu, IconoProductos, IconoSalir } from '../shared/ui/icons'
+import { Logo } from '../shared/ui/Logo'
 
 type Props = {
   usuario: Me
@@ -52,12 +53,7 @@ function iniciales(nombre: string): string {
 function Producto() {
   return (
     <div className="flex min-w-0 items-center gap-2.5">
-      <span
-        aria-hidden="true"
-        className="grid size-8 shrink-0 place-items-center rounded-control bg-pastel text-sm font-bold tracking-tight text-bordo"
-      >
-        CE
-      </span>
+      <Logo />
       <p className="min-w-0 text-base leading-tight font-semibold text-rail-ink">La Casa de las Empanadas</p>
     </div>
   )
