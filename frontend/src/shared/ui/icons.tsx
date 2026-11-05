@@ -161,6 +161,14 @@ export const IconoBaja = (p: P) => (
   </Icono>
 )
 
+/** Up and down chevrons: a column that can sort the list but does not right now. */
+export const IconoOrdenable = (p: P) => (
+  <Icono {...p}>
+    <path d="m8 9.5 4-4 4 4" />
+    <path d="m8 14.5 4 4 4-4" />
+  </Icono>
+)
+
 export const IconoCalendario = (p: P) => (
   <Icono {...p}>
     <rect x="3.5" y="5" width="17" height="15.5" rx="2" />

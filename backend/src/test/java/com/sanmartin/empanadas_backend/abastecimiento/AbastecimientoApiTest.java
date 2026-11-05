@@ -1027,4 +1027,105 @@ class AbastecimientoApiTest {
         insumos().andExpect(jsonPath("$[0].activo").value(true))
                 .andExpect(jsonPath("$[0].version").value(0));
     }
+
+    // ---------- orden-columnas S2: sortable purchases list ----------
+
+    private void comprarConProveedor(LocalDate fecha, String proveedor, long insumoId, long totalCentavos) throws Exception {
+        String quien = proveedor == null ? "null" : "\"" + proveedor + "\"";
+        comprar("""
+                {"fecha":"%s","proveedor":%s,"items":[
+                  {"insumoId":%d,"cantidad":1,"unidad":"KILOGRAMO","costoCentavos":%d}]}
+                """.formatted(fecha, quien, insumoId, totalCentavos)).andExpect(status().isCreated());
+    }
+
+    /**
+     * Four purchases, created in this order (so their codes ascend in this order) and told apart by total:
+     * 3000 "Carnicería" HOY-2, 1000 no supplier HOY, 2000 "almacén" HOY-1, 4000 "Carnes del Sur" HOY-3.
+     */
+    private void cuatroComprasParaOrdenar() throws Exception {
+        long queso = crearInsumo("Queso", "GRAMO");
+        comprarConProveedor(HOY.minusDays(2), "Carnicería", queso, 3_000);
+        comprarConProveedor(HOY, null, queso, 1_000);
+        comprarConProveedor(HOY.minusDays(1), "almacén", queso, 2_000);
+        comprarConProveedor(HOY.minusDays(3), "Carnes del Sur", queso, 4_000);
+    }
+
+    private ResultActions comprasOrdenadas(String orden) throws Exception {
+        return mvc.perform(get("/api/compras").param("orden", orden).with(duenio)).andExpect(status().isOk());
+    }
+
+    private static org.hamcrest.Matcher<Iterable<? extends Integer>> totales(Integer... totales) {
+        return contains(totales);
+    }
+
+    @Test
+    void sin_orden_sigue_el_orden_de_siempre_fecha_descendente() throws Exception {
+        cuatroComprasParaOrdenar();
+        mvc.perform(get("/api/compras").with(duenio))
+                .andExpect(jsonPath("$.contenido[*].totalCentavos", totales(1_000, 2_000, 3_000, 4_000)));
+    }
+
+    @Test
+    void ordena_por_fecha_en_ambos_sentidos() throws Exception {
+        cuatroComprasParaOrdenar();
+        comprasOrdenadas("fecha,desc").andExpect(jsonPath("$.contenido[*].totalCentavos", totales(1_000, 2_000, 3_000, 4_000)));
+        comprasOrdenadas("fecha,asc").andExpect(jsonPath("$.contenido[*].totalCentavos", totales(4_000, 3_000, 2_000, 1_000)));
+    }
+
+    @Test
+    void ordena_por_codigo_en_ambos_sentidos() throws Exception {
+        cuatroComprasParaOrdenar();
+        comprasOrdenadas("codigo,desc").andExpect(jsonPath("$.contenido[*].totalCentavos", totales(4_000, 2_000, 1_000, 3_000)));
+        comprasOrdenadas("codigo,asc").andExpect(jsonPath("$.contenido[*].totalCentavos", totales(3_000, 1_000, 2_000, 4_000)));
+    }
+
+    @Test
+    void ordena_por_proveedor_sin_distinguir_mayusculas_y_las_sin_proveedor_van_al_final() throws Exception {
+        cuatroComprasParaOrdenar();
+        comprasOrdenadas("proveedor,asc").andExpect(jsonPath("$.contenido[*].totalCentavos", totales(2_000, 4_000, 3_000, 1_000)));
+        comprasOrdenadas("proveedor,desc").andExpect(jsonPath("$.contenido[*].totalCentavos", totales(3_000, 4_000, 2_000, 1_000)));
+    }
+
+    @Test
+    void ordena_por_total_en_ambos_sentidos() throws Exception {
+        cuatroComprasParaOrdenar();
+        comprasOrdenadas("total,desc").andExpect(jsonPath("$.contenido[*].totalCentavos", totales(4_000, 3_000, 2_000, 1_000)));
+        comprasOrdenadas("total,asc").andExpect(jsonPath("$.contenido[*].totalCentavos", totales(1_000, 2_000, 3_000, 4_000)));
+    }
+
+    @Test
+    void empata_por_id_con_la_misma_fecha() throws Exception {
+        long queso = crearInsumo("Queso", "GRAMO");
+        comprarConProveedor(HOY, "Uno", queso, 1_000);
+        comprarConProveedor(HOY, "Dos", queso, 2_000);
+        comprarConProveedor(HOY, "Tres", queso, 3_000);
+        comprasOrdenadas("fecha,asc").andExpect(jsonPath("$.contenido[*].totalCentavos", totales(1_000, 2_000, 3_000)));
+        comprasOrdenadas("fecha,desc").andExpect(jsonPath("$.contenido[*].totalCentavos", totales(3_000, 2_000, 1_000)));
+    }
+
+    @Test
+    void el_orden_se_combina_con_los_filtros_y_la_paginacion() throws Exception {
+        cuatroComprasParaOrdenar();
+        mvc.perform(get("/api/compras").param("texto", "carn").param("orden", "total,asc").with(duenio))
+                .andExpect(jsonPath("$.total").value(2))
+                .andExpect(jsonPath("$.contenido[*].totalCentavos", totales(3_000, 4_000)));
+        mvc.perform(get("/api/compras").param("texto", "carn").param("orden", "total,desc").with(duenio))
+                .andExpect(jsonPath("$.contenido[*].totalCentavos", totales(4_000, 3_000)));
+        mvc.perform(get("/api/compras").param("orden", "fecha,asc").param("tamanio", "2").param("pagina", "1").with(duenio))
+                .andExpect(jsonPath("$.total").value(4))
+                .andExpect(jsonPath("$.pagina").value(1))
+                .andExpect(jsonPath("$.contenido[*].totalCentavos", totales(2_000, 1_000)));
+        mvc.perform(get("/api/compras").param("orden", "total,desc").param("tamanio", "2").param("pagina", "1").with(duenio))
+                .andExpect(jsonPath("$.contenido[*].totalCentavos", totales(2_000, 1_000)));
+    }
+
+    @Test
+    void un_orden_desconocido_da_400() throws Exception {
+        for (String orden : new String[] {"costo,desc", "fecha,arriba", "fecha", "fecha,desc,asc", ",desc", "c.fecha,asc"}) {
+            mvc.perform(get("/api/compras").param("orden", orden).with(duenio))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
+                    .andExpect(jsonPath("$.detail").value(org.hamcrest.Matchers.containsString("orden")));
+        }
+    }
 }

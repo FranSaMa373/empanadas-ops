@@ -6,6 +6,7 @@ import com.sanmartin.empanadas_backend.productos.internal.application.command.De
 import com.sanmartin.empanadas_backend.productos.internal.application.query.EstadoProducto;
 import com.sanmartin.empanadas_backend.productos.internal.application.query.FilaProducto;
 import com.sanmartin.empanadas_backend.productos.internal.application.query.LineaCosto;
+import com.sanmartin.empanadas_backend.productos.internal.application.query.OrdenProducto;
 import com.sanmartin.empanadas_backend.productos.internal.application.query.ProductoDetalle;
 import com.sanmartin.empanadas_backend.productos.internal.application.query.ProductoResumen;
 import com.sanmartin.empanadas_backend.productos.internal.domain.CostoReceta;
@@ -145,6 +146,7 @@ public class ProductosService {
     public Pagina<ProductoResumen> listProductos(
             String texto,
             EstadoProducto estado,
+            @NotNull OrdenProducto orden,
             @Min(value = 0, message = "La página no puede ser negativa") int pagina,
             @Min(value = 1, message = "El tamaño de página debe ser al menos 1")
             @Max(value = TAMANIO_PAGINA_MAXIMO, message = "El tamaño de página no puede superar " + TAMANIO_PAGINA_MAXIMO)
@@ -152,7 +154,7 @@ public class ProductosService {
         Page<FilaProducto> filas = productos.search(
                 (estado == null ? EstadoProducto.ACTIVOS : estado).comoActivo(),
                 PatronBusqueda.contiene(texto),
-                PageRequest.of(pagina, tamanio));
+                PageRequest.of(pagina, tamanio, orden.sort()));
         List<Long> ids = filas.getContent().stream().map(FilaProducto::id).toList();
         Map<Long, List<LineaCosto>> lineasPorProducto = ids.isEmpty() ? Map.of()
                 : productos.findLineasDeCosto(ids).stream().collect(Collectors.groupingBy(LineaCosto::productoId));

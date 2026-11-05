@@ -15,10 +15,11 @@ Click a column header control to sort; paginated lists sort in the database, sma
 
 | ID | Specs | Route | Status | Commit |
 |---|---|---|---|---|
-| T1 | S1–S6 | gentle-ai-worker (context backstop); agent shows the classes to the user at the end | in progress | — |
+| T1 | S1–S6 | gentle-ai-worker (context backstop); agent shows the classes to the user at the end | done | see L4 |
 
 ## Log
 
 - **L1 (user):** "Y algo que no comente antes pero si no lo aviso ahora despues se puede complicar, quiero que en las columnas se pueda reordenar. Tipioc reordanmiento que si toco a la derecha de la columna fecha o costos o etc pueda ordenar de mayor a menor y si lo vuelvo a tocar de menor a mayor."
 - **L2 (user):** "lo de los costos lo podemos evitar unicamente en productos que hace el calculo" → product cost not sortable.
 - **L3 (user):** "Si segui" → agent writes the backend too (exception like productos), shows it at the end. Insumos stays unpaginated (agent recommendation; user asked whether to paginate it).
+- **L4 (evidence):** RED 9 HTTP tests failing before the change; GREEN `./mvnw -q clean verify` 193 tests (10 new), `npm run lint` and `npm run build` green; schema regenerated. Accepted deviations: compras ties break by codigo then id (keeps the default order exactly, an edited purchase keeps its code); insumos cost sorts by the displayed figure.

@@ -22,6 +22,8 @@ public interface CompraRepository extends JpaRepository<Compra, Long> {
      * One page of the purchases list, filtered and sorted in the database: only the
      * rows of the page reach the JVM, and no item is loaded (total is stored, the
      * item count is a subquery). Every parameter is optional: null means "no filter".
+     * The order comes from the {@link Pageable}'s sort (a whitelist, see {@code OrdenCompra}):
+     * the query has no {@code order by} of its own.
      * Optional filters use {@code col = coalesce(:param, col)} rather than
      * {@code :param is null or ...}: in the latter Postgres sees a bare "? is null"
      * and cannot tell the parameter's type ("could not determine data type of parameter").
@@ -49,7 +51,6 @@ public interface CompraRepository extends JpaRepository<Compra, Long> {
               and (:patron is null
                    or lower(coalesce(c.proveedor, '')) like :patron escape '\\'
                    or exists (select 1 from CompraItem i where i.compra = c and lower(i.insumo.nombre) like :patron escape '\\'))
-            order by c.fecha desc, c.codigo desc
             """,
             countQuery = """
             select count(c)

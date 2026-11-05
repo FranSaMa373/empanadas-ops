@@ -1,5 +1,7 @@
 import type { ComponentProps } from 'react'
 import { cn } from '../lib/cn'
+import type { Direccion } from '../lib/orden'
+import { IconoBaja, IconoOrdenable, IconoSube } from './icons'
 
 /*
  * Table primitives. From 640px up they are a real table. Lists with their own
@@ -10,6 +12,7 @@ import { cn } from '../lib/cn'
  * changes the display of the elements.
  *
  * Adding a column (e.g. "Stock" in supplies) is one <Cabecera> plus one <Celda>.
+ * A column that sorts the list uses <CabeceraOrdenable> instead of <Cabecera>.
  */
 
 type TablaProps = ComponentProps<'table'> & {
@@ -55,6 +58,41 @@ export function Cabecera({ className, ...props }: ComponentProps<'th'>) {
       )}
       {...props}
     />
+  )
+}
+
+type CabeceraOrdenableProps = Omit<ComponentProps<'th'>, 'onClick'> & {
+  /** How this column sorts the list right now; null when another column does. */
+  direccion: Direccion | null
+  onOrdenar: () => void
+}
+
+/**
+ * A header that sorts the list: the label and an arrow at its right form one button.
+ * The column that sorts shows ↓ ("de mayor a menor") or ↑; the others a neutral
+ * double chevron. `aria-sort` on the cell tells assistive tech the current order.
+ */
+export function CabeceraOrdenable({ direccion, onOrdenar, className, children, ...props }: CabeceraOrdenableProps) {
+  const Flecha = direccion === 'desc' ? IconoBaja : direccion === 'asc' ? IconoSube : IconoOrdenable
+  return (
+    <Cabecera
+      aria-sort={direccion === 'desc' ? 'descending' : direccion === 'asc' ? 'ascending' : 'none'}
+      className={cn('py-1', className)}
+      {...props}
+    >
+      <button
+        type="button"
+        onClick={onOrdenar}
+        className={cn(
+          '-mx-1.5 inline-flex min-h-8 items-center gap-1 rounded-sm px-1.5',
+          'transition-colors duration-150 hover:bg-wash hover:text-ink',
+          direccion && 'text-ink',
+        )}
+      >
+        {children}
+        <Flecha className={cn('size-3.5', !direccion && 'opacity-60')} />
+      </button>
+    </Cabecera>
   )
 }
 

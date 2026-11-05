@@ -5,6 +5,24 @@ Las entradas más nuevas van arriba.
 
 ---
 
+## 2026-11-04 — Orden por columnas (compras, productos, insumos)
+
+### Decisiones
+
+- **Un clic en la cabecera ordena:** el primero de mayor a menor, el siguiente de menor a mayor, y así. Una sola columna a la vez. El orden vive en la URL como los filtros (`?orden=fecha-desc`) y vuelve a la página 1.
+- **Compras y productos ordenan en la base** (están paginados): `orden=<campo>,<asc|desc>` contra una lista blanca; un campo o sentido desconocido es 400. Sin `orden`, el orden de siempre. Desempate estable (compras por código e id, productos por id); las compras sin proveedor van al final en los dos sentidos.
+- **Productos ordena solo por nombre:** el costo se calcula al leer cada página, así que no se puede ordenar la lista entera por él (`orden=costo,…` es 400); tampoco la cantidad de ingredientes.
+- **Insumos ordena en el navegador:** la lista no está paginada a propósito y ya está entera en el cliente. Los insumos sin costo o sin compras van al final en los dos sentidos.
+- **En el celular** no hay cabeceras: el panel de Filtros ofrece los mismos órdenes en "Ordenar por".
+
+### Implementado
+
+- Backend: `OrdenCompra` y `OrdenProducto` (en `application/query`) parsean el parámetro y arman el `Sort`; las consultas `search` ya no traen `order by` fijo. `GET /api/compras?orden=` y `GET /api/productos?orden=` documentados en OpenAPI.
+- Tests por HTTP: cada campo de compras en los dos sentidos, desempate, combinado con filtro y con la página 2, orden inválido 400; productos por nombre en los dos sentidos, `costo` 400.
+- Frontend: `CabeceraOrdenable` (botón dentro de la cabecera, `aria-sort`, flecha en la columna activa, doble chevron en las demás), `OrdenarPor` (select del celular), `useOrdenUrl` y `shared/lib/orden.ts`; usados en Compras, Productos e Insumos. Ícono nuevo `IconoOrdenable`. `schema.d.ts` regenerado.
+
+---
+
 ## 2026-11-04 — Productos (empanadas) con receta y costo directo
 
 ### Decisiones

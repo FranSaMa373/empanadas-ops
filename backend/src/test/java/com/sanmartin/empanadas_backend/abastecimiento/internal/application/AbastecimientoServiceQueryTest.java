@@ -6,6 +6,7 @@ import com.sanmartin.empanadas_backend.abastecimiento.internal.application.query
 import com.sanmartin.empanadas_backend.abastecimiento.internal.application.query.CompraResumen;
 import com.sanmartin.empanadas_backend.abastecimiento.internal.application.query.EstadoCompra;
 import com.sanmartin.empanadas_backend.abastecimiento.internal.application.query.FiltrosCompra;
+import com.sanmartin.empanadas_backend.abastecimiento.internal.application.query.OrdenCompra;
 import com.sanmartin.empanadas_backend.abastecimiento.internal.domain.OrigenCompra;
 import com.sanmartin.empanadas_backend.abastecimiento.UnidadBase;
 import com.sanmartin.empanadas_backend.abastecimiento.internal.domain.UnidadCompra;
@@ -73,29 +74,29 @@ class AbastecimientoServiceQueryTest {
 
     @Test
     void un_tamanio_de_pagina_por_encima_del_maximo_se_rechaza() {
-        assertThatThrownBy(() -> service.listCompras(FiltrosCompra.ninguno(), 0, 101))
+        assertThatThrownBy(() -> service.listCompras(FiltrosCompra.ninguno(), OrdenCompra.POR_DEFECTO, 0, 101))
                 .isInstanceOf(ConstraintViolationException.class)
                 .hasMessageContaining("no puede superar 100");
     }
 
     @Test
     void una_pagina_negativa_o_un_tamanio_cero_se_rechazan() {
-        assertThatThrownBy(() -> service.listCompras(FiltrosCompra.ninguno(), -1, 20))
+        assertThatThrownBy(() -> service.listCompras(FiltrosCompra.ninguno(), OrdenCompra.POR_DEFECTO, -1, 20))
                 .isInstanceOf(ConstraintViolationException.class);
-        assertThatThrownBy(() -> service.listCompras(FiltrosCompra.ninguno(), 0, 0))
+        assertThatThrownBy(() -> service.listCompras(FiltrosCompra.ninguno(), OrdenCompra.POR_DEFECTO, 0, 0))
                 .isInstanceOf(ConstraintViolationException.class);
     }
 
     @Test
     void el_maximo_exacto_se_acepta() {
-        assertThat(service.listCompras(FiltrosCompra.ninguno(), 0, AbastecimientoService.TAMANIO_PAGINA_MAXIMO)
+        assertThat(service.listCompras(FiltrosCompra.ninguno(), OrdenCompra.POR_DEFECTO, 0, AbastecimientoService.TAMANIO_PAGINA_MAXIMO)
                 .tamanio()).isEqualTo(100);
     }
 
     @Test
     void desde_posterior_a_hasta_se_rechaza() {
         var filtros = new FiltrosCompra(null, null, HOY, HOY.minusDays(1));
-        assertThatThrownBy(() -> service.listCompras(filtros, 0, 20)).isInstanceOf(DatoInvalidoException.class);
+        assertThatThrownBy(() -> service.listCompras(filtros, OrdenCompra.POR_DEFECTO, 0, 20)).isInstanceOf(DatoInvalidoException.class);
     }
 
     @Test
@@ -104,12 +105,12 @@ class AbastecimientoServiceQueryTest {
         long anulada = comprar(BigDecimal.ONE, 900_000);
         service.anularCompra(anulada);
 
-        Pagina<CompraResumen> pagina = service.listCompras(FiltrosCompra.ninguno(), 0, 20);
+        Pagina<CompraResumen> pagina = service.listCompras(FiltrosCompra.ninguno(), OrdenCompra.POR_DEFECTO, 0, 20);
 
         assertThat(pagina.contenido()).extracting(CompraResumen::id).containsExactly(vigente);
         assertThat(pagina.total()).isEqualTo(1);
         assertThat(pagina.totalPaginas()).isEqualTo(1);
-        assertThat(service.listCompras(new FiltrosCompra(null, EstadoCompra.TODAS, null, null), 0, 20).total())
+        assertThat(service.listCompras(new FiltrosCompra(null, EstadoCompra.TODAS, null, null), OrdenCompra.POR_DEFECTO, 0, 20).total())
                 .isEqualTo(2);
     }
 

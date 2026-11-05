@@ -4,6 +4,7 @@ import com.sanmartin.empanadas_backend.TestcontainersConfiguration;
 import com.sanmartin.empanadas_backend.abastecimiento.internal.application.AbastecimientoService;
 import com.sanmartin.empanadas_backend.abastecimiento.internal.application.command.RegistrarCompra;
 import com.sanmartin.empanadas_backend.abastecimiento.internal.application.query.CompraResumen;
+import com.sanmartin.empanadas_backend.abastecimiento.internal.application.query.OrdenCompra;
 import com.sanmartin.empanadas_backend.abastecimiento.internal.domain.OrigenCompra;
 import com.sanmartin.empanadas_backend.abastecimiento.UnidadBase;
 import com.sanmartin.empanadas_backend.abastecimiento.internal.domain.UnidadCompra;
@@ -72,7 +73,7 @@ class CompraRepositorySearchTest {
     }
 
     private Page<CompraResumen> buscar(Boolean anulada, LocalDate desde, LocalDate hasta, String patron) {
-        return compras.search(anulada, desde, hasta, null, patron, PageRequest.of(0, 20));
+        return compras.search(anulada, desde, hasta, null, patron, PageRequest.of(0, 20, OrdenCompra.POR_DEFECTO.sort()));
     }
 
     @Test
@@ -145,8 +146,8 @@ class CompraRepositorySearchTest {
             service.registrarCompra(compra(HOY.minusDays(i), "Diarco", queso, 1_000_000 + i));
         }
 
-        Page<CompraResumen> primera = compras.search(null, null, null, null, null, PageRequest.of(0, 2));
-        Page<CompraResumen> ultima = compras.search(null, null, null, null, null, PageRequest.of(2, 2));
+        Page<CompraResumen> primera = compras.search(null, null, null, null, null, PageRequest.of(0, 2, OrdenCompra.POR_DEFECTO.sort()));
+        Page<CompraResumen> ultima = compras.search(null, null, null, null, null, PageRequest.of(2, 2, OrdenCompra.POR_DEFECTO.sort()));
 
         assertThat(primera.getTotalElements()).isEqualTo(5);
         assertThat(primera.getTotalPages()).isEqualTo(3);

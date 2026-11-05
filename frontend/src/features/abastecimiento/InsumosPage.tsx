@@ -3,21 +3,23 @@ import { Outlet, useLocation } from 'react-router'
 import { formatInstante } from '../../shared/lib/fechas'
 import { cn } from '../../shared/lib/cn'
 import { mensajeDeError } from '../../shared/lib/errores'
+import { direccionDe, type ColumnaOrden, type Orden } from '../../shared/lib/orden'
 import { estadoModal } from '../../shared/lib/useCerrarModal'
 import { useFiltrosUrl } from '../../shared/lib/useFiltrosUrl'
+import { useOrdenUrl } from '../../shared/lib/useOrdenUrl'
 import { Alert } from '../../shared/ui/Alert'
 import { Button, ButtonLink } from '../../shared/ui/Button'
 import { EmptyState } from '../../shared/ui/EmptyState'
 import { ErrorState } from '../../shared/ui/ErrorState'
 import { Field } from '../../shared/ui/Field'
-import { BotonFiltros, PanelFiltros, ResumenFiltrado } from '../../shared/ui/Filtros'
+import { BotonFiltros, OrdenarPor, PanelFiltros, ResumenFiltrado } from '../../shared/ui/Filtros'
 import { Insignia } from '../../shared/ui/Insignia'
 import { GrillaKpis, Kpi } from '../../shared/ui/Kpi'
 import { PageHeader } from '../../shared/ui/PageHeader'
 import { Select } from '../../shared/ui/Select'
 import { Cargando, Esqueleto } from '../../shared/ui/Skeleton'
 import { ItemMovil, ListaMovil } from '../../shared/ui/ListaMovil'
-import { Cabecera, CabeceraTabla, Celda, Fila, GrupoFilas, Tabla } from '../../shared/ui/Tabla'
+import { Cabecera, CabeceraOrdenable, CabeceraTabla, Celda, Fila, GrupoFilas, Tabla } from '../../shared/ui/Tabla'
 import { Tooltip } from '../../shared/ui/Tooltip'
 import {
   IconoAlerta,
@@ -29,13 +31,30 @@ import {
   IconoReloj,
 } from '../../shared/ui/icons'
 import type { Insumo } from './abastecimientoApi'
-import { esEstadoInsumos, esUnidadBase, etiquetaUnidadBase, filtrarInsumos, type FiltrosInsumos } from './insumosVista'
+import {
+  esEstadoInsumos,
+  esUnidadBase,
+  etiquetaUnidadBase,
+  filtrarInsumos,
+  ordenarInsumos,
+  type CampoOrdenInsumos,
+  type FiltrosInsumos,
+} from './insumosVista'
 import { resumenInsumos } from './comprasVista'
 import { useCostosNuevos } from './insumosVistos'
 import { useDesactivarInsumo, useInsumos, useReactivarInsumo } from './queries'
 import { formatCostoUnitario } from './unidades'
 
 const CLAVES_FILTRO = ['q', 'unidad', 'costo', 'estado']
+
+/** Sorted in the browser (see ordenarInsumos); without `orden` in the URL, by name as the API sends them. */
+const COLUMNAS_ORDEN: readonly ColumnaOrden<CampoOrdenInsumos>[] = [
+  { campo: 'nombre', etiqueta: 'Nombre', desc: 'de la Z a la A', asc: 'de la A a la Z' },
+  { campo: 'costo', etiqueta: 'Costo actual', desc: 'de mayor a menor', asc: 'de menor a mayor' },
+  { campo: 'actualizado', etiqueta: 'Actualizado', desc: 'más recientes primero', asc: 'más antiguos primero' },
+]
+const CAMPOS_ORDEN = COLUMNAS_ORDEN.map((c) => c.campo)
+const ORDEN_POR_DEFECTO: Orden<CampoOrdenInsumos> = { campo: 'nombre', direccion: 'asc' }
 
 export function InsumosPage() {
   // Every status: the Estado filter, like the others on this screen, is applied here (few rows).
@@ -48,6 +67,7 @@ export function InsumosPage() {
   const idFiltros = useId()
   // Read once: "last 7 days" is measured from when the screen opened.
   const [ahora] = useState(() => Date.now())
+  const { orden, fijarOrden, ordenarPor } = useOrdenUrl(CAMPOS_ORDEN, ORDEN_POR_DEFECTO)
 
   const unidadUrl = leer('unidad')
   const costoUrl = leer('costo')
@@ -63,7 +83,7 @@ export function InsumosPage() {
   const limpiarFiltros = () => limpiar(CLAVES_FILTRO)
 
   const todos = insumos.data ?? []
-  const lista = filtrarInsumos(todos, filtros)
+  const lista = ordenarInsumos(filtrarInsumos(todos, filtros), orden)
   const deEseEstado = filtrarInsumos(todos, { q: '', unidad: '', costo: '', estado: filtros.estado })
   // KPIs speak about the supplies in use, whatever the list shows.
   const resumen = resumenInsumos(
@@ -178,6 +198,7 @@ export function InsumosPage() {
                   <option value="todos">Todos</option>
                 </Select>
               </div>
+              <OrdenarPor id={`${idFiltros}-orden`} columnas={COLUMNAS_ORDEN} orden={orden} onCambiar={fijarOrden} />
             </PanelFiltros>
           )}
 
@@ -209,7 +230,7 @@ export function InsumosPage() {
             </EmptyState>
           ) : (
             <>
-              <TablaInsumos lista={lista} nuevos={nuevos} acciones={acciones} />
+              <TablaInsumos lista={lista} nuevos={nuevos} acciones={acciones} orden={orden} onOrdenar={ordenarPor} />
               <ListaInsumosMovil lista={lista} nuevos={nuevos} acciones={acciones} />
             </>
           )}
@@ -310,15 +331,26 @@ function actualizado(insumo: Insumo): string {
  * A "Stock" column will go between "Costo actual" and "Actualizado" once the
  * backend models stock (T3): one <Cabecera> and one <Celda>. Nothing is shown until then.
  */
-function TablaInsumos({ lista, nuevos, acciones }: ListaProps) {
+type TablaProps = ListaProps & {
+  orden: Orden<CampoOrdenInsumos>
+  onOrdenar: (campo: CampoOrdenInsumos) => void
+}
+
+function TablaInsumos({ lista, nuevos, acciones, orden, onOrdenar }: TablaProps) {
+  const ordenable = (campo: CampoOrdenInsumos) => ({
+    direccion: direccionDe(orden, campo),
+    onOrdenar: () => onOrdenar(campo),
+  })
   return (
     <Tabla aria-label="Insumos" soloEscritorio>
       <CabeceraTabla>
         <Fila>
-          <Cabecera>Insumo</Cabecera>
+          <CabeceraOrdenable {...ordenable('nombre')}>Insumo</CabeceraOrdenable>
           <Cabecera>Unidad</Cabecera>
-          <Cabecera className="text-right">Costo actual</Cabecera>
-          <Cabecera>Actualizado</Cabecera>
+          <CabeceraOrdenable className="text-right" {...ordenable('costo')}>
+            Costo actual
+          </CabeceraOrdenable>
+          <CabeceraOrdenable {...ordenable('actualizado')}>Actualizado</CabeceraOrdenable>
           <Cabecera className="text-right">Acciones</Cabecera>
         </Fila>
       </CabeceraTabla>

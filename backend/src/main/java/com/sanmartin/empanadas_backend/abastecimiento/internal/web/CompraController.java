@@ -6,10 +6,12 @@ import com.sanmartin.empanadas_backend.abastecimiento.internal.application.query
 import com.sanmartin.empanadas_backend.abastecimiento.internal.application.query.CompraResumen;
 import com.sanmartin.empanadas_backend.abastecimiento.internal.application.query.EstadoCompra;
 import com.sanmartin.empanadas_backend.abastecimiento.internal.application.query.FiltrosCompra;
+import com.sanmartin.empanadas_backend.abastecimiento.internal.application.query.OrdenCompra;
 import com.sanmartin.empanadas_backend.abastecimiento.internal.domain.OrigenCompra;
 import com.sanmartin.empanadas_backend.shared.persistence.Pagina;
 import com.sanmartin.empanadas_backend.usuarios.UsuarioActual;
 import com.sanmartin.empanadas_backend.usuarios.UsuarioActualProvider;
+import io.swagger.v3.oas.annotations.Parameter;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.format.annotation.DateTimeFormat;
@@ -28,9 +30,9 @@ public class CompraController {
     private final UsuarioActualProvider usuarioActual;
 
     /**
-     * GET /api/compras?texto=queso&estado=ANULADAS&desde=2026-11-01&hasta=2026-11-30&pagina=1&tamanio=20
-     * Every parameter is optional. An unknown {@code estado} or a malformed date is a 400
-     * (Spring cannot convert it), never silently ignored.
+     * GET /api/compras?texto=queso&estado=ANULADAS&desde=2026-11-01&hasta=2026-11-30&orden=total,desc&pagina=1&tamanio=20
+     * Every parameter is optional. An unknown {@code estado}, a malformed date or an unknown
+     * {@code orden} is a 400, never silently ignored. Without {@code orden}: newest first.
      */
     @GetMapping
     public Pagina<CompraResumen> listar(
@@ -38,9 +40,12 @@ public class CompraController {
             @RequestParam(required = false) EstadoCompra estado,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate desde,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate hasta,
+            @Parameter(description = "<campo>,<asc|desc>; campo: fecha, codigo, proveedor, total",
+                    example = "fecha,desc")
+            @RequestParam(required = false) String orden,
             @RequestParam(required = false) Integer pagina,
             @RequestParam(required = false) Integer tamanio) {
-        return service.listCompras(new FiltrosCompra(texto, estado, desde, hasta),
+        return service.listCompras(new FiltrosCompra(texto, estado, desde, hasta), OrdenCompra.parse(orden),
                 pagina == null ? 0 : pagina,
                 tamanio == null ? AbastecimientoService.TAMANIO_PAGINA : tamanio);
     }

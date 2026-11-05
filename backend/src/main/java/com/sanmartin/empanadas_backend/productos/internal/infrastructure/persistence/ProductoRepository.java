@@ -19,14 +19,16 @@ public interface ProductoRepository extends JpaRepository<Producto, Long> {
 
     boolean existsByNombreIgnoreCaseAndIdNot(String nombre, Long id);
 
-    /** One page of rows, filtered and sorted in the database; the recipe is not loaded. */
+    /**
+     * One page of rows, filtered and sorted in the database; the recipe is not loaded.
+     * The order comes from the {@link Pageable}'s sort (see {@code OrdenProducto}).
+     */
     @Query(value = """
             select new com.sanmartin.empanadas_backend.productos.internal.application.query.FilaProducto(
                        p.id, p.nombre, p.activo)
             from Producto p
             where p.activo = coalesce(:activo, p.activo)
               and (:patron is null or lower(p.nombre) like :patron escape '\\')
-            order by lower(p.nombre), p.id
             """,
             countQuery = """
             select count(p)
