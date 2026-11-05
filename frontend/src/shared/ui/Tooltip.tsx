@@ -35,7 +35,9 @@ export function Tooltip({ texto, alinear = 'auto', children }: Props) {
       <span
         aria-hidden="true"
         className={cn(
-          'absolute bottom-full z-10 mb-1.5 rounded-control bg-ink px-2 py-1 text-xs font-semibold whitespace-nowrap text-white shadow-popover',
+          // w-max keeps short hints on one line; the max width wraps long ones instead of
+          // pushing the page sideways on a phone (an invisible hint still counts for scroll width).
+          'absolute bottom-full z-10 mb-1.5 w-max max-w-[min(18rem,calc(100vw-2rem))] rounded-control bg-ink px-2 py-1 text-xs font-semibold text-white shadow-popover',
           alinear === 'fin' ? 'right-0' : 'left-0 sm:right-0 sm:left-auto',
           'invisible opacity-0 transition-opacity duration-150',
           'group-hover:visible group-hover:opacity-100 group-has-focus-visible:visible group-has-focus-visible:opacity-100',

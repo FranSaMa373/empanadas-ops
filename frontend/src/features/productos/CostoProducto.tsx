@@ -16,7 +16,7 @@ export function CostoProducto({ estado, costoCentavos, insumosSinCosto }: Props)
   }
   if (estado === 'INCOMPLETO') {
     return (
-      <Tooltip texto={`${formatSinCompra(insumosSinCosto)}: cargá una compra para calcularlo`}>
+      <Tooltip alinear="fin" texto={`${formatSinCompra(insumosSinCosto)}: cargá una compra para calcularlo`}>
         <span tabIndex={0} className="rounded-full">
           <Insignia tono="aviso">Incompleto</Insignia>
         </span>
