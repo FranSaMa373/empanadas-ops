@@ -5,7 +5,7 @@ import com.sanmartin.empanadas_backend.abastecimiento.internal.application.Abast
 import com.sanmartin.empanadas_backend.abastecimiento.internal.application.command.RegistrarCompra;
 import com.sanmartin.empanadas_backend.abastecimiento.internal.application.query.CompraResumen;
 import com.sanmartin.empanadas_backend.abastecimiento.internal.domain.OrigenCompra;
-import com.sanmartin.empanadas_backend.abastecimiento.internal.domain.UnidadBase;
+import com.sanmartin.empanadas_backend.abastecimiento.UnidadBase;
 import com.sanmartin.empanadas_backend.abastecimiento.internal.domain.UnidadCompra;
 import com.sanmartin.empanadas_backend.shared.persistence.PatronBusqueda;
 import com.sanmartin.empanadas_backend.usuarios.Rol;

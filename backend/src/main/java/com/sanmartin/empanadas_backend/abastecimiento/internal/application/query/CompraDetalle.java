@@ -6,7 +6,7 @@ import com.sanmartin.empanadas_backend.abastecimiento.internal.domain.Compra;
 import com.sanmartin.empanadas_backend.abastecimiento.internal.domain.CompraItem;
 import com.sanmartin.empanadas_backend.abastecimiento.internal.domain.CostoVigente;
 import com.sanmartin.empanadas_backend.abastecimiento.internal.domain.OrigenCompra;
-import com.sanmartin.empanadas_backend.abastecimiento.internal.domain.UnidadBase;
+import com.sanmartin.empanadas_backend.abastecimiento.UnidadBase;
 
 import java.math.BigDecimal;
 import java.time.Instant;

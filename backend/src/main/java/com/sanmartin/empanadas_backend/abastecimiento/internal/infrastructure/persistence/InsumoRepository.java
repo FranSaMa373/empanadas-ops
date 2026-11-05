@@ -1,5 +1,6 @@
 package com.sanmartin.empanadas_backend.abastecimiento.internal.infrastructure.persistence;
 
+import com.sanmartin.empanadas_backend.abastecimiento.CostoInsumo;
 import com.sanmartin.empanadas_backend.abastecimiento.internal.domain.Insumo;
 import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -20,6 +21,15 @@ public interface InsumoRepository extends JpaRepository<Insumo, Long> {
     /** {@code activo}: true = active only, false = inactive only, null = both. */
     @Query("select i from Insumo i where i.activo = coalesce(:activo, i.activo) order by i.nombre")
     List<Insumo> findAllByActivo(@Param("activo") Boolean activo);
+
+    /** Projection straight into the public record: no managed entities for a read-only answer. */
+    @Query("""
+            select new com.sanmartin.empanadas_backend.abastecimiento.CostoInsumo(
+                       i.id, i.nombre, i.unidadBase, i.costoUnitario, i.activo)
+            from Insumo i
+            where i.id in :ids
+            """)
+    List<CostoInsumo> findCostos(@Param("ids") Collection<Long> ids);
 
     /**
      * SELECT ... FOR UPDATE: two purchases touching the same supply run one after

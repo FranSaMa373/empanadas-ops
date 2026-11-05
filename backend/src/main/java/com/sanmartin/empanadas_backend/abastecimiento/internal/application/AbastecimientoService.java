@@ -9,7 +9,7 @@ import com.sanmartin.empanadas_backend.abastecimiento.internal.domain.CodigoComp
 import com.sanmartin.empanadas_backend.abastecimiento.internal.domain.Compra;
 import com.sanmartin.empanadas_backend.abastecimiento.internal.domain.CostoVigente;
 import com.sanmartin.empanadas_backend.abastecimiento.internal.domain.Insumo;
-import com.sanmartin.empanadas_backend.abastecimiento.internal.domain.UnidadBase;
+import com.sanmartin.empanadas_backend.abastecimiento.UnidadBase;
 import com.sanmartin.empanadas_backend.abastecimiento.internal.infrastructure.persistence.CompraRepository;
 import com.sanmartin.empanadas_backend.abastecimiento.internal.infrastructure.persistence.InsumoRepository;
 import com.sanmartin.empanadas_backend.shared.exception.ConflictoException;
@@ -112,7 +112,9 @@ public class AbastecimientoService {
     /** Soft delete: the supply keeps its history and cost, but is no longer offered or accepted in purchases. */
     @Transactional
     public void desactivarInsumo(@NotNull Long insumoId) {
-        // TODO(recetas): reject (409) when an active recipe uses this supply.
+        // TODO(productos): decide whether a supply used by an active recipe can be deactivated. Asking
+        // productos from here would be a cycle; it would need a port defined here and implemented there.
+        // Today the recipe detail flags the inactive supply and saving a recipe with it is rejected.
         lockInsumo(insumoId).deactivate();
     }
 

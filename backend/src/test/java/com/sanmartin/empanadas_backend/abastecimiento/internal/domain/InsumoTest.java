@@ -1,5 +1,6 @@
 package com.sanmartin.empanadas_backend.abastecimiento.internal.domain;
 
+import com.sanmartin.empanadas_backend.abastecimiento.UnidadBase;
 import com.sanmartin.empanadas_backend.shared.exception.ConflictoException;
 import com.sanmartin.empanadas_backend.shared.exception.DatoInvalidoException;
 import org.junit.jupiter.api.Test;
