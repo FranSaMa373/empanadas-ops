@@ -416,7 +416,7 @@ function TablaCompras({ lista, orden, onOrdenar, ...acciones }: TablaOrdenablePr
               {compra.proveedor ?? <span className="text-soft">Sin proveedor</span>}
             </Celda>
             <Celda etiqueta="Ítems" className="dinero text-soft">
-              {formatCantidadItems(compra.cantidadItems)}
+              {compra.cantidadItems}
             </Celda>
             <Celda etiqueta="Total">
               <span className={cn('dinero font-semibold', compra.anulada && 'line-through')}>
