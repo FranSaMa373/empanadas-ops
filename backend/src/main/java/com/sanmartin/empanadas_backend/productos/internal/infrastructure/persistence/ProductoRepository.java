@@ -38,6 +38,15 @@ public interface ProductoRepository extends JpaRepository<Producto, Long> {
             """)
     Page<FilaProducto> search(@Param("activo") Boolean activo, @Param("patron") String patron, Pageable pageable);
 
+    /** Id, name and status of the given products (names for other modules), no recipe loaded. */
+    @Query("""
+            select new com.sanmartin.empanadas_backend.productos.internal.application.query.FilaProducto(
+                       p.id, p.nombre, p.activo)
+            from Producto p
+            where p.id in :ids
+            """)
+    List<FilaProducto> findFilas(@Param("ids") Collection<Long> ids);
+
     /** The ingredients of a page of products, only what the cost needs: one query for the whole page. */
     @Query("""
             select new com.sanmartin.empanadas_backend.productos.internal.application.query.LineaCosto(

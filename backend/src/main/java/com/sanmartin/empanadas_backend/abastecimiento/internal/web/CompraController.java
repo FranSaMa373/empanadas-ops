@@ -71,15 +71,19 @@ public class CompraController {
     @PostMapping("/{id}/anular")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void anular(@PathVariable Long id) {
-        service.anularCompra(id);
+        service.anularCompra(id, usuario().id());
     }
 
     private RegistrarCompra aComando(RegistrarCompraRequest request) {
-        UsuarioActual usuario = usuarioActual.actual()
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Sesión inválida"));
+        UsuarioActual usuario = usuario();
         var lineas = request.items().stream()
                 .map(l -> new RegistrarCompra.Linea(l.insumoId(), l.cantidad(), l.unidad(), l.costoCentavos()))
                 .toList();
         return new RegistrarCompra(request.fecha(), request.proveedor(), OrigenCompra.MANUAL, usuario.id(), lineas);
+    }
+
+    private UsuarioActual usuario() {
+        return usuarioActual.actual()
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Sesión inválida"));
     }
 }

@@ -1,5 +1,9 @@
 package com.sanmartin.empanadas_backend.abastecimiento.internal.application;
 
+import com.sanmartin.empanadas_backend.abastecimiento.CantidadInsumo;
+import com.sanmartin.empanadas_backend.abastecimiento.CompraAnulada;
+import com.sanmartin.empanadas_backend.abastecimiento.CompraCorregida;
+import com.sanmartin.empanadas_backend.abastecimiento.CompraRegistrada;
 import com.sanmartin.empanadas_backend.abastecimiento.internal.application.command.RegistrarCompra;
 import com.sanmartin.empanadas_backend.abastecimiento.internal.application.query.CompraDetalle;
 import com.sanmartin.empanadas_backend.abastecimiento.internal.application.query.CompraResumen;
@@ -24,6 +28,7 @@ import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import lombok.RequiredArgsConstructor;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
@@ -43,6 +48,9 @@ import java.util.stream.Collectors;
 /**
  * Use cases of the module. This is the only place that writes Insumo.costoUnitario,
  * always in the same transaction as the purchase change that caused it.
+ * Purchase changes are published as events ({@link CompraRegistrada}, {@link CompraAnulada},
+ * {@link CompraCorregida}) inside that same transaction, so a synchronous listener that fails
+ * (the stock ledger) rolls the purchase back.
  * {@code @Validated}: parameter constraints are checked for every caller, not only REST.
  */
 @Service
@@ -53,6 +61,7 @@ public class AbastecimientoService {
     private final InsumoRepository insumos;
     private final CompraRepository compras;
     private final Clock clock;
+    private final ApplicationEventPublisher eventos;
 
     @Transactional
     public Insumo crearInsumo(@NotBlank(message = "El nombre es obligatorio") String nombre,
@@ -164,11 +173,14 @@ public class AbastecimientoService {
         addItems(compra, cmd, bloqueados);
         compras.saveAndFlush(compra);
         recalcularCostos(bloqueados.values());
+        eventos.publishEvent(new CompraRegistrada(compra.getId(), codigoDe(compra), cmd.registradaPor(),
+                cantidadesDe(compra)));
         return CompraDetalle.de(compra);
     }
 
+    /** @param usuarioId who voids it: the stock movements it causes are attributed to them */
     @Transactional
-    public void anularCompra(@NotNull Long compraId) {
+    public void anularCompra(@NotNull Long compraId, @NotNull Long usuarioId) {
         // Lock the purchase before checking "already voided": two simultaneous voids
         // must give 204 and 409, not 204 twice.
         Compra compra = lockCompra(compraId);
@@ -177,6 +189,7 @@ public class AbastecimientoService {
         compra.anular();
         compras.flush();
         recalcularCostos(afectados.values());
+        eventos.publishEvent(new CompraAnulada(compra.getId(), codigoDe(compra), usuarioId, cantidadesDe(compra)));
     }
 
     /**
@@ -209,6 +222,8 @@ public class AbastecimientoService {
         compras.saveAndFlush(reemplazo);
 
         recalcularCostos(bloqueados.values());
+        eventos.publishEvent(new CompraCorregida(reemplazo.getId(), codigoDe(reemplazo), cmd.registradaPor(),
+                cantidadesDe(original), cantidadesDe(reemplazo)));
         return CompraDetalle.de(reemplazo);
     }
 
@@ -245,6 +260,15 @@ public class AbastecimientoService {
 
     private static List<Long> idsDe(Compra compra) {
         return compra.getItems().stream().map(i -> i.getInsumo().getId()).toList();
+    }
+
+    /** The purchase's lines as events carry them: supply id and quantity in its base unit. */
+    private static List<CantidadInsumo> cantidadesDe(Compra compra) {
+        return compra.getItems().stream().map(i -> new CantidadInsumo(i.getInsumo().getId(), i.getCantidad())).toList();
+    }
+
+    private static String codigoDe(Compra compra) {
+        return CodigoCompra.de(compra.getCodigo()).formato();
     }
 
     private static void addItems(Compra compra, RegistrarCompra cmd, Map<Long, Insumo> porId) {

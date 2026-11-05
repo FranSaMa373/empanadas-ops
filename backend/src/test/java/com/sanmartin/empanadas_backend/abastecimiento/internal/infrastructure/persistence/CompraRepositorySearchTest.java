@@ -81,7 +81,7 @@ class CompraRepositorySearchTest {
         long editada = service.registrarCompra(compra(HOY, "Diarco", queso, 1_000_000)).id();
         long reemplazo = service.corregirCompra(editada, compra(HOY, "Diarco", queso, 1_100_000)).id();
         long anulada = service.registrarCompra(compra(HOY, "Almacén", tapas, 50_000)).id();
-        service.anularCompra(anulada);
+        service.anularCompra(anulada, usuarioId);
 
         assertThat(buscar(null, null, null, null).getContent())
                 .extracting(CompraResumen::id).containsExactlyInAnyOrder(reemplazo, anulada);
@@ -92,7 +92,7 @@ class CompraRepositorySearchTest {
         long editada = service.registrarCompra(compra(HOY, "Diarco", queso, 1_000_000)).id();
         long reemplazo = service.corregirCompra(editada, compra(HOY, "Diarco", queso, 1_100_000)).id();
         long anulada = service.registrarCompra(compra(HOY, "Almacén", tapas, 50_000)).id();
-        service.anularCompra(anulada);
+        service.anularCompra(anulada, usuarioId);
 
         assertThat(buscar(false, null, null, null).getContent()).extracting(CompraResumen::id).containsExactly(reemplazo);
         // The edited original is voided too, but it was replaced, not voided on purpose.
