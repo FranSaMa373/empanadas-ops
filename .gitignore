@@ -27,3 +27,6 @@ cookies.txt
 
 # Impeccable: per-machine settings
 .impeccable/config.local.json
+
+# Working documents of the agent workflow (specs, tasks, decision log): local only, not part of the project.
+odd/
