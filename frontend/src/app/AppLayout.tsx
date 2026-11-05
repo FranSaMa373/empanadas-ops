@@ -17,23 +17,21 @@ type Grupo = { etiqueta: string; enlaces: Enlace[] }
 const grupos: Grupo[] = [
   { etiqueta: 'General', enlaces: [{ to: '/', label: 'Inicio', icono: <IconoInicio className="size-4.5" /> }] },
   {
-    etiqueta: 'Abastecimiento',
+    // Everything behind the counter: what an empanada costs. Orders and WhatsApp will get their own group.
+    etiqueta: 'Gestión',
     enlaces: [
+      { to: '/productos', label: 'Productos', icono: <IconoProductos className="size-4.5" />, soloDuenio: true },
       { to: '/insumos', label: 'Insumos', icono: <IconoInsumos className="size-4.5" />, soloDuenio: true },
       { to: '/compras', label: 'Compras', icono: <IconoCompras className="size-4.5" />, soloDuenio: true },
     ],
-  },
-  {
-    etiqueta: 'Cocina',
-    enlaces: [{ to: '/productos', label: 'Productos', icono: <IconoProductos className="size-4.5" />, soloDuenio: true }],
   },
 ]
 
 /** Breadcrumb of the current screen, from the first URL segment. */
 function migas(pathname: string): string[] {
-  if (pathname.startsWith('/insumos')) return ['Abastecimiento', 'Insumos']
-  if (pathname.startsWith('/compras')) return ['Abastecimiento', 'Compras']
-  if (pathname.startsWith('/productos')) return ['Cocina', 'Productos']
+  if (pathname.startsWith('/insumos')) return ['Gestión', 'Insumos']
+  if (pathname.startsWith('/compras')) return ['Gestión', 'Compras']
+  if (pathname.startsWith('/productos')) return ['Gestión', 'Productos']
   return ['Inicio']
 }
 

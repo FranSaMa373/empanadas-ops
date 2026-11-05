@@ -23,6 +23,12 @@ Las entradas más nuevas van arriba.
 
 ---
 
+## 2026-11-04 — Menú: grupo Gestión
+
+- "Abastecimiento" y "Cocina" se unen en **Gestión** (Productos, Insumos, Compras): para el dueño es una sola tarea, saber cuánto cuesta lo que hace. Los grupos del menú siguen cómo piensa el usuario, no los módulos del backend (`abastecimiento` y `productos` no cambian). Pedidos, comandas y WhatsApp tendrán su propio grupo.
+
+---
+
 ## 2026-11-04 — Productos (empanadas) con receta y costo directo
 
 ### Decisiones
