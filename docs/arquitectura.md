@@ -32,12 +32,14 @@ Dos productos en uno, entregados en pasos:
 |---|---|---|
 | **Paso 0** | Planilla con 1 o 2 recetas reales (sin código) | — |
 | **R0** Fundaciones | Repo, CI, auth, base migrada, despliegue vacío | `usuarios`, `shared` |
-| **R1** | Catálogo, insumos, recetas y costo por docena, costos fijos y equilibrio, pedidos con carga manual, tablero, pagos manuales | `catalogo`, `abastecimiento`, `recetas`, `finanzas`, `pedidos`, `pagos`, `tablero`, `configuracion` |
+| **R1** | Catálogo, insumos, recetas y costo por docena, costos fijos y equilibrio, pedidos con carga manual, tablero, pagos manuales | `catalogo`, `abastecimiento`, `productos` (recetas), `finanzas`, `pedidos`, `pagos`, `tablero`, `configuracion` |
 | **R2** | Asistente del dueño (compras y gastos) y alerta de margen por inflación | `asistente`, `mensajeria` |
 | **R3** | Bot de clientes, retiro programado, cobro anticipado, piloto con revisión humana | `conversaciones`, `clientes`, `notificaciones` |
-| **R4** | Stock estimado con conteo, dashboard completo, canal PedidosYa (resumen o importación) | `abastecimiento`, `finanzas` |
+| **R4** | "Cantidad previsible" y disponibilidad para la venta a partir del stock, dashboard completo, canal PedidosYa (resumen o importación) | `stock`, `finanzas` |
 
 R2 y R3 pueden intercambiarse según lo que muestre la prueba de demanda.
+
+**Stock adelantado (2026-11-05):** el stock de insumos y empanadas, previsto para R4 como "stock estimado con conteo", ya existe como **libro de movimientos** (módulo `stock`, §6.3.3): las compras lo mueven solas y el conteo es un ajuste. Siguen pendientes la "cantidad previsible" y la disponibilidad para la venta.
 
 ## 3. Principios
 
@@ -147,11 +149,12 @@ Tablet (React PWA)─►│   ├─ /api/*  ─────┼─► Spring Boo
 | Módulo | Responsabilidad | Publica | Consume | Entrega |
 |---|---|---|---|---|
 | `shared` | Núcleo compartido mínimo: `Dinero`, `Clock`, errores base | — | — | R0 |
-| `usuarios` | Usuarios, roles, sesión, números autorizados | — | — | R0 |
+| `usuarios` | Usuarios, roles, sesión, números autorizados | —. API pública: `UsuarioActualProvider`, `NombresUsuarios` | — | R0 |
 | `configuracion` | Horarios, canales y comisiones, textos, parámetros | `configuracion.actualizada` | — | R1 |
 | `catalogo` | Lo que se vende (unidad, docena, promos: presentaciones o combos de los productos), categorías, precios, disponibilidad, alias | `presentacion.disponibilidad_cambiada` | API de costos de `productos` | R1 |
-| `abastecimiento` | Insumos, compras, gastos, unidades, stock estimado | `compra.registrada`, `gasto.registrado`, `insumo.costo_cambiado` | `pedido.confirmado` (R4) | R1 |
-| `productos` | El producto es la empanada (el gusto): su receta (rinde, cantidades brutas) y su costo directo, calculado al leer | — (por ahora) | API pública `CostosInsumos` de `abastecimiento` | R1 (hecho) |
+| `abastecimiento` | Insumos, compras, gastos, unidades | `CompraRegistrada`, `CompraAnulada`, `CompraCorregida` (hechos); `gasto.registrado`, `insumo.costo_cambiado` (previstos). API pública: `CostosInsumos`, `CantidadInsumo` | — | R1 |
+| `productos` | El producto es la empanada (el gusto): su receta (rinde, cantidades brutas) y su costo directo, calculado al leer | — (por ahora). API pública: `RecetasProductos` / `ProductoConReceta` | API pública `CostosInsumos` de `abastecimiento` | R1 (hecho) |
+| `stock` | Stock de insumos y empanadas como libro de movimientos inmutable (ingreso, egreso, ajuste); el saldo es una caché reconstruible. Nadie depende de él | — | `CompraRegistrada`, `CompraAnulada`, `CompraCorregida` (sincrónicos, misma transacción); APIs `CostosInsumos`/`CantidadInsumo`, `RecetasProductos`/`ProductoConReceta` y `NombresUsuarios` | Adelantado de R4 (hecho) |
 | `finanzas` | Costos fijos, empleados, equilibrio, margen por canal, dashboard | `alerta_margen.generada` | `receta.costo_cambiado`, pedidos, pagos | R1 |
 | `pedidos` | Pedidos, ítems, estados, historial, jornadas, retiro programado | `pedido.creado`, `pedido.estado_cambiado` | `pago.registrado` | R1 |
 | `pagos` | Pagos manuales y de Mercado Pago | `pago.registrado`, `pago.anulado` | — | R1 / R3 |
@@ -189,8 +192,9 @@ com.sanmartin.empanadas_backend
 │  │  ├─ infrastructure/          # JPA, seguridad (SecurityConfig, UserDetailsService)
 │  │  └─ web/                     # AuthController, MeController y DTOs
 ├─ pedidos/                       # R1: misma forma
-├─ productos/                     # Producto (la empanada) + Receta + IngredienteReceta; costo al leer
-├─ abastecimiento/                # API pública: UnidadBase, CostoInsumo, CostosInsumos; el resto en internal/
+├─ productos/                     # Producto (la empanada) + Receta + IngredienteReceta; costo al leer; API pública: RecetasProductos, ProductoConReceta
+├─ abastecimiento/                # API pública: UnidadBase, CostoInsumo, CostosInsumos, CantidadInsumo y los eventos de compra; el resto en internal/
+├─ stock/                         # libro de movimientos de insumos y empanadas; todo en internal/ (nadie depende de él)
 └─ …
 ```
 
@@ -235,8 +239,18 @@ Eventos y DTOs como `record`; los eventos como `sealed interface` cuando haya va
 - **Sin FK entre módulos:** `receta_ingrediente.insumo_id` no tiene foreign key; el servicio valida existencia y estado con la API.
 - **Concurrencia de la receta:** cambiar solo filas hijas no sube la `version` del padre. `Producto.receta_actualizada_en` cambia en cada edición de la receta, así la fila del producto cambia y `@Version` protege toda la receta.
 
+### 6.3.3 Stock (libro de movimientos)
+
+- **Un solo módulo para insumos y empanadas.** `stock` lleva un libro genérico: cada fila tiene un tipo de ítem (`INSUMO` / `PRODUCTO`) y el id del ítem en su módulo, sin clave foránea. Depende de `shared`, `usuarios`, `abastecimiento` y `productos` (`allowedDependencies`); nadie depende de él. Nombres y unidades se piden en lote a las APIs públicas (`CostosInsumos.costosDe`, `RecetasProductos.nombresDe`, `NombresUsuarios.nombresDe`), como en §6.3.2.
+- **Movimientos inmutables, saldo como caché.** `movimiento_stock` no se actualiza ni se borra (orden del libro = `id`); `saldo_stock` guarda la suma de los movimientos de cada ítem (sin fila = 0) y se puede reconstruir. Cada movimiento guarda el saldo después de aplicarse.
+- **Las compras mueven el stock con eventos sincrónicos.** `AbastecimientoService` publica `CompraRegistrada`, `CompraAnulada` y `CompraCorregida` (records del paquete raíz con `CantidadInsumo` en unidad base) después de `saveAndFlush`, dentro de su transacción; `ComprasEnStock` los escucha con un `@EventListener` común, **no** `@ApplicationModuleListener` (§6.4): si el stock falla, la compra se revierte. Una edición sin cambios no publica nada.
+- **Reglas:** registrar = un `INGRESO` por línea; anular = egresos inversos; corregir = **un movimiento neto por insumo** (nueva − anterior; 0 no genera movimiento). Anular y corregir son lo único que corta en cero (`egresarHastaCero`): el movimiento guarda lo aplicado en `cantidad` y lo pedido en `solicitada`. El egreso manual y el ingreso de empanadas con "Usar insumos actuales" no cortan: si no alcanza, 409 y no se guarda nada. El ajuste recibe el número contado y el saldo que vio el usuario; si el saldo cambió, 409. Agregar stock a un producto sin receta es 409; las cantidades de empanadas son enteras (400 si no).
+- **Orden de bloqueo:** antes de modificar, se crean las filas de saldo que falten (`INSERT … ON CONFLICT DO NOTHING`) y se bloquean con `PESSIMISTIC_WRITE`, **siempre productos antes que insumos y por id ascendente**, así dos operaciones simultáneas nunca se esperan en cruz.
+- **API (`/api/stock`, solo `DUENIO`):** `GET /saldos?tipo=&ids=`, `GET /movimientos?tipo=&itemId=&movimiento=&pagina=&tamanio=` (paginado, más nuevos primero), `POST /insumos/{id}/egresos`, `PUT /insumos/{id}` (ajuste), `POST /productos/{id}/ingresos`, `POST /productos/{id}/egresos`, `PUT /productos/{id}` (ajuste). Los comandos devuelven el saldo resultante.
+
 ### 6.4 Eventos
 
+- **Excepción deliberada, el stock:** los eventos de compra se escuchan con un `@EventListener` sincrónico dentro de la transacción de la compra (§6.3.3), porque la compra y su movimiento de stock tienen que guardarse juntos o no guardarse.
 - **En proceso** con `@ApplicationModuleListener`: es transaccional y asíncrono, y el **registro de publicación de eventos** guarda el evento hasta que el listener termina bien, siguiendo el patrón *transactional outbox*, así que no se pierde aunque un listener falle. Requiere el starter JPA o JDBC de Modulith.
 - **Todo lo que no se puede perder** (mensajes entrantes de WhatsApp, webhooks de pago) pasa **además** por el **inbox en Postgres**: se guarda crudo, se marca `PENDIENTE` y un worker lo procesa con `SELECT … FOR UPDATE SKIP LOCKED`, con reintentos.
 - **Tareas diferidas** (cerrar conversaciones inactivas, recordatorios): columna `ejecutar_en` y un `@Scheduled` que levanta pendientes. Una sola instancia, no hace falta nada más.
@@ -255,7 +269,7 @@ Eventos y DTOs como `record`; los eventos como `sealed interface` cuando haya va
 
 ## 8. Modelo de datos
 
-Implementado hoy (V1–V5): `event_publication`, `spring_session*`, `usuario`, `canal`, `configuracion`, `insumo`, `compra` y `compra_item`; el resto de las tablas es el diseño previsto. Las claves primarias son `bigint GENERATED BY DEFAULT AS IDENTITY`.
+Implementado hoy (V1–V10): `event_publication`, `spring_session*`, `usuario`, `canal`, `configuracion`, `insumo`, `compra` y `compra_item` (V5–V8), `producto`, `receta` y `receta_ingrediente` (V9), `saldo_stock` y `movimiento_stock` (V10); el resto de las tablas es el diseño previsto. Las claves primarias son `bigint GENERATED BY DEFAULT AS IDENTITY`.
 
 Convenciones: **dinero en centavos (`bigint` / `long`)**, **costos unitarios de insumos en `numeric(18,6)`** (un gramo de sal no entra en centavos enteros) calculados con `BigDecimal` y redondeados al final, fechas en UTC (`timestamptz`), historial **append-only**, borrado lógico con `activo` o `anulado`.
 
@@ -367,7 +381,7 @@ Table insumo {
   version bigint [not null, default: 0, note: 'optimistic locking']
   creado_en timestamptz [not null]
   actualizado_en timestamptz [not null]
-  // alias (R2) y stock_minimo (R4) se agregan cuando haga falta
+  // alias (R2) y stock_minimo (R4) se agregan cuando haga falta; el stock vive en el módulo stock (saldo_stock)
 }
 
 // Previsto, NO implementado: el costo hoy se calcula al leer. Solo hace falta si se quiere
@@ -416,13 +430,35 @@ Table gasto {
   anulado boolean [not null, default: false]
 }
 
-Table movimiento_insumo {
-  id bigint [pk, increment]
-  insumo_id bigint [not null]
-  tipo text [not null, note: 'COMPRA, CONSUMO_TEORICO, AJUSTE_CONTEO, MERMA, DESHACER (R4)']
-  cantidad numeric(18,4) [not null]
-  referencia text
-  creado_en timestamptz [not null]
+// ---------- Stock (V10, implementado): un libro para insumos y empanadas ----------
+Table saldo_stock {
+  tipo_item text [not null, note: 'INSUMO o PRODUCTO']
+  item_id bigint [not null, note: 'insumo o producto, SIN foreign key (otro módulo)']
+  cantidad numeric(18,4) [not null, note: 'caché: suma de los movimientos; >= 0. Sin fila = 0']
+
+  indexes { (tipo_item, item_id) [pk] }
+}
+
+Table movimiento_stock {
+  id bigint [pk, increment, note: 'orden del libro; las filas nunca se actualizan ni se borran']
+  tipo_item text [not null, note: 'INSUMO o PRODUCTO']
+  item_id bigint [not null]
+  tipo text [not null, note: 'INGRESO, EGRESO, AJUSTE']
+  origen text [not null, note: 'COMPRA, ANULACION_COMPRA, CORRECCION_COMPRA, EGRESO_MANUAL, AJUSTE, PRODUCCION, INGRESO_MANUAL, CONSUMO_PRODUCCION']
+  cantidad numeric(18,4) [not null, note: 'con signo, lo aplicado de verdad']
+  solicitada numeric(18,4) [note: 'con signo, lo pedido cuando el piso en cero lo cortó (anular/corregir compra); si no, null']
+  saldo numeric(18,4) [not null, note: 'saldo después del movimiento; >= 0']
+  compra_id bigint [note: 'sin foreign key']
+  compra_codigo text [note: 'CO-12, copia del código']
+  lote_id bigint [note: 'egreso de insumo causado por un ingreso de empanadas']
+  motivo text
+  registrado_por bigint [not null, note: 'usuario, sin foreign key']
+  registrado_en timestamptz [not null]
+
+  indexes {
+    (tipo_item, item_id, id) [note: 'id DESC']
+    (tipo_item, id) [note: 'id DESC']
+  }
 }
 
 // ---------- Finanzas (sensible: solo DUENIO) ----------
@@ -587,7 +623,7 @@ Ref: compra_item.compra_id > compra.id
 Ref: compra_item.insumo_id > insumo.id
 Ref: compra.registrada_por > usuario.id
 Ref: gasto.registrado_por > usuario.id
-Ref: movimiento_insumo.insumo_id > insumo.id
+Ref: movimiento_stock.lote_id > movimiento_stock.id
 Ref: jornada.abierta_por > usuario.id
 Ref: jornada.cerrada_por > usuario.id
 Ref: pedido.jornada_id > jornada.id
@@ -613,7 +649,7 @@ Podés pegar el bloque en dbdiagram.io para ver el diagrama.
 ### 8.1 Decisiones de datos
 - **Dos escalas de dinero:** totales y precios en centavos (`long`); costos unitarios de insumos en `numeric(18,6)` y `BigDecimal`. Se redondea una sola vez, al final de la cuenta.
 - **Unidad base:** todo insumo se guarda en gramos, mililitros o unidades. Al comprar se convierte (1 kg = 1.000 g; un paquete de 25 tapas = 25 unidades).
-- **Último costo de compra** (costo de reposición) como costo actual del insumo, con **historial** para promedios. Con inflación, el costo actual es el que importa para fijar precios. "La última" se decide por `compra.fecha` (y por `id` si hay empate), así un ticket viejo cargado tarde no pisa el costo de una compra más nueva; anular una compra recalcula el costo desde el historial. FIFO y promedio ponderado se descartaron porque necesitan un stock exacto que no se lleva.
+- **Último costo de compra** (costo de reposición) como costo actual del insumo, con **historial** para promedios. Con inflación, el costo actual es el que importa para fijar precios. "La última" se decide por `compra.fecha` (y por `id` si hay empate), así un ticket viejo cargado tarde no pisa el costo de una compra más nueva; anular una compra recalcula el costo desde el historial. FIFO y promedio ponderado se descartaron porque necesitan un stock exacto; el libro de stock (§6.3.3) depende de lo que se cargue y se cuente, así que no alcanza para costear.
 - **El costo del insumo es una caché:** solo lo escriben los casos de uso de `abastecimiento`, en la misma transacción que la compra, con `SELECT … FOR UPDATE` sobre los insumos afectados; `CostoVigente` (función pura) lo puede reconstruir siempre desde las compras.
 - **Snapshots en el pedido:** precio, nombre, comisión del canal y **costo** del producto. Así el margen histórico no cambia si después cambian precios o costos.
 - **Historial de estados append-only** (`pedido_evento`) y **registro de acciones del asistente** (`asistente_accion`). Deshacer no borra: crea un movimiento inverso.

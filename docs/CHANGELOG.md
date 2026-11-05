@@ -5,6 +5,36 @@ Las entradas más nuevas van arriba.
 
 ---
 
+## 2026-11-05 — Stock de insumos y empanadas (libro de movimientos)
+
+Para el dueño: cada insumo y cada empanada muestra cuánto hay. Las compras suman stock solas; desde la lista se egresa ("gasté X de queso") y, editando el insumo o el producto, se corrige el número contado. Al cargar empanadas hechas, el tilde "Usar insumos actuales" descuenta lo que gasta la receta. Insumos y Productos suman una subpestaña **Movimientos** con cada ingreso, egreso y ajuste, su origen y quién lo hizo.
+
+### Decisiones
+
+- **Un solo libro para insumos y empanadas.** En pantalla se ven separados, pero por dentro funcionan igual: un módulo `stock` con un libro genérico (tipo de ítem `INSUMO` / `PRODUCTO`). Cada cambio es un movimiento inmutable (`INGRESO`, `EGRESO`, `AJUSTE`, con cantidad con signo, saldo resultante, origen, motivo, fecha y usuario); el saldo es una caché que se reconstruye sumando los movimientos. Los movimientos no se editan ni se borran: un error se arregla con otro movimiento.
+- **Las compras mueven el stock con eventos sincrónicos, en la misma transacción.** `abastecimiento` publica `CompraRegistrada`, `CompraAnulada` y `CompraCorregida`, y `stock` los escucha con un `@EventListener` común (no `@ApplicationModuleListener`): si el stock falla, la compra se revierte. Una compra sin su ingreso de stock sería un libro que miente. Registrar es un `INGRESO` por línea (origen `CO-n`); anular, los movimientos inversos. Editar una compra sin cambios no publica nada.
+- **Corregir una compra es UN movimiento neto por insumo** (cantidad nueva − anterior), no "deshacer y volver a cargar". El caso del dueño: "si corrige una compra y pone que en vez de 5 compro 7, se suman exactamente dos". Con el piso en cero, deshacer y rehacer pierde lo que ya se gastó: con 1 g en stock, −5 → 0 y +7 deja 7 en lugar de 3.
+- **Piso en cero solo al anular o corregir una compra.** Lo que se compró pudo haberse gastado ya; asumir que no pasa "es muy irresponsable" (dueño), así que se resta lo que hay y el saldo no baja de 0. El movimiento guarda lo que se restó de verdad y lo que se pidió (`solicitada`), así la suma de los movimientos sigue dando el saldo.
+- **El egreso manual y el tilde bloquean en lugar de cortar en cero.** Si el stock no alcanza, se avisa (qué falta, cuánto hay y cuánto se pidió) y no se guarda nada. Con el tilde, un solo aviso lista todos los insumos que faltan y sugiere destildar "Usar insumos actuales": si el dueño quiere cargarlas igual, saca el tilde y las empanadas entran sin tocar los insumos.
+- **El ajuste se hace editando el número.** Editar → cambiar el stock → el sistema calcula la diferencia y la anota como `AJUSTE` (puede subir o bajar). El formulario manda también el saldo que vio el usuario; si cambió mientras editaba, 409 con el valor actual, en lugar de pisar un movimiento que no vio.
+- **Sin receta, no se agrega stock a un producto** (ni ingreso ni ajuste hacia arriba): 409 "No se puede agregar stock a un producto sin receta". En la lista, "Ingresar stock" queda deshabilitado y lo explica.
+- **Las empanadas se cuentan enteras:** una cantidad con decimales es 400. Con el tilde, cada insumo baja `cantidad de la receta × N / rinde` (4 decimales), y cada egreso queda enlazado al ingreso de las empanadas (`lote_id`, motivo "N × producto").
+- **Todo empieza en 0 y el primer conteo es un ajuste.** El sistema no está en producción y no tiene compras: no hay migración de datos.
+- **`/api/stock/**` es solo del dueño**, como insumos, compras y productos.
+- **Fuera de alcance:** disponibilidad para la venta, "cantidad previsible", anular un ingreso de empanadas y precios.
+- **Nota sobre entradas anteriores:** "Sin stock en esta etapa" (R1, insumos y compras) y "El stock no se muestra hasta que el backend lo modele" (rediseño v2) ya no describen el sistema: el stock existe desde esta entrada, como libro de movimientos y antes de R4. Esas entradas se dejan como estaban, porque registran lo que se decidió en su momento.
+
+### Implementado
+
+- V10 (`saldo_stock`, `movimiento_stock`), sin claves foráneas a tablas de otros módulos y con `CHECK (saldo >= 0)` como última red. Módulo `stock` (depende de `shared`, `usuarios`, `abastecimiento` y `productos`; nadie depende de él): `Saldo`, `Movimiento`, `StockService`, `ComprasEnStock` (el listener) y `StockController`. Bloqueo de saldos con `PESSIMISTIC_WRITE`, siempre productos antes que insumos y por id ascendente.
+- APIs públicas nuevas: `CantidadInsumo` y los tres eventos de compra en `abastecimiento` (`anularCompra` recibe ahora quién anula), `RecetasProductos` / `ProductoConReceta` en `productos` y `NombresUsuarios` en `usuarios`.
+- API: `GET /api/stock/saldos`, `GET /api/stock/movimientos` (paginado, más nuevos primero), `POST /api/stock/insumos/{id}/egresos`, `PUT /api/stock/insumos/{id}`, `POST /api/stock/productos/{id}/ingresos`, `POST /api/stock/productos/{id}/egresos`, `PUT /api/stock/productos/{id}`.
+- Tests: `SaldoTest` (dominio) y `StockApiTest` por HTTP.
+- Frontend: columna de stock en Insumos y Productos; acciones Egresar (insumos y productos) e Ingresar stock (productos, con el tilde); el campo de stock en los diálogos de edición hace el ajuste; subpestañas "Movimientos" (`/insumos/movimientos`, `/productos/movimientos`) con `SubPestanias` y la tabla compartida `MovimientosStock`. Íconos nuevos para ingresar y egresar. `schema.d.ts` regenerado.
+- **Tooltip que desbordaba en el celular:** usaba `whitespace-nowrap`, así que una ayuda larga (el aviso de costo incompleto) empujaba la página hacia el costado a 390 px aunque estuviera invisible. Ahora tiene ancho máximo y corta en varias líneas. Lo encontró la verificación en el navegador.
+
+---
+
 ## 2026-11-04 — Orden por columnas (compras, productos, insumos)
 
 ### Decisiones

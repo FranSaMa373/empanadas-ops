@@ -26,6 +26,7 @@ Este proyecto suma un canal de WhatsApp y una capa de gestión **sin reemplazar 
 **Gestión**
 - Insumos con unidades y conversiones, compras y gastos.
 - Recetas con merma y rendimiento: costo por empanada y por docena.
+- Stock de insumos y empanadas como libro de movimientos: las compras suman solas, egresos, ajustes por conteo y consumo de la receta al cargar empanadas.
 - Costos fijos, punto de equilibrio y margen por canal.
 - Alerta cuando la suba de un insumo reduce el margen de un producto.
 
@@ -160,7 +161,7 @@ cd frontend && npm run lint && npm run build # lint + typecheck + build
 - [ ] **R1 — Operación y costeo:** catálogo, insumos, recetas, costos fijos, pedidos con carga manual, tablero en tiempo real y pagos manuales
 - [ ] **R2 — Asistente del dueño:** compras y gastos por WhatsApp y alerta de margen
 - [ ] **R3 — Bot de clientes:** pedidos por WhatsApp con revisión humana, retiro programado y cobro anticipado
-- [ ] **R4 — Gestión completa:** stock estimado con conteo, dashboard y canales externos
+- [ ] **R4 — Gestión completa:** cantidad previsible y disponibilidad para la venta a partir del stock, dashboard y canales externos (el stock de insumos y empanadas con conteo ya está hecho, como libro de movimientos)
 
 ## Documentación
 
