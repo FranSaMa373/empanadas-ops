@@ -197,3 +197,13 @@ export const IconoOjo = (p: P) => (
     <circle cx="12" cy="12" r="3" />
   </Icono>
 )
+
+/** A half-moon pastry with its crimped edge: the products (empanadas). */
+export function IconoProductos(props: P) {
+  return (
+    <Icono {...props}>
+      <path d="M3 15a9 9 0 0 1 18 0z" />
+      <path d="M6 15v1.5M9 15v1.5M12 15v1.5M15 15v1.5M18 15v1.5" />
+    </Icono>
+  )
+}
