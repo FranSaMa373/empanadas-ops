@@ -86,8 +86,8 @@ type CabeceraOrdenableProps = Omit<CabeceraProps, 'onClick'> & {
 }
 
 /**
- * A header that sorts the list: the label and an arrow form one button. The arrow sits on the
- * outer side (after the label on the left, before it on the right) so labels line up with values.
+ * A header that sorts the list: the label and an arrow after it form one button. In right-aligned
+ * columns the arrow hangs into the gap between columns, so labels still line up with values.
  * The column that sorts shows ↓ ("de mayor a menor") or ↑; the others a neutral
  * double chevron. `aria-sort` on the cell tells assistive tech the current order.
  */
@@ -105,15 +105,23 @@ export function CabeceraOrdenable({ direccion, onOrdenar, lado = 'derecha', clas
         onClick={onOrdenar}
         // `uppercase` again: Tailwind's reset sets text-transform: none on buttons, so it is not inherited.
         className={cn(
-          '-mx-1.5 inline-flex min-h-8 items-center gap-1 rounded-sm px-1.5 uppercase',
-          // Right-aligned column: the arrow goes before the label, so the label ends where the values end.
-          lado === 'derecha' && 'flex-row-reverse',
+          'relative inline-flex min-h-8 items-center gap-1 rounded-sm uppercase',
+          // The arrow is always after the label. In a right-aligned column it is taken out of the
+          // flow and hangs into the gap between columns, so the label ends exactly where the values end.
+          lado === 'derecha' ? '-ml-1.5 pl-1.5' : '-mx-1.5 px-1.5',
           'transition-colors duration-150 hover:bg-wash hover:text-ink',
           direccion && 'text-ink',
         )}
       >
         {children}
-        <Flecha className={cn('size-3.5', !direccion && 'opacity-60')} />
+        {/* size-3.5! wins over the icons' default size-6 (cn() does not merge classes). */}
+        <Flecha
+          className={cn(
+            'size-3.5!',
+            lado === 'derecha' && 'absolute top-1/2 left-full ml-1 -translate-y-1/2',
+            !direccion && 'opacity-60',
+          )}
+        />
       </button>
     </Cabecera>
   )
