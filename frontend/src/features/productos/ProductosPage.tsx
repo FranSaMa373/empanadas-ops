@@ -23,7 +23,6 @@ import { Tooltip } from '../../shared/ui/Tooltip'
 import { IconoAnular, IconoEditar, IconoMas, IconoOjo, IconoProductos, IconoReactivar } from '../../shared/ui/icons'
 import { CostoProducto } from './CostoProducto'
 import { TAMANIO_PAGINA, type EstadoProductos, type FiltrosProductos, type ProductoResumen } from './productosApi'
-import { formatIngredientes } from './productosVista'
 import { useDesactivarProducto, useProductos, useReactivarProducto } from './queries'
 
 /** URL query keys: filters and the page (1-based in the URL, 0-based for the API). */
@@ -291,10 +290,6 @@ function Inactivo() {
   return <Insignia tono="apagada">Inactivo</Insignia>
 }
 
-function ingredientes(producto: ProductoResumen): string {
-  return producto.cantidadIngredientes === 0 ? '—' : formatIngredientes(producto.cantidadIngredientes)
-}
-
 type TablaProps = ListaProps & { orden: Orden<CampoOrden>; onOrdenar: () => void }
 
 function TablaProductos({ lista, acciones, orden, onOrdenar }: TablaProps) {
@@ -305,7 +300,6 @@ function TablaProductos({ lista, acciones, orden, onOrdenar }: TablaProps) {
           <CabeceraOrdenable lado="principal" direccion={direccionDe(orden, 'nombre')} onOrdenar={onOrdenar}>
             Producto
           </CabeceraOrdenable>
-          <Cabecera>Receta</Cabecera>
           <Cabecera>Costo por unidad</Cabecera>
           <Cabecera>Acciones</Cabecera>
         </Fila>
@@ -319,9 +313,6 @@ function TablaProductos({ lista, acciones, orden, onOrdenar }: TablaProps) {
                 {producto.nombre}
                 {!producto.activo && <Inactivo />}
               </span>
-            </Celda>
-            <Celda etiqueta="Receta" className="text-soft">
-              {ingredientes(producto)}
             </Celda>
             <Celda etiqueta="Costo">
               <CostoProducto
@@ -340,7 +331,7 @@ function TablaProductos({ lista, acciones, orden, onOrdenar }: TablaProps) {
   )
 }
 
-/** Below 640px: name and cost on one line, the ingredient count below, then the actions. */
+/** Below 640px: name and cost on one line, then the actions. */
 function ListaProductosMovil({ lista, acciones }: ListaProps) {
   return (
     <ListaMovil aria-label="Productos">
@@ -358,9 +349,6 @@ function ListaProductosMovil({ lista, acciones }: ListaProps) {
               />
             </div>
           </div>
-          <p className="mt-0.5 text-sm text-soft">
-            {producto.cantidadIngredientes === 0 ? 'Sin receta' : formatIngredientes(producto.cantidadIngredientes)}
-          </p>
           <div className="mt-2">
             <AccionesProducto producto={producto} acciones={acciones} />
           </div>

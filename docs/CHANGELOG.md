@@ -25,6 +25,7 @@ Las entradas más nuevas van arriba.
 
 ## 2026-11-04 — Menú: grupo Gestión
 
+- En las columnas alineadas a la derecha, la flecha de orden va antes del título: así el título termina donde terminan los valores. Compras muestra solo el número de ítems (la columna ya dice "Ítems"). Productos ya no muestra la cantidad de ingredientes.
 - **Columnas ordenadas igual en todas las tablas:** código y nombre a la izquierda; el resto pegado a la derecha y alineado a la derecha, desde el borde hacia adentro: acciones, estado, fechas, montos y otros datos. Compras pasa a Código · Proveedor · Ítems · Total · Fecha · Estado · Acciones; el detalle de una compra muestra el costo unitario antes del costo del ítem, como la receta. En insumos, "Costo actual" pasa a "Costo" y "Actualizado" a "Última actualización".
 - El cuadrado "CE" se reemplaza por el dibujo del favicon (componente `Logo`), como marcador hasta que exista el logo real. Se quitó el subtítulo "Gestión del local" de la barra lateral: repetía el grupo de abajo.
 - "Abastecimiento" y "Cocina" se unen en **Gestión** (Productos, Insumos, Compras): para el dueño es una sola tarea, saber cuánto cuesta lo que hace. Los grupos del menú siguen cómo piensa el usuario, no los módulos del backend (`abastecimiento` y `productos` no cambian). Pedidos, comandas y WhatsApp tendrán su propio grupo.

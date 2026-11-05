@@ -86,15 +86,17 @@ type CabeceraOrdenableProps = Omit<CabeceraProps, 'onClick'> & {
 }
 
 /**
- * A header that sorts the list: the label and an arrow at its right form one button.
+ * A header that sorts the list: the label and an arrow form one button. The arrow sits on the
+ * outer side (after the label on the left, before it on the right) so labels line up with values.
  * The column that sorts shows ↓ ("de mayor a menor") or ↑; the others a neutral
  * double chevron. `aria-sort` on the cell tells assistive tech the current order.
  */
-export function CabeceraOrdenable({ direccion, onOrdenar, className, children, ...props }: CabeceraOrdenableProps) {
+export function CabeceraOrdenable({ direccion, onOrdenar, lado = 'derecha', className, children, ...props }: CabeceraOrdenableProps) {
   const Flecha = direccion === 'desc' ? IconoBaja : direccion === 'asc' ? IconoSube : IconoOrdenable
   return (
     <Cabecera
       aria-sort={direccion === 'desc' ? 'descending' : direccion === 'asc' ? 'ascending' : 'none'}
+      lado={lado}
       className={cn('py-1', className)}
       {...props}
     >
@@ -104,6 +106,8 @@ export function CabeceraOrdenable({ direccion, onOrdenar, className, children, .
         // `uppercase` again: Tailwind's reset sets text-transform: none on buttons, so it is not inherited.
         className={cn(
           '-mx-1.5 inline-flex min-h-8 items-center gap-1 rounded-sm px-1.5 uppercase',
+          // Right-aligned column: the arrow goes before the label, so the label ends where the values end.
+          lado === 'derecha' && 'flex-row-reverse',
           'transition-colors duration-150 hover:bg-wash hover:text-ink',
           direccion && 'text-ink',
         )}
