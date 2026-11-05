@@ -23,10 +23,11 @@ import { useDefinirReceta, useProducto } from './queries'
 /** One editable row; `clave` keeps React's identity stable while rows are added and removed. */
 type FilaReceta = { clave: number; insumoId: string; cantidad: string }
 
-/** Route /productos/:id/receta: the recipe editor over the product detail. */
+/** Route /productos/:id/receta: the recipe editor, opened from the product's details. */
 export function RecetaDialogo() {
   const id = Number(useParams().id)
-  const cerrar = useCerrarModal(`/productos/${id}`)
+  // Opened from the details: closing goes back there. Typed URL: back to the list.
+  const cerrar = useCerrarModal('/productos')
   const producto = useProducto(id)
   const insumos = useInsumos('TODOS')
 

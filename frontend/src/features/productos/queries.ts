@@ -32,6 +32,9 @@ export function useProductos(filtros: FiltrosProductos, pagina: number, tamanio 
     queryKey: clavesProductos.pagina(filtros, pagina, tamanio),
     queryFn: () => listarProductos(filtros, pagina, tamanio),
     placeholderData: keepPreviousData,
+    // The cost is computed on read from supply prices that change elsewhere (a purchase):
+    // never trust the cached copy, ask again every time the screen opens.
+    staleTime: 0,
   })
 }
 
@@ -40,6 +43,7 @@ export function useProducto(id: number) {
   return useQuery({
     queryKey: clavesProductos.detalle(id),
     queryFn: () => getProducto(id),
+    staleTime: 0,
     enabled: Number.isInteger(id) && id > 0,
   })
 }

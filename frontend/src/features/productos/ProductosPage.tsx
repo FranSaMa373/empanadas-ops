@@ -120,7 +120,7 @@ export function ProductosPage() {
     <>
       <PageHeader
         title="Productos"
-        description="Cada empanada con su receta. El costo sale de las cantidades y del último precio de cada insumo."
+        description="Cada empanada con su receta. El costo es solo de insumos, con el último precio de cada uno."
         actions={
           <>
             <BotonFiltros abierto={abierto} activos={activos} controla={idFiltros} onClick={() => setAbierto((v) => !v)} />
@@ -191,13 +191,10 @@ export function ProductosPage() {
             etiqueta="Paginación de productos"
             onCambiar={cambiarPagina}
           />
-          <p className="mt-3 text-sm text-soft">
-            El costo es solo de insumos (tapas, relleno). Gas, luz y grasa van aparte, como gastos del local.
-          </p>
         </div>
       )}
 
-      {/* /productos/nuevo and /productos/:id/editar render their dialog here, over the list. */}
+      {/* /productos/nuevo, /:id, /:id/editar and /:id/receta render their dialog here, over the list. */}
       <Outlet />
     </>
   )
@@ -218,8 +215,14 @@ function AccionesProducto({ producto, acciones }: { producto: ProductoResumen; a
   const ocupado = acciones.ocupadoId === producto.id
   return (
     <div className="flex gap-2 sm:justify-end sm:gap-1.5">
-      <Tooltip texto="Ver receta y costo">
-        <ButtonLink to={`/productos/${producto.id}`} variant="secondary" icono aria-label={`Ver producto ${producto.nombre}`}>
+      <Tooltip texto="Ver detalles">
+        <ButtonLink
+          to={{ pathname: `/productos/${producto.id}`, search: acciones.search }}
+          state={estadoModal}
+          variant="secondary"
+          icono
+          aria-label={`Ver detalles de ${producto.nombre}`}
+        >
           <IconoOjo className="size-4.5" />
         </ButtonLink>
       </Tooltip>
@@ -278,7 +281,7 @@ function TablaProductos({ lista, acciones }: ListaProps) {
         <Fila>
           <Cabecera>Producto</Cabecera>
           <Cabecera>Receta</Cabecera>
-          <Cabecera className="text-right">Costo por empanada (insumos)</Cabecera>
+          <Cabecera className="text-right">Costo por unidad</Cabecera>
           <Cabecera className="text-right">Acciones</Cabecera>
         </Fila>
       </CabeceraTabla>

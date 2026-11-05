@@ -1,8 +1,8 @@
 import { useState } from 'react'
 import type { FormEvent, ReactNode } from 'react'
-import { useNavigate, useParams } from 'react-router'
+import { useLocation, useNavigate, useParams } from 'react-router'
 import { mensajeDeError } from '../../shared/lib/errores'
-import { useCerrarModal } from '../../shared/lib/useCerrarModal'
+import { estadoModal, useCerrarModal } from '../../shared/lib/useCerrarModal'
 import { Alert } from '../../shared/ui/Alert'
 import { Button } from '../../shared/ui/Button'
 import { CuerpoDialog, Dialog, PieDialog } from '../../shared/ui/Dialog'
@@ -28,6 +28,7 @@ export function NuevoProductoDialogo() {
 function NuevoProductoForm() {
   const { marcarSucio, solicitarCierre } = useDialogo()
   const navigate = useNavigate()
+  const location = useLocation()
   const crear = useCrearProducto()
   const [nombre, setNombre] = useState('')
 
@@ -35,8 +36,8 @@ function NuevoProductoForm() {
     event.preventDefault()
     try {
       const creado = await crear.mutateAsync(nombre.trim())
-      // Next step is always the recipe: go straight to the product.
-      navigate(`/productos/${creado.id}`, { replace: true })
+      // Next step is always the recipe: open the new product's details in place of this dialog.
+      navigate({ pathname: `/productos/${creado.id}`, search: location.search }, { replace: true, state: estadoModal })
     } catch {
       // The error is rendered from crear.error below.
     }
