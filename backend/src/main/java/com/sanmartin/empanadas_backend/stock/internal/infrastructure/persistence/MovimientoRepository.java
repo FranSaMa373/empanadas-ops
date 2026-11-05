@@ -12,6 +12,8 @@ import org.springframework.data.repository.query.Param;
 
 public interface MovimientoRepository extends JpaRepository<Movimiento, Long> {
 
+    boolean existsByTipoItemAndItemId(TipoItem tipoItem, Long itemId);
+
     /**
      * One page of movements of one item type. {@code itemId} and {@code tipo} are optional (null =
      * no filter; coalesce rather than "is null", see CompraRepository.search). The order comes from

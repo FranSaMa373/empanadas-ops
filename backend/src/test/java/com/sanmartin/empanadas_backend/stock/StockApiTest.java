@@ -470,6 +470,24 @@ class StockApiTest {
     }
 
     @Test
+    void con_movimientos_de_stock_no_se_puede_cambiar_la_unidad_del_insumo() throws Exception {
+        long queso = crearInsumo("Queso", "GRAMO");
+        cargarStockInicial(queso, "5000"); // stock without any purchase
+        String antes = estado();
+
+        json(put("/api/insumos/{id}", queso), "{\"nombre\":\"Queso cremoso\",\"unidadBase\":\"UNIDAD\",\"version\":0}")
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.detail").value("No se puede cambiar la unidad de un insumo que ya tiene "
+                        + "movimientos de stock. Creá un insumo nuevo y desactivá este."));
+
+        // Rejected as a whole: neither the unit nor the name changed, and the ledger is untouched.
+        mvc.perform(get("/api/insumos").with(duenio))
+                .andExpect(jsonPath("$[?(@.id == %d)].unidadBase".formatted(queso)).value("GRAMO"))
+                .andExpect(jsonPath("$[?(@.id == %d)].nombre".formatted(queso)).value("Queso"));
+        assertThat(estado()).isEqualTo(antes);
+    }
+
+    @Test
     void ajustar_hacia_abajo_registra_la_diferencia_negativa() throws Exception {
         long queso = crearInsumo("Queso", "GRAMO");
         cargarStockInicial(queso, "2500");

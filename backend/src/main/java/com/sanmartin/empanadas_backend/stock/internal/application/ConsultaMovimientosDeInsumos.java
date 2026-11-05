@@ -1,0 +1,22 @@
+package com.sanmartin.empanadas_backend.stock.internal.application;
+
+import com.sanmartin.empanadas_backend.abastecimiento.MovimientosDeInsumos;
+import com.sanmartin.empanadas_backend.stock.internal.domain.TipoItem;
+import com.sanmartin.empanadas_backend.stock.internal.infrastructure.persistence.MovimientoRepository;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+/** Answers abastecimiento's {@link MovimientosDeInsumos} port. Package-private: only the contract is public. */
+@Service
+@RequiredArgsConstructor
+@Transactional(readOnly = true)
+class ConsultaMovimientosDeInsumos implements MovimientosDeInsumos {
+
+    private final MovimientoRepository movimientos;
+
+    @Override
+    public boolean tieneMovimientos(Long insumoId) {
+        return movimientos.existsByTipoItemAndItemId(TipoItem.INSUMO, insumoId);
+    }
+}

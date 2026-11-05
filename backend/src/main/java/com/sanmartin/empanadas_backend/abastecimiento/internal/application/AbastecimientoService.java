@@ -14,6 +14,7 @@ import com.sanmartin.empanadas_backend.abastecimiento.internal.domain.CodigoComp
 import com.sanmartin.empanadas_backend.abastecimiento.internal.domain.Compra;
 import com.sanmartin.empanadas_backend.abastecimiento.internal.domain.CostoVigente;
 import com.sanmartin.empanadas_backend.abastecimiento.internal.domain.Insumo;
+import com.sanmartin.empanadas_backend.abastecimiento.MovimientosDeInsumos;
 import com.sanmartin.empanadas_backend.abastecimiento.UnidadBase;
 import com.sanmartin.empanadas_backend.abastecimiento.internal.infrastructure.persistence.CompraRepository;
 import com.sanmartin.empanadas_backend.abastecimiento.internal.infrastructure.persistence.InsumoRepository;
@@ -60,6 +61,7 @@ public class AbastecimientoService {
 
     private final InsumoRepository insumos;
     private final CompraRepository compras;
+    private final MovimientosDeInsumos movimientosDeStock;
     private final Clock clock;
     private final ApplicationEventPublisher eventos;
 
@@ -107,6 +109,11 @@ public class AbastecimientoService {
             if (compras.existsItemByInsumoId(insumoId)) {
                 throw new ConflictoException("No se puede cambiar la unidad de un insumo que ya tiene compras. "
                         + "Creá un insumo nuevo y desactivá este.");
+            }
+            // Stock is kept in the base unit too: 5000 g would silently become 5000 u.
+            if (movimientosDeStock.tieneMovimientos(insumoId)) {
+                throw new ConflictoException("No se puede cambiar la unidad de un insumo que ya tiene movimientos "
+                        + "de stock. Creá un insumo nuevo y desactivá este.");
             }
             insumo.changeUnidadBase(unidadBase);
         }
