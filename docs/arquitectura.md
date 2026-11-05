@@ -149,9 +149,9 @@ Tablet (React PWA)─►│   ├─ /api/*  ─────┼─► Spring Boo
 | `shared` | Núcleo compartido mínimo: `Dinero`, `Clock`, errores base | — | — | R0 |
 | `usuarios` | Usuarios, roles, sesión, números autorizados | — | — | R0 |
 | `configuracion` | Horarios, canales y comisiones, textos, parámetros | `configuracion.actualizada` | — | R1 |
-| `catalogo` | Productos de venta, categorías, precios, disponibilidad, alias | `producto.disponibilidad_cambiada` | `receta.costo_cambiado` | R1 |
+| `catalogo` | Lo que se vende (unidad, docena, promos: presentaciones o combos de los productos), categorías, precios, disponibilidad, alias | `presentacion.disponibilidad_cambiada` | API de costos de `productos` | R1 |
 | `abastecimiento` | Insumos, compras, gastos, unidades, stock estimado | `compra.registrada`, `gasto.registrado`, `insumo.costo_cambiado` | `pedido.confirmado` (R4) | R1 |
-| `recetas` | Recetas, rendimiento, merma, costo por unidad y por docena | `receta.costo_cambiado` | `insumo.costo_cambiado` | R1 |
+| `productos` | El producto es la empanada (el gusto): su receta (rinde, cantidades brutas) y su costo directo, calculado al leer | — (por ahora) | API pública `CostosInsumos` de `abastecimiento` | R1 (hecho) |
 | `finanzas` | Costos fijos, empleados, equilibrio, margen por canal, dashboard | `alerta_margen.generada` | `receta.costo_cambiado`, pedidos, pagos | R1 |
 | `pedidos` | Pedidos, ítems, estados, historial, jornadas, retiro programado | `pedido.creado`, `pedido.estado_cambiado` | `pago.registrado` | R1 |
 | `pagos` | Pagos manuales y de Mercado Pago | `pago.registrado`, `pago.anulado` | — | R1 / R3 |
@@ -189,8 +189,8 @@ com.sanmartin.empanadas_backend
 │  │  ├─ infrastructure/          # JPA, seguridad (SecurityConfig, UserDetailsService)
 │  │  └─ web/                     # AuthController, MeController y DTOs
 ├─ pedidos/                       # R1: misma forma
-├─ recetas/ …
-├─ abastecimiento/ …
+├─ productos/                     # Producto (la empanada) + Receta + IngredienteReceta; costo al leer
+├─ abastecimiento/                # API pública: UnidadBase, CostoInsumo, CostosInsumos; el resto en internal/
 └─ …
 ```
 
@@ -224,6 +224,14 @@ Eventos y DTOs como `record`; los eventos como `sealed interface` cuando haya va
 - **Búsqueda por código:** si el texto entero es un código (`CodigoCompra.parse`), el servicio manda `codigo` y no el patrón: `c.codigo = COALESCE(:codigo, c.codigo)`, con los demás filtros y sin versiones reemplazadas.
 - **Filtros opcionales en JPQL:** `col = COALESCE(:param, col)`, no `(:param IS NULL OR ...)`, que Postgres rechaza ("could not determine data type of parameter").
 - **Contrato estricto:** los records de lectura llevan `@NotNull` (también en primitivos) para que springdoc marque los campos como requeridos y los tipos TypeScript generados no sean opcionales.
+
+### 6.3.2 Lecturas entre módulos (productos → abastecimiento)
+
+- **Interfaz pública, implementación interna.** `abastecimiento` expone en su paquete raíz `CostosInsumos` (contrato) y `CostoInsumo` (record propio, nunca la entidad). La implementación, `ConsultaCostosInsumos`, es package-private dentro de `internal/application`, separada de `AbastecimientoService`: atiende a otros módulos y cambia por otros motivos.
+- **Un tipo público no puede exponer uno interno.** Por eso `UnidadBase` se movió al paquete raíz de `abastecimiento`. No va a `shared`: es un concepto de abastecimiento; se mueve a `shared` recién cuando dos módulos sin otra relación lo necesiten.
+- **Sin JOIN entre módulos.** El listado de productos hace 3 consultas fijas: la página, una proyección liviana de los ingredientes de esa página y **una** llamada en lote a `costosDe`. Lo que se pierde: no se puede ordenar ni filtrar por costo en la base.
+- **Sin FK entre módulos:** `receta_ingrediente.insumo_id` no tiene foreign key; el servicio valida existencia y estado con la API.
+- **Concurrencia de la receta:** cambiar solo filas hijas no sube la `version` del padre. `Producto.receta_actualizada_en` cambia en cada edición de la receta, así la fila del producto cambia y `@Version` protege toda la receta.
 
 ### 6.4 Eventos
 
@@ -306,10 +314,35 @@ Table categoria {
   activo boolean [not null, default: true]
 }
 
+// Módulo productos (V9, implementado): el producto es la empanada; lo que se vende es otra cosa (catálogo).
 Table producto {
   id bigint [pk, increment]
+  nombre text [not null, note: 'único sin distinguir mayúsculas: índice sobre lower(nombre)']
+  activo boolean [not null, default: true]
+  receta_actualizada_en timestamptz [note: 'también hace cambiar la fila, así version protege la receta']
+  version bigint [not null, default: 0]
+  creado_en timestamptz [not null]
+  actualizado_en timestamptz [not null]
+}
+
+Table receta {
+  producto_id bigint [pk, note: 'uno a uno con producto (@MapsId)']
+  rinde integer [not null, note: 'empanadas por tanda; 1 si se carga por empanada']
+}
+
+Table receta_ingrediente {
+  id bigint [pk, increment]
+  producto_id bigint [not null]
+  insumo_id bigint [not null, note: 'de abastecimiento, SIN foreign key: los módulos no se meten en las tablas de otros']
+  cantidad numeric(18,4) [not null, note: 'BRUTA (lo que sale de la bolsa), en unidad base: la merma ya está adentro']
+
+  indexes { (producto_id, insumo_id) [unique] }
+}
+
+// Catálogo (previsto): lo que se vende. Nombre definitivo a decidir (presentación, combo).
+Table presentacion {
+  id bigint [pk, increment]
   categoria_id bigint [not null]
-  receta_id bigint
   nombre text [not null]
   descripcion text
   unidades_por_presentacion integer [not null, default: 1, note: '12 para una docena']
@@ -335,23 +368,8 @@ Table insumo {
   // alias (R2) y stock_minimo (R4) se agregan cuando haga falta
 }
 
-Table receta {
-  id bigint [pk, increment]
-  nombre text [not null]
-  rinde_unidades integer [not null, note: 'empanadas que salen de una tanda']
-  activa boolean [not null, default: true]
-}
-
-Table receta_ingrediente {
-  id bigint [pk, increment]
-  receta_id bigint [not null]
-  insumo_id bigint [not null]
-  cantidad numeric(18,4) [not null, note: 'neta, en unidad base, por tanda']
-  merma_pct numeric(5,2) [not null, default: 0]
-
-  indexes { (receta_id, insumo_id) [unique] }
-}
-
+// Previsto, NO implementado: el costo hoy se calcula al leer. Solo hace falta si se quiere
+// historial de costos o alertas de margen (flujo 9.3).
 Table receta_costo_historial {
   id bigint [pk, increment]
   receta_id bigint [not null]
@@ -557,11 +575,11 @@ Table asistente_accion {
 }
 
 Ref: numero_autorizado.usuario_id > usuario.id
-Ref: producto.categoria_id > categoria.id
-Ref: producto.receta_id > receta.id
-Ref: receta_ingrediente.receta_id > receta.id
-Ref: receta_ingrediente.insumo_id > insumo.id
-Ref: receta_costo_historial.receta_id > receta.id
+Ref: presentacion.categoria_id > categoria.id
+Ref: receta.producto_id - producto.id
+Ref: receta_ingrediente.producto_id > receta.producto_id
+// receta_ingrediente.insumo_id -> insumo.id: referencia lógica entre módulos, sin FK (se valida con CostosInsumos)
+Ref: receta_costo_historial.receta_id > receta.producto_id
 Ref: receta_costo_historial.compra_id > compra.id
 Ref: compra_item.compra_id > compra.id
 Ref: compra_item.insumo_id > insumo.id
@@ -633,6 +651,8 @@ Podés pegar el bloque en dbdiagram.io para ver el diagrama.
 6. **Deshacer** dentro de un tiempo límite crea el movimiento inverso.
 
 ### 9.3 Compra → costos → alerta (inflación)
+> **Estado (2026-11-04):** hoy no hay eventos de costo. `productos` calcula el costo de cada empanada **al leer**, pidiéndole a `abastecimiento` los costos vigentes en lote (`CostosInsumos.costosDe`), así que nunca queda desactualizado. El flujo de abajo sigue siendo el plan para cuando exista algo a qué **reaccionar** (alertas de margen con precios de venta); recién ahí aparecen el evento y el historial.
+
 `compra.registrada` → `abastecimiento` actualiza `costo_unitario_actual` → `insumo.costo_cambiado` → `recetas` recalcula y guarda historial → `receta.costo_cambiado` → `finanzas` compara con el precio de venta; si el margen cae por debajo de un umbral configurable, publica `alerta_margen.generada` → el `asistente` le avisa al dueño ("la carne subió 8%, tu margen por docena de lomo pasó de $A a $B"). Como el dueño acaba de escribir, la respuesta cae dentro de la ventana de 24 horas.
 
 ## 10. Máquinas de estado

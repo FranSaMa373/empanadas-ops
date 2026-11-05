@@ -5,6 +5,25 @@ Las entradas más nuevas van arriba.
 
 ---
 
+## 2026-11-04 — Productos (empanadas) con receta y costo directo
+
+### Decisiones
+
+- **El producto es la empanada.** La unidad, la docena o la promo son formas de venderla y van en el catálogo con otro nombre (presentación o combo). La docena surtida mezcla productos y se modela aparte.
+- **Módulo `productos`** (no `recetas`): la receta es parte del agregado `Producto`, en tablas propias (`receta` uno a uno con PK compartida, `receta_ingrediente`). Un producto puede no tener receta.
+- **Cantidades brutas, sin merma:** se carga lo que sale de la bolsa (una tapa, 100 g de queso, cinco ciruelas); la merma ya está adentro. Lo que se quema es un egreso de stock (otro módulo, después).
+- **Costo al leer, nunca guardado:** Σ(cantidad × costo unitario vigente) / rinde, redondeado una sola vez a centavos. Si algún insumo nunca se compró, el costo es **incompleto** y no se muestra un número que miente. Es costo de insumos directos (grasa, luz y gas son gastos indirectos, aparte).
+- **API pública de `abastecimiento`** (`CostosInsumos`, `CostoInsumo`, `UnidadBase` movida al paquete raíz), con consulta en lote. Sin eventos todavía: aparecen cuando haya algo a qué reaccionar.
+- **Insumo desactivado:** una receta no puede incorporarlo (409); si se desactiva después, el detalle lo marca. Si debería impedirse desactivar un insumo que usa una receta quedó pendiente.
+
+### Implementado
+
+- V9 (`producto`, `receta`, `receta_ingrediente`). `Producto`, `Receta`, `IngredienteReceta`, `CostoReceta` (función pura), `ProductosService`, `ProductoController`.
+- API: `GET /api/productos` (paginado, `texto`, `estado`), `GET /{id}`, `POST`, `PUT /{id}` (renombrar), `POST /{id}/desactivar|reactivar`, `PUT /{id}/receta` (crea o reemplaza), `DELETE /{id}/receta?version=`. Solo el dueño.
+- Tests: `CostoRecetaTest`, `ProductoTest` y `ProductosApiTest` por HTTP.
+
+---
+
 ## 2026-11-04 — Rediseño v3: bordo y pastel, más compacto y mobile-first real
 
 ### Decisiones
