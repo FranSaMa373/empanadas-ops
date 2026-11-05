@@ -20,8 +20,20 @@ import { Select } from '../../shared/ui/Select'
 import { Cargando, Esqueleto } from '../../shared/ui/Skeleton'
 import { Cabecera, CabeceraOrdenable, CabeceraTabla, Celda, Fila, GrupoFilas, Tabla } from '../../shared/ui/Tabla'
 import { Tooltip } from '../../shared/ui/Tooltip'
-import { IconoAnular, IconoEditar, IconoMas, IconoOjo, IconoProductos, IconoReactivar } from '../../shared/ui/icons'
+import {
+  IconoAnular,
+  IconoEditar,
+  IconoEgresar,
+  IconoIngresar,
+  IconoMas,
+  IconoOjo,
+  IconoProductos,
+  IconoReactivar,
+} from '../../shared/ui/icons'
+import { cantidadDe, useSaldos } from '../stock/queries'
+import { formatStock } from '../stock/stockVista'
 import { CostoProducto } from './CostoProducto'
+import { PestaniasProductos } from './MovimientosProductosPage'
 import { TAMANIO_PAGINA, type EstadoProductos, type FiltrosProductos, type ProductoResumen } from './productosApi'
 import { useDesactivarProducto, useProductos, useReactivarProducto } from './queries'
 
@@ -89,6 +101,8 @@ export function ProductosPage() {
   const desactivar = useDesactivarProducto()
   const reactivar = useReactivarProducto()
   const datos = productos.data
+  // The balances of this page's products, in one call; a product that never moved has 0.
+  const saldos = useSaldos('PRODUCTO', datos?.contenido.map((p) => p.id) ?? [])
 
   // The page went past the end (e.g. the last product of the last page was deactivated).
   const totalPaginas = datos?.totalPaginas
@@ -120,6 +134,8 @@ export function ProductosPage() {
     ocupadoId: desactivar.isPending ? desactivar.variables : reactivar.isPending ? reactivar.variables : undefined,
     onDesactivar: handleDesactivar,
     onReactivar: (producto) => reactivar.mutate(producto.id),
+    // The key carries the page's ids: another page's balances are never read as this page's.
+    stockDe: (producto) => (saldos.data ? cantidadDe(saldos.data, producto.id) : undefined),
   }
   const errorAccion = desactivar.error ?? reactivar.error
 
@@ -142,8 +158,14 @@ export function ProductosPage() {
           </>
         }
       />
+      <PestaniasProductos />
 
       {errorAccion != null && <Alert className="mb-4">{mensajeDeError(errorAccion)}</Alert>}
+      {saldos.isError && (
+        <div className="mb-4">
+          <ErrorState error={saldos.error} title="No se pudo cargar el stock" onRetry={() => void saldos.refetch()} />
+        </div>
+      )}
 
       {abierto && (
         <PanelFiltros id={idFiltros}>
@@ -214,7 +236,7 @@ export function ProductosPage() {
         </div>
       )}
 
-      {/* /productos/nuevo, /:id, /:id/editar and /:id/receta render their dialog here, over the list. */}
+      {/* /productos/nuevo, /:id, /:id/editar, /:id/receta, /:id/ingresar and /:id/egresar render their dialog here. */}
       <Outlet />
     </>
   )
@@ -226,13 +248,21 @@ type Acciones = {
   ocupadoId: number | undefined
   onDesactivar: (producto: ProductoResumen) => void
   onReactivar: (producto: ProductoResumen) => void
+  /** The product's balance in empanadas; undefined while the balances load (or failed). */
+  stockDe: (producto: ProductoResumen) => number | undefined
 }
 
 type ListaProps = { lista: ProductoResumen[]; acciones: Acciones }
 
-/** Row actions as icon buttons, like Insumos: ver detalle, editar nombre, desactivar/reactivar. */
+/**
+ * Row actions as icon buttons, like Insumos: ver detalle, editar (name and the stock count),
+ * ingresar stock, egresar, desactivar/reactivar. Without a recipe nothing can add stock (the
+ * backend refuses), so "Ingresar stock" is disabled and its tooltip says why.
+ */
 function AccionesProducto({ producto, acciones }: { producto: ProductoResumen; acciones: Acciones }) {
   const ocupado = acciones.ocupadoId === producto.id
+  const sinReceta = producto.estadoCosto === 'SIN_RECETA'
+  const sinStock = acciones.stockDe(producto) === 0
   return (
     <div className="flex gap-2 sm:justify-end sm:gap-1.5">
       <Tooltip texto="Ver detalles">
@@ -246,17 +276,61 @@ function AccionesProducto({ producto, acciones }: { producto: ProductoResumen; a
           <IconoOjo className="size-4.5" />
         </ButtonLink>
       </Tooltip>
-      <Tooltip texto="Editar nombre">
+      <Tooltip texto="Editar">
         <ButtonLink
           to={{ pathname: `/productos/${producto.id}/editar`, search: acciones.search }}
           state={estadoModal}
           variant="secondary"
           icono
-          aria-label={`Editar nombre de ${producto.nombre}`}
+          aria-label={`Editar ${producto.nombre}`}
         >
           <IconoEditar className="size-4.5" />
         </ButtonLink>
       </Tooltip>
+      {sinReceta ? (
+        // aria-disabled, not disabled: it keeps focus so the tooltip can explain why.
+        <Tooltip texto="Cargale una receta para ingresar stock">
+          <Button
+            variant="secondary"
+            icono
+            aria-disabled
+            aria-label={`Ingresar stock de ${producto.nombre}: necesita una receta`}
+          >
+            <IconoIngresar className="size-4.5" />
+          </Button>
+        </Tooltip>
+      ) : (
+        <Tooltip texto="Ingresar stock">
+          <ButtonLink
+            to={{ pathname: `/productos/${producto.id}/ingresar`, search: acciones.search }}
+            state={estadoModal}
+            variant="secondary"
+            icono
+            aria-label={`Ingresar stock de ${producto.nombre}`}
+          >
+            <IconoIngresar className="size-4.5" />
+          </ButtonLink>
+        </Tooltip>
+      )}
+      {sinStock ? (
+        <Tooltip texto="Sin stock para egresar">
+          <Button variant="secondary" icono aria-disabled aria-label={`Egresar ${producto.nombre}: no hay stock`}>
+            <IconoEgresar className="size-4.5" />
+          </Button>
+        </Tooltip>
+      ) : (
+        <Tooltip texto="Egresar">
+          <ButtonLink
+            to={{ pathname: `/productos/${producto.id}/egresar`, search: acciones.search }}
+            state={estadoModal}
+            variant="secondary"
+            icono
+            aria-label={`Egresar stock de ${producto.nombre}`}
+          >
+            <IconoEgresar className="size-4.5" />
+          </ButtonLink>
+        </Tooltip>
+      )}
       {producto.activo ? (
         <Tooltip texto={ocupado ? 'Desactivando…' : 'Desactivar'}>
           <Button
@@ -300,6 +374,7 @@ function TablaProductos({ lista, acciones, orden, onOrdenar }: TablaProps) {
           <CabeceraOrdenable lado="principal" direccion={direccionDe(orden, 'nombre')} onOrdenar={onOrdenar}>
             Producto
           </CabeceraOrdenable>
+          <Cabecera>Stock</Cabecera>
           <Cabecera>Costo por unidad</Cabecera>
           <Cabecera>Acciones</Cabecera>
         </Fila>
@@ -313,6 +388,9 @@ function TablaProductos({ lista, acciones, orden, onOrdenar }: TablaProps) {
                 {producto.nombre}
                 {!producto.activo && <Inactivo />}
               </span>
+            </Celda>
+            <Celda etiqueta="Stock" className="dinero">
+              {stockTexto(producto, acciones)}
             </Celda>
             <Celda etiqueta="Costo">
               <CostoProducto
@@ -331,7 +409,13 @@ function TablaProductos({ lista, acciones, orden, onOrdenar }: TablaProps) {
   )
 }
 
-/** Below 640px: name and cost on one line, then the actions. */
+/** Empanadas in units; a dash while the balances load or if they failed (the Alert says why). */
+function stockTexto(producto: ProductoResumen, acciones: Acciones): string {
+  const cantidad = acciones.stockDe(producto)
+  return cantidad === undefined ? '—' : formatStock(cantidad, null)
+}
+
+/** Below 640px: name and cost on one line, the stock on the second, then the actions. */
 function ListaProductosMovil({ lista, acciones }: ListaProps) {
   return (
     <ListaMovil aria-label="Productos">
@@ -349,6 +433,7 @@ function ListaProductosMovil({ lista, acciones }: ListaProps) {
               />
             </div>
           </div>
+          <p className="dinero mt-0.5 text-sm text-soft">Stock {stockTexto(producto, acciones)}</p>
           <div className="mt-2">
             <AccionesProducto producto={producto} acciones={acciones} />
           </div>

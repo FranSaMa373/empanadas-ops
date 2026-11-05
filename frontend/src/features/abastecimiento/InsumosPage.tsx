@@ -25,6 +25,7 @@ import {
   IconoAlerta,
   IconoAnular,
   IconoEditar,
+  IconoEgresar,
   IconoInsumos,
   IconoMas,
   IconoReactivar,
@@ -42,8 +43,11 @@ import {
 } from './insumosVista'
 import { resumenInsumos } from './comprasVista'
 import { useCostosNuevos } from './insumosVistos'
+import { PestaniasInsumos } from './MovimientosInsumosPage'
 import { useDesactivarInsumo, useInsumos, useReactivarInsumo } from './queries'
 import { formatCostoUnitario } from './unidades'
+import { cantidadDe, useSaldos } from '../stock/queries'
+import { formatStock } from '../stock/stockVista'
 
 const CLAVES_FILTRO = ['q', 'unidad', 'costo', 'estado']
 
@@ -61,6 +65,8 @@ export function InsumosPage() {
   const insumos = useInsumos('TODOS')
   const desactivar = useDesactivarInsumo()
   const reactivar = useReactivarInsumo()
+  // Every supply's balance in one call; a supply that never moved is absent and has 0.
+  const saldos = useSaldos('INSUMO')
   const nuevos = useCostosNuevos(insumos.data)
   const { leer, fijar, limpiar } = useFiltrosUrl()
   const location = useLocation()
@@ -105,6 +111,7 @@ export function InsumosPage() {
     ocupadoId: desactivar.isPending ? desactivar.variables : reactivar.isPending ? reactivar.variables : undefined,
     onDesactivar: handleDesactivar,
     onReactivar: (insumo) => reactivar.mutate(insumo.id),
+    stockDe: (insumo) => (saldos.data ? cantidadDe(saldos.data, insumo.id) : undefined),
   }
   const errorAccion = desactivar.error ?? reactivar.error
 
@@ -127,8 +134,14 @@ export function InsumosPage() {
           </>
         }
       />
+      <PestaniasInsumos />
 
       {errorAccion != null && <Alert className="mb-4">{mensajeDeError(errorAccion)}</Alert>}
+      {saldos.isError && (
+        <div className="mb-4">
+          <ErrorState error={saldos.error} title="No se pudo cargar el stock" onRetry={() => void saldos.refetch()} />
+        </div>
+      )}
 
       {insumos.isPending ? (
         <Cargando etiqueta="Cargando insumos…">
@@ -237,7 +250,7 @@ export function InsumosPage() {
         </>
       )}
 
-      {/* /insumos/nuevo and /insumos/:id/editar render their dialog here, over the list. */}
+      {/* /insumos/nuevo, /insumos/:id/editar and /insumos/:id/egresar render their dialog here, over the list. */}
       <Outlet />
     </>
   )
@@ -249,16 +262,20 @@ type Acciones = {
   ocupadoId: number | undefined
   onDesactivar: (insumo: Insumo) => void
   onReactivar: (insumo: Insumo) => void
+  /** The supply's balance in its base unit; undefined while the balances load (or failed). */
+  stockDe: (insumo: Insumo) => number | undefined
 }
 
 type ListaProps = { lista: Insumo[]; nuevos: Set<number>; acciones: Acciones }
 
 /**
- * Row actions as icon buttons, like Compras: pencil "Editar", then ban "Desactivar"
- * (with confirmation) for active supplies or undo "Reactivar" for inactive ones.
+ * Row actions as icon buttons, like Compras: pencil "Editar" (name, unit and the stock count),
+ * tray "Egresar" ("gasté X"), then ban "Desactivar" (with confirmation) for active supplies or
+ * undo "Reactivar" for inactive ones.
  */
 function AccionesInsumo({ insumo, acciones }: { insumo: Insumo; acciones: Acciones }) {
   const ocupado = acciones.ocupadoId === insumo.id
+  const sinStock = acciones.stockDe(insumo) === 0
   return (
     <div className="flex gap-2 sm:justify-end sm:gap-1.5">
       <Tooltip texto="Editar">
@@ -272,6 +289,26 @@ function AccionesInsumo({ insumo, acciones }: { insumo: Insumo; acciones: Accion
           <IconoEditar className="size-4.5" />
         </ButtonLink>
       </Tooltip>
+      {sinStock ? (
+        // aria-disabled, not disabled: it keeps focus so the tooltip can explain why.
+        <Tooltip texto="Sin stock para egresar">
+          <Button variant="secondary" icono aria-disabled aria-label={`Egresar ${insumo.nombre}: no hay stock`}>
+            <IconoEgresar className="size-4.5" />
+          </Button>
+        </Tooltip>
+      ) : (
+        <Tooltip texto="Egresar">
+          <ButtonLink
+            to={{ pathname: `/insumos/${insumo.id}/egresar`, search: acciones.search }}
+            state={estadoModal}
+            variant="secondary"
+            icono
+            aria-label={`Egresar stock de ${insumo.nombre}`}
+          >
+            <IconoEgresar className="size-4.5" />
+          </ButtonLink>
+        </Tooltip>
+      )}
       {insumo.activo ? (
         <Tooltip texto={ocupado ? 'Desactivando…' : 'Desactivar'}>
           <Button
@@ -323,14 +360,17 @@ function CostoInsumo({ insumo, cambio }: { insumo: Insumo; cambio: boolean }) {
   )
 }
 
+/** The balance in kg / l / u; a dash while the balances load or if they failed (the Alert says why). */
+function stockTexto(insumo: Insumo, acciones: Acciones): string {
+  const cantidad = acciones.stockDe(insumo)
+  return cantidad === undefined ? '—' : formatStock(cantidad, insumo.unidadBase)
+}
+
 function actualizado(insumo: Insumo): string {
   return insumo.costoActualizadoEn ? formatInstante(insumo.costoActualizadoEn) : 'Sin compras'
 }
 
-/**
- * A "Stock" column will go between "Unidad" and "Costo" (other data sits left of money) once the
- * backend models stock (T3): one <Cabecera> and one <Celda>. Nothing is shown until then.
- */
+/** "Stock" sits between "Unidad" and "Costo": other data left of money. */
 type TablaProps = ListaProps & {
   orden: Orden<CampoOrdenInsumos>
   onOrdenar: (campo: CampoOrdenInsumos) => void
@@ -349,6 +389,7 @@ function TablaInsumos({ lista, nuevos, acciones, orden, onOrdenar }: TablaProps)
             Insumo
           </CabeceraOrdenable>
           <Cabecera>Unidad</Cabecera>
+          <Cabecera>Stock</Cabecera>
           <CabeceraOrdenable {...ordenable('costo')}>Costo</CabeceraOrdenable>
           <CabeceraOrdenable {...ordenable('actualizado')}>Última actualización</CabeceraOrdenable>
           <Cabecera>Acciones</Cabecera>
@@ -367,6 +408,9 @@ function TablaInsumos({ lista, nuevos, acciones, orden, onOrdenar }: TablaProps)
             <Celda etiqueta="Unidad" className="text-soft">
               {etiquetaUnidadBase[insumo.unidadBase]}
             </Celda>
+            <Celda etiqueta="Stock" className="dinero">
+              {stockTexto(insumo, acciones)}
+            </Celda>
             {/* May wrap: "Cambió desde tu última visita" goes under the figure. */}
             <Celda etiqueta="Costo" className="sm:whitespace-normal">
               <CostoInsumo insumo={insumo} cambio={nuevos.has(insumo.id)} />
@@ -384,7 +428,7 @@ function TablaInsumos({ lista, nuevos, acciones, orden, onOrdenar }: TablaProps)
   )
 }
 
-/** Below 640px: name and cost on one line; unidad and "actualizado" on the second; then the actions. */
+/** Below 640px: name and cost on one line; unidad, stock and "actualizado" on the second; then the actions. */
 function ListaInsumosMovil({ lista, nuevos, acciones }: ListaProps) {
   return (
     <ListaMovil aria-label="Insumos">
@@ -399,7 +443,7 @@ function ListaInsumosMovil({ lista, nuevos, acciones }: ListaProps) {
             </div>
           </div>
           <p className="mt-0.5 text-sm text-soft">
-            {etiquetaUnidadBase[insumo.unidadBase]} ·{' '}
+            {etiquetaUnidadBase[insumo.unidadBase]} · <span className="dinero">Stock {stockTexto(insumo, acciones)}</span> ·{' '}
             <span className="dinero">
               {insumo.costoActualizadoEn ? `Actualizado ${actualizado(insumo)}` : 'Sin compras'}
             </span>

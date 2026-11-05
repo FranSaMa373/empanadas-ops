@@ -4,6 +4,38 @@
  */
 
 export interface paths {
+    "/api/stock/productos/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["ajustarProducto"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/stock/insumos/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["ajustarInsumo"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/productos/{id}": {
         parameters: {
             query?: never;
@@ -46,6 +78,54 @@ export interface paths {
         get?: never;
         put: operations["actualizar"];
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/stock/productos/{id}/ingresos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["ingresarProducto"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/stock/productos/{id}/egresos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["egresarProducto"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/stock/insumos/{id}/egresos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["egresarInsumo"];
         delete?: never;
         options?: never;
         head?: never;
@@ -196,6 +276,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/stock/saldos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["saldos"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/stock/movimientos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["movimientos"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/me": {
         parameters: {
             query?: never;
@@ -248,6 +360,15 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        AjusteRequest: {
+            contado: number;
+            visto: number;
+        };
+        SaldoItem: {
+            /** Format: int64 */
+            itemId: number;
+            cantidad: number;
+        };
         RenombrarProductoRequest: {
             nombre: string;
             /** Format: int64 */
@@ -314,6 +435,14 @@ export interface components {
             /** Format: int64 */
             version: number;
         };
+        IngresoProductoRequest: {
+            cantidad: number;
+            usarInsumos: boolean;
+        };
+        EgresoRequest: {
+            cantidad: number;
+            motivo?: string;
+        };
         CrearProductoRequest: {
             nombre: string;
         };
@@ -365,6 +494,44 @@ export interface components {
             /** Format: int64 */
             costoCentavos: number;
             costoUnitario: number;
+        };
+        MovimientoVista: {
+            /** Format: int64 */
+            id: number;
+            /** Format: date-time */
+            fecha: string;
+            /** @enum {string} */
+            tipoItem: "INSUMO" | "PRODUCTO";
+            /** Format: int64 */
+            itemId: number;
+            item: string;
+            /** @enum {string} */
+            unidadBase?: "GRAMO" | "MILILITRO" | "UNIDAD";
+            /** @enum {string} */
+            tipo: "INGRESO" | "EGRESO" | "AJUSTE";
+            /** @enum {string} */
+            origen: "COMPRA" | "ANULACION_COMPRA" | "CORRECCION_COMPRA" | "EGRESO_MANUAL" | "AJUSTE" | "PRODUCCION" | "INGRESO_MANUAL" | "CONSUMO_PRODUCCION";
+            cantidad: number;
+            solicitada?: number;
+            saldo: number;
+            /** Format: int64 */
+            compraId?: number;
+            compraCodigo?: string;
+            /** Format: int64 */
+            loteId?: number;
+            motivo?: string;
+            usuario: string;
+        };
+        PaginaMovimientoVista: {
+            contenido: components["schemas"]["MovimientoVista"][];
+            /** Format: int32 */
+            pagina: number;
+            /** Format: int32 */
+            tamanio: number;
+            /** Format: int64 */
+            total: number;
+            /** Format: int32 */
+            totalPaginas: number;
         };
         PaginaProductoResumen: {
             contenido: components["schemas"]["ProductoResumen"][];
@@ -443,6 +610,58 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    ajustarProducto: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AjusteRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["SaldoItem"];
+                };
+            };
+        };
+    };
+    ajustarInsumo: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AjusteRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["SaldoItem"];
+                };
+            };
+        };
+    };
     detalle: {
         parameters: {
             query?: never;
@@ -563,6 +782,84 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["InsumoResponse"];
+                };
+            };
+        };
+    };
+    ingresarProducto: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["IngresoProductoRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["SaldoItem"];
+                };
+            };
+        };
+    };
+    egresarProducto: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EgresoRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["SaldoItem"];
+                };
+            };
+        };
+    };
+    egresarInsumo: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EgresoRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["SaldoItem"];
                 };
             };
         };
@@ -846,6 +1143,56 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    saldos: {
+        parameters: {
+            query: {
+                tipo: "INSUMO" | "PRODUCTO";
+                ids?: number[];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["SaldoItem"][];
+                };
+            };
+        };
+    };
+    movimientos: {
+        parameters: {
+            query: {
+                tipo: "INSUMO" | "PRODUCTO";
+                itemId?: number;
+                /** @description INGRESO, EGRESO or AJUSTE */
+                movimiento?: "INGRESO" | "EGRESO" | "AJUSTE";
+                pagina?: number;
+                tamanio?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PaginaMovimientoVista"];
+                };
             };
         };
     };

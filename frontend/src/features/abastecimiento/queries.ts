@@ -15,6 +15,7 @@ import {
   type EstadoInsumos,
   type FiltrosCompras,
 } from './abastecimientoApi'
+import { clavesStock } from '../stock/queries'
 
 const COMPRAS = ['abastecimiento', 'compras'] as const
 
@@ -65,8 +66,10 @@ export function useCrearInsumo() {
 }
 
 /**
- * Registering or voiding a purchase changes the purchase list AND the
- * supplies' current cost (the backend recalculates it), so both are invalidated.
+ * Registering, voiding or correcting a purchase changes the purchase list, the
+ * supplies' current cost (the backend recalculates it) AND their stock (each line is a
+ * movement in the same transaction), so all of them are invalidated. Renaming a supply
+ * changes the name its movements show, so it goes through here too.
  */
 function useInvalidarAbastecimiento() {
   const queryClient = useQueryClient()
@@ -74,6 +77,8 @@ function useInvalidarAbastecimiento() {
     Promise.all([
       queryClient.invalidateQueries({ queryKey: claves.compras }),
       queryClient.invalidateQueries({ queryKey: claves.insumos }),
+      queryClient.invalidateQueries({ queryKey: clavesStock.saldos('INSUMO') }),
+      queryClient.invalidateQueries({ queryKey: clavesStock.movimientos('INSUMO') }),
     ])
 }
 

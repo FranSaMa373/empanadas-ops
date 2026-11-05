@@ -1,0 +1,102 @@
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import {
+  ajustarInsumo,
+  ajustarProducto,
+  egresarInsumo,
+  egresarProducto,
+  ingresarProducto,
+  listarMovimientos,
+  listarSaldos,
+  TAMANIO_PAGINA,
+  type Ajuste,
+  type Egreso,
+  type FiltrosMovimientos,
+  type IngresoProducto,
+  type SaldoItem,
+  type TipoItem,
+} from './stockApi'
+
+const STOCK = ['stock'] as const
+
+/** Query keys of the stock feature (see abastecimiento/queries.ts for the idea). */
+export const clavesStock = {
+  /** Prefix of every stock key. */
+  todo: STOCK,
+  /** Prefix of every balance query of one item type (all of them, or a batch of ids). */
+  saldos: (tipo: TipoItem) => [...STOCK, 'saldos', tipo] as const,
+  saldosDe: (tipo: TipoItem, ids: readonly number[] | undefined) =>
+    [...STOCK, 'saldos', tipo, ids ? [...ids].sort((a, b) => a - b) : 'todos'] as const,
+  /** Prefix of every movements page of one item type. */
+  movimientos: (tipo: TipoItem) => [...STOCK, 'movimientos', tipo] as const,
+  paginaMovimientos: (tipo: TipoItem, filtros: FiltrosMovimientos, pagina: number, tamanio: number) =>
+    [...STOCK, 'movimientos', tipo, { ...filtros, pagina, tamanio }] as const,
+}
+
+/** Item id -> balance. Absent ids have 0 (the backend only keeps rows for items that ever moved). */
+export function cantidadDe(saldos: SaldoItem[] | undefined, itemId: number): number {
+  return saldos?.find((s) => s.itemId === itemId)?.cantidad ?? 0
+}
+
+/**
+ * Balances of one item type: every item (`ids` undefined, the supplies list) or a batch (one page
+ * of products). Stock changes from several screens (a purchase moves supplies), so it is always
+ * asked again when a screen opens.
+ */
+export function useSaldos(tipo: TipoItem, ids?: readonly number[]) {
+  return useQuery({
+    queryKey: clavesStock.saldosDe(tipo, ids),
+    queryFn: () => listarSaldos(tipo, ids),
+    enabled: ids === undefined || ids.length > 0,
+    // No placeholder: another page's balances would read as 0 for this page's items.
+    staleTime: 0,
+  })
+}
+
+/** One page of the ledger, newest first; the current page stays on screen while the next one loads. */
+export function useMovimientos(tipo: TipoItem, filtros: FiltrosMovimientos, pagina: number, tamanio = TAMANIO_PAGINA) {
+  return useQuery({
+    queryKey: clavesStock.paginaMovimientos(tipo, filtros, pagina, tamanio),
+    queryFn: () => listarMovimientos(tipo, filtros, pagina, tamanio),
+    placeholderData: keepPreviousData,
+    staleTime: 0,
+  })
+}
+
+/**
+ * Every stock command can touch both item types (an empanada ingress with "Usar insumos
+ * actuales" also moves supplies), so balances and movements are refetched as a whole.
+ * After a 409 too: the balance the person saw may be stale, and the next try needs the current one.
+ */
+function useInvalidarStock() {
+  const queryClient = useQueryClient()
+  return () => queryClient.invalidateQueries({ queryKey: clavesStock.todo })
+}
+
+export function useEgresarInsumo(id: number) {
+  const invalidar = useInvalidarStock()
+  return useMutation({ mutationFn: (egreso: Egreso) => egresarInsumo(id, egreso), onSuccess: invalidar, onError: invalidar })
+}
+
+export function useAjustarInsumo(id: number) {
+  const invalidar = useInvalidarStock()
+  return useMutation({ mutationFn: (ajuste: Ajuste) => ajustarInsumo(id, ajuste), onSuccess: invalidar, onError: invalidar })
+}
+
+export function useIngresarProducto(id: number) {
+  const invalidar = useInvalidarStock()
+  return useMutation({
+    mutationFn: (ingreso: IngresoProducto) => ingresarProducto(id, ingreso),
+    onSuccess: invalidar,
+    onError: invalidar,
+  })
+}
+
+export function useEgresarProducto(id: number) {
+  const invalidar = useInvalidarStock()
+  return useMutation({ mutationFn: (egreso: Egreso) => egresarProducto(id, egreso), onSuccess: invalidar, onError: invalidar })
+}
+
+export function useAjustarProducto(id: number) {
+  const invalidar = useInvalidarStock()
+  return useMutation({ mutationFn: (ajuste: Ajuste) => ajustarProducto(id, ajuste), onSuccess: invalidar, onError: invalidar })
+}

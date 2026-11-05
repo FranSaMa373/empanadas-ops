@@ -30,7 +30,9 @@ const grupos: Grupo[] = [
 
 /** Breadcrumb of the current screen, from the first URL segment. */
 function migas(pathname: string): string[] {
+  if (pathname.startsWith('/insumos/movimientos')) return ['Gestión', 'Insumos', 'Movimientos']
   if (pathname.startsWith('/insumos')) return ['Gestión', 'Insumos']
+  if (pathname.startsWith('/productos/movimientos')) return ['Gestión', 'Productos', 'Movimientos']
   if (pathname.startsWith('/compras')) return ['Gestión', 'Compras']
   if (pathname.startsWith('/productos')) return ['Gestión', 'Productos']
   return ['Inicio']

@@ -2,13 +2,17 @@ import { Navigate, Route, Routes } from 'react-router'
 import type { Me } from '../api/client'
 import { ComprasPage } from '../features/abastecimiento/ComprasPage'
 import { DetalleCompraDialogo, EditarCompraDialogo, NuevaCompraDialogo } from '../features/abastecimiento/CompraDialogos'
+import { EgresarInsumoDialogo } from '../features/abastecimiento/EgresarInsumoDialogo'
 import { InsumosPage } from '../features/abastecimiento/InsumosPage'
 import { EditarInsumoDialogo, NuevoInsumoDialogo } from '../features/abastecimiento/InsumoDialogo'
+import { MovimientosInsumosPage } from '../features/abastecimiento/MovimientosInsumosPage'
 import { HomePage } from '../features/inicio/HomePage'
+import { MovimientosProductosPage } from '../features/productos/MovimientosProductosPage'
 import { EditarProductoDialogo, NuevoProductoDialogo } from '../features/productos/ProductoDialogos'
 import { ProductoDetalleDialogo } from '../features/productos/ProductoDetalleDialogo'
 import { ProductosPage } from '../features/productos/ProductosPage'
 import { RecetaDialogo } from '../features/productos/RecetaDialogo'
+import { EgresarProductoDialogo, IngresarProductoDialogo } from '../features/productos/StockProductoDialogos'
 import { AppLayout } from './AppLayout'
 import { SoloDuenio } from './SoloDuenio'
 
@@ -29,7 +33,10 @@ export function AppRoutes({ usuario, onLogout }: Props) {
           <Route path="insumos" element={<InsumosPage />}>
             <Route path="nuevo" element={<NuevoInsumoDialogo />} />
             <Route path=":id/editar" element={<EditarInsumoDialogo />} />
+            <Route path=":id/egresar" element={<EgresarInsumoDialogo />} />
           </Route>
+          {/* The "Movimientos" sub-tab is its own page, not a dialog over the list. */}
+          <Route path="insumos/movimientos" element={<MovimientosInsumosPage />} />
           <Route path="compras" element={<ComprasPage />}>
             <Route path="nueva" element={<NuevaCompraDialogo />} />
             <Route path=":id" element={<DetalleCompraDialogo />} />
@@ -40,7 +47,11 @@ export function AppRoutes({ usuario, onLogout }: Props) {
             <Route path=":id" element={<ProductoDetalleDialogo />} />
             <Route path=":id/editar" element={<EditarProductoDialogo />} />
             <Route path=":id/receta" element={<RecetaDialogo />} />
+            <Route path=":id/ingresar" element={<IngresarProductoDialogo />} />
+            <Route path=":id/egresar" element={<EgresarProductoDialogo />} />
           </Route>
+          {/* A static segment outranks ":id", so this never opens the detail of product "movimientos". */}
+          <Route path="productos/movimientos" element={<MovimientosProductosPage />} />
         </Route>
 
         <Route path="*" element={<Navigate to="/" replace />} />
