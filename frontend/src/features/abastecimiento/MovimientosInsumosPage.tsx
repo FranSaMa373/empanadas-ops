@@ -1,5 +1,6 @@
 import { SubPestanias, type Pestania } from '../../shared/ui/SubPestanias'
 import { MovimientosStock } from '../stock/MovimientosStock'
+import { NuevoMovimientoDialogo } from '../stock/NuevoMovimientoDialogo'
 import { useInsumos } from './queries'
 
 const PESTANIAS: readonly Pestania[] = [
@@ -23,10 +24,33 @@ export function MovimientosInsumosPage() {
     <MovimientosStock
       tipo="INSUMO"
       titulo="Insumos"
-      descripcion="Cada ingreso, egreso y ajuste de stock, del más nuevo al más viejo."
+      descripcion="Cada ingreso y egreso de stock: compras, producción, ajustes y movimientos manuales."
       pestanias={<PestaniasInsumos />}
       items={items}
       nombreItem="insumo"
+      rutaNuevo="/insumos/movimientos/nuevo"
+    />
+  )
+}
+
+/** Route /insumos/movimientos/nuevo: several supplies in one step, over the ledger. */
+export function NuevoMovimientoInsumosDialogo() {
+  // Active supplies only: an inactive one is not used any more.
+  const insumos = useInsumos('ACTIVOS')
+  const items = insumos.data?.map((insumo) => ({
+    id: insumo.id,
+    nombre: insumo.nombre,
+    unidad: insumo.unidadBase,
+    sinReceta: false,
+  }))
+
+  return (
+    <NuevoMovimientoDialogo
+      tipo="INSUMO"
+      lista="/insumos/movimientos"
+      items={items}
+      error={insumos.error}
+      onReintentar={() => void insumos.refetch()}
     />
   )
 }

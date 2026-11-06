@@ -7,11 +7,14 @@ import {
   ingresarProducto,
   listarMovimientos,
   listarSaldos,
+  registrarMovimientosInsumos,
+  registrarMovimientosProductos,
   TAMANIO_PAGINA,
   type Ajuste,
   type Egreso,
   type FiltrosMovimientos,
   type IngresoProducto,
+  type Operacion,
   type SaldoItem,
   type TipoItem,
 } from './stockApi'
@@ -52,7 +55,7 @@ export function useSaldos(tipo: TipoItem, ids?: readonly number[]) {
   })
 }
 
-/** One page of the ledger, newest first; the current page stays on screen while the next one loads. */
+/** One page of the ledger, filtered and sorted by the server; the current page stays on screen while the next one loads. */
 export function useMovimientos(tipo: TipoItem, filtros: FiltrosMovimientos, pagina: number, tamanio = TAMANIO_PAGINA) {
   return useQuery({
     queryKey: clavesStock.paginaMovimientos(tipo, filtros, pagina, tamanio),
@@ -99,4 +102,40 @@ export function useEgresarProducto(id: number) {
 export function useAjustarProducto(id: number) {
   const invalidar = useInvalidarStock()
   return useMutation({ mutationFn: (ajuste: Ajuste) => ajustarProducto(id, ajuste), onSuccess: invalidar, onError: invalidar })
+}
+
+/** One line of "Nuevo movimiento", the same for both tabs; `usarInsumos` only exists for empanadas. */
+export type LineaNueva = {
+  itemId: number
+  operacion: Operacion
+  /** INGRESO / EGRESO: how much; AJUSTE: the stock counted. */
+  cantidad: number
+  /** AJUSTE only: the stock the person saw. */
+  visto?: number
+  motivo?: string
+  usarInsumos?: boolean
+}
+
+/** "Nuevo movimiento": several lines of one tab in one request, saved all or none. */
+export function useRegistrarMovimientos(tipo: TipoItem) {
+  const invalidar = useInvalidarStock()
+  return useMutation({
+    mutationFn: (lineas: LineaNueva[]) =>
+      tipo === 'INSUMO'
+        ? registrarMovimientosInsumos(
+            lineas.map((l) => ({ insumoId: l.itemId, operacion: l.operacion, cantidad: l.cantidad, visto: l.visto, motivo: l.motivo })),
+          )
+        : registrarMovimientosProductos(
+            lineas.map((l) => ({
+              productoId: l.itemId,
+              operacion: l.operacion,
+              cantidad: l.cantidad,
+              visto: l.visto,
+              motivo: l.motivo,
+              usarInsumos: l.usarInsumos,
+            })),
+          ),
+    onSuccess: invalidar,
+    onError: invalidar,
+  })
 }

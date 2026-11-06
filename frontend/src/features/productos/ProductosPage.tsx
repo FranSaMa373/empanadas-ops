@@ -375,7 +375,7 @@ function TablaProductos({ lista, acciones, orden, onOrdenar }: TablaProps) {
             Producto
           </CabeceraOrdenable>
           <Cabecera>Stock</Cabecera>
-          <Cabecera>Costo por unidad</Cabecera>
+          <Cabecera>Costo unitario</Cabecera>
           <Cabecera>Acciones</Cabecera>
         </Fila>
       </CabeceraTabla>

@@ -168,7 +168,7 @@ function Detalle({ producto, onCerrar }: { producto: ProductoDetalle; onCerrar: 
         <div className="text-sm font-semibold">
           {receta ? (
             <p className="flex items-baseline gap-3">
-              Costo por unidad
+              Costo unitario
               <span className="text-3xl tracking-tight">
                 <CostoProducto
                   estado={producto.estadoCosto}

@@ -1,36 +1,56 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
-import { Link } from 'react-router'
+import { Link, Outlet, useLocation } from 'react-router'
 import { cn } from '../../shared/lib/cn'
 import { formatInstante } from '../../shared/lib/fechas'
+import { direccionDe, ordenApi, type ColumnaOrden, type Orden } from '../../shared/lib/orden'
 import { estadoModal } from '../../shared/lib/useCerrarModal'
 import { useFiltrosUrl } from '../../shared/lib/useFiltrosUrl'
-import { Button } from '../../shared/ui/Button'
+import { useOrdenUrl } from '../../shared/lib/useOrdenUrl'
+import { Button, ButtonLink } from '../../shared/ui/Button'
 import { EmptyState } from '../../shared/ui/EmptyState'
 import { ErrorState } from '../../shared/ui/ErrorState'
-import { BotonFiltros, PanelFiltros, ResumenFiltradoTotal } from '../../shared/ui/Filtros'
+import { BotonFiltros, OrdenarPor, PanelFiltros, ResumenFiltradoTotal } from '../../shared/ui/Filtros'
 import { Insignia } from '../../shared/ui/Insignia'
 import { ItemMovil, ListaMovil } from '../../shared/ui/ListaMovil'
 import { PageHeader } from '../../shared/ui/PageHeader'
 import { Paginador } from '../../shared/ui/Paginador'
 import { Select } from '../../shared/ui/Select'
 import { Cargando, Esqueleto } from '../../shared/ui/Skeleton'
-import { Cabecera, CabeceraTabla, Celda, Fila, GrupoFilas, Tabla } from '../../shared/ui/Tabla'
+import { Cabecera, CabeceraOrdenable, CabeceraTabla, Celda, Fila, GrupoFilas, Tabla } from '../../shared/ui/Tabla'
+import { IconoMas } from '../../shared/ui/icons'
 import { useMovimientos } from './queries'
 import { TAMANIO_PAGINA, type FiltrosMovimientos, type Movimiento, type TipoItem, type TipoMovimiento } from './stockApi'
 import {
+  esOrigenDe,
   esTipoMovimiento,
   etiquetaTipoMovimiento,
+  filtroOrigen,
   filtroTipoMovimiento,
+  formatCantidadMovimiento,
   formatStock,
-  formatStockConSigno,
   origenDe,
   trazaSolicitada,
 } from './stockVista'
 
 /** URL query keys: filters and the page (1-based in the URL, 0-based for the API). */
-const CLAVES_FILTRO = ['item', 'movimiento']
+const CLAVES_FILTRO = ['item', 'movimiento', 'origen']
 const PAGINA = 'pagina'
+
+/**
+ * Sorted by the server (see OrdenMovimiento). The item and the user are names from other modules,
+ * added after the page is read, so the database cannot sort by them: those columns have no arrow.
+ */
+type CampoOrden = 'fecha' | 'tipo' | 'origen' | 'cantidad' | 'saldo'
+const COLUMNAS_ORDEN: readonly ColumnaOrden<CampoOrden>[] = [
+  { campo: 'fecha', etiqueta: 'Fecha', desc: 'más nuevos primero', asc: 'más viejos primero' },
+  { campo: 'tipo', etiqueta: 'Tipo', desc: 'ingresos primero', asc: 'egresos primero' },
+  { campo: 'origen', etiqueta: 'Origen', desc: 'de la Z a la A', asc: 'de la A a la Z' },
+  { campo: 'cantidad', etiqueta: 'Cantidad', desc: 'de mayor a menor', asc: 'de menor a mayor' },
+  { campo: 'saldo', etiqueta: 'Saldo', desc: 'de mayor a menor', asc: 'de menor a mayor' },
+]
+const CAMPOS_ORDEN = COLUMNAS_ORDEN.map((c) => c.campo)
+const ORDEN_POR_DEFECTO: Orden<CampoOrden> = { campo: 'fecha', direccion: 'desc' }
 
 /** "?pagina=2" -> 1; anything that is not a page number -> 0. */
 function leerPagina(valor: string): number {
@@ -55,26 +75,33 @@ type Props = {
   items: ItemFiltro[]
   /** "insumo" / "producto": wording of the filter and the empty states. */
   nombreItem: string
+  /** The "Nuevo movimiento" dialog route of this tab; it renders in the page's <Outlet />. */
+  rutaNuevo: string
 }
 
 /**
- * The stock ledger of one item type: read-only, paginated, filtered by item and movement type
- * (both in the URL, like the other lists). Movements are immutable and their order is the
- * ledger's (newest first, by id): the backend offers no other, so no column sorts.
+ * The stock ledger of one item type: paginated, filtered by item, type and origin, sorted by the
+ * column headers (all in the URL, like the other lists). Movements are immutable: "Nuevo
+ * movimiento" adds new ones, nothing edits or deletes them. Without an order, newest first.
  */
-export function MovimientosStock({ tipo, titulo, descripcion, pestanias, items, nombreItem }: Props) {
+export function MovimientosStock({ tipo, titulo, descripcion, pestanias, items, nombreItem, rutaNuevo }: Props) {
   const { leer, fijar, limpiar } = useFiltrosUrl()
+  const location = useLocation()
   const idFiltros = useId()
   const inicioTabla = useRef<HTMLDivElement>(null)
+  // A new order starts at page 1.
+  const { orden, fijarOrden, ordenarPor } = useOrdenUrl(CAMPOS_ORDEN, ORDEN_POR_DEFECTO, [PAGINA])
 
   const itemId = leerItem(leer('item'))
   const movimientoUrl = leer('movimiento')
   const movimiento = esTipoMovimiento(movimientoUrl) ? movimientoUrl : undefined
+  const origenUrl = leer('origen')
+  const origen = esOrigenDe(tipo, origenUrl) ? origenUrl : undefined
   const pagina = leerPagina(leer(PAGINA))
-  const activos = (itemId ? 1 : 0) + (movimiento ? 1 : 0)
+  const activos = (itemId ? 1 : 0) + (movimiento ? 1 : 0) + (origen ? 1 : 0)
   const [abierto, setAbierto] = useState(activos > 0)
 
-  const filtros: FiltrosMovimientos = { itemId, movimiento }
+  const filtros: FiltrosMovimientos = { itemId, movimiento, origen, orden: ordenApi(orden) }
   const movimientos = useMovimientos(tipo, filtros, pagina)
   const datos = movimientos.data
 
@@ -94,6 +121,14 @@ export function MovimientosStock({ tipo, titulo, descripcion, pestanias, items, 
 
   // An item filtered by URL that is not in the list (e.g. still loading) keeps a visible option.
   const opcionesItem = itemId && !items.some((i) => i.id === itemId) ? [...items, { id: itemId, nombre: `#${itemId}` }] : items
+  const opcionesOrigen = filtroOrigen[tipo]
+
+  const nuevoMovimiento = (
+    <ButtonLink to={{ pathname: rutaNuevo, search: location.search }} state={estadoModal}>
+      <IconoMas className="size-4" />
+      Nuevo movimiento
+    </ButtonLink>
+  )
 
   return (
     <>
@@ -101,7 +136,10 @@ export function MovimientosStock({ tipo, titulo, descripcion, pestanias, items, 
         title={titulo}
         description={descripcion}
         actions={
-          <BotonFiltros abierto={abierto} activos={activos} controla={idFiltros} onClick={() => setAbierto((v) => !v)} />
+          <>
+            <BotonFiltros abierto={abierto} activos={activos} controla={idFiltros} onClick={() => setAbierto((v) => !v)} />
+            {nuevoMovimiento}
+          </>
         }
       />
       {pestanias}
@@ -142,6 +180,24 @@ export function MovimientosStock({ tipo, titulo, descripcion, pestanias, items, 
               ))}
             </Select>
           </div>
+          <div className="space-y-1">
+            <label htmlFor={`${idFiltros}-origen`} className="block text-sm font-semibold">
+              Origen
+            </label>
+            <Select
+              id={`${idFiltros}-origen`}
+              value={origen ?? ''}
+              onChange={(e) => fijar('origen', e.target.value, [PAGINA])}
+            >
+              <option value="">Todos</option>
+              {Object.entries(opcionesOrigen).map(([valor, etiqueta]) => (
+                <option key={valor} value={valor}>
+                  {etiqueta}
+                </option>
+              ))}
+            </Select>
+          </div>
+          <OrdenarPor id={`${idFiltros}-orden`} columnas={COLUMNAS_ORDEN} orden={orden} onCambiar={fijarOrden} />
         </PanelFiltros>
       )}
 
@@ -156,10 +212,10 @@ export function MovimientosStock({ tipo, titulo, descripcion, pestanias, items, 
           onRetry={() => void movimientos.refetch()}
         />
       ) : datos!.total === 0 && activos === 0 ? (
-        <EmptyState title="Todavía no hay movimientos">
+        <EmptyState title="Todavía no hay movimientos" action={nuevoMovimiento}>
           {nombreItem === 'insumo'
-            ? 'Cada compra, egreso y ajuste de stock de un insumo queda anotado acá. Para cargar el stock que tenés hoy, editá el insumo y escribí cuánto hay.'
-            : 'Cada ingreso, egreso y ajuste de stock de una empanada queda anotado acá. Ingresalas desde la lista de productos.'}
+            ? 'Cada compra, ingreso, egreso y ajuste de stock de un insumo queda anotado acá. Para cargar el stock que tenés hoy, usá “Nuevo movimiento” con un ajuste.'
+            : 'Cada ingreso, egreso y ajuste de stock de una empanada queda anotado acá. Cargalos con “Nuevo movimiento”.'}
         </EmptyState>
       ) : datos!.total === 0 ? (
         <EmptyState
@@ -170,7 +226,7 @@ export function MovimientosStock({ tipo, titulo, descripcion, pestanias, items, 
             </Button>
           }
         >
-          Probá con otro {nombreItem} u otro tipo.
+          Probá con otro {nombreItem}, otro tipo u otro origen.
         </EmptyState>
       ) : (
         <div ref={inicioTabla} className="scroll-mt-4">
@@ -181,7 +237,7 @@ export function MovimientosStock({ tipo, titulo, descripcion, pestanias, items, 
             aria-busy={movimientos.isPlaceholderData}
             className={cn('transition-opacity duration-150', movimientos.isPlaceholderData && 'opacity-60')}
           >
-            <TablaMovimientos lista={datos!.contenido} nombreItem={nombreItem} />
+            <TablaMovimientos lista={datos!.contenido} nombreItem={nombreItem} orden={orden} onOrdenar={ordenarPor} />
             <ListaMovimientosMovil lista={datos!.contenido} />
           </div>
           <Paginador
@@ -195,28 +251,31 @@ export function MovimientosStock({ tipo, titulo, descripcion, pestanias, items, 
           />
         </div>
       )}
+
+      {/* The "Nuevo movimiento" dialog renders here, over the ledger. */}
+      <Outlet />
     </>
   )
 }
 
-const tonoTipo = { INGRESO: 'ok', EGRESO: 'apagada', AJUSTE: 'aviso' } as const
+const tonoTipo = { INGRESO: 'ok', EGRESO: 'apagada' } as const
 
 function TipoMovimientoInsignia({ tipo }: { tipo: TipoMovimiento }) {
   return <Insignia tono={tonoTipo[tipo]}>{etiquetaTipoMovimiento[tipo]}</Insignia>
 }
 
-/** The signed quantity and, when the zero floor cut it, what had been asked. */
+/** The quantity without sign (the type says the direction) and, when the zero floor cut it, what had been asked. */
 function CantidadMovimiento({ movimiento }: { movimiento: Movimiento }) {
   const traza = trazaSolicitada(movimiento)
   return (
     <>
-      <span className="dinero font-semibold">{formatStockConSigno(movimiento.cantidad, movimiento.unidadBase)}</span>
+      <span className="dinero font-semibold">{formatCantidadMovimiento(movimiento.cantidad, movimiento.unidadBase)}</span>
       {traza && <span className="dinero block text-xs text-soft">({traza})</span>}
     </>
   )
 }
 
-/** "Compra CO-12" (a link to the purchase), "Egreso manual" plus its reason on a second line… */
+/** "Compra CO-12" (a link to the purchase), "Manual" plus its reason on a second line… */
 function OrigenMovimientoTexto({ movimiento }: { movimiento: Movimiento }) {
   const { texto, compra } = origenDe(movimiento)
   return (
@@ -241,22 +300,31 @@ function OrigenMovimientoTexto({ movimiento }: { movimiento: Movimiento }) {
   )
 }
 
+type TablaProps = {
+  lista: Movimiento[]
+  nombreItem: string
+  orden: Orden<CampoOrden>
+  onOrdenar: (campo: CampoOrden) => void
+}
+
 /**
  * Columns follow the table rule: the item on the left; then, from the right edge inwards,
- * the type pill (status), the date, and the other data. Read-only: no actions, no sorting.
+ * the type pill (status), the date, and the other data. No row actions: movements are immutable.
+ * Every column sorts except the item and the user (names from other modules, see CampoOrden).
  */
-function TablaMovimientos({ lista, nombreItem }: { lista: Movimiento[]; nombreItem: string }) {
+function TablaMovimientos({ lista, nombreItem, orden, onOrdenar }: TablaProps) {
+  const ordenable = (campo: CampoOrden) => ({ direccion: direccionDe(orden, campo), onOrdenar: () => onOrdenar(campo) })
   return (
     <Tabla aria-label="Movimientos de stock" soloEscritorio>
       <CabeceraTabla>
         <Fila>
           <Cabecera lado="principal">{nombreItem === 'insumo' ? 'Insumo' : 'Producto'}</Cabecera>
-          <Cabecera>Origen</Cabecera>
+          <CabeceraOrdenable {...ordenable('origen')}>Origen</CabeceraOrdenable>
           <Cabecera>Usuario</Cabecera>
-          <Cabecera>Cantidad</Cabecera>
-          <Cabecera>Saldo</Cabecera>
-          <Cabecera>Fecha</Cabecera>
-          <Cabecera>Tipo</Cabecera>
+          <CabeceraOrdenable {...ordenable('cantidad')}>Cantidad</CabeceraOrdenable>
+          <CabeceraOrdenable {...ordenable('saldo')}>Saldo</CabeceraOrdenable>
+          <CabeceraOrdenable {...ordenable('fecha')}>Fecha</CabeceraOrdenable>
+          <CabeceraOrdenable {...ordenable('tipo')}>Tipo</CabeceraOrdenable>
         </Fila>
       </CabeceraTabla>
 
@@ -292,7 +360,7 @@ function TablaMovimientos({ lista, nombreItem }: { lista: Movimiento[]; nombreIt
   )
 }
 
-/** Below 640px: item and signed quantity; type, date and balance; then origin and user. */
+/** Below 640px: item and quantity; type, date and balance; then origin and user. */
 function ListaMovimientosMovil({ lista }: { lista: Movimiento[] }) {
   return (
     <ListaMovil aria-label="Movimientos de stock">

@@ -16,11 +16,20 @@ export type Egreso = components['schemas']['EgresoRequest']
 export type Ajuste = components['schemas']['AjusteRequest']
 /** Empanadas in, with the "Usar insumos actuales" checkbox. */
 export type IngresoProducto = components['schemas']['IngresoProductoRequest']
+/** What the user chose to do in "Nuevo movimiento"; an AJUSTE is stored as an INGRESO or an EGRESO. */
+export type Operacion = components['schemas']['LineaInsumoRequest']['operacion']
+/** One supply of a "Nuevo movimiento"; for AJUSTE `cantidad` is the stock counted and `visto` the one shown. */
+export type LineaInsumo = components['schemas']['LineaInsumoRequest']
+/** One empanada of a "Nuevo movimiento", with the checkbox for an INGRESO. */
+export type LineaProducto = components['schemas']['LineaProductoRequest']
 
 type ConsultaMovimientos = NonNullable<paths['/api/stock/movimientos']['get']['parameters']['query']>
 
-/** Server-side filters of the movements list; absent values are not sent. */
-export type FiltrosMovimientos = Pick<ConsultaMovimientos, 'itemId' | 'movimiento'>
+/** Server-side filters and order of the movements list; absent values are not sent. */
+export type FiltrosMovimientos = Pick<ConsultaMovimientos, 'itemId' | 'movimiento' | 'origen'> & {
+  /** "cantidad,desc": see StockController for the fields. */
+  orden?: string
+}
 
 export const TAMANIO_PAGINA = 20
 
@@ -31,7 +40,7 @@ export function listarSaldos(tipo: TipoItem, ids?: readonly number[]): Promise<S
   return apiFetch<SaldoItem[]>(`/api/stock/saldos?${params}`)
 }
 
-/** One page of movements, newest first; `pagina` starts at 0. */
+/** One page of movements (newest first unless `orden` says otherwise); `pagina` starts at 0. */
 export function listarMovimientos(
   tipo: TipoItem,
   filtros: FiltrosMovimientos,
@@ -41,9 +50,21 @@ export function listarMovimientos(
   const params = new URLSearchParams({ tipo })
   if (filtros.itemId != null) params.set('itemId', String(filtros.itemId))
   if (filtros.movimiento) params.set('movimiento', filtros.movimiento)
+  if (filtros.origen) params.set('origen', filtros.origen)
+  if (filtros.orden) params.set('orden', filtros.orden)
   params.set('pagina', String(pagina))
   params.set('tamanio', String(tamanio))
   return apiFetch<PaginaMovimientos>(`/api/stock/movimientos?${params}`)
+}
+
+/** Several supplies in one transaction: every line is saved, or none. Answers each line's balance. */
+export function registrarMovimientosInsumos(lineas: LineaInsumo[]): Promise<SaldoItem[]> {
+  return apiFetch<SaldoItem[]>('/api/stock/insumos/movimientos', { method: 'POST', json: { lineas } })
+}
+
+/** Several empanadas in one transaction, like registrarMovimientosInsumos. */
+export function registrarMovimientosProductos(lineas: LineaProducto[]): Promise<SaldoItem[]> {
+  return apiFetch<SaldoItem[]>('/api/stock/productos/movimientos', { method: 'POST', json: { lineas } })
 }
 
 export function egresarInsumo(id: number, egreso: Egreso): Promise<SaldoItem> {

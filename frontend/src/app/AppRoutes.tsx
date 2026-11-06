@@ -3,11 +3,12 @@ import type { Me } from '../api/client'
 import { ComprasPage } from '../features/abastecimiento/ComprasPage'
 import { DetalleCompraDialogo, EditarCompraDialogo, NuevaCompraDialogo } from '../features/abastecimiento/CompraDialogos'
 import { EgresarInsumoDialogo } from '../features/abastecimiento/EgresarInsumoDialogo'
+import { InsumoDetalleDialogo } from '../features/abastecimiento/InsumoDetalleDialogo'
 import { InsumosPage } from '../features/abastecimiento/InsumosPage'
 import { EditarInsumoDialogo, NuevoInsumoDialogo } from '../features/abastecimiento/InsumoDialogo'
-import { MovimientosInsumosPage } from '../features/abastecimiento/MovimientosInsumosPage'
+import { MovimientosInsumosPage, NuevoMovimientoInsumosDialogo } from '../features/abastecimiento/MovimientosInsumosPage'
 import { HomePage } from '../features/inicio/HomePage'
-import { MovimientosProductosPage } from '../features/productos/MovimientosProductosPage'
+import { MovimientosProductosPage, NuevoMovimientoProductosDialogo } from '../features/productos/MovimientosProductosPage'
 import { EditarProductoDialogo, NuevoProductoDialogo } from '../features/productos/ProductoDialogos'
 import { ProductoDetalleDialogo } from '../features/productos/ProductoDetalleDialogo'
 import { ProductosPage } from '../features/productos/ProductosPage'
@@ -32,11 +33,15 @@ export function AppRoutes({ usuario, onLogout }: Props) {
           {/* Create/detail/edit are dialogs: these routes render the list with the dialog open on top. */}
           <Route path="insumos" element={<InsumosPage />}>
             <Route path="nuevo" element={<NuevoInsumoDialogo />} />
+            <Route path=":id" element={<InsumoDetalleDialogo />} />
             <Route path=":id/editar" element={<EditarInsumoDialogo />} />
             <Route path=":id/egresar" element={<EgresarInsumoDialogo />} />
           </Route>
-          {/* The "Movimientos" sub-tab is its own page, not a dialog over the list. */}
-          <Route path="insumos/movimientos" element={<MovimientosInsumosPage />} />
+          {/* The "Movimientos" sub-tab is its own page, not a dialog over the list; a static segment
+              outranks ":id", so this never opens the detail of supply "movimientos". */}
+          <Route path="insumos/movimientos" element={<MovimientosInsumosPage />}>
+            <Route path="nuevo" element={<NuevoMovimientoInsumosDialogo />} />
+          </Route>
           <Route path="compras" element={<ComprasPage />}>
             <Route path="nueva" element={<NuevaCompraDialogo />} />
             <Route path=":id" element={<DetalleCompraDialogo />} />
@@ -51,7 +56,9 @@ export function AppRoutes({ usuario, onLogout }: Props) {
             <Route path=":id/egresar" element={<EgresarProductoDialogo />} />
           </Route>
           {/* A static segment outranks ":id", so this never opens the detail of product "movimientos". */}
-          <Route path="productos/movimientos" element={<MovimientosProductosPage />} />
+          <Route path="productos/movimientos" element={<MovimientosProductosPage />}>
+            <Route path="nuevo" element={<NuevoMovimientoProductosDialogo />} />
+          </Route>
         </Route>
 
         <Route path="*" element={<Navigate to="/" replace />} />

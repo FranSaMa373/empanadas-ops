@@ -28,6 +28,7 @@ import {
   IconoEgresar,
   IconoInsumos,
   IconoMas,
+  IconoOjo,
   IconoReactivar,
   IconoReloj,
 } from '../../shared/ui/icons'
@@ -250,7 +251,7 @@ export function InsumosPage() {
         </>
       )}
 
-      {/* /insumos/nuevo, /insumos/:id/editar and /insumos/:id/egresar render their dialog here, over the list. */}
+      {/* /insumos/nuevo, /insumos/:id, /insumos/:id/editar and /insumos/:id/egresar render their dialog here, over the list. */}
       <Outlet />
     </>
   )
@@ -269,15 +270,26 @@ type Acciones = {
 type ListaProps = { lista: Insumo[]; nuevos: Set<number>; acciones: Acciones }
 
 /**
- * Row actions as icon buttons, like Compras: pencil "Editar" (name, unit and the stock count),
- * tray "Egresar" ("gasté X"), then ban "Desactivar" (with confirmation) for active supplies or
- * undo "Reactivar" for inactive ones.
+ * Row actions as icon buttons, like Productos: eye "Ver detalles" (the unit lives there), pencil
+ * "Editar" (name, unit and the stock count), tray "Egresar" ("gasté X"), then ban "Desactivar"
+ * (with confirmation) for active supplies or undo "Reactivar" for inactive ones.
  */
 function AccionesInsumo({ insumo, acciones }: { insumo: Insumo; acciones: Acciones }) {
   const ocupado = acciones.ocupadoId === insumo.id
   const sinStock = acciones.stockDe(insumo) === 0
   return (
     <div className="flex gap-2 sm:justify-end sm:gap-1.5">
+      <Tooltip texto="Ver detalles">
+        <ButtonLink
+          to={{ pathname: `/insumos/${insumo.id}`, search: acciones.search }}
+          state={estadoModal}
+          variant="secondary"
+          icono
+          aria-label={`Ver detalles de ${insumo.nombre}`}
+        >
+          <IconoOjo className="size-4.5" />
+        </ButtonLink>
+      </Tooltip>
       <Tooltip texto="Editar">
         <ButtonLink
           to={{ pathname: `/insumos/${insumo.id}/editar`, search: acciones.search }}
@@ -370,7 +382,10 @@ function actualizado(insumo: Insumo): string {
   return insumo.costoActualizadoEn ? formatInstante(insumo.costoActualizadoEn) : 'Sin compras'
 }
 
-/** "Stock" sits between "Unidad" and "Costo": other data left of money. */
+/**
+ * "Stock" sits left of "Costo": other data left of money. No "Unidad" column: the stock already
+ * says "58 kg" and the unit is in "Ver detalles" (a "Gramos" column next to "58 kg" confused).
+ */
 type TablaProps = ListaProps & {
   orden: Orden<CampoOrdenInsumos>
   onOrdenar: (campo: CampoOrdenInsumos) => void
@@ -388,7 +403,6 @@ function TablaInsumos({ lista, nuevos, acciones, orden, onOrdenar }: TablaProps)
           <CabeceraOrdenable lado="principal" {...ordenable('nombre')}>
             Insumo
           </CabeceraOrdenable>
-          <Cabecera>Unidad</Cabecera>
           <Cabecera>Stock</Cabecera>
           <CabeceraOrdenable {...ordenable('costo')}>Costo</CabeceraOrdenable>
           <CabeceraOrdenable {...ordenable('actualizado')}>Última actualización</CabeceraOrdenable>
@@ -404,9 +418,6 @@ function TablaInsumos({ lista, nuevos, acciones, orden, onOrdenar }: TablaProps)
                 {insumo.nombre}
                 {!insumo.activo && <Inactivo />}
               </span>
-            </Celda>
-            <Celda etiqueta="Unidad" className="text-soft">
-              {etiquetaUnidadBase[insumo.unidadBase]}
             </Celda>
             <Celda etiqueta="Stock" className="dinero">
               {stockTexto(insumo, acciones)}
@@ -428,7 +439,7 @@ function TablaInsumos({ lista, nuevos, acciones, orden, onOrdenar }: TablaProps)
   )
 }
 
-/** Below 640px: name and cost on one line; unidad, stock and "actualizado" on the second; then the actions. */
+/** Below 640px: name and cost on one line; stock and "actualizado" on the second; then the actions. */
 function ListaInsumosMovil({ lista, nuevos, acciones }: ListaProps) {
   return (
     <ListaMovil aria-label="Insumos">
@@ -443,7 +454,7 @@ function ListaInsumosMovil({ lista, nuevos, acciones }: ListaProps) {
             </div>
           </div>
           <p className="mt-0.5 text-sm text-soft">
-            {etiquetaUnidadBase[insumo.unidadBase]} · <span className="dinero">Stock {stockTexto(insumo, acciones)}</span> ·{' '}
+            <span className="dinero">Stock {stockTexto(insumo, acciones)}</span> ·{' '}
             <span className="dinero">
               {insumo.costoActualizadoEn ? `Actualizado ${actualizado(insumo)}` : 'Sin compras'}
             </span>

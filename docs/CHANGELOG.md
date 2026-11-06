@@ -34,6 +34,17 @@ Para el dueño: cada insumo y cada empanada muestra cuánto hay. Las compras sum
 - Frontend: columna de stock en Insumos y Productos; acciones Egresar (insumos y productos) e Ingresar stock (productos, con el tilde); el campo de stock en los diálogos de edición hace el ajuste; subpestañas "Movimientos" (`/insumos/movimientos`, `/productos/movimientos`) con `SubPestanias` y la tabla compartida `MovimientosStock`. Íconos nuevos para ingresar y egresar. `schema.d.ts` regenerado.
 - **Tooltip que desbordaba en el celular:** usaba `whitespace-nowrap`, así que una ayuda larga (el aviso de costo incompleto) empujaba la página hacia el costado a 390 px aunque estuviera invisible. Ahora tiene ancho máximo y corta en varias líneas. Lo encontró la verificación en el navegador.
 
+### Correcciones tras la primera revisión del dueño
+
+- **El ajuste es un origen, no un tipo** (dueño: "cuál es su función en el tipo? confundir?"). El tipo dice qué le pasó al stock (`INGRESO` / `EGRESO`) y el origen por qué: un ajuste hacia arriba es un ingreso con origen Ajuste, hacia abajo un egreso. V11 convierte los ajustes existentes según el signo y deja el `CHECK` en `INGRESO` / `EGRESO` (V10 queda igual).
+- **Cantidades sin signo en la tabla de movimientos:** "dice que se egresó y la cantidad dice −200". El tipo ya dice la dirección; también la traza del piso en cero ("se pidió 5 kg"). Por dentro la cantidad sigue con signo, para que la suma dé el saldo.
+- **Orígenes más cortos:** "Manual" para los ingresos y egresos a mano, "Producción" también para los insumos que gastó una tanda (con "N × producto" abajo).
+- **Flechas de orden en Movimientos:** Origen, Cantidad, Saldo, Fecha y Tipo ordenan en la base (`orden=<campo>,<asc|desc>`, lista blanca; desconocido = 400; desempate por id). La cantidad ordena por tamaño, porque se muestra sin signo, y el origen por lo que dice la tabla. Ítem y Usuario no ordenan: son nombres de otros módulos. Nuevo filtro **Origen** (`origen=`).
+- **Insumos sin columna Unidad:** el stock ya dice "58 kg"; la unidad pasa a **Ver detalles** (`/insumos/:id`), con el stock, el costo y su última actualización y el estado.
+- **"Costo unitario"** en lugar de "Costo por unidad" (lista y detalle de productos).
+- **"Nuevo movimiento" en cada subpestaña Movimientos**, con varios ítems a la vez en una sola transacción ("por si no querés ir uno a uno"): una operación para toda la lista (Ingreso / Egreso / Ajuste, decidido por el dueño), y por línea el ítem, la cantidad (en el ajuste, lo contado), el motivo y, para empanadas que entran, "Usar insumos actuales". API `POST /api/stock/insumos/movimientos` y `POST /api/stock/productos/movimientos` (1 a 100 líneas, cada una con su `operacion`): todo o nada, se bloquean todos los saldos antes de aplicar (productos y después insumos, por id), las líneas se aplican en orden (una línea ve lo que dejó la anterior: dos tandas con el tilde comparten insumos), el mismo ítem dos veces es 400 y el error dice la línea ("Línea 2: …"). Las acciones de cada fila siguen.
+- **Ingreso manual de insumos** (`POST /api/stock/insumos/{id}/ingresos`, origen Manual, motivo opcional) y **motivo opcional en el ingreso de empanadas**, guardado en el movimiento de las empanadas con o sin el tilde (los insumos gastados siguen diciendo "N × producto").
+
 ---
 
 ## 2026-11-04 — Orden por columnas (compras, productos, insumos)

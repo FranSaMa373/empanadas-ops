@@ -443,7 +443,7 @@ Table movimiento_stock {
   id bigint [pk, increment, note: 'orden del libro; las filas nunca se actualizan ni se borran']
   tipo_item text [not null, note: 'INSUMO o PRODUCTO']
   item_id bigint [not null]
-  tipo text [not null, note: 'INGRESO, EGRESO, AJUSTE']
+  tipo text [not null, note: 'INGRESO o EGRESO (un ajuste es INGRESO o EGRESO con origen AJUSTE, V11)']
   origen text [not null, note: 'COMPRA, ANULACION_COMPRA, CORRECCION_COMPRA, EGRESO_MANUAL, AJUSTE, PRODUCCION, INGRESO_MANUAL, CONSUMO_PRODUCCION']
   cantidad numeric(18,4) [not null, note: 'con signo, lo aplicado de verdad']
   solicitada numeric(18,4) [note: 'con signo, lo pedido cuando el piso en cero lo cortó (anular/corregir compra); si no, null']

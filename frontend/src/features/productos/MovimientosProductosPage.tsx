@@ -1,5 +1,6 @@
 import { SubPestanias, type Pestania } from '../../shared/ui/SubPestanias'
 import { MovimientosStock } from '../stock/MovimientosStock'
+import { NuevoMovimientoDialogo } from '../stock/NuevoMovimientoDialogo'
 import { useProductos } from './queries'
 
 const PESTANIAS: readonly Pestania[] = [
@@ -26,10 +27,33 @@ export function MovimientosProductosPage() {
     <MovimientosStock
       tipo="PRODUCTO"
       titulo="Productos"
-      descripcion="Cada ingreso, egreso y ajuste de stock de empanadas, del más nuevo al más viejo."
+      descripcion="Cada ingreso y egreso de stock de empanadas: producción, ajustes y movimientos manuales."
       pestanias={<PestaniasProductos />}
       items={items}
       nombreItem="producto"
+      rutaNuevo="/productos/movimientos/nuevo"
+    />
+  )
+}
+
+/** Route /productos/movimientos/nuevo: several empanadas in one step, over the ledger. */
+export function NuevoMovimientoProductosDialogo() {
+  // Active products only, by name; without a recipe they are listed but cannot be ingressed.
+  const productos = useProductos({ estado: 'ACTIVOS', orden: 'nombre,asc' }, 0, PRODUCTOS_FILTRO)
+  const items = productos.data?.contenido.map((producto) => ({
+    id: producto.id,
+    nombre: producto.nombre,
+    unidad: null,
+    sinReceta: producto.estadoCosto === 'SIN_RECETA',
+  }))
+
+  return (
+    <NuevoMovimientoDialogo
+      tipo="PRODUCTO"
+      lista="/productos/movimientos"
+      items={items}
+      error={productos.error}
+      onReintentar={() => void productos.refetch()}
     />
   )
 }

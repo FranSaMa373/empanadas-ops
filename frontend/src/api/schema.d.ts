@@ -116,6 +116,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/stock/productos/movimientos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["registrarProductos"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/stock/insumos/{id}/ingresos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["ingresarInsumo"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/stock/insumos/{id}/egresos": {
         parameters: {
             query?: never;
@@ -126,6 +158,22 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["egresarInsumo"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/stock/insumos/movimientos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["registrarInsumos"];
         delete?: never;
         options?: never;
         head?: never;
@@ -438,10 +486,40 @@ export interface components {
         IngresoProductoRequest: {
             cantidad: number;
             usarInsumos: boolean;
+            motivo?: string;
         };
         EgresoRequest: {
             cantidad: number;
             motivo?: string;
+        };
+        LineaProductoRequest: {
+            /** Format: int64 */
+            productoId: number;
+            /** @enum {string} */
+            operacion: "INGRESO" | "EGRESO" | "AJUSTE";
+            cantidad: number;
+            visto?: number;
+            motivo?: string;
+            usarInsumos?: boolean;
+        };
+        MovimientosProductosRequest: {
+            lineas: components["schemas"]["LineaProductoRequest"][];
+        };
+        IngresoInsumoRequest: {
+            cantidad: number;
+            motivo?: string;
+        };
+        LineaInsumoRequest: {
+            /** Format: int64 */
+            insumoId: number;
+            /** @enum {string} */
+            operacion: "INGRESO" | "EGRESO" | "AJUSTE";
+            cantidad: number;
+            visto?: number;
+            motivo?: string;
+        };
+        MovimientosInsumosRequest: {
+            lineas: components["schemas"]["LineaInsumoRequest"][];
         };
         CrearProductoRequest: {
             nombre: string;
@@ -508,7 +586,7 @@ export interface components {
             /** @enum {string} */
             unidadBase?: "GRAMO" | "MILILITRO" | "UNIDAD";
             /** @enum {string} */
-            tipo: "INGRESO" | "EGRESO" | "AJUSTE";
+            tipo: "INGRESO" | "EGRESO";
             /** @enum {string} */
             origen: "COMPRA" | "ANULACION_COMPRA" | "CORRECCION_COMPRA" | "EGRESO_MANUAL" | "AJUSTE" | "PRODUCCION" | "INGRESO_MANUAL" | "CONSUMO_PRODUCCION";
             cantidad: number;
@@ -838,6 +916,56 @@ export interface operations {
             };
         };
     };
+    registrarProductos: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MovimientosProductosRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["SaldoItem"][];
+                };
+            };
+        };
+    };
+    ingresarInsumo: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["IngresoInsumoRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["SaldoItem"];
+                };
+            };
+        };
+    };
     egresarInsumo: {
         parameters: {
             query?: never;
@@ -860,6 +988,30 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["SaldoItem"];
+                };
+            };
+        };
+    };
+    registrarInsumos: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MovimientosInsumosRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["SaldoItem"][];
                 };
             };
         };
@@ -1174,8 +1326,14 @@ export interface operations {
             query: {
                 tipo: "INSUMO" | "PRODUCTO";
                 itemId?: number;
-                /** @description INGRESO, EGRESO or AJUSTE */
-                movimiento?: "INGRESO" | "EGRESO" | "AJUSTE";
+                /** @description INGRESO or EGRESO */
+                movimiento?: "INGRESO" | "EGRESO";
+                origen?: "COMPRA" | "ANULACION_COMPRA" | "CORRECCION_COMPRA" | "EGRESO_MANUAL" | "AJUSTE" | "PRODUCCION" | "INGRESO_MANUAL" | "CONSUMO_PRODUCCION";
+                /**
+                 * @description <campo>,<asc|desc>; campo: fecha, tipo, origen, cantidad, saldo
+                 * @example fecha,desc
+                 */
+                orden?: string;
                 pagina?: number;
                 tamanio?: number;
             };
