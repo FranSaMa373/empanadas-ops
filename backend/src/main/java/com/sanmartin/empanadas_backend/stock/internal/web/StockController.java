@@ -3,7 +3,9 @@ package com.sanmartin.empanadas_backend.stock.internal.web;
 import com.sanmartin.empanadas_backend.shared.persistence.Pagina;
 import com.sanmartin.empanadas_backend.stock.internal.application.StockService;
 import com.sanmartin.empanadas_backend.stock.internal.application.query.MovimientoVista;
+import com.sanmartin.empanadas_backend.stock.internal.application.query.OrdenMovimiento;
 import com.sanmartin.empanadas_backend.stock.internal.application.query.SaldoItem;
+import com.sanmartin.empanadas_backend.stock.internal.domain.OrigenMovimiento;
 import com.sanmartin.empanadas_backend.stock.internal.domain.TipoItem;
 import com.sanmartin.empanadas_backend.stock.internal.domain.TipoMovimiento;
 import com.sanmartin.empanadas_backend.usuarios.UsuarioActualProvider;
@@ -35,17 +37,39 @@ public class StockController {
         return service.saldos(tipo, ids);
     }
 
-    /** GET /api/stock/movimientos?tipo=INSUMO&itemId=&movimiento=EGRESO&pagina=&tamanio= — newest first. */
+    /**
+     * GET /api/stock/movimientos?tipo=INSUMO&itemId=&movimiento=EGRESO&origen=AJUSTE&orden=cantidad,desc&pagina=&tamanio=
+     * Every filter is optional; an unknown {@code movimiento}, {@code origen} or {@code orden} is a
+     * 400, never silently ignored. Without {@code orden}: newest first.
+     */
     @GetMapping("/movimientos")
     public Pagina<MovimientoVista> movimientos(
             @RequestParam TipoItem tipo,
             @RequestParam(required = false) Long itemId,
-            @Parameter(description = "INGRESO, EGRESO or AJUSTE") @RequestParam(required = false) TipoMovimiento movimiento,
+            @Parameter(description = "INGRESO or EGRESO") @RequestParam(required = false) TipoMovimiento movimiento,
+            @RequestParam(required = false) OrigenMovimiento origen,
+            @Parameter(description = "<campo>,<asc|desc>; campo: fecha, tipo, origen, cantidad, saldo",
+                    example = "fecha,desc")
+            @RequestParam(required = false) String orden,
             @RequestParam(required = false) Integer pagina,
             @RequestParam(required = false) Integer tamanio) {
-        return service.movimientos(tipo, itemId, movimiento,
+        return service.movimientos(tipo, itemId, movimiento, origen, OrdenMovimiento.parse(orden),
                 pagina == null ? 0 : pagina,
                 tamanio == null ? StockService.TAMANIO_PAGINA : tamanio);
+    }
+
+    /** "Nuevo movimiento" of the supplies tab: every line or none, applied in order. */
+    @PostMapping("/insumos/movimientos")
+    @ResponseStatus(HttpStatus.CREATED)
+    public List<SaldoItem> registrarInsumos(@Valid @RequestBody MovimientosInsumosRequest request) {
+        return service.registrar(TipoItem.INSUMO,
+                request.lineas().stream().map(LineaInsumoRequest::aLinea).toList(), usuarioId());
+    }
+
+    @PostMapping("/insumos/{id}/ingresos")
+    @ResponseStatus(HttpStatus.CREATED)
+    public SaldoItem ingresarInsumo(@PathVariable Long id, @Valid @RequestBody IngresoInsumoRequest request) {
+        return service.ingresarInsumo(id, request.cantidad(), request.motivo(), usuarioId());
     }
 
     @PostMapping("/insumos/{id}/egresos")
@@ -54,7 +78,7 @@ public class StockController {
         return service.egresar(TipoItem.INSUMO, id, request.cantidad(), request.motivo(), usuarioId());
     }
 
-    /** Editing the supply's stock number: the system records the difference as an adjustment. */
+    /** Editing the supply's stock number: the system records the difference as an adjustment (origin AJUSTE). */
     @PutMapping("/insumos/{id}")
     public SaldoItem ajustarInsumo(@PathVariable Long id, @Valid @RequestBody AjusteRequest request) {
         return service.ajustar(TipoItem.INSUMO, id, request.contado(), request.visto(), usuarioId());
@@ -63,7 +87,15 @@ public class StockController {
     @PostMapping("/productos/{id}/ingresos")
     @ResponseStatus(HttpStatus.CREATED)
     public SaldoItem ingresarProducto(@PathVariable Long id, @Valid @RequestBody IngresoProductoRequest request) {
-        return service.ingresarProducto(id, request.cantidad(), request.usarInsumos(), usuarioId());
+        return service.ingresarProducto(id, request.cantidad(), request.usarInsumos(), request.motivo(), usuarioId());
+    }
+
+    /** "Nuevo movimiento" of the products tab: every line or none, applied in order. */
+    @PostMapping("/productos/movimientos")
+    @ResponseStatus(HttpStatus.CREATED)
+    public List<SaldoItem> registrarProductos(@Valid @RequestBody MovimientosProductosRequest request) {
+        return service.registrar(TipoItem.PRODUCTO,
+                request.lineas().stream().map(LineaProductoRequest::aLinea).toList(), usuarioId());
     }
 
     @PostMapping("/productos/{id}/egresos")

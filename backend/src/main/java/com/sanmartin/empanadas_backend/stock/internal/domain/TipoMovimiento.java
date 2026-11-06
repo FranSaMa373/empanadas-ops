@@ -1,9 +1,10 @@
 package com.sanmartin.empanadas_backend.stock.internal.domain;
 
-/** Direction of a movement as the user reads it; the sign of the quantity says the same for INGRESO/EGRESO. */
+/**
+ * What happened to the stock: it went up or down. Why it happened is the {@link OrigenMovimiento}
+ * (an adjustment is an INGRESO or an EGRESO depending on the count, with origin AJUSTE).
+ */
 public enum TipoMovimiento {
     INGRESO,
-    EGRESO,
-    /** A count typed by the user: the quantity is the signed difference with the previous balance. */
-    AJUSTE
+    EGRESO
 }

@@ -2,6 +2,7 @@ package com.sanmartin.empanadas_backend.stock.internal.infrastructure.persistenc
 
 import com.sanmartin.empanadas_backend.stock.internal.application.query.FilaMovimiento;
 import com.sanmartin.empanadas_backend.stock.internal.domain.Movimiento;
+import com.sanmartin.empanadas_backend.stock.internal.domain.OrigenMovimiento;
 import com.sanmartin.empanadas_backend.stock.internal.domain.TipoItem;
 import com.sanmartin.empanadas_backend.stock.internal.domain.TipoMovimiento;
 import org.springframework.data.domain.Page;
@@ -15,9 +16,9 @@ public interface MovimientoRepository extends JpaRepository<Movimiento, Long> {
     boolean existsByTipoItemAndItemId(TipoItem tipoItem, Long itemId);
 
     /**
-     * One page of movements of one item type. {@code itemId} and {@code tipo} are optional (null =
-     * no filter; coalesce rather than "is null", see CompraRepository.search). The order comes from
-     * the {@link Pageable} (the service asks for id desc: newest first, ledger order).
+     * One page of movements of one item type. {@code itemId}, {@code tipo} and {@code origen} are
+     * optional (null = no filter; coalesce rather than "is null", see CompraRepository.search). The
+     * order comes from the {@link Pageable}'s sort (a whitelist, see {@code OrdenMovimiento}).
      */
     @Query(value = """
             select new com.sanmartin.empanadas_backend.stock.internal.application.query.FilaMovimiento(
@@ -27,6 +28,7 @@ public interface MovimientoRepository extends JpaRepository<Movimiento, Long> {
             where m.tipoItem = :tipoItem
               and m.itemId = coalesce(:itemId, m.itemId)
               and m.tipo = coalesce(:tipo, m.tipo)
+              and m.origen = coalesce(:origen, m.origen)
             """,
             countQuery = """
             select count(m)
@@ -34,9 +36,11 @@ public interface MovimientoRepository extends JpaRepository<Movimiento, Long> {
             where m.tipoItem = :tipoItem
               and m.itemId = coalesce(:itemId, m.itemId)
               and m.tipo = coalesce(:tipo, m.tipo)
+              and m.origen = coalesce(:origen, m.origen)
             """)
     Page<FilaMovimiento> search(@Param("tipoItem") TipoItem tipoItem,
                                 @Param("itemId") Long itemId,
                                 @Param("tipo") TipoMovimiento tipo,
+                                @Param("origen") OrigenMovimiento origen,
                                 Pageable pageable);
 }

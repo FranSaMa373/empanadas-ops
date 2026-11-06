@@ -148,6 +148,27 @@ class StockApiTest {
                 "{\"cantidad\":%s,\"usarInsumos\":%s}".formatted(cantidad, usarInsumos));
     }
 
+    private ResultActions ingresarEmpanadas(long productoId, String cantidad, boolean usarInsumos, String motivo)
+            throws Exception {
+        return json(post("/api/stock/productos/{id}/ingresos", productoId),
+                "{\"cantidad\":%s,\"usarInsumos\":%s,\"motivo\":\"%s\"}".formatted(cantidad, usarInsumos, motivo));
+    }
+
+    private ResultActions ingresarInsumo(long insumoId, String cantidad, String motivo) throws Exception {
+        String body = motivo == null ? "{\"cantidad\":%s}".formatted(cantidad)
+                : "{\"cantidad\":%s,\"motivo\":\"%s\"}".formatted(cantidad, motivo);
+        return json(post("/api/stock/insumos/{id}/ingresos", insumoId), body);
+    }
+
+    /** The batch command of a tab: {@code tipo} is "insumos" or "productos", {@code lineas} JSON objects. */
+    private ResultActions lote(String tipo, String... lineas) throws Exception {
+        return json(post("/api/stock/{tipo}/movimientos", tipo), "{\"lineas\":[%s]}".formatted(String.join(",", lineas)));
+    }
+
+    private ResultActions movimientosOrdenados(String orden) throws Exception {
+        return mvc.perform(get("/api/stock/movimientos").param("tipo", "INSUMO").param("orden", orden).with(duenio));
+    }
+
     /** Initial count of a supply that has no stock yet (the first AJUSTE, as the user will do it). */
     private void cargarStockInicial(long insumoId, String contado) throws Exception {
         ajustar("insumos", insumoId, contado, "0").andExpect(status().isOk());
@@ -462,7 +483,7 @@ class StockApiTest {
         saldoDe("INSUMO", queso).andExpect(jsonPath("$[0].cantidad").value(2500.0));
         movimientos("INSUMO")
                 .andExpect(jsonPath("$.total").value(1))
-                .andExpect(jsonPath("$.contenido[0].tipo").value("AJUSTE"))
+                .andExpect(jsonPath("$.contenido[0].tipo").value("INGRESO"))
                 .andExpect(jsonPath("$.contenido[0].origen").value("AJUSTE"))
                 .andExpect(jsonPath("$.contenido[0].cantidad").value(2500.0))
                 .andExpect(jsonPath("$.contenido[0].saldo").value(2500.0))
@@ -498,7 +519,7 @@ class StockApiTest {
         saldoDe("INSUMO", queso).andExpect(jsonPath("$[0].cantidad").value(2000.0));
         movimientos("INSUMO")
                 .andExpect(jsonPath("$.total").value(2))
-                .andExpect(jsonPath("$.contenido[0].tipo").value("AJUSTE"))
+                .andExpect(jsonPath("$.contenido[0].tipo").value("EGRESO"))
                 .andExpect(jsonPath("$.contenido[0].origen").value("AJUSTE"))
                 .andExpect(jsonPath("$.contenido[0].cantidad").value(-500.0))
                 .andExpect(jsonPath("$.contenido[0].saldo").value(2000.0));
@@ -733,10 +754,12 @@ class StockApiTest {
         saldoDe("PRODUCTO", carne).andExpect(jsonPath("$[0].cantidad").value(0.0));
         movimientos("PRODUCTO")
                 .andExpect(jsonPath("$.total").value(4))
-                .andExpect(jsonPath("$.contenido[0].tipo").value("AJUSTE"))
+                .andExpect(jsonPath("$.contenido[0].tipo").value("EGRESO"))
                 .andExpect(jsonPath("$.contenido[0].origen").value("AJUSTE"))
                 .andExpect(jsonPath("$.contenido[0].cantidad").value(-8.0))
                 .andExpect(jsonPath("$.contenido[0].saldo").value(0.0))
+                .andExpect(jsonPath("$.contenido[1].tipo").value("INGRESO"))
+                .andExpect(jsonPath("$.contenido[1].origen").value("AJUSTE"))
                 .andExpect(jsonPath("$.contenido[1].cantidad").value(2.0))
                 .andExpect(jsonPath("$.contenido[1].saldo").value(8.0));
     }
@@ -776,31 +799,38 @@ class StockApiTest {
         long tapas = crearInsumo("Tapas", "UNIDAD");
         comprar(compra(queso, "1", "KILOGRAMO"));                       // 1: INGRESO queso
         egresar("insumos", queso, "100", null).andExpect(status().isCreated()); // 2: EGRESO queso
-        cargarStockInicial(tapas, "20");                                 // 3: AJUSTE tapas
-        ajustar("insumos", queso, "800", "900").andExpect(status().isOk()); // 4: AJUSTE queso
+        cargarStockInicial(tapas, "20");                                 // 3: INGRESO AJUSTE tapas
+        ajustar("insumos", queso, "800", "900").andExpect(status().isOk()); // 4: EGRESO AJUSTE queso
 
         movimientos("INSUMO")
                 .andExpect(jsonPath("$.total").value(4))
                 .andExpect(jsonPath("$.contenido[0].itemId").value(queso))
-                .andExpect(jsonPath("$.contenido[0].tipo").value("AJUSTE"))
+                .andExpect(jsonPath("$.contenido[0].origen").value("AJUSTE"))
                 .andExpect(jsonPath("$.contenido[1].itemId").value(tapas))
                 .andExpect(jsonPath("$.contenido[2].tipo").value("EGRESO"))
                 .andExpect(jsonPath("$.contenido[3].tipo").value("INGRESO"));
         movimientos("PRODUCTO").andExpect(jsonPath("$.total").value(0))
                 .andExpect(jsonPath("$.contenido", hasSize(0)));
         movimientosDe("INSUMO", queso).andExpect(jsonPath("$.total").value(3))
-                .andExpect(jsonPath("$.contenido[0].tipo").value("AJUSTE"))
-                .andExpect(jsonPath("$.contenido[1].tipo").value("EGRESO"))
-                .andExpect(jsonPath("$.contenido[2].tipo").value("INGRESO"));
-        mvc.perform(get("/api/stock/movimientos").param("tipo", "INSUMO").param("movimiento", "AJUSTE").with(duenio))
+                .andExpect(jsonPath("$.contenido[0].origen").value("AJUSTE"))
+                .andExpect(jsonPath("$.contenido[1].origen").value("EGRESO_MANUAL"))
+                .andExpect(jsonPath("$.contenido[2].origen").value("COMPRA"));
+        mvc.perform(get("/api/stock/movimientos").param("tipo", "INSUMO").param("origen", "AJUSTE").with(duenio))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.total").value(2))
                 .andExpect(jsonPath("$.contenido[0].itemId").value(queso))
                 .andExpect(jsonPath("$.contenido[1].itemId").value(tapas));
+        // An adjustment down is an egress: the type filter finds it.
         mvc.perform(get("/api/stock/movimientos").param("tipo", "INSUMO").param("itemId", String.valueOf(queso))
                         .param("movimiento", "EGRESO").with(duenio))
+                .andExpect(jsonPath("$.total").value(2))
+                .andExpect(jsonPath("$.contenido[0].cantidad").value(-100.0))
+                .andExpect(jsonPath("$.contenido[1].cantidad").value(-100.0));
+        mvc.perform(get("/api/stock/movimientos").param("tipo", "INSUMO").param("movimiento", "EGRESO")
+                        .param("origen", "AJUSTE").with(duenio))
                 .andExpect(jsonPath("$.total").value(1))
-                .andExpect(jsonPath("$.contenido[0].cantidad").value(-100.0));
+                .andExpect(jsonPath("$.contenido[0].itemId").value(queso))
+                .andExpect(jsonPath("$.contenido[0].saldo").value(800.0));
 
         mvc.perform(get("/api/stock/movimientos").param("tipo", "INSUMO").param("tamanio", "3").param("pagina", "1").with(duenio))
                 .andExpect(status().isOk())
@@ -819,6 +849,411 @@ class StockApiTest {
                 .andExpect(jsonPath("$.detail").value(containsString("no puede superar 100")));
         mvc.perform(get("/api/stock/movimientos").param("tipo", "INSUMO").param("movimiento", "OTRO").with(duenio))
                 .andExpect(status().isBadRequest());
+        // AJUSTE is an origin now, not a type.
+        mvc.perform(get("/api/stock/movimientos").param("tipo", "INSUMO").param("movimiento", "AJUSTE").with(duenio))
+                .andExpect(status().isBadRequest());
+        mvc.perform(get("/api/stock/movimientos").param("tipo", "INSUMO").param("origen", "OTRO").with(duenio))
+                .andExpect(status().isBadRequest());
+    }
+
+    // ---------- S12: sortable movements ----------
+
+    /** Four movements of two supplies, ids ascending in this order. */
+    private void cuatroMovimientosParaOrdenar() throws Exception {
+        long queso = crearInsumo("Queso", "GRAMO");
+        long tapas = crearInsumo("Tapas", "UNIDAD");
+        comprar(compra(queso, "1", "KILOGRAMO"));                            // INGRESO COMPRA +1000, saldo 1000
+        egresar("insumos", queso, "300", null).andExpect(status().isCreated()); // EGRESO EGRESO_MANUAL -300, saldo 700
+        cargarStockInicial(tapas, "20");                                      // INGRESO AJUSTE +20, saldo 20
+        ajustar("insumos", queso, "650", "700").andExpect(status().isOk());    // EGRESO AJUSTE -50, saldo 650
+    }
+
+    private static org.hamcrest.Matcher<Iterable<? extends Double>> cantidades(Double... valores) {
+        return org.hamcrest.Matchers.contains(valores);
+    }
+
+    @Test
+    void sin_orden_los_movimientos_van_del_mas_nuevo_al_mas_viejo() throws Exception {
+        cuatroMovimientosParaOrdenar();
+        movimientosOrdenados("").andExpect(status().isOk())
+                .andExpect(jsonPath("$.contenido[*].cantidad", cantidades(-50.0, 20.0, -300.0, 1000.0)));
+        movimientosOrdenados("fecha,desc").andExpect(status().isOk())
+                .andExpect(jsonPath("$.contenido[*].cantidad", cantidades(-50.0, 20.0, -300.0, 1000.0)));
+        movimientosOrdenados("fecha,asc").andExpect(status().isOk())
+                .andExpect(jsonPath("$.contenido[*].cantidad", cantidades(1000.0, -300.0, 20.0, -50.0)));
+    }
+
+    /** The table shows Ingreso/Egreso without sign, so the quantity sorts by its size, not its sign. */
+    @Test
+    void ordena_por_cantidad_segun_su_tamanio_en_ambos_sentidos() throws Exception {
+        cuatroMovimientosParaOrdenar();
+        movimientosOrdenados("cantidad,desc").andExpect(status().isOk())
+                .andExpect(jsonPath("$.contenido[*].cantidad", cantidades(1000.0, -300.0, -50.0, 20.0)));
+        movimientosOrdenados("cantidad,asc").andExpect(status().isOk())
+                .andExpect(jsonPath("$.contenido[*].cantidad", cantidades(20.0, -50.0, -300.0, 1000.0)));
+    }
+
+    @Test
+    void ordena_por_saldo_tipo_y_origen_con_el_id_como_desempate() throws Exception {
+        cuatroMovimientosParaOrdenar();
+        movimientosOrdenados("saldo,desc").andExpect(status().isOk())
+                .andExpect(jsonPath("$.contenido[*].cantidad", cantidades(1000.0, -300.0, -50.0, 20.0)));
+        movimientosOrdenados("saldo,asc").andExpect(status().isOk())
+                .andExpect(jsonPath("$.contenido[*].cantidad", cantidades(20.0, -50.0, -300.0, 1000.0)));
+        // EGRESO < INGRESO; ties fall back to the id, same direction.
+        movimientosOrdenados("tipo,asc").andExpect(status().isOk())
+                .andExpect(jsonPath("$.contenido[*].cantidad", cantidades(-300.0, -50.0, 1000.0, 20.0)));
+        movimientosOrdenados("tipo,desc").andExpect(status().isOk())
+                .andExpect(jsonPath("$.contenido[*].cantidad", cantidades(20.0, 1000.0, -50.0, -300.0)));
+        // AJUSTE < COMPRA < EGRESO_MANUAL; the two adjustments tie and fall back to the id.
+        movimientosOrdenados("origen,asc").andExpect(status().isOk())
+                .andExpect(jsonPath("$.contenido[*].cantidad", cantidades(20.0, -50.0, 1000.0, -300.0)));
+    }
+
+    /** The table shows "Corrección de CO-n" and "Producción": the origin sorts by those words, not by the code. */
+    @Test
+    void el_origen_se_ordena_por_lo_que_dice_la_tabla() throws Exception {
+        long queso = crearInsumo("Queso", "GRAMO");
+        long compraId = leerLong(comprar(compra(queso, "1", "KILOGRAMO")), "$.id");   // COMPRA +1000
+        corregir(compraId, compra(queso, "2", "KILOGRAMO")).andExpect(status().isCreated()); // CORRECCION_COMPRA +1000
+        long carne = crearProducto("Carne");
+        definirReceta(carne, 1, ing(queso, "100"));
+        ingresarEmpanadas(carne, "3", true).andExpect(status().isCreated());           // CONSUMO_PRODUCCION -300
+        egresar("insumos", queso, "7", null).andExpect(status().isCreated());          // EGRESO_MANUAL -7
+
+        // Compra < Corrección de < Manual < Producción.
+        movimientosOrdenados("origen,asc").andExpect(status().isOk())
+                .andExpect(jsonPath("$.contenido[*].origen",
+                        org.hamcrest.Matchers.contains("COMPRA", "CORRECCION_COMPRA", "EGRESO_MANUAL", "CONSUMO_PRODUCCION")));
+        movimientosOrdenados("origen,desc").andExpect(status().isOk())
+                .andExpect(jsonPath("$.contenido[*].origen",
+                        org.hamcrest.Matchers.contains("CONSUMO_PRODUCCION", "EGRESO_MANUAL", "CORRECCION_COMPRA", "COMPRA")));
+    }
+
+    @Test
+    void el_orden_se_combina_con_los_filtros_y_la_paginacion() throws Exception {
+        cuatroMovimientosParaOrdenar();
+        mvc.perform(get("/api/stock/movimientos").param("tipo", "INSUMO").param("origen", "AJUSTE")
+                        .param("orden", "saldo,asc").with(duenio))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.contenido[*].cantidad", cantidades(20.0, -50.0)));
+        mvc.perform(get("/api/stock/movimientos").param("tipo", "INSUMO").param("orden", "cantidad,desc")
+                        .param("tamanio", "3").param("pagina", "1").with(duenio))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.contenido[*].cantidad", cantidades(20.0)))
+                .andExpect(jsonPath("$.total").value(4));
+    }
+
+    /** Item and user names come from other modules: the database cannot sort by them. */
+    @Test
+    void un_orden_desconocido_da_400() throws Exception {
+        String detalle = "El orden \"%s\" no es válido: usá <campo>,asc o <campo>,desc con campo fecha, tipo, origen, cantidad, saldo";
+        for (String orden : new String[] {"item,asc", "usuario,desc", "fecha", "fecha,arriba", "cantidad,asc,desc"}) {
+            problema(movimientosOrdenados(orden).andExpect(status().isBadRequest()), detalle.formatted(orden));
+        }
+    }
+
+    // ---------- S15: manual supply ingress, motivo on empanada ingress ----------
+
+    @Test
+    void ingreso_manual_de_un_insumo_suma_y_deja_el_motivo() throws Exception {
+        long queso = crearInsumo("Queso", "GRAMO");
+        cargarStockInicial(queso, "100");
+
+        ingresarInsumo(queso, "250.1234", "Me lo prestó el vecino")
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.itemId").value(queso))
+                .andExpect(jsonPath("$.cantidad").value(350.1234));
+
+        saldoDe("INSUMO", queso).andExpect(jsonPath("$[0].cantidad").value(350.1234));
+        movimientos("INSUMO")
+                .andExpect(jsonPath("$.total").value(2))
+                .andExpect(jsonPath("$.contenido[0].itemId").value(queso))
+                .andExpect(jsonPath("$.contenido[0].item").value("Queso"))
+                .andExpect(jsonPath("$.contenido[0].unidadBase").value("GRAMO"))
+                .andExpect(jsonPath("$.contenido[0].tipo").value("INGRESO"))
+                .andExpect(jsonPath("$.contenido[0].origen").value("INGRESO_MANUAL"))
+                .andExpect(jsonPath("$.contenido[0].cantidad").value(250.1234))
+                .andExpect(jsonPath("$.contenido[0].solicitada").value(nullValue()))
+                .andExpect(jsonPath("$.contenido[0].saldo").value(350.1234))
+                .andExpect(jsonPath("$.contenido[0].motivo").value("Me lo prestó el vecino"))
+                .andExpect(jsonPath("$.contenido[0].compraId").value(nullValue()))
+                .andExpect(jsonPath("$.contenido[0].loteId").value(nullValue()))
+                .andExpect(jsonPath("$.contenido[0].usuario").value(DUENIO_NOMBRE));
+
+        ingresarInsumo(queso, "10", null).andExpect(status().isCreated())
+                .andExpect(jsonPath("$.cantidad").value(360.1234));
+        movimientos("INSUMO").andExpect(jsonPath("$.contenido[0].motivo").value(nullValue()));
+    }
+
+    @Test
+    void un_ingreso_de_insumo_invalido_da_400_o_404_y_no_guarda_nada() throws Exception {
+        long queso = crearInsumo("Queso", "GRAMO");
+        cargarStockInicial(queso, "100");
+        String antes = estado();
+
+        ingresarInsumo(queso, "0", null).andExpect(status().isBadRequest())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON));
+        ingresarInsumo(queso, "-5", null).andExpect(status().isBadRequest());
+        ingresarInsumo(queso, "1.12345", null).andExpect(status().isBadRequest());
+        ingresarInsumo(queso, "10", "x".repeat(201)).andExpect(status().isBadRequest());
+        problema(ingresarInsumo(999_999, "10", null).andExpect(status().isNotFound()), "No existe el insumo 999999");
+
+        assertThat(estado()).isEqualTo(antes);
+    }
+
+    @Test
+    void el_motivo_del_ingreso_de_empanadas_queda_en_el_movimiento_del_producto() throws Exception {
+        long queso = crearInsumo("Queso", "GRAMO");
+        cargarStockInicial(queso, "1000");
+        long carne = crearProducto("Carne");
+        definirReceta(carne, 1, ing(queso, "100"));
+
+        ingresarEmpanadas(carne, "2", false, "Sobraron del evento").andExpect(status().isCreated())
+                .andExpect(jsonPath("$.cantidad").value(2.0));
+        movimientos("PRODUCTO")
+                .andExpect(jsonPath("$.contenido[0].origen").value("INGRESO_MANUAL"))
+                .andExpect(jsonPath("$.contenido[0].cantidad").value(2.0))
+                .andExpect(jsonPath("$.contenido[0].motivo").value("Sobraron del evento"));
+
+        ingresarEmpanadas(carne, "3", true, "Tanda de la mañana").andExpect(status().isCreated())
+                .andExpect(jsonPath("$.cantidad").value(5.0));
+        movimientos("PRODUCTO")
+                .andExpect(jsonPath("$.total").value(2))
+                .andExpect(jsonPath("$.contenido[0].origen").value("PRODUCCION"))
+                .andExpect(jsonPath("$.contenido[0].cantidad").value(3.0))
+                .andExpect(jsonPath("$.contenido[0].saldo").value(5.0))
+                .andExpect(jsonPath("$.contenido[0].motivo").value("Tanda de la mañana"));
+        // The supplies spent keep saying which batch took them.
+        movimientosDe("INSUMO", queso)
+                .andExpect(jsonPath("$.contenido[0].origen").value("CONSUMO_PRODUCCION"))
+                .andExpect(jsonPath("$.contenido[0].cantidad").value(-300.0))
+                .andExpect(jsonPath("$.contenido[0].motivo").value("3 × Carne"));
+    }
+
+    @Test
+    void un_motivo_de_mas_de_200_caracteres_en_el_ingreso_de_empanadas_da_400() throws Exception {
+        long queso = crearInsumo("Queso", "GRAMO");
+        long carne = crearProducto("Carne");
+        definirReceta(carne, 1, ing(queso, "100"));
+        String antes = estado();
+
+        ingresarEmpanadas(carne, "2", false, "x".repeat(201)).andExpect(status().isBadRequest())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON));
+
+        assertThat(estado()).isEqualTo(antes);
+    }
+
+    // ---------- S16: several items in one transaction ----------
+
+    private static String lineaInsumo(long insumoId, String operacion, String cantidad, String visto, String motivo) {
+        return "{\"insumoId\":%d,\"operacion\":\"%s\",\"cantidad\":%s%s%s}".formatted(insumoId, operacion, cantidad,
+                visto == null ? "" : ",\"visto\":" + visto,
+                motivo == null ? "" : ",\"motivo\":\"" + motivo + "\"");
+    }
+
+    private static String lineaProducto(long productoId, String operacion, String cantidad, String visto, boolean usarInsumos) {
+        return "{\"productoId\":%d,\"operacion\":\"%s\",\"cantidad\":%s%s,\"usarInsumos\":%s}".formatted(productoId, operacion,
+                cantidad, visto == null ? "" : ",\"visto\":" + visto, usarInsumos);
+    }
+
+    @Test
+    void un_lote_de_insumos_aplica_cada_linea_en_orden_en_una_transaccion() throws Exception {
+        long queso = crearInsumo("Queso", "GRAMO");
+        long tapas = crearInsumo("Tapas", "UNIDAD");
+        long aceite = crearInsumo("Aceite", "MILILITRO");
+        cargarStockInicial(queso, "1000");
+        cargarStockInicial(tapas, "10");
+
+        lote("insumos",
+                lineaInsumo(queso, "EGRESO", "200", null, "Pizzas"),
+                lineaInsumo(tapas, "AJUSTE", "12", "10", null),
+                lineaInsumo(aceite, "INGRESO", "500.5", null, "Regalo"))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$", hasSize(3)))
+                .andExpect(jsonPath("$[0].itemId").value(queso))
+                .andExpect(jsonPath("$[0].cantidad").value(800.0))
+                .andExpect(jsonPath("$[1].itemId").value(tapas))
+                .andExpect(jsonPath("$[1].cantidad").value(12.0))
+                .andExpect(jsonPath("$[2].itemId").value(aceite))
+                .andExpect(jsonPath("$[2].cantidad").value(500.5));
+
+        saldoDe("INSUMO", queso).andExpect(jsonPath("$[0].cantidad").value(800.0));
+        saldoDe("INSUMO", tapas).andExpect(jsonPath("$[0].cantidad").value(12.0));
+        saldoDe("INSUMO", aceite).andExpect(jsonPath("$[0].cantidad").value(500.5));
+        movimientos("INSUMO")
+                .andExpect(jsonPath("$.total").value(5))
+                .andExpect(jsonPath("$.contenido[0].itemId").value(aceite))
+                .andExpect(jsonPath("$.contenido[0].tipo").value("INGRESO"))
+                .andExpect(jsonPath("$.contenido[0].origen").value("INGRESO_MANUAL"))
+                .andExpect(jsonPath("$.contenido[0].cantidad").value(500.5))
+                .andExpect(jsonPath("$.contenido[0].saldo").value(500.5))
+                .andExpect(jsonPath("$.contenido[0].motivo").value("Regalo"))
+                .andExpect(jsonPath("$.contenido[0].usuario").value(DUENIO_NOMBRE))
+                .andExpect(jsonPath("$.contenido[1].itemId").value(tapas))
+                .andExpect(jsonPath("$.contenido[1].tipo").value("INGRESO"))
+                .andExpect(jsonPath("$.contenido[1].origen").value("AJUSTE"))
+                .andExpect(jsonPath("$.contenido[1].cantidad").value(2.0))
+                .andExpect(jsonPath("$.contenido[1].saldo").value(12.0))
+                .andExpect(jsonPath("$.contenido[1].motivo").value(nullValue()))
+                .andExpect(jsonPath("$.contenido[2].itemId").value(queso))
+                .andExpect(jsonPath("$.contenido[2].tipo").value("EGRESO"))
+                .andExpect(jsonPath("$.contenido[2].origen").value("EGRESO_MANUAL"))
+                .andExpect(jsonPath("$.contenido[2].cantidad").value(-200.0))
+                .andExpect(jsonPath("$.contenido[2].saldo").value(800.0))
+                .andExpect(jsonPath("$.contenido[2].motivo").value("Pizzas"));
+    }
+
+    @Test
+    void si_la_ultima_linea_falla_no_se_guarda_ninguna() throws Exception {
+        long queso = crearInsumo("Queso", "GRAMO");
+        long tapas = crearInsumo("Tapas", "UNIDAD");
+        cargarStockInicial(queso, "1000");
+        cargarStockInicial(tapas, "10");
+        String antes = estado();
+
+        problema(lote("insumos",
+                        lineaInsumo(queso, "INGRESO", "500", null, null),
+                        lineaInsumo(tapas, "EGRESO", "11", null, null))
+                        .andExpect(status().isConflict()),
+                "Línea 2: No hay stock suficiente de 'Tapas': hay 10 u y se quieren egresar 11 u");
+        problema(lote("insumos",
+                        lineaInsumo(queso, "EGRESO", "500", null, null),
+                        lineaInsumo(tapas, "AJUSTE", "3", "9", null))
+                        .andExpect(status().isConflict()),
+                "Línea 2: El stock de 'Tapas' cambió mientras lo editabas: ahora hay 10 u. Revisá el número y volvé a intentar.");
+        problema(lote("insumos",
+                        lineaInsumo(queso, "EGRESO", "500", null, null),
+                        lineaInsumo(999_999, "INGRESO", "3", null, null))
+                        .andExpect(status().isNotFound()),
+                "Línea 2: No existe el insumo 999999");
+
+        assertThat(estado()).isEqualTo(antes);
+    }
+
+    @Test
+    void las_lineas_de_un_lote_se_validan_segun_su_tipo() throws Exception {
+        long queso = crearInsumo("Queso", "GRAMO");
+        long tapas = crearInsumo("Tapas", "UNIDAD");
+        cargarStockInicial(queso, "1000");
+        String antes = estado();
+
+        problema(lote("insumos", lineaInsumo(queso, "INGRESO", "5", null, null), lineaInsumo(queso, "EGRESO", "1", null, null))
+                .andExpect(status().isBadRequest()), "Línea 2: El ítem ya está en la línea 1");
+        problema(lote("insumos", lineaInsumo(tapas, "AJUSTE", "5", null, null))
+                .andExpect(status().isBadRequest()), "Línea 1: Falta el stock que estabas viendo");
+        problema(lote("insumos", lineaInsumo(tapas, "AJUSTE", "5", "0", "Conteo"))
+                .andExpect(status().isBadRequest()), "Línea 1: El motivo solo se carga en ingresos y egresos");
+        problema(lote("insumos", lineaInsumo(queso, "EGRESO", "0", null, null))
+                .andExpect(status().isBadRequest()), "Línea 1: La cantidad debe ser mayor a cero");
+        lote("insumos", lineaInsumo(queso, "EGRESO", "-1", null, null)).andExpect(status().isBadRequest());
+        lote("insumos", lineaInsumo(queso, "OTRO", "1", null, null)).andExpect(status().isBadRequest());
+        lote("insumos", lineaInsumo(queso, "EGRESO", "1", null, "x".repeat(201))).andExpect(status().isBadRequest());
+        lote("insumos").andExpect(status().isBadRequest());
+        String[] cientoUna = new String[101];
+        for (int i = 0; i < cientoUna.length; i++) {
+            cientoUna[i] = lineaInsumo(1_000_000 + i, "INGRESO", "1", null, null);
+        }
+        lote("insumos", cientoUna).andExpect(status().isBadRequest())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON));
+
+        assertThat(estado()).isEqualTo(antes);
+    }
+
+    @Test
+    void un_lote_de_empanadas_mezcla_tipos_y_el_tilde_gasta_insumos() throws Exception {
+        long queso = crearInsumo("Queso", "GRAMO");
+        cargarStockInicial(queso, "1000");
+        long carne = crearProducto("Carne");
+        long pollo = crearProducto("Pollo");
+        long verdura = crearProducto("Verdura");
+        definirReceta(carne, 1, ing(queso, "100"));
+        definirReceta(pollo, 1, ing(queso, "50"));
+        definirReceta(verdura, 1, ing(queso, "10"));
+        ingresarEmpanadas(verdura, "10", false).andExpect(status().isCreated());
+
+        lote("productos",
+                lineaProducto(carne, "INGRESO", "3", null, true),
+                lineaProducto(pollo, "INGRESO", "4", null, true),
+                lineaProducto(verdura, "AJUSTE", "7", "10", false))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$", hasSize(3)))
+                .andExpect(jsonPath("$[0].itemId").value(carne))
+                .andExpect(jsonPath("$[0].cantidad").value(3.0))
+                .andExpect(jsonPath("$[1].itemId").value(pollo))
+                .andExpect(jsonPath("$[1].cantidad").value(4.0))
+                .andExpect(jsonPath("$[2].itemId").value(verdura))
+                .andExpect(jsonPath("$[2].cantidad").value(7.0));
+
+        // 1000 − 300 − 200: the second line saw what the first one left.
+        saldoDe("INSUMO", queso).andExpect(jsonPath("$[0].cantidad").value(500.0));
+        movimientosDe("INSUMO", queso)
+                .andExpect(jsonPath("$.total").value(3))
+                .andExpect(jsonPath("$.contenido[0].origen").value("CONSUMO_PRODUCCION"))
+                .andExpect(jsonPath("$.contenido[0].cantidad").value(-200.0))
+                .andExpect(jsonPath("$.contenido[0].saldo").value(500.0))
+                .andExpect(jsonPath("$.contenido[0].motivo").value("4 × Pollo"))
+                .andExpect(jsonPath("$.contenido[1].cantidad").value(-300.0))
+                .andExpect(jsonPath("$.contenido[1].saldo").value(700.0))
+                .andExpect(jsonPath("$.contenido[1].motivo").value("3 × Carne"));
+        movimientos("PRODUCTO")
+                .andExpect(jsonPath("$.total").value(4))
+                .andExpect(jsonPath("$.contenido[0].itemId").value(verdura))
+                .andExpect(jsonPath("$.contenido[0].tipo").value("EGRESO"))
+                .andExpect(jsonPath("$.contenido[0].origen").value("AJUSTE"))
+                .andExpect(jsonPath("$.contenido[0].cantidad").value(-3.0))
+                .andExpect(jsonPath("$.contenido[1].itemId").value(pollo))
+                .andExpect(jsonPath("$.contenido[1].origen").value("PRODUCCION"))
+                .andExpect(jsonPath("$.contenido[2].itemId").value(carne))
+                .andExpect(jsonPath("$.contenido[2].origen").value("PRODUCCION"));
+    }
+
+    @Test
+    void dos_lineas_con_el_tilde_que_agotan_un_insumo_compartido_no_guardan_nada() throws Exception {
+        long queso = crearInsumo("Queso", "GRAMO");
+        cargarStockInicial(queso, "500");
+        long carne = crearProducto("Carne");
+        long pollo = crearProducto("Pollo");
+        definirReceta(carne, 1, ing(queso, "100"));
+        definirReceta(pollo, 1, ing(queso, "100"));
+        String antes = estado();
+
+        // Each line alone fits (300 g and 300 g of 500 g); together they do not.
+        problema(lote("productos",
+                        lineaProducto(carne, "INGRESO", "3", null, true),
+                        lineaProducto(pollo, "INGRESO", "3", null, true))
+                        .andExpect(status().isConflict()),
+                "Línea 2: No alcanzan los insumos para 3 × Pollo: Queso (se necesitan 300 g, hay 200 g). "
+                        + "Si querés cargarlas igual, destildá \"Usar insumos actuales\".");
+
+        assertThat(estado()).isEqualTo(antes);
+    }
+
+    @Test
+    void un_lote_de_empanadas_respeta_las_reglas_de_cada_linea() throws Exception {
+        long queso = crearInsumo("Queso", "GRAMO");
+        long carne = crearProducto("Carne");
+        long sinReceta = crearProducto("Humita");
+        definirReceta(carne, 1, ing(queso, "100"));
+        String antes = estado();
+
+        problema(lote("productos", lineaProducto(carne, "INGRESO", "2", null, false),
+                        lineaProducto(sinReceta, "INGRESO", "2", null, false)).andExpect(status().isConflict()),
+                "Línea 2: No se puede agregar stock a un producto sin receta ('Humita')");
+        problema(lote("productos", lineaProducto(carne, "INGRESO", "2", null, false),
+                        lineaProducto(sinReceta, "AJUSTE", "2", "0", false)).andExpect(status().isConflict()),
+                "Línea 2: No se puede agregar stock a un producto sin receta ('Humita')");
+        problema(lote("productos", lineaProducto(carne, "INGRESO", "1.5", null, false)).andExpect(status().isBadRequest()),
+                "Línea 1: La cantidad de empanadas debe ser un número entero");
+        problema(lote("productos", lineaProducto(carne, "EGRESO", "1", null, true)).andExpect(status().isBadRequest()),
+                "Línea 1: \"Usar insumos actuales\" solo aplica a ingresos");
+        problema(lote("productos", lineaProducto(carne, "INGRESO", "2", null, false),
+                        lineaProducto(carne, "EGRESO", "1", null, false)).andExpect(status().isBadRequest()),
+                "Línea 2: El ítem ya está en la línea 1");
+        problema(lote("productos", lineaProducto(999_999, "INGRESO", "2", null, false)).andExpect(status().isNotFound()),
+                "Línea 1: No existe el producto 999999");
+
+        assertThat(estado()).isEqualTo(antes);
     }
 
     // ---------- security ----------
@@ -841,6 +1276,17 @@ class StockApiTest {
                 .andExpect(status().isForbidden());
         mvc.perform(post("/api/stock/productos/{id}/ingresos", carne).with(empleado).with(csrf())
                         .contentType(MediaType.APPLICATION_JSON).content("{\"cantidad\":1,\"usarInsumos\":false}"))
+                .andExpect(status().isForbidden());
+        mvc.perform(post("/api/stock/insumos/{id}/ingresos", queso).with(empleado).with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"cantidad\":1}"))
+                .andExpect(status().isForbidden());
+        mvc.perform(post("/api/stock/insumos/movimientos").with(empleado).with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"lineas\":[" + lineaInsumo(queso, "INGRESO", "1", null, null) + "]}"))
+                .andExpect(status().isForbidden());
+        mvc.perform(post("/api/stock/productos/movimientos").with(empleado).with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"lineas\":[" + lineaProducto(carne, "INGRESO", "1", null, false) + "]}"))
                 .andExpect(status().isForbidden());
 
         assertThat(estado()).isEqualTo(antes);

@@ -13,8 +13,11 @@ import com.sanmartin.empanadas_backend.shared.exception.ConflictoException;
 import com.sanmartin.empanadas_backend.shared.exception.DatoInvalidoException;
 import com.sanmartin.empanadas_backend.shared.exception.NoEncontradoException;
 import com.sanmartin.empanadas_backend.shared.persistence.Pagina;
+import com.sanmartin.empanadas_backend.stock.internal.application.command.LineaMovimiento;
+import com.sanmartin.empanadas_backend.stock.internal.application.command.Operacion;
 import com.sanmartin.empanadas_backend.stock.internal.application.query.FilaMovimiento;
 import com.sanmartin.empanadas_backend.stock.internal.application.query.MovimientoVista;
+import com.sanmartin.empanadas_backend.stock.internal.application.query.OrdenMovimiento;
 import com.sanmartin.empanadas_backend.stock.internal.application.query.SaldoItem;
 import com.sanmartin.empanadas_backend.stock.internal.domain.ItemStock;
 import com.sanmartin.empanadas_backend.stock.internal.domain.Movimiento;
@@ -25,6 +28,7 @@ import com.sanmartin.empanadas_backend.stock.internal.domain.TipoMovimiento;
 import com.sanmartin.empanadas_backend.stock.internal.infrastructure.persistence.MovimientoRepository;
 import com.sanmartin.empanadas_backend.stock.internal.infrastructure.persistence.SaldoRepository;
 import com.sanmartin.empanadas_backend.usuarios.NombresUsuarios;
+import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotNull;
@@ -34,7 +38,6 @@ import jakarta.validation.constraints.Size;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
-import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.validation.annotation.Validated;
@@ -44,12 +47,14 @@ import java.math.RoundingMode;
 import java.time.Clock;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.TreeSet;
 import java.util.function.Function;
+import java.util.function.Supplier;
 import java.util.stream.Collectors;
 
 /**
@@ -66,6 +71,8 @@ public class StockService {
     public static final int TAMANIO_PAGINA = 20;
     /** Upper bound: a bigger page is a load risk, not a feature. */
     public static final int TAMANIO_PAGINA_MAXIMO = 100;
+    /** Most lines one "Nuevo movimiento" may carry, for the same reason. */
+    public static final int MAXIMO_LINEAS = 100;
 
     private static final String SIN_RECETA = "No se puede agregar stock a un producto sin receta";
     /** Supply quantities needed by a batch are rounded once, to the scale of the columns. */
@@ -129,27 +136,28 @@ public class StockService {
 
     // ---------- manual commands (supplies and empanadas) ----------
 
+    /** "Me prestaron X": supplies in by hand, without a purchase. */
+    @Transactional
+    public SaldoItem ingresarInsumo(@NotNull Long insumoId,
+                                    @NotNull @Positive(message = "La cantidad debe ser mayor a cero") BigDecimal cantidad,
+                                    @Size(max = 200, message = "El motivo admite hasta 200 caracteres") String motivo,
+                                    @NotNull Long usuarioId) {
+        return uno(TipoItem.INSUMO, new LineaMovimiento(insumoId, Operacion.INGRESO, cantidad, null, motivo, false),
+                usuarioId);
+    }
+
     /** "Gasté X": blocked, not floored, when the stock does not cover it. */
     @Transactional
     public SaldoItem egresar(@NotNull TipoItem tipo, @NotNull Long itemId,
                              @NotNull @Positive(message = "La cantidad debe ser mayor a cero") BigDecimal cantidad,
                              @Size(max = 200, message = "El motivo admite hasta 200 caracteres") String motivo,
                              @NotNull Long usuarioId) {
-        Item item = cargar(tipo, itemId);
-        item.exigirCantidadValida(cantidad);
-        Saldo saldo = bloquear(tipo, itemId);
-        if (!saldo.alcanza(cantidad)) {
-            throw new ConflictoException("No hay stock suficiente de '%s': hay %s y se quieren egresar %s"
-                    .formatted(item.nombre(), item.formato(saldo.getCantidad()), item.formato(cantidad)));
-        }
-        saldo.egresar(cantidad);
-        guardar(movimiento(saldo, TipoMovimiento.EGRESO, OrigenMovimiento.EGRESO_MANUAL, cantidad.negate(), usuarioId)
-                .motivo(motivo));
-        return saldoDe(saldo);
+        return uno(tipo, new LineaMovimiento(itemId, Operacion.EGRESO, cantidad, null, motivo, false), usuarioId);
     }
 
     /**
-     * Sets the balance to what the user counted, recording the signed difference.
+     * Sets the balance to what the user counted, recording the difference as an INGRESO or an
+     * EGRESO with origin AJUSTE.
      *
      * @param visto the balance the user saw when they started editing; a different current one is a 409
      */
@@ -158,55 +166,171 @@ public class StockService {
                              @NotNull @PositiveOrZero(message = "El stock contado no puede ser negativo") BigDecimal contado,
                              @NotNull @PositiveOrZero BigDecimal visto,
                              @NotNull Long usuarioId) {
-        Item item = cargar(tipo, itemId);
-        item.exigirCantidadValida(contado);
-        Saldo saldo = bloquear(tipo, itemId);
-        if (saldo.getCantidad().compareTo(visto) != 0) {
-            throw new ConflictoException(
-                    "El stock de '%s' cambió mientras lo editabas: ahora hay %s. Revisá el número y volvé a intentar."
-                            .formatted(item.nombre(), item.formato(saldo.getCantidad())));
-        }
-        if (contado.compareTo(saldo.getCantidad()) == 0) {
-            return saldoDe(saldo); // nothing changed: no movement
-        }
-        if (contado.compareTo(saldo.getCantidad()) > 0 && !item.puedeSumar()) {
-            throw new ConflictoException(SIN_RECETA);
-        }
-        BigDecimal delta = saldo.ajustar(contado);
-        guardar(movimiento(saldo, TipoMovimiento.AJUSTE, OrigenMovimiento.AJUSTE, delta, usuarioId));
-        return saldoDe(saldo);
+        return uno(tipo, new LineaMovimiento(itemId, Operacion.AJUSTE, contado, visto, null, false), usuarioId);
     }
 
     /**
      * Empanadas in. With {@code usarInsumos} the recipe's supplies are spent in the same
      * transaction (cantidad_receta × N / rinde each); if any of them is short nothing is saved and
      * the user can uncheck the box to load the empanadas anyway.
+     *
+     * @param motivo stored on the empanadas' movement; the supplies spent say "N × name"
      */
     @Transactional
     public SaldoItem ingresarProducto(@NotNull Long productoId,
                                       @NotNull @Positive(message = "La cantidad debe ser mayor a cero") BigDecimal cantidad,
                                       boolean usarInsumos,
+                                      @Size(max = 200, message = "El motivo admite hasta 200 caracteres") String motivo,
                                       @NotNull Long usuarioId) {
-        ProductoConReceta producto = producto(productoId);
-        exigirEntera(cantidad);
-        if (!producto.tieneReceta()) {
-            throw new ConflictoException(SIN_RECETA);
-        }
-        if (!usarInsumos) {
-            Saldo saldo = bloquear(TipoItem.PRODUCTO, productoId);
-            saldo.ingresar(cantidad);
-            guardar(movimiento(saldo, TipoMovimiento.INGRESO, OrigenMovimiento.INGRESO_MANUAL, cantidad, usuarioId));
-            return saldoDe(saldo);
+        return uno(TipoItem.PRODUCTO,
+                new LineaMovimiento(productoId, Operacion.INGRESO, cantidad, null, motivo, usarInsumos), usuarioId);
+    }
+
+    /**
+     * The "Nuevo movimiento" dialog: several items of one type, all or nothing. Every balance
+     * involved (the lines' items and the supplies their recipes spend) is locked first; then the
+     * lines apply in order, so a later line sees what the earlier ones left. Errors name their line.
+     *
+     * @return the resulting balance of each line's item, in line order
+     */
+    @Transactional
+    public List<SaldoItem> registrar(@NotNull TipoItem tipo,
+                                     @NotNull
+                                     @Size(min = 1, max = MAXIMO_LINEAS, message = "Cargá entre 1 y " + MAXIMO_LINEAS + " líneas")
+                                     List<@NotNull @Valid LineaMovimiento> lineas,
+                                     @NotNull Long usuarioId) {
+        return aplicar(tipo, lineas, usuarioId, true);
+    }
+
+    private SaldoItem uno(TipoItem tipo, LineaMovimiento linea, Long usuarioId) {
+        return aplicar(tipo, List.of(linea), usuarioId, false).getFirst();
+    }
+
+    /** A line that passed every check that does not need the stock. */
+    private record Paso(LineaMovimiento linea, Item item, Map<Long, BigDecimal> necesarios /* supply -> amount, checkbox only */) { }
+
+    /**
+     * Shared by every manual command: one line is a batch of one, without "Línea N:" in its errors.
+     * Any exception rolls the whole transaction back, so a failing line leaves nothing saved.
+     */
+    private List<SaldoItem> aplicar(TipoItem tipo, List<LineaMovimiento> lineas, Long usuarioId, boolean numeradas) {
+        // 1. Everything that does not need the stock, before taking any lock.
+        Map<Long, CostoInsumo> datosItems = tipo == TipoItem.INSUMO
+                ? insumos.costosDe(lineas.stream().map(LineaMovimiento::itemId).collect(Collectors.toSet()))
+                : Map.of();
+        List<Paso> pasos = new ArrayList<>();
+        Map<Long, Integer> lineaDe = new HashMap<>();
+        for (int i = 0; i < lineas.size(); i++) {
+            LineaMovimiento linea = lineas.get(i);
+            Integer repetida = lineaDe.putIfAbsent(linea.itemId(), i);
+            pasos.add(enLinea(i, numeradas, () -> {
+                if (repetida != null) {
+                    throw new DatoInvalidoException("El ítem ya está en la línea %d".formatted(repetida + 1));
+                }
+                Item item = tipo == TipoItem.PRODUCTO ? Item.de(producto(linea.itemId())) : insumo(datosItems, linea.itemId());
+                return validar(linea, item, numeradas);
+            }));
         }
 
-        Map<Long, BigDecimal> necesarios = necesariosPara(producto, cantidad);
-        Saldo saldoProducto = bloquear(TipoItem.PRODUCTO, productoId); // PRODUCTO before INSUMO
-        Map<Long, Saldo> saldosInsumos = bloquear(TipoItem.INSUMO, necesarios.keySet());
-        Map<Long, CostoInsumo> datos = insumos.costosDe(necesarios.keySet());
-        String lote = "%s × %s".formatted(cantidad.stripTrailingZeros().toPlainString(), producto.nombre());
+        // 2. Lock in the global order: PRODUCTO before INSUMO, ids ascending (bloquear sorts them).
+        Set<Long> idsItems = pasos.stream().map(p -> p.item().id()).collect(Collectors.toSet());
+        Set<Long> idsRecetas = pasos.stream().flatMap(p -> p.necesarios().keySet().stream()).collect(Collectors.toSet());
+        Map<Long, Saldo> saldosItems = bloquear(tipo, idsItems);
+        // Only empanada lines spend supplies, so a supply batch never has recipe ids to lock.
+        Map<Long, Saldo> saldosInsumos = tipo == TipoItem.PRODUCTO ? bloquear(TipoItem.INSUMO, idsRecetas) : Map.of();
+        Map<Long, CostoInsumo> datosRecetas = idsRecetas.isEmpty() ? Map.of() : insumos.costosDe(idsRecetas);
+
+        // 3. Apply, in order, on the same locked balances.
+        List<SaldoItem> resultado = new ArrayList<>();
+        for (int i = 0; i < pasos.size(); i++) {
+            Paso paso = pasos.get(i);
+            resultado.add(enLinea(i, numeradas, () -> aplicar(paso, saldosItems.get(paso.item().id()), saldosInsumos,
+                    datosRecetas, usuarioId, numeradas)));
+        }
+        return resultado;
+    }
+
+    private Paso validar(LineaMovimiento linea, Item item, boolean numerada) {
+        Operacion operacion = linea.operacion();
+        if (operacion == Operacion.AJUSTE) {
+            if (linea.visto() == null) {
+                throw new DatoInvalidoException("Falta el stock que estabas viendo");
+            }
+            if (linea.cantidad().signum() < 0) {
+                throw new DatoInvalidoException("El stock contado no puede ser negativo");
+            }
+            if (linea.motivo() != null && !linea.motivo().isBlank()) {
+                throw new DatoInvalidoException("El motivo solo se carga en ingresos y egresos");
+            }
+        } else if (linea.cantidad().signum() <= 0) {
+            throw new DatoInvalidoException("La cantidad debe ser mayor a cero");
+        }
+        if (linea.usarInsumos() && operacion != Operacion.INGRESO) {
+            throw new DatoInvalidoException("\"Usar insumos actuales\" solo aplica a ingresos");
+        }
+        item.exigirCantidadValida(linea.cantidad());
+        if (operacion == Operacion.INGRESO && !item.puedeSumar()) {
+            throw new ConflictoException(sinReceta(item, numerada));
+        }
+        Map<Long, BigDecimal> necesarios = linea.usarInsumos() ? necesariosPara(item.producto(), linea.cantidad()) : Map.of();
+        return new Paso(linea, item, necesarios);
+    }
+
+    private SaldoItem aplicar(Paso paso, Saldo saldo, Map<Long, Saldo> saldosInsumos, Map<Long, CostoInsumo> datosRecetas,
+                              Long usuarioId, boolean numerada) {
+        LineaMovimiento linea = paso.linea();
+        Item item = paso.item();
+        BigDecimal cantidad = linea.cantidad();
+        switch (linea.operacion()) {
+            case INGRESO -> {
+                if (linea.usarInsumos()) {
+                    producir(paso, saldo, saldosInsumos, datosRecetas, usuarioId);
+                } else {
+                    saldo.ingresar(cantidad);
+                    guardar(movimiento(saldo, TipoMovimiento.INGRESO, OrigenMovimiento.INGRESO_MANUAL, cantidad, usuarioId)
+                            .motivo(linea.motivo()));
+                }
+            }
+            case EGRESO -> {
+                if (!saldo.alcanza(cantidad)) {
+                    throw new ConflictoException("No hay stock suficiente de '%s': hay %s y se quieren egresar %s"
+                            .formatted(item.nombre(), item.formato(saldo.getCantidad()), item.formato(cantidad)));
+                }
+                saldo.egresar(cantidad);
+                guardar(movimiento(saldo, TipoMovimiento.EGRESO, OrigenMovimiento.EGRESO_MANUAL, cantidad.negate(), usuarioId)
+                        .motivo(linea.motivo()));
+            }
+            case AJUSTE -> {
+                if (saldo.getCantidad().compareTo(linea.visto()) != 0) {
+                    throw new ConflictoException(
+                            "El stock de '%s' cambió mientras lo editabas: ahora hay %s. Revisá el número y volvé a intentar."
+                                    .formatted(item.nombre(), item.formato(saldo.getCantidad())));
+                }
+                int sentido = cantidad.compareTo(saldo.getCantidad());
+                if (sentido > 0 && !item.puedeSumar()) {
+                    throw new ConflictoException(sinReceta(item, numerada));
+                }
+                if (sentido != 0) { // the same value: nothing changed, no movement
+                    BigDecimal delta = saldo.ajustar(cantidad);
+                    TipoMovimiento tipo = sentido > 0 ? TipoMovimiento.INGRESO : TipoMovimiento.EGRESO;
+                    guardar(movimiento(saldo, tipo, OrigenMovimiento.AJUSTE, delta, usuarioId));
+                }
+            }
+        }
+        return saldoDe(saldo);
+    }
+
+    /**
+     * Empanadas in with "Usar insumos actuales": checks every supply against what is left now
+     * (earlier lines included) and names all the short ones at once.
+     */
+    private void producir(Paso paso, Saldo saldoProducto, Map<Long, Saldo> saldosInsumos,
+                          Map<Long, CostoInsumo> datos, Long usuarioId) {
+        BigDecimal cantidad = paso.linea().cantidad();
+        String lote = "%s × %s".formatted(cantidad.stripTrailingZeros().toPlainString(), paso.item().nombre());
 
         List<String> faltantes = new ArrayList<>();
-        necesarios.forEach((insumoId, necesario) -> {
+        paso.necesarios().forEach((insumoId, necesario) -> {
             Saldo saldo = saldosInsumos.get(insumoId);
             if (!saldo.alcanza(necesario)) {
                 CostoInsumo insumo = insumoDeReceta(datos, insumoId);
@@ -222,14 +346,35 @@ public class StockService {
 
         saldoProducto.ingresar(cantidad);
         Movimiento ingreso = guardar(movimiento(saldoProducto, TipoMovimiento.INGRESO, OrigenMovimiento.PRODUCCION,
-                cantidad, usuarioId));
-        necesarios.forEach((insumoId, necesario) -> {
+                cantidad, usuarioId).motivo(paso.linea().motivo()));
+        paso.necesarios().forEach((insumoId, necesario) -> {
             Saldo saldo = saldosInsumos.get(insumoId);
             saldo.egresar(necesario);
             guardar(movimiento(saldo, TipoMovimiento.EGRESO, OrigenMovimiento.CONSUMO_PRODUCCION, necesario.negate(), usuarioId)
                     .loteId(ingreso.getId()).motivo(lote));
         });
-        return saldoDe(saldoProducto);
+    }
+
+    /** Batch errors say which line failed; a single command's errors stay as they always were. */
+    private static <T> T enLinea(int indice, boolean numerada, Supplier<T> paso) {
+        if (!numerada) {
+            return paso.get();
+        }
+        String linea = "Línea %d: ".formatted(indice + 1);
+        try {
+            return paso.get();
+        } catch (ConflictoException e) {
+            throw new ConflictoException(linea + e.getMessage(), e);
+        } catch (DatoInvalidoException e) {
+            throw new DatoInvalidoException(linea + e.getMessage(), e);
+        } catch (NoEncontradoException e) {
+            throw new NoEncontradoException(linea + e.getMessage(), e);
+        }
+    }
+
+    /** In a batch the line number alone does not say which product: the name is added. */
+    private static String sinReceta(Item item, boolean numerada) {
+        return numerada ? "%s ('%s')".formatted(SIN_RECETA, item.nombre()) : SIN_RECETA;
     }
 
     // ---------- queries ----------
@@ -244,7 +389,7 @@ public class StockService {
     }
 
     /**
-     * One page of the ledger, newest first. Three queries whatever the page size (page, count and
+     * One page of the ledger, filtered and sorted in the database. Three queries whatever the page size (page, count and
      * one batch per name source), no entity loaded.
      */
     @Transactional(readOnly = true)
@@ -252,12 +397,14 @@ public class StockService {
             @NotNull TipoItem tipoItem,
             Long itemId,
             TipoMovimiento tipo,
+            OrigenMovimiento origen,
+            @NotNull OrdenMovimiento orden,
             @Min(value = 0, message = "La página no puede ser negativa") int pagina,
             @Min(value = 1, message = "El tamaño de página debe ser al menos 1")
             @Max(value = TAMANIO_PAGINA_MAXIMO, message = "El tamaño de página no puede superar " + TAMANIO_PAGINA_MAXIMO)
             int tamanio) {
-        Page<FilaMovimiento> filas = movimientos.search(tipoItem, itemId, tipo,
-                PageRequest.of(pagina, tamanio, Sort.by(Sort.Direction.DESC, "id")));
+        Page<FilaMovimiento> filas = movimientos.search(tipoItem, itemId, tipo, origen,
+                PageRequest.of(pagina, tamanio, orden.sort()));
         Set<Long> itemIds = filas.getContent().stream().map(FilaMovimiento::itemId).collect(Collectors.toSet());
         Set<Long> usuarioIds = filas.getContent().stream().map(FilaMovimiento::registradoPor).collect(Collectors.toSet());
 
@@ -279,7 +426,21 @@ public class StockService {
     // ---------- helpers ----------
 
     /** What a command needs to know about the item: its name for messages, its unit, its rules. */
-    private record Item(TipoItem tipo, String nombre, String unidad, boolean puedeSumar) {
+    /**
+     * What a command needs to know about the item: its name for messages, its unit, its rules.
+     *
+     * @param producto the empanada and its recipe; null for a supply
+     */
+    private record Item(TipoItem tipo, Long id, String nombre, String unidad, ProductoConReceta producto) {
+
+        static Item de(ProductoConReceta producto) {
+            return new Item(TipoItem.PRODUCTO, producto.id(), producto.nombre(), UNIDADES, producto);
+        }
+
+        /** Only a product without recipe cannot go up. */
+        boolean puedeSumar() {
+            return producto == null || producto.tieneReceta();
+        }
 
         String formato(BigDecimal cantidad) {
             return StockService.formato(cantidad, unidad);
@@ -293,16 +454,12 @@ public class StockService {
         }
     }
 
-    private Item cargar(TipoItem tipo, Long itemId) {
-        if (tipo == TipoItem.PRODUCTO) {
-            ProductoConReceta producto = producto(itemId);
-            return new Item(tipo, producto.nombre(), UNIDADES, producto.tieneReceta());
-        }
-        CostoInsumo insumo = insumos.costosDe(Set.of(itemId)).get(itemId);
+    private static Item insumo(Map<Long, CostoInsumo> datos, Long insumoId) {
+        CostoInsumo insumo = datos.get(insumoId);
         if (insumo == null) {
-            throw new NoEncontradoException("No existe el insumo %d".formatted(itemId));
+            throw new NoEncontradoException("No existe el insumo %d".formatted(insumoId));
         }
-        return new Item(tipo, insumo.nombre(), unidad(insumo.unidadBase()), true);
+        return new Item(TipoItem.INSUMO, insumoId, insumo.nombre(), unidad(insumo.unidadBase()), null);
     }
 
     private ProductoConReceta producto(Long productoId) {
@@ -355,10 +512,6 @@ public class StockService {
 
     private Movimiento guardar(Movimiento.MovimientoBuilder builder) {
         return movimientos.save(builder.build());
-    }
-
-    private Saldo bloquear(TipoItem tipo, Long itemId) {
-        return bloquear(tipo, List.of(itemId)).get(itemId);
     }
 
     /** Creates the missing rows at 0, then locks them all, in id order. */
