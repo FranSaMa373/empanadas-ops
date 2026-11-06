@@ -18,12 +18,15 @@ export function hoyIso(): string {
   return `${hoy.getFullYear()}-${mes}-${dia}`
 }
 
-/** "2026-11-03T14:05:00Z" -> "03/11/2026 11:05" in local time (instants are fine to convert). */
+/** Every date in the app reads like formatFecha: two-digit day and month, four-digit year ("06/11/2026"). */
+const DIA = { day: '2-digit', month: '2-digit', year: 'numeric' } as const
+
+/** "2026-11-03T14:05:00Z" -> "03/11/2026, 11:05 a. m." in local time (instants are fine to convert). */
 export function formatInstante(iso: string): string {
-  return new Intl.DateTimeFormat('es-AR', { dateStyle: 'short', timeStyle: 'short' }).format(new Date(iso))
+  return new Intl.DateTimeFormat('es-AR', { ...DIA, hour: 'numeric', minute: '2-digit' }).format(new Date(iso))
 }
 
 /** "2026-11-03T14:05:00Z" -> "03/11/2026" (the local day only): tables show the day, details show the time too. */
 export function formatDiaDeInstante(iso: string): string {
-  return new Intl.DateTimeFormat('es-AR', { dateStyle: 'short' }).format(new Date(iso))
+  return new Intl.DateTimeFormat('es-AR', DIA).format(new Date(iso))
 }
