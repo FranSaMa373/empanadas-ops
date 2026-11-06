@@ -413,7 +413,7 @@ function TablaInsumos({ lista, nuevos, acciones, orden, onOrdenar }: TablaProps)
       {lista.map((insumo) => (
         <GrupoFilas key={insumo.id} className={cn(!insumo.activo && 'bg-page text-soft')}>
           <Fila>
-            <Celda etiqueta="Insumo" lado="principal" className="font-semibold">
+            <Celda etiqueta="Insumo" lado="principal" className="font-semibold sm:whitespace-normal">
               <span className="inline-flex flex-wrap items-center gap-x-2 gap-y-1">
                 {insumo.nombre}
                 {!insumo.activo && <Inactivo />}

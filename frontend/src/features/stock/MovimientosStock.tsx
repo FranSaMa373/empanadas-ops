@@ -331,14 +331,14 @@ function TablaMovimientos({ lista, nombreItem, orden, onOrdenar }: TablaProps) {
       {lista.map((movimiento) => (
         <GrupoFilas key={movimiento.id}>
           <Fila>
-            <Celda etiqueta={nombreItem === 'insumo' ? 'Insumo' : 'Producto'} lado="principal" className="font-semibold">
+            <Celda etiqueta={nombreItem === 'insumo' ? 'Insumo' : 'Producto'} lado="principal" className="font-semibold sm:whitespace-normal">
               {movimiento.item}
             </Celda>
             {/* May wrap: a long reason goes under the origin. */}
-            <Celda etiqueta="Origen" className="min-w-40 sm:whitespace-normal">
+            <Celda etiqueta="Origen" className="min-w-32 sm:whitespace-normal">
               <OrigenMovimientoTexto movimiento={movimiento} />
             </Celda>
-            <Celda etiqueta="Usuario" className="text-soft">
+            <Celda etiqueta="Usuario" className="text-soft sm:whitespace-normal">
               {movimiento.usuario}
             </Celda>
             <Celda etiqueta="Cantidad" className="sm:whitespace-normal">
@@ -347,7 +347,8 @@ function TablaMovimientos({ lista, nombreItem, orden, onOrdenar }: TablaProps) {
             <Celda etiqueta="Saldo" className="dinero">
               {formatStock(movimiento.saldo, movimiento.unidadBase)}
             </Celda>
-            <Celda etiqueta="Fecha" className="dinero text-soft">
+            {/* Date and time may go on two lines so the ledger fits next to the sidebar. */}
+            <Celda etiqueta="Fecha" className="dinero text-soft sm:whitespace-normal">
               {formatInstante(movimiento.fecha)}
             </Celda>
             <Celda etiqueta="Tipo">

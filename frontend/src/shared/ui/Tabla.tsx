@@ -37,8 +37,20 @@ type TablaProps = ComponentProps<'table'> & {
 
 export function Tabla({ className, soloEscritorio = false, ...props }: TablaProps) {
   return (
-    <div className={cn('overflow-hidden rounded-panel border border-line bg-panel', soloEscritorio && 'max-sm:hidden')}>
-      <table role="table" className={cn('w-full border-collapse text-left text-base max-sm:block', className)} {...props} />
+    // overflow-x-auto, not hidden: when the columns do not fit (a narrow window, long values) the
+    // table scrolls inside its panel instead of cutting the columns on the right.
+    <div className={cn('overflow-x-auto rounded-panel border border-line bg-panel', soloEscritorio && 'max-sm:hidden')}>
+      <table
+        role="table"
+        className={cn(
+          'w-full border-collapse text-left text-base max-sm:block',
+          // A sortable right-aligned last column hangs its arrow past the label (see CabeceraOrdenable):
+          // the whole column gets room for it, so the arrow is not cut and labels still line up with values.
+          'sm:[&:has(th:last-child[aria-sort])_:is(th,td):last-child]:pr-7',
+          className,
+        )}
+        {...props}
+      />
     </div>
   )
 }
