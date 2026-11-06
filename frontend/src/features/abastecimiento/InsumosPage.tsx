@@ -1,6 +1,6 @@
 import { useId, useState } from 'react'
 import { Outlet, useLocation } from 'react-router'
-import { formatInstante } from '../../shared/lib/fechas'
+import { formatDiaDeInstante } from '../../shared/lib/fechas'
 import { cn } from '../../shared/lib/cn'
 import { mensajeDeError } from '../../shared/lib/errores'
 import { direccionDe, type ColumnaOrden, type Orden } from '../../shared/lib/orden'
@@ -56,7 +56,7 @@ const CLAVES_FILTRO = ['q', 'unidad', 'costo', 'estado']
 const COLUMNAS_ORDEN: readonly ColumnaOrden<CampoOrdenInsumos>[] = [
   { campo: 'nombre', etiqueta: 'Nombre', desc: 'de la Z a la A', asc: 'de la A a la Z' },
   { campo: 'costo', etiqueta: 'Costo', desc: 'de mayor a menor', asc: 'de menor a mayor' },
-  { campo: 'actualizado', etiqueta: 'Última actualización', desc: 'más recientes primero', asc: 'más antiguos primero' },
+  { campo: 'actualizado', etiqueta: 'Actualización', desc: 'más recientes primero', asc: 'más antiguos primero' },
 ]
 const CAMPOS_ORDEN = COLUMNAS_ORDEN.map((c) => c.campo)
 const ORDEN_POR_DEFECTO: Orden<CampoOrdenInsumos> = { campo: 'nombre', direccion: 'asc' }
@@ -378,8 +378,9 @@ function stockTexto(insumo: Insumo, acciones: Acciones): string {
   return cantidad === undefined ? '—' : formatStock(cantidad, insumo.unidadBase)
 }
 
+/** The day only; the time is in the supply's details. */
 function actualizado(insumo: Insumo): string {
-  return insumo.costoActualizadoEn ? formatInstante(insumo.costoActualizadoEn) : 'Sin compras'
+  return insumo.costoActualizadoEn ? formatDiaDeInstante(insumo.costoActualizadoEn) : 'Sin compras'
 }
 
 /**
@@ -405,7 +406,7 @@ function TablaInsumos({ lista, nuevos, acciones, orden, onOrdenar }: TablaProps)
           </CabeceraOrdenable>
           <Cabecera>Stock</Cabecera>
           <CabeceraOrdenable {...ordenable('costo')}>Costo</CabeceraOrdenable>
-          <CabeceraOrdenable {...ordenable('actualizado')}>Última actualización</CabeceraOrdenable>
+          <CabeceraOrdenable {...ordenable('actualizado')}>Actualización</CabeceraOrdenable>
           <Cabecera>Acciones</Cabecera>
         </Fila>
       </CabeceraTabla>
@@ -426,7 +427,7 @@ function TablaInsumos({ lista, nuevos, acciones, orden, onOrdenar }: TablaProps)
             <Celda etiqueta="Costo" className="sm:whitespace-normal">
               <CostoInsumo insumo={insumo} cambio={nuevos.has(insumo.id)} />
             </Celda>
-            <Celda etiqueta="Última actualización" className="dinero text-soft">
+            <Celda etiqueta="Actualización" className="dinero text-soft">
               {actualizado(insumo)}
             </Celda>
             <Celda className="py-1">

@@ -22,3 +22,8 @@ export function hoyIso(): string {
 export function formatInstante(iso: string): string {
   return new Intl.DateTimeFormat('es-AR', { dateStyle: 'short', timeStyle: 'short' }).format(new Date(iso))
 }
+
+/** "2026-11-03T14:05:00Z" -> "03/11/2026" (the local day only): tables show the day, details show the time too. */
+export function formatDiaDeInstante(iso: string): string {
+  return new Intl.DateTimeFormat('es-AR', { dateStyle: 'short' }).format(new Date(iso))
+}

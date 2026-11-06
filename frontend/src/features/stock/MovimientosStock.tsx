@@ -2,7 +2,7 @@ import { useEffect, useId, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { Link, Outlet, useLocation } from 'react-router'
 import { cn } from '../../shared/lib/cn'
-import { formatInstante } from '../../shared/lib/fechas'
+import { formatDiaDeInstante, formatInstante } from '../../shared/lib/fechas'
 import { direccionDe, ordenApi, type ColumnaOrden, type Orden } from '../../shared/lib/orden'
 import { estadoModal } from '../../shared/lib/useCerrarModal'
 import { useFiltrosUrl } from '../../shared/lib/useFiltrosUrl'
@@ -16,6 +16,7 @@ import { ItemMovil, ListaMovil } from '../../shared/ui/ListaMovil'
 import { PageHeader } from '../../shared/ui/PageHeader'
 import { Paginador } from '../../shared/ui/Paginador'
 import { Select } from '../../shared/ui/Select'
+import { Tooltip } from '../../shared/ui/Tooltip'
 import { Cargando, Esqueleto } from '../../shared/ui/Skeleton'
 import { Cabecera, CabeceraOrdenable, CabeceraTabla, Celda, Fila, GrupoFilas, Tabla } from '../../shared/ui/Tabla'
 import { IconoMas } from '../../shared/ui/icons'
@@ -347,9 +348,13 @@ function TablaMovimientos({ lista, nombreItem, orden, onOrdenar }: TablaProps) {
             <Celda etiqueta="Saldo" className="dinero">
               {formatStock(movimiento.saldo, movimiento.unidadBase)}
             </Celda>
-            {/* Date and time may go on two lines so the ledger fits next to the sidebar. */}
-            <Celda etiqueta="Fecha" className="dinero text-soft sm:whitespace-normal">
-              {formatInstante(movimiento.fecha)}
+            {/* The day only; the time shows on hover or keyboard focus. */}
+            <Celda etiqueta="Fecha" className="dinero text-soft">
+              <Tooltip alinear="fin" texto={formatInstante(movimiento.fecha)}>
+                <span tabIndex={0} className="rounded-sm">
+                  {formatDiaDeInstante(movimiento.fecha)}
+                </span>
+              </Tooltip>
             </Celda>
             <Celda etiqueta="Tipo">
               <TipoMovimientoInsignia tipo={movimiento.tipo} />
