@@ -35,22 +35,50 @@ export const clavesStock = {
     [...STOCK, 'movimientos', tipo, { ...filtros, pagina, tamanio }] as const,
 }
 
-/** Item id -> balance. Absent ids have 0 (the backend only keeps rows for items that ever moved). */
+/**
+ * Item id -> balance, in the answer of `useSaldos` (every item, no ids): it only lists the items
+ * that ever moved, so an absent id has 0. Answers asked by ids never need this (see useSaldosDe).
+ */
 export function cantidadDe(saldos: SaldoItem[] | undefined, itemId: number): number {
   return saldos?.find((s) => s.itemId === itemId)?.cantidad ?? 0
 }
 
 /**
- * Balances of one item type: every item (`ids` undefined, the supplies list) or a batch (one page
- * of products). Stock changes from several screens (a purchase moves supplies), so it is always
- * asked again when a screen opens.
+ * The balance of every item of one type (the supplies list, "Nuevo movimiento"). Stock changes
+ * from several screens (a purchase moves supplies), so it is always asked again when a screen opens.
  */
-export function useSaldos(tipo: TipoItem, ids?: readonly number[]) {
+export function useSaldos(tipo: TipoItem) {
+  return useQuery({
+    queryKey: clavesStock.saldosDe(tipo, undefined),
+    queryFn: () => listarSaldos(tipo),
+    staleTime: 0,
+  })
+}
+
+/**
+ * The balances of a batch of items (one page of products) as id -> balance. Asked by ids, the
+ * backend answers one element per id (0 for an item that never moved), so there is no fallback.
+ */
+export function useSaldosDe(tipo: TipoItem, ids: readonly number[]) {
   return useQuery({
     queryKey: clavesStock.saldosDe(tipo, ids),
     queryFn: () => listarSaldos(tipo, ids),
-    enabled: ids === undefined || ids.length > 0,
-    // No placeholder: another page's balances would read as 0 for this page's items.
+    enabled: ids.length > 0,
+    select: (saldos) => new Map(saldos.map((s) => [s.itemId, s.cantidad])),
+    // No placeholder: another page's balances must not be read as this page's.
+    staleTime: 0,
+  })
+}
+
+/** One item's balance (an edit or stock dialog); `id` that is not a valid id never asks the API. */
+export function useSaldo(tipo: TipoItem, id: number) {
+  const valido = Number.isInteger(id) && id > 0
+  return useQuery({
+    queryKey: clavesStock.saldosDe(tipo, valido ? [id] : []),
+    queryFn: () => listarSaldos(tipo, [id]),
+    enabled: valido,
+    // One id asked, one element answered.
+    select: (saldos) => saldos[0].cantidad,
     staleTime: 0,
   })
 }

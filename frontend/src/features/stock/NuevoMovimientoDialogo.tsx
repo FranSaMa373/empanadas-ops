@@ -8,31 +8,17 @@ import { Button } from '../../shared/ui/Button'
 import { CuerpoDialog, Dialog, PieDialog } from '../../shared/ui/Dialog'
 import { EmptyState } from '../../shared/ui/EmptyState'
 import { ErrorState } from '../../shared/ui/ErrorState'
-import { Input } from '../../shared/ui/Input'
 import { Select } from '../../shared/ui/Select'
 import { Cargando, Esqueleto } from '../../shared/ui/Skeleton'
-import { Tooltip } from '../../shared/ui/Tooltip'
-import { IconoMas, IconoQuitar } from '../../shared/ui/icons'
+import { IconoMas } from '../../shared/ui/icons'
 import { useDialogo } from '../../shared/ui/useDialogo'
-import type { UnidadBase } from '../abastecimiento/abastecimientoApi'
-import { nombreUnidad } from '../abastecimiento/unidades'
+import { LineaMovimiento, type FilaMovimiento, type ItemMovimiento } from './LineaMovimiento'
 import { cantidadDe, useRegistrarMovimientos, useSaldos, type LineaNueva } from './queries'
 import type { Operacion, SaldoItem, TipoItem } from './stockApi'
-import { etiquetaOperacion, formatStock, parseStock } from './stockVista'
+import { etiquetaOperacion, parseStock } from './stockVista'
 
-const MOTIVO_MAXIMO = 200
 /** The backend's limit (StockService.MAXIMO_LINEAS). */
 const LINEAS_MAXIMAS = 100
-
-/** What the dialog needs to know about a supply or an empanada. */
-export type ItemMovimiento = {
-  id: number
-  nombre: string
-  /** Null = an empanada: whole units. */
-  unidad: UnidadBase | null
-  /** An empanada without recipe cannot go up (the backend refuses): it is not offered for an Ingreso. */
-  sinReceta: boolean
-}
 
 type Props = {
   tipo: TipoItem
@@ -116,17 +102,14 @@ function SoloCerrar({ onCerrar, children }: { onCerrar: () => void; children: Re
   )
 }
 
-type FilaMovimiento = {
-  clave: number
-  itemId: string
-  cantidad: string
-  motivo: string
-  usarInsumos: boolean
-  /** The balance shown when the item was chosen: what an Ajuste sends as `visto`. */
-  visto: number
-}
-
-const filaVacia = (clave: number): FilaMovimiento => ({ clave, itemId: '', cantidad: '', motivo: '', usarInsumos: false, visto: 0 })
+const filaVacia = (clave: number): FilaMovimiento => ({
+  clave,
+  itemId: '',
+  cantidad: '',
+  motivo: '',
+  usarInsumos: false,
+  visto: 0,
+})
 
 type FormProps = {
   tipo: TipoItem
@@ -253,111 +236,22 @@ function NuevoMovimientoForm({ tipo, items, saldos, refrescarSaldos }: FormProps
 
         <fieldset className="space-y-3">
           <legend className="mb-2 text-sm font-semibold">{empanadas ? 'Productos' : 'Insumos'}</legend>
-          {filas.map((fila, indice) => {
-            const item = porId.get(fila.itemId)
-            const error = intentado ? errores[indice] : null
-            const unidad = item ? (item.unidad ? nombreUnidad[item.unidad] : 'u') : ''
-            const nombreFila = item?.nombre ?? `${nombreItem} ${indice + 1}`
-            return (
-              <div key={fila.clave} className="space-y-2 rounded-control border border-line p-3">
-                <div className="grid grid-cols-[1fr_auto] items-start gap-2 sm:grid-cols-[1fr_10rem_auto]">
-                  <div className="col-span-2 space-y-1 sm:col-span-1">
-                    <label htmlFor={`item-${fila.clave}`} className="sr-only">
-                      {empanadas ? 'Producto' : 'Insumo'} {indice + 1}
-                    </label>
-                    <Select
-                      id={`item-${fila.clave}`}
-                      value={fila.itemId}
-                      onChange={(e) => elegirItem(fila.clave, e.target.value)}
-                    >
-                      <option value="">Elegí un {nombreItem}…</option>
-                      {items
-                        .filter((i) => String(i.id) === fila.itemId || !elegidos.has(String(i.id)))
-                        .map((i) => (
-                          // Shown but not choosable: the line explains why instead of the item vanishing.
-                          <option key={i.id} value={i.id} disabled={sinRecetaBloquea && i.sinReceta}>
-                            {i.nombre}
-                            {sinRecetaBloquea && i.sinReceta ? ' (sin receta)' : ''}
-                          </option>
-                        ))}
-                    </Select>
-                    {item && (
-                      <p className="text-sm text-soft">
-                        Hay <span className="dinero font-semibold text-ink">{formatStock(fila.visto, item.unidad)}</span>
-                      </p>
-                    )}
-                    {error && <p className="text-sm font-semibold text-danger">{error}</p>}
-                  </div>
-                  <div className="relative">
-                    <label htmlFor={`cantidad-${fila.clave}`} className="sr-only">
-                      {ajuste ? 'Stock contado' : 'Cantidad'} de {nombreFila}
-                    </label>
-                    <Input
-                      id={`cantidad-${fila.clave}`}
-                      inputMode={empanadas ? 'numeric' : 'decimal'}
-                      autoComplete="off"
-                      placeholder={ajuste ? 'Contado' : 'Cantidad'}
-                      value={fila.cantidad}
-                      onChange={(e) => cambiarFila(fila.clave, { cantidad: e.target.value })}
-                      className="pr-9"
-                    />
-                    <span
-                      aria-hidden="true"
-                      className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-sm text-soft"
-                    >
-                      {unidad}
-                    </span>
-                  </div>
-                  <Tooltip texto={filas.length === 1 ? 'Hace falta al menos una línea' : 'Quitar'}>
-                    <Button
-                      variant="danger-quiet"
-                      icono
-                      aria-label={`Quitar ${nombreFila}`}
-                      disabled={filas.length === 1}
-                      onClick={() => quitarFila(fila.clave)}
-                    >
-                      <IconoQuitar className="size-4.5" />
-                    </Button>
-                  </Tooltip>
-                </div>
-
-                {!ajuste && (
-                  <div>
-                    <label htmlFor={`motivo-${fila.clave}`} className="sr-only">
-                      Motivo de {nombreFila} (opcional)
-                    </label>
-                    <Input
-                      id={`motivo-${fila.clave}`}
-                      maxLength={MOTIVO_MAXIMO}
-                      placeholder={operacion === 'INGRESO' ? 'Motivo (opcional)' : 'Motivo (opcional), ej: se echó a perder'}
-                      value={fila.motivo}
-                      onChange={(e) => cambiarFila(fila.clave, { motivo: e.target.value })}
-                    />
-                  </div>
-                )}
-
-                {empanadas && operacion === 'INGRESO' && item && !item.sinReceta && (
-                  <div className="flex items-start gap-3">
-                    <input
-                      id={`usar-insumos-${fila.clave}`}
-                      type="checkbox"
-                      className="mt-0.5 size-5 shrink-0 cursor-pointer"
-                      checked={fila.usarInsumos}
-                      onChange={(e) => cambiarFila(fila.clave, { usarInsumos: e.target.checked })}
-                    />
-                    <label htmlFor={`usar-insumos-${fila.clave}`} className="min-w-0 cursor-pointer text-base">
-                      <span className="block font-semibold">Usar insumos actuales</span>
-                      <span className="block text-sm text-soft">
-                        {fila.usarInsumos
-                          ? 'Descuenta de cada insumo lo que lleva la receta. Si alguno no alcanza, no se guarda nada.'
-                          : 'Sin el tilde, las empanadas entran sin descontar insumos.'}
-                      </span>
-                    </label>
-                  </div>
-                )}
-              </div>
-            )
-          })}
+          {filas.map((fila, indice) => (
+            <LineaMovimiento
+              key={fila.clave}
+              fila={fila}
+              indice={indice}
+              items={items}
+              elegidos={elegidos}
+              operacion={operacion}
+              empanadas={empanadas}
+              error={intentado ? errores[indice] : null}
+              puedeQuitar={filas.length > 1}
+              onCambiar={(cambios) => cambiarFila(fila.clave, cambios)}
+              onElegirItem={(itemId) => elegirItem(fila.clave, itemId)}
+              onQuitar={() => quitarFila(fila.clave)}
+            />
+          ))}
 
           <div className="flex flex-wrap items-center gap-3">
             <Button variant="secondary" onClick={agregarFila} disabled={!puedeAgregar}>

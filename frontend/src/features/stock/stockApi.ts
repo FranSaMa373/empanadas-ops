@@ -33,7 +33,10 @@ export type FiltrosMovimientos = Pick<ConsultaMovimientos, 'itemId' | 'movimient
 
 export const TAMANIO_PAGINA = 20
 
-/** Without `ids`, every item of that type with a balance. An item absent from the answer has 0. */
+/**
+ * With `ids`, exactly one element per id (0 for an item that never moved). Without them, every
+ * item of that type that has a balance: an item absent from that answer has 0.
+ */
 export function listarSaldos(tipo: TipoItem, ids?: readonly number[]): Promise<SaldoItem[]> {
   const params = new URLSearchParams({ tipo })
   if (ids) params.set('ids', ids.join(','))

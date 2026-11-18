@@ -30,7 +30,7 @@ import {
   IconoProductos,
   IconoReactivar,
 } from '../../shared/ui/icons'
-import { cantidadDe, useSaldos } from '../stock/queries'
+import { useSaldosDe } from '../stock/queries'
 import { formatStock } from '../stock/stockVista'
 import { CostoProducto } from './CostoProducto'
 import { PestaniasProductos } from './MovimientosProductosPage'
@@ -101,8 +101,8 @@ export function ProductosPage() {
   const desactivar = useDesactivarProducto()
   const reactivar = useReactivarProducto()
   const datos = productos.data
-  // The balances of this page's products, in one call; a product that never moved has 0.
-  const saldos = useSaldos('PRODUCTO', datos?.contenido.map((p) => p.id) ?? [])
+  // The balances of this page's products, in one call; one per product (0 if it never moved).
+  const saldos = useSaldosDe('PRODUCTO', datos?.contenido.map((p) => p.id) ?? [])
 
   // The page went past the end (e.g. the last product of the last page was deactivated).
   const totalPaginas = datos?.totalPaginas
@@ -135,7 +135,7 @@ export function ProductosPage() {
     onDesactivar: handleDesactivar,
     onReactivar: (producto) => reactivar.mutate(producto.id),
     // The key carries the page's ids: another page's balances are never read as this page's.
-    stockDe: (producto) => (saldos.data ? cantidadDe(saldos.data, producto.id) : undefined),
+    stockDe: (producto) => saldos.data?.get(producto.id),
   }
   const errorAccion = desactivar.error ?? reactivar.error
 
