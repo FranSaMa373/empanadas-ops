@@ -21,6 +21,7 @@ import org.springframework.test.web.servlet.request.RequestPostProcessor;
 
 import java.time.LocalDate;
 import java.time.ZoneId;
+import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.contains;
@@ -73,6 +74,17 @@ class ProductosApiTest {
 
     // ---------- helpers ----------
 
+    /**
+     * A fresh Idempotency-Key per request (S18 item 16): every call of these tests is a new
+     * submission; repeated keys are covered by IdempotenciaApiTest.
+     */
+    private static RequestPostProcessor nuevaClave() {
+        return request -> {
+            request.addHeader("Idempotency-Key", UUID.randomUUID().toString());
+            return request;
+        };
+    }
+
     /** Real double-submit CSRF (see AbastecimientoApiTest for why not SecurityMockMvc's csrf()). */
     private RequestPostProcessor csrf() {
         return request -> {
@@ -101,14 +113,14 @@ class ProductosApiTest {
     }
 
     private long crearInsumo(String nombre, String unidadBase) throws Exception {
-        return idDe(mvc.perform(post("/api/insumos").with(duenio).with(csrf())
+        return idDe(mvc.perform(post("/api/insumos").with(duenio).with(csrf()).with(nuevaClave())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"nombre\":\"%s\",\"unidadBase\":\"%s\"}".formatted(nombre, unidadBase)))
                 .andExpect(status().isCreated()));
     }
 
     private void comprar(long insumoId, String cantidad, String unidad, long costoCentavos) throws Exception {
-        mvc.perform(post("/api/compras").with(duenio).with(csrf())
+        mvc.perform(post("/api/compras").with(duenio).with(csrf()).with(nuevaClave())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"fecha":"%s","proveedor":"Mayorista","items":[
@@ -118,14 +130,14 @@ class ProductosApiTest {
     }
 
     private ResultActions crearProducto(String nombre) throws Exception {
-        return mvc.perform(post("/api/productos").with(duenio).with(csrf())
+        return mvc.perform(post("/api/productos").with(duenio).with(csrf()).with(nuevaClave())
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{\"nombre\":\"%s\"}".formatted(nombre)));
     }
 
     /** {@code ingredientes} as JSON pairs, e.g. {@code {"insumoId":1,"cantidad":100}}. */
     private ResultActions definirReceta(long productoId, int rinde, long version, String... ingredientes) throws Exception {
-        return mvc.perform(put("/api/productos/{id}/receta", productoId).with(duenio).with(csrf())
+        return mvc.perform(put("/api/productos/{id}/receta", productoId).with(duenio).with(csrf()).with(nuevaClave())
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{\"rinde\":%d,\"version\":%d,\"ingredientes\":[%s]}"
                         .formatted(rinde, version, String.join(",", ingredientes))));
@@ -145,7 +157,7 @@ class ProductosApiTest {
     void anonimo_recibe_401_y_empleado_403() throws Exception {
         mvc.perform(get("/api/productos")).andExpect(status().isUnauthorized());
         mvc.perform(get("/api/productos").with(empleado)).andExpect(status().isForbidden());
-        mvc.perform(post("/api/productos").with(empleado).with(csrf())
+        mvc.perform(post("/api/productos").with(empleado).with(csrf()).with(nuevaClave())
                         .contentType(MediaType.APPLICATION_JSON).content("{\"nombre\":\"Carne\"}"))
                 .andExpect(status().isForbidden());
     }
@@ -180,15 +192,15 @@ class ProductosApiTest {
         crearProducto("Pollo").andExpect(status().isCreated());
         long version = versionDe(carne);
 
-        mvc.perform(put("/api/productos/{id}", carne).with(duenio).with(csrf())
+        mvc.perform(put("/api/productos/{id}", carne).with(duenio).with(csrf()).with(nuevaClave())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"nombre\":\"pollo\",\"version\":%d}".formatted(version)))
                 .andExpect(status().isConflict());
-        mvc.perform(put("/api/productos/{id}", carne).with(duenio).with(csrf())
+        mvc.perform(put("/api/productos/{id}", carne).with(duenio).with(csrf()).with(nuevaClave())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"nombre\":\"Carne suave\",\"version\":%d}".formatted(version + 7)))
                 .andExpect(status().isConflict());
-        mvc.perform(put("/api/productos/{id}", carne).with(duenio).with(csrf())
+        mvc.perform(put("/api/productos/{id}", carne).with(duenio).with(csrf()).with(nuevaClave())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"nombre\":\"Carne suave\",\"version\":%d}".formatted(version)))
                 .andExpect(status().isOk())
@@ -201,9 +213,9 @@ class ProductosApiTest {
         long carne = idDe(crearProducto("Carne"));
         crearProducto("Pollo");
 
-        mvc.perform(post("/api/productos/{id}/desactivar", carne).with(duenio).with(csrf()))
+        mvc.perform(post("/api/productos/{id}/desactivar", carne).with(duenio).with(csrf()).with(nuevaClave()))
                 .andExpect(status().isNoContent());
-        mvc.perform(post("/api/productos/{id}/desactivar", carne).with(duenio).with(csrf()))
+        mvc.perform(post("/api/productos/{id}/desactivar", carne).with(duenio).with(csrf()).with(nuevaClave()))
                 .andExpect(status().isConflict());
 
         mvc.perform(get("/api/productos").with(duenio))
@@ -215,7 +227,7 @@ class ProductosApiTest {
         mvc.perform(get("/api/productos").param("estado", "OTRO").with(duenio))
                 .andExpect(status().isBadRequest());
 
-        mvc.perform(post("/api/productos/{id}/reactivar", carne).with(duenio).with(csrf()))
+        mvc.perform(post("/api/productos/{id}/reactivar", carne).with(duenio).with(csrf()).with(nuevaClave()))
                 .andExpect(status().isNoContent());
         mvc.perform(get("/api/productos").with(duenio)).andExpect(jsonPath("$.total").value(2));
     }
@@ -301,12 +313,12 @@ class ProductosApiTest {
                 .andExpect(jsonPath("$.costoCentavos").value(500));
 
         mvc.perform(delete("/api/productos/{id}/receta", producto).param("version", String.valueOf(versionDe(producto)))
-                        .with(duenio).with(csrf()))
+                        .with(duenio).with(csrf()).with(nuevaClave()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.receta").value(nullValue()))
                 .andExpect(jsonPath("$.estadoCosto").value("SIN_RECETA"));
         mvc.perform(delete("/api/productos/{id}/receta", producto).param("version", String.valueOf(versionDe(producto)))
-                        .with(duenio).with(csrf()))
+                        .with(duenio).with(csrf()).with(nuevaClave()))
                 .andExpect(status().isConflict());
         assertThat(jdbc.queryForObject("select count(*) from receta_ingrediente", Integer.class)).isZero();
     }
@@ -315,7 +327,7 @@ class ProductosApiTest {
     void recetas_invalidas_se_rechazan_sin_cambiar_nada() throws Exception {
         long queso = crearInsumo("Queso", "GRAMO");
         long viejo = crearInsumo("Queso viejo", "GRAMO");
-        mvc.perform(post("/api/insumos/{id}/desactivar", viejo).with(duenio).with(csrf()))
+        mvc.perform(post("/api/insumos/{id}/desactivar", viejo).with(duenio).with(csrf()).with(nuevaClave()))
                 .andExpect(status().isNoContent());
         long producto = idDe(crearProducto("Queso"));
         definirReceta(producto, 1, versionDe(producto), ing(queso, "100")).andExpect(status().isOk());
@@ -344,7 +356,7 @@ class ProductosApiTest {
         long producto = idDe(crearProducto("Queso"));
         definirReceta(producto, 1, versionDe(producto), ing(queso, "100")).andExpect(status().isOk());
 
-        mvc.perform(post("/api/insumos/{id}/desactivar", queso).with(duenio).with(csrf()))
+        mvc.perform(post("/api/insumos/{id}/desactivar", queso).with(duenio).with(csrf()).with(nuevaClave()))
                 .andExpect(status().isNoContent());
 
         detalle(producto).andExpect(jsonPath("$.receta.ingredientes[0].insumoActivo").value(false));
@@ -354,7 +366,7 @@ class ProductosApiTest {
     void un_producto_inactivo_no_cambia_su_receta() throws Exception {
         long queso = crearInsumo("Queso", "GRAMO");
         long producto = idDe(crearProducto("Queso"));
-        mvc.perform(post("/api/productos/{id}/desactivar", producto).with(duenio).with(csrf()))
+        mvc.perform(post("/api/productos/{id}/desactivar", producto).with(duenio).with(csrf()).with(nuevaClave()))
                 .andExpect(status().isNoContent());
 
         definirReceta(producto, 1, versionDe(producto), ing(queso, "100"))

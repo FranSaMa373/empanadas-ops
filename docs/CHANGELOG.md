@@ -58,6 +58,15 @@ Propuestas aprobadas una por una por el dueño. Para el dueño no cambia nada en
 - **Las compras siguen moviendo el stock en forma sincrónica, a propósito;** `docs/arquitectura.md` §6.3.3 deja escrito cuándo pasar a `@ApplicationModuleListener` (un segundo consumidor, como finanzas, o el bot del dueño).
 - Tests: `StockTest` reemplaza a `SaldoTest` (movimientos devueltos, `StockInsuficiente`, escala, ajuste sin cambio); `StockApiTest` verifica después de cada escenario que la suma de los movimientos de cada ítem dé su saldo.
 
+### Idempotencia de los comandos
+
+"Si una persona aprieta 15 veces el botón de guardar compra igualmente se debería mandar una única compra" (dueño). Para el dueño no cambia nada en pantalla: apretar Guardar varias veces, o reintentar después de un corte, guarda una sola vez.
+
+- **`Idempotency-Key` obligatorio** (UUID) en todo lo que crea o mueve algo: registrar, corregir y anular compras; crear, desactivar y reactivar insumos y productos; todos los `POST` de `/api/stock` (de un ítem y en lista) y los ajustes `PUT /api/stock/insumos/{id}` y `PUT /api/stock/productos/{id}`. Sin el encabezado o con algo que no es un UUID: 400.
+- **Un mecanismo para todos** (`shared/idempotencia`): `@Idempotente` en el controller; la clave se guarda en la misma transacción que la operación (V13, tabla `idempotencia`). Misma clave = misma respuesta (el mismo 201 con el mismo JSON, o el mismo 204) sin ejecutar de nuevo, también si llegan las dos a la vez; un error no guarda la clave y el reintento se ejecuta; la misma clave para otro pedido es 422 "La clave de idempotencia ya se usó para otro pedido". Las claves duran 24 h y una tarea diaria borra las vencidas.
+- **Frontend:** cada envío lleva su clave, que se reusa si el mismo envío se repite sin cambios y se renueva al cambiar el formulario o después de guardar. El contrato OpenAPI declara el encabezado y `schema.d.ts` se regeneró.
+- Tests: `IdempotenciaApiTest` (repetido, simultáneo, otro cuerpo u otro endpoint, sin clave, otra clave, error y reintento, anular, lista de stock, ajuste, 24 h, limpieza, contrato); los tests existentes mandan una clave nueva por pedido.
+
 ---
 
 ## 2026-11-04 — Orden por columnas (compras, productos, insumos)

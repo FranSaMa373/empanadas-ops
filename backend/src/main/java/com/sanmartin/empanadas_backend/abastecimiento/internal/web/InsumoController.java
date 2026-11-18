@@ -2,6 +2,7 @@ package com.sanmartin.empanadas_backend.abastecimiento.internal.web;
 
 import com.sanmartin.empanadas_backend.abastecimiento.internal.application.AbastecimientoService;
 import com.sanmartin.empanadas_backend.abastecimiento.internal.application.query.EstadoInsumo;
+import com.sanmartin.empanadas_backend.shared.idempotencia.Idempotente;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -34,18 +35,21 @@ public class InsumoController {
     /** Soft delete: hidden from the purchase form, history kept. */
     @PostMapping("/{id}/desactivar")
     @ResponseStatus(HttpStatus.NO_CONTENT)
+    @Idempotente
     public void desactivar(@PathVariable Long id) {
         service.desactivarInsumo(id);
     }
 
     @PostMapping("/{id}/reactivar")
     @ResponseStatus(HttpStatus.NO_CONTENT)
+    @Idempotente
     public void reactivar(@PathVariable Long id) {
         service.reactivarInsumo(id);
     }
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
+    @Idempotente
     public InsumoResponse crear(@Valid @RequestBody CrearInsumoRequest request) {
         return InsumoResponse.de(service.crearInsumo(request.nombre(), request.unidadBase()));
     }

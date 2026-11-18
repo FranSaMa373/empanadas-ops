@@ -8,6 +8,7 @@ import com.sanmartin.empanadas_backend.abastecimiento.internal.application.query
 import com.sanmartin.empanadas_backend.abastecimiento.internal.application.query.FiltrosCompra;
 import com.sanmartin.empanadas_backend.abastecimiento.internal.application.query.OrdenCompra;
 import com.sanmartin.empanadas_backend.abastecimiento.internal.domain.OrigenCompra;
+import com.sanmartin.empanadas_backend.shared.idempotencia.Idempotente;
 import com.sanmartin.empanadas_backend.shared.persistence.Pagina;
 import com.sanmartin.empanadas_backend.usuarios.UsuarioActual;
 import com.sanmartin.empanadas_backend.usuarios.UsuarioActualProvider;
@@ -57,6 +58,7 @@ public class CompraController {
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
+    @Idempotente
     public CompraDetalle registrar(@Valid @RequestBody RegistrarCompraRequest request) {
         return service.registrarCompra(aComando(request));
     }
@@ -64,12 +66,14 @@ public class CompraController {
     /** Edits a purchase: for the user it is the same purchase (same code); the data keeps the history. */
     @PostMapping("/{id}/corregir")
     @ResponseStatus(HttpStatus.CREATED)
+    @Idempotente
     public CompraDetalle corregir(@PathVariable Long id, @Valid @RequestBody RegistrarCompraRequest request) {
         return service.corregirCompra(id, aComando(request));
     }
 
     @PostMapping("/{id}/anular")
     @ResponseStatus(HttpStatus.NO_CONTENT)
+    @Idempotente
     public void anular(@PathVariable Long id) {
         service.anularCompra(id, usuario().id());
     }

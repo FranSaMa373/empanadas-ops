@@ -6,6 +6,7 @@ import com.sanmartin.empanadas_backend.productos.internal.application.query.Esta
 import com.sanmartin.empanadas_backend.productos.internal.application.query.OrdenProducto;
 import com.sanmartin.empanadas_backend.productos.internal.application.query.ProductoDetalle;
 import com.sanmartin.empanadas_backend.productos.internal.application.query.ProductoResumen;
+import com.sanmartin.empanadas_backend.shared.idempotencia.Idempotente;
 import com.sanmartin.empanadas_backend.shared.persistence.Pagina;
 import io.swagger.v3.oas.annotations.Parameter;
 import jakarta.validation.Valid;
@@ -45,6 +46,7 @@ public class ProductoController {
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
+    @Idempotente
     public ProductoDetalle crear(@Valid @RequestBody CrearProductoRequest request) {
         return service.crearProducto(request.nombre());
     }
@@ -57,12 +59,14 @@ public class ProductoController {
     /** Soft delete: kept with its recipe, hidden from the list unless asked for. */
     @PostMapping("/{id}/desactivar")
     @ResponseStatus(HttpStatus.NO_CONTENT)
+    @Idempotente
     public void desactivar(@PathVariable Long id) {
         service.desactivarProducto(id);
     }
 
     @PostMapping("/{id}/reactivar")
     @ResponseStatus(HttpStatus.NO_CONTENT)
+    @Idempotente
     public void reactivar(@PathVariable Long id) {
         service.reactivarProducto(id);
     }

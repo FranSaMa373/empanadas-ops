@@ -23,6 +23,7 @@ import org.springframework.test.web.servlet.request.RequestPostProcessor;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.List;
+import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsInAnyOrder;
@@ -111,6 +112,17 @@ class StockApiTest {
 
     // ---------- helpers ----------
 
+    /**
+     * A fresh Idempotency-Key per request (S18 item 16): every call of these tests is a new
+     * submission; repeated keys are covered by IdempotenciaApiTest.
+     */
+    private static RequestPostProcessor nuevaClave() {
+        return request -> {
+            request.addHeader("Idempotency-Key", UUID.randomUUID().toString());
+            return request;
+        };
+    }
+
     /** Real double-submit CSRF (see AbastecimientoApiTest for why not SecurityMockMvc's csrf()). */
     private RequestPostProcessor csrf() {
         return request -> {
@@ -134,7 +146,7 @@ class StockApiTest {
     }
 
     private ResultActions json(MockHttpServletRequestBuilder request, String body) throws Exception {
-        return mvc.perform(request.with(duenio).with(csrf()).contentType(MediaType.APPLICATION_JSON).content(body));
+        return mvc.perform(request.with(duenio).with(csrf()).with(nuevaClave()).contentType(MediaType.APPLICATION_JSON).content(body));
     }
 
     private long crearInsumo(String nombre, String unidadBase) throws Exception {
@@ -158,7 +170,7 @@ class StockApiTest {
     }
 
     private void anular(long compraId) throws Exception {
-        mvc.perform(post("/api/compras/{id}/anular", compraId).with(duenio).with(csrf()))
+        mvc.perform(post("/api/compras/{id}/anular", compraId).with(duenio).with(csrf()).with(nuevaClave()))
                 .andExpect(status().isNoContent());
     }
 
@@ -1363,23 +1375,23 @@ class StockApiTest {
 
         mvc.perform(get("/api/stock/saldos").param("tipo", "INSUMO").with(empleado)).andExpect(status().isForbidden());
         mvc.perform(get("/api/stock/movimientos").param("tipo", "INSUMO").with(empleado)).andExpect(status().isForbidden());
-        mvc.perform(post("/api/stock/insumos/{id}/egresos", queso).with(empleado).with(csrf())
+        mvc.perform(post("/api/stock/insumos/{id}/egresos", queso).with(empleado).with(csrf()).with(nuevaClave())
                         .contentType(MediaType.APPLICATION_JSON).content("{\"cantidad\":10}"))
                 .andExpect(status().isForbidden());
-        mvc.perform(put("/api/stock/insumos/{id}", queso).with(empleado).with(csrf())
+        mvc.perform(put("/api/stock/insumos/{id}", queso).with(empleado).with(csrf()).with(nuevaClave())
                         .contentType(MediaType.APPLICATION_JSON).content("{\"contado\":10,\"visto\":1000}"))
                 .andExpect(status().isForbidden());
-        mvc.perform(post("/api/stock/productos/{id}/ingresos", carne).with(empleado).with(csrf())
+        mvc.perform(post("/api/stock/productos/{id}/ingresos", carne).with(empleado).with(csrf()).with(nuevaClave())
                         .contentType(MediaType.APPLICATION_JSON).content("{\"cantidad\":1,\"usarInsumos\":false}"))
                 .andExpect(status().isForbidden());
-        mvc.perform(post("/api/stock/insumos/{id}/ingresos", queso).with(empleado).with(csrf())
+        mvc.perform(post("/api/stock/insumos/{id}/ingresos", queso).with(empleado).with(csrf()).with(nuevaClave())
                         .contentType(MediaType.APPLICATION_JSON).content("{\"cantidad\":1}"))
                 .andExpect(status().isForbidden());
-        mvc.perform(post("/api/stock/insumos/movimientos").with(empleado).with(csrf())
+        mvc.perform(post("/api/stock/insumos/movimientos").with(empleado).with(csrf()).with(nuevaClave())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"lineas\":[" + lineaInsumo(queso, "INGRESO", "1", null, null) + "]}"))
                 .andExpect(status().isForbidden());
-        mvc.perform(post("/api/stock/productos/movimientos").with(empleado).with(csrf())
+        mvc.perform(post("/api/stock/productos/movimientos").with(empleado).with(csrf()).with(nuevaClave())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"lineas\":[" + lineaProducto(carne, "INGRESO", "1", null, false) + "]}"))
                 .andExpect(status().isForbidden());

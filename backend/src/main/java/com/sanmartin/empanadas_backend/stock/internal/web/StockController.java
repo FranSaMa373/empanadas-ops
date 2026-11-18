@@ -1,5 +1,6 @@
 package com.sanmartin.empanadas_backend.stock.internal.web;
 
+import com.sanmartin.empanadas_backend.shared.idempotencia.Idempotente;
 import com.sanmartin.empanadas_backend.shared.persistence.Pagina;
 import com.sanmartin.empanadas_backend.stock.internal.application.ComandosStock;
 import com.sanmartin.empanadas_backend.stock.internal.application.ConsultasStock;
@@ -66,6 +67,7 @@ public class StockController {
     /** "Nuevo movimiento" of the supplies tab: every line or none, applied in order. */
     @PostMapping("/insumos/movimientos")
     @ResponseStatus(HttpStatus.CREATED)
+    @Idempotente
     public List<SaldoItem> registrarInsumos(@Valid @RequestBody MovimientosInsumosRequest request) {
         return LineasEnErrores.numeradas(() -> comandos.registrar(TipoItem.INSUMO,
                 request.lineas().stream().map(LineaInsumoRequest::aLinea).toList(), usuarioId()));
@@ -73,12 +75,14 @@ public class StockController {
 
     @PostMapping("/insumos/{id}/ingresos")
     @ResponseStatus(HttpStatus.CREATED)
+    @Idempotente
     public SaldoItem ingresarInsumo(@PathVariable Long id, @Valid @RequestBody IngresoInsumoRequest request) {
         return LineasEnErrores.sinNumero(() -> comandos.ingresarInsumo(id, request.cantidad(), request.motivo(), usuarioId()));
     }
 
     @PostMapping("/insumos/{id}/egresos")
     @ResponseStatus(HttpStatus.CREATED)
+    @Idempotente
     public SaldoItem egresarInsumo(@PathVariable Long id, @Valid @RequestBody EgresoRequest request) {
         return LineasEnErrores.sinNumero(() -> comandos.egresar(TipoItem.INSUMO, id, request.cantidad(), request.motivo(),
                 usuarioId()));
@@ -86,6 +90,7 @@ public class StockController {
 
     /** Editing the supply's stock number: the system records the difference as an adjustment (origin AJUSTE). */
     @PutMapping("/insumos/{id}")
+    @Idempotente
     public SaldoItem ajustarInsumo(@PathVariable Long id, @Valid @RequestBody AjusteRequest request) {
         return LineasEnErrores.sinNumero(() -> comandos.ajustar(TipoItem.INSUMO, id, request.contado(), request.visto(),
                 usuarioId()));
@@ -93,6 +98,7 @@ public class StockController {
 
     @PostMapping("/productos/{id}/ingresos")
     @ResponseStatus(HttpStatus.CREATED)
+    @Idempotente
     public SaldoItem ingresarProducto(@PathVariable Long id, @Valid @RequestBody IngresoProductoRequest request) {
         return LineasEnErrores.sinNumero(() -> comandos.ingresarProducto(id, request.cantidad(), request.usarInsumos(),
                 request.motivo(), usuarioId()));
@@ -101,6 +107,7 @@ public class StockController {
     /** "Nuevo movimiento" of the products tab: every line or none, applied in order. */
     @PostMapping("/productos/movimientos")
     @ResponseStatus(HttpStatus.CREATED)
+    @Idempotente
     public List<SaldoItem> registrarProductos(@Valid @RequestBody MovimientosProductosRequest request) {
         return LineasEnErrores.numeradas(() -> comandos.registrar(TipoItem.PRODUCTO,
                 request.lineas().stream().map(LineaProductoRequest::aLinea).toList(), usuarioId()));
@@ -108,12 +115,14 @@ public class StockController {
 
     @PostMapping("/productos/{id}/egresos")
     @ResponseStatus(HttpStatus.CREATED)
+    @Idempotente
     public SaldoItem egresarProducto(@PathVariable Long id, @Valid @RequestBody EgresoRequest request) {
         return LineasEnErrores.sinNumero(() -> comandos.egresar(TipoItem.PRODUCTO, id, request.cantidad(), request.motivo(),
                 usuarioId()));
     }
 
     @PutMapping("/productos/{id}")
+    @Idempotente
     public SaldoItem ajustarProducto(@PathVariable Long id, @Valid @RequestBody AjusteRequest request) {
         return LineasEnErrores.sinNumero(() -> comandos.ajustar(TipoItem.PRODUCTO, id, request.contado(), request.visto(),
                 usuarioId()));

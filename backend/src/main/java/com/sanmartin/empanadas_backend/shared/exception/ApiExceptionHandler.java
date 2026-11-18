@@ -39,6 +39,11 @@ public class ApiExceptionHandler {
         return problema(HttpStatus.CONFLICT, "Conflicto", ex.getMessage());
     }
 
+    @ExceptionHandler(PedidoNoProcesableException.class)
+    ProblemDetail noProcesable(PedidoNoProcesableException ex) {
+        return problema(HttpStatus.UNPROCESSABLE_CONTENT, "Pedido no procesable", ex.getMessage());
+    }
+
     /**
      * Bean Validation on application services (@Validated): the same rules protect
      * every entry channel, not only REST. Field paths are omitted on purpose: they
