@@ -1,5 +1,6 @@
 package com.sanmartin.empanadas_backend.stock.internal.application.command;
 
+import jakarta.validation.constraints.Digits;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.PositiveOrZero;
 import jakarta.validation.constraints.Size;
@@ -19,7 +20,11 @@ import java.math.BigDecimal;
 public record LineaMovimiento(
         @NotNull(message = "Falta el ítem") Long itemId,
         @NotNull(message = "Falta la operación") Operacion operacion,
-        @NotNull(message = "Falta la cantidad") BigDecimal cantidad,
-        @PositiveOrZero(message = "El stock no puede ser negativo") BigDecimal visto,
+        @NotNull(message = "Falta la cantidad") @Digits(integer = 14, fraction = 4, message = DIGITOS) BigDecimal cantidad,
+        @PositiveOrZero(message = "El stock no puede ser negativo") @Digits(integer = 14, fraction = 4, message = DIGITOS)
+        BigDecimal visto,
         @Size(max = 200, message = "El motivo admite hasta 200 caracteres") String motivo,
-        boolean usarInsumos) { }
+        boolean usarInsumos) {
+
+    private static final String DIGITOS = "La cantidad admite hasta 14 enteros y 4 decimales";
+}

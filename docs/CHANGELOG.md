@@ -30,7 +30,7 @@ Para el dueño: cada insumo y cada empanada muestra cuánto hay. Las compras sum
 - V10 (`saldo_stock`, `movimiento_stock`), sin claves foráneas a tablas de otros módulos y con `CHECK (saldo >= 0)` como última red. Módulo `stock` (depende de `shared`, `usuarios`, `abastecimiento` y `productos`; nadie depende de él): `Saldo`, `Movimiento`, `StockService`, `ComprasEnStock` (el listener) y `StockController`. Bloqueo de saldos con `PESSIMISTIC_WRITE`, siempre productos antes que insumos y por id ascendente.
 - APIs públicas nuevas: `CantidadInsumo` y los tres eventos de compra en `abastecimiento` (`anularCompra` recibe ahora quién anula), `RecetasProductos` / `ProductoConReceta` en `productos` y `NombresUsuarios` en `usuarios`.
 - API: `GET /api/stock/saldos`, `GET /api/stock/movimientos` (paginado, más nuevos primero), `POST /api/stock/insumos/{id}/egresos`, `PUT /api/stock/insumos/{id}`, `POST /api/stock/productos/{id}/ingresos`, `POST /api/stock/productos/{id}/egresos`, `PUT /api/stock/productos/{id}`.
-- Tests: `SaldoTest` (dominio) y `StockApiTest` por HTTP.
+- Tests: `SaldoTest` (dominio, hoy `StockTest`) y `StockApiTest` por HTTP.
 - Frontend: columna de stock en Insumos y Productos; acciones Egresar (insumos y productos) e Ingresar stock (productos, con el tilde); el campo de stock en los diálogos de edición hace el ajuste; subpestañas "Movimientos" (`/insumos/movimientos`, `/productos/movimientos`) con `SubPestanias` y la tabla compartida `MovimientosStock`. Íconos nuevos para ingresar y egresar. `schema.d.ts` regenerado.
 - **Tooltip que desbordaba en el celular:** usaba `whitespace-nowrap`, así que una ayuda larga (el aviso de costo incompleto) empujaba la página hacia el costado a 390 px aunque estuviera invisible. Ahora tiene ancho máximo y corta en varias líneas. Lo encontró la verificación en el navegador.
 
@@ -44,6 +44,19 @@ Para el dueño: cada insumo y cada empanada muestra cuánto hay. Las compras sum
 - **"Costo unitario"** en lugar de "Costo por unidad" (lista y detalle de productos).
 - **"Nuevo movimiento" en cada subpestaña Movimientos**, con varios ítems a la vez en una sola transacción ("por si no querés ir uno a uno"): una operación para toda la lista (Ingreso / Egreso / Ajuste, decidido por el dueño), y por línea el ítem, la cantidad (en el ajuste, lo contado), el motivo y, para empanadas que entran, "Usar insumos actuales". API `POST /api/stock/insumos/movimientos` y `POST /api/stock/productos/movimientos` (1 a 100 líneas, cada una con su `operacion`): todo o nada, se bloquean todos los saldos antes de aplicar (productos y después insumos, por id), las líneas se aplican en orden (una línea ve lo que dejó la anterior: dos tandas con el tilde comparten insumos), el mismo ítem dos veces es 400 y el error dice la línea ("Línea 2: …"). Las acciones de cada fila siguen.
 - **Ingreso manual de insumos** (`POST /api/stock/insumos/{id}/ingresos`, origen Manual, motivo opcional) y **motivo opcional en el ingreso de empanadas**, guardado en el movimiento de las empanadas con o sin el tilde (los insumos gastados siguen diciendo "N × producto").
+
+### Revisión clase a clase (backend)
+
+Propuestas aprobadas una por una por el dueño. Para el dueño no cambia nada en pantalla, salvo que pedir el stock de varios ítems devuelve siempre uno por ítem.
+
+- **V12, la base también cuida el libro** (V10 y V11 quedan igual): clave foránea `movimiento_stock (tipo_item, item_id)` → `saldo_stock`, `CHECK` del signo (`INGRESO` positivo, `EGRESO` negativo o 0 cuando el piso cortó), `CHECK` de orígenes válidos, índice único parcial `(compra_id, item_id, origen)` para que una compra no cuente dos veces, y la columna `version` del saldo.
+- **El stock fabrica sus movimientos:** `Saldo` pasa a llamarse `Stock` (la tabla sigue siendo `saldo_stock`) y es el agregado: `ingresar` / `egresar` / `egresarHastaCero` / `ajustar` reciben un contexto (origen, referencia sellada `DeCompra` / `DeLote` / `Ninguna`, motivo, usuario, instante) y devuelven el `Movimiento`; el tipo sale del signo. Fuera el `@Builder` de 11 parámetros. `egresar` lanza `StockInsuficiente` (ítem, disponible, pedido) en lugar de `alcanza()` + `egresar()`. Más de 4 decimales se rechaza. `Movimiento` embebe `ItemStock`. `@Version` en el stock.
+- **`StockService` (561 líneas) partido** según la regla del dueño ("máximo normalmente son 200/300"): `ComandosStock`, `Produccion`, `ComprasEnStock`, `ConsultasStock`, `BloqueoDeStock` (dueño del orden de bloqueo) y `MensajesStock` (todos los textos, armados con los datos de las excepciones). Bloqueos, orden y todo-o-nada iguales.
+- **"Línea N:" lo decide la web:** el índice de la línea que falló viaja en `ErrorEnLinea`; los endpoints de lista lo muestran y los de un ítem no. Desaparece el `boolean numeradas`. Los textos no cambian.
+- **`@CantidadStock`** (`shared/validation`): `@NotNull` + `@PositiveOrZero` + `@Digits(14, 4)` con los mismos mensajes, sobreescribibles por campo; los campos siguen requeridos en el contrato OpenAPI.
+- **`GET /api/stock/saldos?ids=`** devuelve exactamente un elemento por id pedido (0 si no tiene fila); sin `ids`, igual que antes.
+- **Las compras siguen moviendo el stock en forma sincrónica, a propósito;** `docs/arquitectura.md` §6.3.3 deja escrito cuándo pasar a `@ApplicationModuleListener` (un segundo consumidor, como finanzas, o el bot del dueño).
+- Tests: `StockTest` reemplaza a `SaldoTest` (movimientos devueltos, `StockInsuficiente`, escala, ajuste sin cambio); `StockApiTest` verifica después de cada escenario que la suma de los movimientos de cada ítem dé su saldo.
 
 ---
 

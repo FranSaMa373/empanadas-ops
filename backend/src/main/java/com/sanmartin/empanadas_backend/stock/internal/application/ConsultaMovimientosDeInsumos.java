@@ -1,6 +1,7 @@
 package com.sanmartin.empanadas_backend.stock.internal.application;
 
 import com.sanmartin.empanadas_backend.abastecimiento.MovimientosDeInsumos;
+import com.sanmartin.empanadas_backend.stock.internal.domain.ItemStock;
 import com.sanmartin.empanadas_backend.stock.internal.domain.TipoItem;
 import com.sanmartin.empanadas_backend.stock.internal.infrastructure.persistence.MovimientoRepository;
 import lombok.RequiredArgsConstructor;
@@ -17,6 +18,6 @@ class ConsultaMovimientosDeInsumos implements MovimientosDeInsumos {
 
     @Override
     public boolean tieneMovimientos(Long insumoId) {
-        return movimientos.existsByTipoItemAndItemId(TipoItem.INSUMO, insumoId);
+        return movimientos.existsByItem(new ItemStock(TipoItem.INSUMO, insumoId));
     }
 }

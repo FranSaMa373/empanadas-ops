@@ -1,5 +1,6 @@
 package com.sanmartin.empanadas_backend.stock.internal.web;
 
+import com.sanmartin.empanadas_backend.shared.validation.CantidadStock;
 import com.sanmartin.empanadas_backend.stock.internal.application.command.LineaMovimiento;
 import com.sanmartin.empanadas_backend.stock.internal.application.command.Operacion;
 import jakarta.validation.constraints.Digits;
@@ -25,9 +26,7 @@ public record LineaInsumoRequest(
         @NotNull(message = "Falta la operación")
         Operacion operacion,
 
-        @NotNull(message = "Falta la cantidad")
-        @PositiveOrZero(message = "La cantidad no puede ser negativa")
-        @Digits(integer = 14, fraction = 4, message = "La cantidad admite hasta 14 enteros y 4 decimales")
+        @CantidadStock
         BigDecimal cantidad,
 
         @PositiveOrZero(message = "El stock no puede ser negativo")

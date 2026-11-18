@@ -1,7 +1,8 @@
 package com.sanmartin.empanadas_backend.stock.internal.web;
 
 import com.sanmartin.empanadas_backend.shared.persistence.Pagina;
-import com.sanmartin.empanadas_backend.stock.internal.application.StockService;
+import com.sanmartin.empanadas_backend.stock.internal.application.ComandosStock;
+import com.sanmartin.empanadas_backend.stock.internal.application.ConsultasStock;
 import com.sanmartin.empanadas_backend.stock.internal.application.query.MovimientoVista;
 import com.sanmartin.empanadas_backend.stock.internal.application.query.OrdenMovimiento;
 import com.sanmartin.empanadas_backend.stock.internal.application.query.SaldoItem;
@@ -19,22 +20,26 @@ import org.springframework.web.server.ResponseStatusException;
 import java.util.List;
 import java.util.Set;
 
-/** Stock of supplies and empanadas. Commands answer with the item's resulting balance. */
+/**
+ * Stock of supplies and empanadas. Commands answer with the item's resulting balance. Only the
+ * "Nuevo movimiento" endpoints number their errors ("Línea N:"), see {@link LineasEnErrores}.
+ */
 @RestController
 @RequestMapping("/api/stock")
 @RequiredArgsConstructor
 public class StockController {
 
-    private final StockService service;
+    private final ComandosStock comandos;
+    private final ConsultasStock consultas;
     private final UsuarioActualProvider usuarioActual;
 
     /**
-     * GET /api/stock/saldos?tipo=INSUMO&ids=1,2 — without {@code ids}, every item of that type with
-     * a balance. An item absent from the answer has 0.
+     * GET /api/stock/saldos?tipo=INSUMO&ids=1,2 — with {@code ids}, exactly one element per id (0 when
+     * the item never moved); without them, every item of that type with a balance row.
      */
     @GetMapping("/saldos")
     public List<SaldoItem> saldos(@RequestParam TipoItem tipo, @RequestParam(required = false) Set<Long> ids) {
-        return service.saldos(tipo, ids);
+        return consultas.saldos(tipo, ids);
     }
 
     /**
@@ -53,60 +58,65 @@ public class StockController {
             @RequestParam(required = false) String orden,
             @RequestParam(required = false) Integer pagina,
             @RequestParam(required = false) Integer tamanio) {
-        return service.movimientos(tipo, itemId, movimiento, origen, OrdenMovimiento.parse(orden),
+        return consultas.movimientos(tipo, itemId, movimiento, origen, OrdenMovimiento.parse(orden),
                 pagina == null ? 0 : pagina,
-                tamanio == null ? StockService.TAMANIO_PAGINA : tamanio);
+                tamanio == null ? ConsultasStock.TAMANIO_PAGINA : tamanio);
     }
 
     /** "Nuevo movimiento" of the supplies tab: every line or none, applied in order. */
     @PostMapping("/insumos/movimientos")
     @ResponseStatus(HttpStatus.CREATED)
     public List<SaldoItem> registrarInsumos(@Valid @RequestBody MovimientosInsumosRequest request) {
-        return service.registrar(TipoItem.INSUMO,
-                request.lineas().stream().map(LineaInsumoRequest::aLinea).toList(), usuarioId());
+        return LineasEnErrores.numeradas(() -> comandos.registrar(TipoItem.INSUMO,
+                request.lineas().stream().map(LineaInsumoRequest::aLinea).toList(), usuarioId()));
     }
 
     @PostMapping("/insumos/{id}/ingresos")
     @ResponseStatus(HttpStatus.CREATED)
     public SaldoItem ingresarInsumo(@PathVariable Long id, @Valid @RequestBody IngresoInsumoRequest request) {
-        return service.ingresarInsumo(id, request.cantidad(), request.motivo(), usuarioId());
+        return LineasEnErrores.sinNumero(() -> comandos.ingresarInsumo(id, request.cantidad(), request.motivo(), usuarioId()));
     }
 
     @PostMapping("/insumos/{id}/egresos")
     @ResponseStatus(HttpStatus.CREATED)
     public SaldoItem egresarInsumo(@PathVariable Long id, @Valid @RequestBody EgresoRequest request) {
-        return service.egresar(TipoItem.INSUMO, id, request.cantidad(), request.motivo(), usuarioId());
+        return LineasEnErrores.sinNumero(() -> comandos.egresar(TipoItem.INSUMO, id, request.cantidad(), request.motivo(),
+                usuarioId()));
     }
 
     /** Editing the supply's stock number: the system records the difference as an adjustment (origin AJUSTE). */
     @PutMapping("/insumos/{id}")
     public SaldoItem ajustarInsumo(@PathVariable Long id, @Valid @RequestBody AjusteRequest request) {
-        return service.ajustar(TipoItem.INSUMO, id, request.contado(), request.visto(), usuarioId());
+        return LineasEnErrores.sinNumero(() -> comandos.ajustar(TipoItem.INSUMO, id, request.contado(), request.visto(),
+                usuarioId()));
     }
 
     @PostMapping("/productos/{id}/ingresos")
     @ResponseStatus(HttpStatus.CREATED)
     public SaldoItem ingresarProducto(@PathVariable Long id, @Valid @RequestBody IngresoProductoRequest request) {
-        return service.ingresarProducto(id, request.cantidad(), request.usarInsumos(), request.motivo(), usuarioId());
+        return LineasEnErrores.sinNumero(() -> comandos.ingresarProducto(id, request.cantidad(), request.usarInsumos(),
+                request.motivo(), usuarioId()));
     }
 
     /** "Nuevo movimiento" of the products tab: every line or none, applied in order. */
     @PostMapping("/productos/movimientos")
     @ResponseStatus(HttpStatus.CREATED)
     public List<SaldoItem> registrarProductos(@Valid @RequestBody MovimientosProductosRequest request) {
-        return service.registrar(TipoItem.PRODUCTO,
-                request.lineas().stream().map(LineaProductoRequest::aLinea).toList(), usuarioId());
+        return LineasEnErrores.numeradas(() -> comandos.registrar(TipoItem.PRODUCTO,
+                request.lineas().stream().map(LineaProductoRequest::aLinea).toList(), usuarioId()));
     }
 
     @PostMapping("/productos/{id}/egresos")
     @ResponseStatus(HttpStatus.CREATED)
     public SaldoItem egresarProducto(@PathVariable Long id, @Valid @RequestBody EgresoRequest request) {
-        return service.egresar(TipoItem.PRODUCTO, id, request.cantidad(), request.motivo(), usuarioId());
+        return LineasEnErrores.sinNumero(() -> comandos.egresar(TipoItem.PRODUCTO, id, request.cantidad(), request.motivo(),
+                usuarioId()));
     }
 
     @PutMapping("/productos/{id}")
     public SaldoItem ajustarProducto(@PathVariable Long id, @Valid @RequestBody AjusteRequest request) {
-        return service.ajustar(TipoItem.PRODUCTO, id, request.contado(), request.visto(), usuarioId());
+        return LineasEnErrores.sinNumero(() -> comandos.ajustar(TipoItem.PRODUCTO, id, request.contado(), request.visto(),
+                usuarioId()));
     }
 
     private Long usuarioId() {

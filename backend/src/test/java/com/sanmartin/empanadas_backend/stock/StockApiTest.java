@@ -22,8 +22,10 @@ import org.springframework.test.web.servlet.request.RequestPostProcessor;
 
 import java.time.LocalDate;
 import java.time.ZoneId;
+import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.containsInAnyOrder;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.nullValue;
@@ -37,7 +39,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 /**
  * Stock of supplies and empanadas through the REST interface only: every effect is read back
- * from /api/stock/saldos and /api/stock/movimientos, never from the tables.
+ * from /api/stock/saldos and /api/stock/movimientos, never from the tables. The one exception is
+ * {@link #verificarLibro()}, which checks an internal invariant no endpoint exposes.
  */
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -66,8 +69,35 @@ class StockApiTest {
         usuarios.save(u);
     }
 
+    /** Every scenario ends by checking the ledger, then cleans up even if that check fails. */
     @AfterEach
-    void limpiar() {
+    void alTerminar() {
+        try {
+            verificarLibro();
+        } finally {
+            limpiar();
+        }
+    }
+
+    /**
+     * The invariant of the ledger (S2, S18 item 13): the movements of each item add up to its
+     * balance, whatever the scenario did, including rejected requests. Read with JDBC on purpose,
+     * the only place this test looks at the tables: no endpoint exposes the sum, and an API that
+     * computed it would be checking itself.
+     */
+    private void verificarLibro() {
+        List<String> descuadres = jdbc.queryForList("""
+                SELECT s.tipo_item || ' ' || s.item_id || ': saldo ' || s.cantidad
+                       || ', movimientos ' || coalesce(sum(m.cantidad), 0)
+                FROM saldo_stock s
+                LEFT JOIN movimiento_stock m ON m.tipo_item = s.tipo_item AND m.item_id = s.item_id
+                GROUP BY s.tipo_item, s.item_id, s.cantidad
+                HAVING s.cantidad <> coalesce(sum(m.cantidad), 0)
+                """, String.class);
+        assertThat(descuadres).as("items whose movements do not add up to their balance").isEmpty();
+    }
+
+    private void limpiar() {
         jdbc.update("DELETE FROM movimiento_stock");
         jdbc.update("DELETE FROM saldo_stock");
         jdbc.update("DELETE FROM receta_ingrediente");
@@ -781,16 +811,50 @@ class StockApiTest {
                 .andExpect(jsonPath("$[0].cantidad").value(1000.0))
                 .andExpect(jsonPath("$[1].itemId").value(tapas))
                 .andExpect(jsonPath("$[1].cantidad").value(20.0));
+        // S18 item 19: one element per requested id, 0 for an item without balance row.
         mvc.perform(get("/api/stock/saldos").param("tipo", "INSUMO").param("ids", tapas + "," + 999_999).with(duenio))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$", hasSize(1)))
-                .andExpect(jsonPath("$[0].itemId").value(tapas));
+                .andExpect(jsonPath("$", hasSize(2)))
+                .andExpect(jsonPath("$[0].itemId").value(tapas))
+                .andExpect(jsonPath("$[0].cantidad").value(20.0))
+                .andExpect(jsonPath("$[1].itemId").value(999_999))
+                .andExpect(jsonPath("$[1].cantidad").value(0));
         saldos("PRODUCTO").andExpect(jsonPath("$", hasSize(1)))
                 .andExpect(jsonPath("$[0].itemId").value(carne))
                 .andExpect(jsonPath("$[0].cantidad").value(4.0));
 
         mvc.perform(get("/api/stock/saldos").param("tipo", "OTRO").with(duenio)).andExpect(status().isBadRequest());
         mvc.perform(get("/api/stock/saldos").with(duenio)).andExpect(status().isBadRequest());
+    }
+
+    /** S18 item 19: the caller asks for some ids and gets exactly those, never a gap to fill. */
+    @Test
+    void los_saldos_por_ids_devuelven_uno_por_id_pedido_con_cero_si_nunca_se_movio() throws Exception {
+        long queso = crearInsumo("Queso", "GRAMO");
+        long tapas = crearInsumo("Tapas", "UNIDAD");
+        long aceite = crearInsumo("Aceite", "MILILITRO");
+        cargarStockInicial(tapas, "20");
+        String antes = estado();
+
+        mvc.perform(get("/api/stock/saldos").param("tipo", "INSUMO")
+                        .param("ids", aceite + "," + tapas + "," + queso).with(duenio))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$", hasSize(3)))
+                .andExpect(jsonPath("$[0].itemId").value(queso))
+                .andExpect(jsonPath("$[0].cantidad").value(0))
+                .andExpect(jsonPath("$[1].itemId").value(tapas))
+                .andExpect(jsonPath("$[1].cantidad").value(20.0))
+                .andExpect(jsonPath("$[2].itemId").value(aceite))
+                .andExpect(jsonPath("$[2].cantidad").value(0));
+        // A product id that only exists as a supply has no product stock: 0 as well.
+        mvc.perform(get("/api/stock/saldos").param("tipo", "PRODUCTO").param("ids", String.valueOf(tapas)).with(duenio))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$", hasSize(1)))
+                .andExpect(jsonPath("$[0].itemId").value(tapas))
+                .andExpect(jsonPath("$[0].cantidad").value(0));
+        // Without ids, unchanged: only the items with a balance row. Reading creates no row.
+        saldos("INSUMO").andExpect(jsonPath("$", hasSize(1))).andExpect(jsonPath("$[0].itemId").value(tapas));
+        assertThat(estado()).isEqualTo(antes);
     }
 
     @Test
@@ -1253,6 +1317,37 @@ class StockApiTest {
         problema(lote("productos", lineaProducto(999_999, "INGRESO", "2", null, false)).andExpect(status().isNotFound()),
                 "Línea 1: No existe el producto 999999");
 
+        assertThat(estado()).isEqualTo(antes);
+    }
+
+    // ---------- S18 item 18: @CantidadStock keeps the contract ----------
+
+    /**
+     * The quantities moved to the composed {@code @CantidadStock} must stay required in the OpenAPI
+     * contract (openapi-typescript generates the frontend types from it), and the 400s stay 400s.
+     */
+    @Test
+    void las_cantidades_con_cantidad_stock_siguen_siendo_requeridas_y_validadas() throws Exception {
+        mvc.perform(get("/v3/api-docs"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.components.schemas.AjusteRequest.required", containsInAnyOrder("contado", "visto")))
+                .andExpect(jsonPath("$.components.schemas.EgresoRequest.required", containsInAnyOrder("cantidad")))
+                .andExpect(jsonPath("$.components.schemas.IngresoInsumoRequest.required", containsInAnyOrder("cantidad")))
+                .andExpect(jsonPath("$.components.schemas.IngresoProductoRequest.required",
+                        containsInAnyOrder("cantidad", "usarInsumos")))
+                .andExpect(jsonPath("$.components.schemas.LineaInsumoRequest.required",
+                        containsInAnyOrder("insumoId", "operacion", "cantidad")))
+                .andExpect(jsonPath("$.components.schemas.LineaProductoRequest.required",
+                        containsInAnyOrder("productoId", "operacion", "cantidad")));
+
+        long queso = crearInsumo("Queso", "GRAMO");
+        String antes = estado();
+        json(put("/api/stock/insumos/{id}", queso), "{\"visto\":0}").andExpect(status().isBadRequest());
+        json(put("/api/stock/insumos/{id}", queso), "{\"contado\":1}").andExpect(status().isBadRequest());
+        ajustar("insumos", queso, "1.00001", "0").andExpect(status().isBadRequest());
+        ingresarInsumo(queso, "1.00001", null).andExpect(status().isBadRequest());
+        json(post("/api/stock/insumos/{id}/ingresos", queso), "{}").andExpect(status().isBadRequest());
+        lote("insumos", lineaInsumo(queso, "INGRESO", "1.00001", null, null)).andExpect(status().isBadRequest());
         assertThat(estado()).isEqualTo(antes);
     }
 

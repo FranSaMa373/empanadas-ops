@@ -1,6 +1,7 @@
 package com.sanmartin.empanadas_backend.stock.internal.domain;
 
 import jakarta.persistence.Column;
+import jakarta.persistence.Embedded;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
@@ -9,19 +10,17 @@ import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import lombok.AccessLevel;
-import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import org.hibernate.annotations.Immutable;
 
 import java.math.BigDecimal;
 import java.time.Instant;
-import java.util.Objects;
 
 /**
  * One line of the ledger. Immutable: never edited or deleted, a mistake is fixed with another
- * movement. Built from the {@link Saldo} AFTER applying the change, so {@code saldo} is the
- * balance after this movement and the ledger can be read like a bank statement.
+ * movement. Only {@link Stock} creates it, right after applying the change, so {@code saldo} is
+ * the balance after this movement and the ledger reads like a bank statement.
  */
 @Getter
 @Entity
@@ -34,13 +33,11 @@ public class Movimiento {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @Enumerated(EnumType.STRING)
-    @Column(name = "tipo_item", nullable = false)
-    private TipoItem tipoItem;
+    /** Columns tipo_item and item_id; the database ties them to the item's saldo_stock row (V12). */
+    @Embedded
+    private ItemStock item;
 
-    @Column(name = "item_id", nullable = false)
-    private Long itemId;
-
+    /** Derived from the sign of {@code cantidad}: never chosen by the caller. */
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
     private TipoMovimiento tipo;
@@ -61,14 +58,13 @@ public class Movimiento {
     @Column(nullable = false, precision = 18, scale = 4)
     private BigDecimal saldo;
 
+    // The three columns of the Referencia: at most one kind is filled, see referencia().
     @Column(name = "compra_id")
     private Long compraId;
 
-    /** "CO-12", copied so the ledger reads without asking abastecimiento. */
     @Column(name = "compra_codigo")
     private String compraCodigo;
 
-    /** The empanada ingress that caused this supply egress. */
     @Column(name = "lote_id")
     private Long loteId;
 
@@ -82,27 +78,37 @@ public class Movimiento {
     private Instant registradoEn;
 
     /**
-     * @param despues the balance with the change already applied
+     * @param despues    the stock with the change already applied
+     * @param cantidad   signed, what was applied; its sign is the type
+     * @param solicitada signed amount asked when the zero floor cut it, else null
      */
-    @Builder(builderMethodName = "de")
-    private Movimiento(Saldo despues, TipoMovimiento tipo, OrigenMovimiento origen, BigDecimal cantidad,
-                       BigDecimal solicitada, Long compraId, String compraCodigo, Long loteId, String motivo,
-                       Long registradoPor, Instant registradoEn) {
+    Movimiento(Stock despues, BigDecimal cantidad, BigDecimal solicitada, ContextoMovimiento contexto) {
         if (cantidad.signum() == 0 && solicitada == null) {
             throw new IllegalArgumentException("A movement without quantity only makes sense when the floor cut it");
         }
-        this.tipoItem = despues.getItem().getTipo();
-        this.itemId = despues.getItem().getItemId();
+        this.item = despues.getItem();
         this.saldo = despues.getCantidad();
-        this.tipo = Objects.requireNonNull(tipo);
-        this.origen = Objects.requireNonNull(origen);
+        this.tipo = cantidad.signum() > 0 ? TipoMovimiento.INGRESO : TipoMovimiento.EGRESO;
         this.cantidad = cantidad;
         this.solicitada = solicitada;
-        this.compraId = compraId;
-        this.compraCodigo = compraCodigo;
-        this.loteId = loteId;
-        this.motivo = (motivo == null || motivo.isBlank()) ? null : motivo.strip();
-        this.registradoPor = Objects.requireNonNull(registradoPor);
-        this.registradoEn = Objects.requireNonNull(registradoEn);
+        this.origen = contexto.origen();
+        this.motivo = contexto.motivo();
+        this.registradoPor = contexto.usuarioId();
+        this.registradoEn = contexto.instante();
+        switch (contexto.referencia()) {
+            case Referencia.DeCompra compra -> {
+                this.compraId = compra.compraId();
+                this.compraCodigo = compra.codigo();
+            }
+            case Referencia.DeLote lote -> this.loteId = lote.loteId();
+            case Referencia.Ninguna ninguna -> { }
+        }
+    }
+
+    public Referencia referencia() {
+        if (compraId != null) {
+            return new Referencia.DeCompra(compraId, compraCodigo);
+        }
+        return loteId != null ? new Referencia.DeLote(loteId) : Referencia.NINGUNA;
     }
 }

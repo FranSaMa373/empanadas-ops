@@ -243,10 +243,13 @@ Eventos y DTOs como `record`; los eventos como `sealed interface` cuando haya va
 
 - **Un solo módulo para insumos y empanadas.** `stock` lleva un libro genérico: cada fila tiene un tipo de ítem (`INSUMO` / `PRODUCTO`) y el id del ítem en su módulo, sin clave foránea. Depende de `shared`, `usuarios`, `abastecimiento` y `productos` (`allowedDependencies`); nadie depende de él. Nombres y unidades se piden en lote a las APIs públicas (`CostosInsumos.costosDe`, `RecetasProductos.nombresDe`, `NombresUsuarios.nombresDe`), como en §6.3.2.
 - **Movimientos inmutables, saldo como caché.** `movimiento_stock` no se actualiza ni se borra (orden del libro = `id`); `saldo_stock` guarda la suma de los movimientos de cada ítem (sin fila = 0) y se puede reconstruir. Cada movimiento guarda el saldo después de aplicarse.
-- **Las compras mueven el stock con eventos sincrónicos.** `AbastecimientoService` publica `CompraRegistrada`, `CompraAnulada` y `CompraCorregida` (records del paquete raíz con `CantidadInsumo` en unidad base) después de `saveAndFlush`, dentro de su transacción; `ComprasEnStock` los escucha con un `@EventListener` común, **no** `@ApplicationModuleListener` (§6.4): si el stock falla, la compra se revierte. Una edición sin cambios no publica nada.
+- **El agregado es el stock de un ítem (`Stock`, tabla `saldo_stock`).** `ingresar`, `egresar`, `egresarHastaCero` y `ajustar` deciden, aplican y **devuelven** el `Movimiento` que lo registra (el tipo sale del signo; `ajustar` sin cambio no devuelve nada); el caso de uso solo lo agrega con `MovimientoRepository.save`. Atajo consciente: el historial nunca se carga como colección, porque solo crece. Cada movimiento recibe un `ContextoMovimiento` (origen, referencia sellada `DeCompra` / `DeLote` / `Ninguna`, motivo, usuario, instante). `egresar` lanza `StockInsuficiente` con los datos (ítem, disponible, pedido) y el texto se arma en un solo lugar (`MensajesStock`). Una cantidad con más de 4 decimales se rechaza. `@Version` en la fila es la segunda red detrás del bloqueo.
+- **Casos de uso separados:** `ComandosStock` (comandos manuales, uno o en lista), `Produccion` (ingreso de empanadas con el tilde: coordina el stock del producto y los de sus insumos, ya bloqueados), `ComprasEnStock` (reacciones a las compras), `ConsultasStock` (saldos y movimientos) y `BloqueoDeStock`, dueño del orden de bloqueo. Cada comando es una lista de líneas; si una falla viaja en `ErrorEnLinea` y la capa web decide: los endpoints de lista anteponen "Línea N:", los de un ítem muestran el error tal cual.
+- **Restricciones en la base (V12)**, además de las del código: clave foránea compuesta `movimiento_stock (tipo_item, item_id)` → `saldo_stock` (no hay movimiento sin su stock); `CHECK` del signo (`INGRESO` ⇒ `cantidad > 0`, `EGRESO` ⇒ `cantidad <= 0`; 0 solo cuando el piso cortó); `CHECK` de los orígenes válidos; índice único parcial `(compra_id, item_id, origen) WHERE compra_id IS NOT NULL` (una compra mueve cada insumo una vez por origen).
+- **Las compras mueven el stock con eventos sincrónicos, a propósito.** `AbastecimientoService` publica `CompraRegistrada`, `CompraAnulada` y `CompraCorregida` (records del paquete raíz con `CantidadInsumo` en unidad base) después de `saveAndFlush`, dentro de su transacción; `ComprasEnStock` los escucha con un `@EventListener` común, **no** `@ApplicationModuleListener` (§6.4): si el stock falla, la compra se revierte. Una edición sin cambios no publica nada. Hoy stock es el único consumidor y una compra sin su movimiento sería un libro que miente, así que la atomicidad vale más que el desacople. **Disparador para pasar a `@ApplicationModuleListener`** (asíncrono, con registro de publicación): que aparezca un **segundo consumidor** de los eventos de compra (por ejemplo `finanzas`) o el **bot del dueño**, porque entonces un consumidor lento o caído no puede frenar ni revertir la compra. Ese cambio exige que stock sea idempotente por evento (el índice único de V12 ya impide contar dos veces una compra) y aceptar consistencia eventual en el saldo.
 - **Reglas:** registrar = un `INGRESO` por línea; anular = egresos inversos; corregir = **un movimiento neto por insumo** (nueva − anterior; 0 no genera movimiento). Anular y corregir son lo único que corta en cero (`egresarHastaCero`): el movimiento guarda lo aplicado en `cantidad` y lo pedido en `solicitada`. El egreso manual y el ingreso de empanadas con "Usar insumos actuales" no cortan: si no alcanza, 409 y no se guarda nada. El ajuste recibe el número contado y el saldo que vio el usuario; si el saldo cambió, 409. Agregar stock a un producto sin receta es 409; las cantidades de empanadas son enteras (400 si no).
 - **Orden de bloqueo:** antes de modificar, se crean las filas de saldo que falten (`INSERT … ON CONFLICT DO NOTHING`) y se bloquean con `PESSIMISTIC_WRITE`, **siempre productos antes que insumos y por id ascendente**, así dos operaciones simultáneas nunca se esperan en cruz.
-- **API (`/api/stock`, solo `DUENIO`):** `GET /saldos?tipo=&ids=`, `GET /movimientos?tipo=&itemId=&movimiento=&pagina=&tamanio=` (paginado, más nuevos primero), `POST /insumos/{id}/egresos`, `PUT /insumos/{id}` (ajuste), `POST /productos/{id}/ingresos`, `POST /productos/{id}/egresos`, `PUT /productos/{id}` (ajuste). Los comandos devuelven el saldo resultante.
+- **API (`/api/stock`, solo `DUENIO`):** `GET /saldos?tipo=&ids=` (con `ids`, exactamente un elemento por id pedido, 0 si nunca se movió; sin `ids`, los ítems con fila), `GET /movimientos?tipo=&itemId=&movimiento=&pagina=&tamanio=` (paginado, más nuevos primero), `POST /insumos/{id}/egresos`, `PUT /insumos/{id}` (ajuste), `POST /productos/{id}/ingresos`, `POST /productos/{id}/egresos`, `PUT /productos/{id}` (ajuste). Los comandos devuelven el saldo resultante.
 
 ### 6.4 Eventos
 
@@ -269,7 +272,7 @@ Eventos y DTOs como `record`; los eventos como `sealed interface` cuando haya va
 
 ## 8. Modelo de datos
 
-Implementado hoy (V1–V10): `event_publication`, `spring_session*`, `usuario`, `canal`, `configuracion`, `insumo`, `compra` y `compra_item` (V5–V8), `producto`, `receta` y `receta_ingrediente` (V9), `saldo_stock` y `movimiento_stock` (V10); el resto de las tablas es el diseño previsto. Las claves primarias son `bigint GENERATED BY DEFAULT AS IDENTITY`.
+Implementado hoy (V1–V12): `event_publication`, `spring_session*`, `usuario`, `canal`, `configuracion`, `insumo`, `compra` y `compra_item` (V5–V8), `producto`, `receta` y `receta_ingrediente` (V9), `saldo_stock` y `movimiento_stock` (V10–V12); el resto de las tablas es el diseño previsto. Las claves primarias son `bigint GENERATED BY DEFAULT AS IDENTITY`.
 
 Convenciones: **dinero en centavos (`bigint` / `long`)**, **costos unitarios de insumos en `numeric(18,6)`** (un gramo de sal no entra en centavos enteros) calculados con `BigDecimal` y redondeados al final, fechas en UTC (`timestamptz`), historial **append-only**, borrado lógico con `activo` o `anulado`.
 
@@ -430,11 +433,12 @@ Table gasto {
   anulado boolean [not null, default: false]
 }
 
-// ---------- Stock (V10, implementado): un libro para insumos y empanadas ----------
+// ---------- Stock (V10–V12, implementado): un libro para insumos y empanadas ----------
 Table saldo_stock {
   tipo_item text [not null, note: 'INSUMO o PRODUCTO']
   item_id bigint [not null, note: 'insumo o producto, SIN foreign key (otro módulo)']
   cantidad numeric(18,4) [not null, note: 'caché: suma de los movimientos; >= 0. Sin fila = 0']
+  version bigint [not null, default: 0, note: '@Version (V12), segunda red detrás del bloqueo']
 
   indexes { (tipo_item, item_id) [pk] }
 }
@@ -443,8 +447,8 @@ Table movimiento_stock {
   id bigint [pk, increment, note: 'orden del libro; las filas nunca se actualizan ni se borran']
   tipo_item text [not null, note: 'INSUMO o PRODUCTO']
   item_id bigint [not null]
-  tipo text [not null, note: 'INGRESO o EGRESO (un ajuste es INGRESO o EGRESO con origen AJUSTE, V11)']
-  origen text [not null, note: 'COMPRA, ANULACION_COMPRA, CORRECCION_COMPRA, EGRESO_MANUAL, AJUSTE, PRODUCCION, INGRESO_MANUAL, CONSUMO_PRODUCCION']
+  tipo text [not null, note: 'INGRESO (cantidad > 0) o EGRESO (cantidad <= 0), CHECK en V12; un ajuste es INGRESO o EGRESO con origen AJUSTE (V11)']
+  origen text [not null, note: 'CHECK (V12): COMPRA, ANULACION_COMPRA, CORRECCION_COMPRA, EGRESO_MANUAL, AJUSTE, PRODUCCION, INGRESO_MANUAL, CONSUMO_PRODUCCION']
   cantidad numeric(18,4) [not null, note: 'con signo, lo aplicado de verdad']
   solicitada numeric(18,4) [note: 'con signo, lo pedido cuando el piso en cero lo cortó (anular/corregir compra); si no, null']
   saldo numeric(18,4) [not null, note: 'saldo después del movimiento; >= 0']
@@ -458,6 +462,7 @@ Table movimiento_stock {
   indexes {
     (tipo_item, item_id, id) [note: 'id DESC']
     (tipo_item, id) [note: 'id DESC']
+    (compra_id, item_id, origen) [unique, note: 'parcial: WHERE compra_id IS NOT NULL (V12)']
   }
 }
 
@@ -624,6 +629,7 @@ Ref: compra_item.insumo_id > insumo.id
 Ref: compra.registrada_por > usuario.id
 Ref: gasto.registrado_por > usuario.id
 Ref: movimiento_stock.lote_id > movimiento_stock.id
+Ref: movimiento_stock.(tipo_item, item_id) > saldo_stock.(tipo_item, item_id) // V12: no hay movimiento sin su stock
 Ref: jornada.abierta_por > usuario.id
 Ref: jornada.cerrada_por > usuario.id
 Ref: pedido.jornada_id > jornada.id

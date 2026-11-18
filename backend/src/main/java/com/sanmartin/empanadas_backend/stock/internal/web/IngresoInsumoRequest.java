@@ -1,7 +1,6 @@
 package com.sanmartin.empanadas_backend.stock.internal.web;
 
-import jakarta.validation.constraints.Digits;
-import jakarta.validation.constraints.NotNull;
+import com.sanmartin.empanadas_backend.shared.validation.CantidadStock;
 import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.Size;
 
@@ -14,9 +13,9 @@ import java.math.BigDecimal;
  * @param motivo   optional, free text ("me lo prestó el vecino")
  */
 public record IngresoInsumoRequest(
-        @NotNull(message = "Falta la cantidad")
+        // Negative or zero both read "mayor a cero", as before the composed constraint.
+        @CantidadStock(negativa = "La cantidad debe ser mayor a cero")
         @Positive(message = "La cantidad debe ser mayor a cero")
-        @Digits(integer = 14, fraction = 4, message = "La cantidad admite hasta 14 enteros y 4 decimales")
         BigDecimal cantidad,
 
         @Size(max = 200, message = "El motivo admite hasta 200 caracteres")
