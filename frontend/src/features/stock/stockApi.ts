@@ -59,30 +59,30 @@ export function listarMovimientos(
 
 /** Several supplies in one transaction: every line is saved, or none. Answers each line's balance. */
 export function registrarMovimientosInsumos(lineas: LineaInsumo[]): Promise<SaldoItem[]> {
-  return apiFetch<SaldoItem[]>('/api/stock/insumos/movimientos', { method: 'POST', json: { lineas } })
+  return apiFetch<SaldoItem[]>('/api/stock/insumos/movimientos', { method: 'POST', idempotente: true, json: { lineas } })
 }
 
 /** Several empanadas in one transaction, like registrarMovimientosInsumos. */
 export function registrarMovimientosProductos(lineas: LineaProducto[]): Promise<SaldoItem[]> {
-  return apiFetch<SaldoItem[]>('/api/stock/productos/movimientos', { method: 'POST', json: { lineas } })
+  return apiFetch<SaldoItem[]>('/api/stock/productos/movimientos', { method: 'POST', idempotente: true, json: { lineas } })
 }
 
 export function egresarInsumo(id: number, egreso: Egreso): Promise<SaldoItem> {
-  return apiFetch<SaldoItem>(`/api/stock/insumos/${id}/egresos`, { method: 'POST', json: egreso })
+  return apiFetch<SaldoItem>(`/api/stock/insumos/${id}/egresos`, { method: 'POST', idempotente: true, json: egreso })
 }
 
 export function ajustarInsumo(id: number, ajuste: Ajuste): Promise<SaldoItem> {
-  return apiFetch<SaldoItem>(`/api/stock/insumos/${id}`, { method: 'PUT', json: ajuste })
+  return apiFetch<SaldoItem>(`/api/stock/insumos/${id}`, { method: 'PUT', idempotente: true, json: ajuste })
 }
 
 export function ingresarProducto(id: number, ingreso: IngresoProducto): Promise<SaldoItem> {
-  return apiFetch<SaldoItem>(`/api/stock/productos/${id}/ingresos`, { method: 'POST', json: ingreso })
+  return apiFetch<SaldoItem>(`/api/stock/productos/${id}/ingresos`, { method: 'POST', idempotente: true, json: ingreso })
 }
 
 export function egresarProducto(id: number, egreso: Egreso): Promise<SaldoItem> {
-  return apiFetch<SaldoItem>(`/api/stock/productos/${id}/egresos`, { method: 'POST', json: egreso })
+  return apiFetch<SaldoItem>(`/api/stock/productos/${id}/egresos`, { method: 'POST', idempotente: true, json: egreso })
 }
 
 export function ajustarProducto(id: number, ajuste: Ajuste): Promise<SaldoItem> {
-  return apiFetch<SaldoItem>(`/api/stock/productos/${id}`, { method: 'PUT', json: ajuste })
+  return apiFetch<SaldoItem>(`/api/stock/productos/${id}`, { method: 'PUT', idempotente: true, json: ajuste })
 }

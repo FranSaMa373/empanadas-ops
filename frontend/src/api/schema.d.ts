@@ -691,7 +691,10 @@ export interface operations {
     ajustarProducto: {
         parameters: {
             query?: never;
-            header?: never;
+            header: {
+                /** @description UUID chosen by the client per submission: the same key and request run once (24 h); a retry answers the first result */
+                "Idempotency-Key": string;
+            };
             path: {
                 id: number;
             };
@@ -717,7 +720,10 @@ export interface operations {
     ajustarInsumo: {
         parameters: {
             query?: never;
-            header?: never;
+            header: {
+                /** @description UUID chosen by the client per submission: the same key and request run once (24 h); a retry answers the first result */
+                "Idempotency-Key": string;
+            };
             path: {
                 id: number;
             };
@@ -867,7 +873,10 @@ export interface operations {
     ingresarProducto: {
         parameters: {
             query?: never;
-            header?: never;
+            header: {
+                /** @description UUID chosen by the client per submission: the same key and request run once (24 h); a retry answers the first result */
+                "Idempotency-Key": string;
+            };
             path: {
                 id: number;
             };
@@ -893,7 +902,10 @@ export interface operations {
     egresarProducto: {
         parameters: {
             query?: never;
-            header?: never;
+            header: {
+                /** @description UUID chosen by the client per submission: the same key and request run once (24 h); a retry answers the first result */
+                "Idempotency-Key": string;
+            };
             path: {
                 id: number;
             };
@@ -919,7 +931,10 @@ export interface operations {
     registrarProductos: {
         parameters: {
             query?: never;
-            header?: never;
+            header: {
+                /** @description UUID chosen by the client per submission: the same key and request run once (24 h); a retry answers the first result */
+                "Idempotency-Key": string;
+            };
             path?: never;
             cookie?: never;
         };
@@ -943,7 +958,10 @@ export interface operations {
     ingresarInsumo: {
         parameters: {
             query?: never;
-            header?: never;
+            header: {
+                /** @description UUID chosen by the client per submission: the same key and request run once (24 h); a retry answers the first result */
+                "Idempotency-Key": string;
+            };
             path: {
                 id: number;
             };
@@ -969,7 +987,10 @@ export interface operations {
     egresarInsumo: {
         parameters: {
             query?: never;
-            header?: never;
+            header: {
+                /** @description UUID chosen by the client per submission: the same key and request run once (24 h); a retry answers the first result */
+                "Idempotency-Key": string;
+            };
             path: {
                 id: number;
             };
@@ -995,7 +1016,10 @@ export interface operations {
     registrarInsumos: {
         parameters: {
             query?: never;
-            header?: never;
+            header: {
+                /** @description UUID chosen by the client per submission: the same key and request run once (24 h); a retry answers the first result */
+                "Idempotency-Key": string;
+            };
             path?: never;
             cookie?: never;
         };
@@ -1049,7 +1073,10 @@ export interface operations {
     crear: {
         parameters: {
             query?: never;
-            header?: never;
+            header: {
+                /** @description UUID chosen by the client per submission: the same key and request run once (24 h); a retry answers the first result */
+                "Idempotency-Key": string;
+            };
             path?: never;
             cookie?: never;
         };
@@ -1073,7 +1100,10 @@ export interface operations {
     reactivar: {
         parameters: {
             query?: never;
-            header?: never;
+            header: {
+                /** @description UUID chosen by the client per submission: the same key and request run once (24 h); a retry answers the first result */
+                "Idempotency-Key": string;
+            };
             path: {
                 id: number;
             };
@@ -1093,7 +1123,10 @@ export interface operations {
     desactivar: {
         parameters: {
             query?: never;
-            header?: never;
+            header: {
+                /** @description UUID chosen by the client per submission: the same key and request run once (24 h); a retry answers the first result */
+                "Idempotency-Key": string;
+            };
             path: {
                 id: number;
             };
@@ -1135,7 +1168,10 @@ export interface operations {
     crear_1: {
         parameters: {
             query?: never;
-            header?: never;
+            header: {
+                /** @description UUID chosen by the client per submission: the same key and request run once (24 h); a retry answers the first result */
+                "Idempotency-Key": string;
+            };
             path?: never;
             cookie?: never;
         };
@@ -1159,7 +1195,10 @@ export interface operations {
     reactivar_1: {
         parameters: {
             query?: never;
-            header?: never;
+            header: {
+                /** @description UUID chosen by the client per submission: the same key and request run once (24 h); a retry answers the first result */
+                "Idempotency-Key": string;
+            };
             path: {
                 id: number;
             };
@@ -1179,7 +1218,10 @@ export interface operations {
     desactivar_1: {
         parameters: {
             query?: never;
-            header?: never;
+            header: {
+                /** @description UUID chosen by the client per submission: the same key and request run once (24 h); a retry answers the first result */
+                "Idempotency-Key": string;
+            };
             path: {
                 id: number;
             };
@@ -1231,7 +1273,10 @@ export interface operations {
     registrar: {
         parameters: {
             query?: never;
-            header?: never;
+            header: {
+                /** @description UUID chosen by the client per submission: the same key and request run once (24 h); a retry answers the first result */
+                "Idempotency-Key": string;
+            };
             path?: never;
             cookie?: never;
         };
@@ -1255,7 +1300,10 @@ export interface operations {
     corregir: {
         parameters: {
             query?: never;
-            header?: never;
+            header: {
+                /** @description UUID chosen by the client per submission: the same key and request run once (24 h); a retry answers the first result */
+                "Idempotency-Key": string;
+            };
             path: {
                 id: number;
             };
@@ -1281,7 +1329,10 @@ export interface operations {
     anular: {
         parameters: {
             query?: never;
-            header?: never;
+            header: {
+                /** @description UUID chosen by the client per submission: the same key and request run once (24 h); a retry answers the first result */
+                "Idempotency-Key": string;
+            };
             path: {
                 id: number;
             };

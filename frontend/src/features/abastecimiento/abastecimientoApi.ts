@@ -43,15 +43,15 @@ export function actualizarInsumo(id: number, cambios: CambiosInsumo): Promise<In
 
 /** Soft delete: the supply keeps its history but is no longer offered in purchases. */
 export function desactivarInsumo(id: number): Promise<void> {
-  return apiFetch<void>(`/api/insumos/${id}/desactivar`, { method: 'POST' })
+  return apiFetch<void>(`/api/insumos/${id}/desactivar`, { method: 'POST', idempotente: true })
 }
 
 export function reactivarInsumo(id: number): Promise<void> {
-  return apiFetch<void>(`/api/insumos/${id}/reactivar`, { method: 'POST' })
+  return apiFetch<void>(`/api/insumos/${id}/reactivar`, { method: 'POST', idempotente: true })
 }
 
 export function crearInsumo(insumo: NuevoInsumo): Promise<Insumo> {
-  return apiFetch<Insumo>('/api/insumos', { method: 'POST', json: insumo })
+  return apiFetch<Insumo>('/api/insumos', { method: 'POST', idempotente: true, json: insumo })
 }
 
 /** One page of purchases matching the filters; `pagina` starts at 0. */
@@ -74,14 +74,14 @@ export function getCompra(id: number): Promise<CompraDetalle> {
 }
 
 export function registrarCompra(compra: NuevaCompra): Promise<CompraDetalle> {
-  return apiFetch<CompraDetalle>('/api/compras', { method: 'POST', json: compra })
+  return apiFetch<CompraDetalle>('/api/compras', { method: 'POST', idempotente: true, json: compra })
 }
 
 export function anularCompra(id: number): Promise<void> {
-  return apiFetch<void>(`/api/compras/${id}/anular`, { method: 'POST' })
+  return apiFetch<void>(`/api/compras/${id}/anular`, { method: 'POST', idempotente: true })
 }
 
 /** Voids the purchase and registers its replacement in one transaction (backend). */
 export function corregirCompra(id: number, compra: NuevaCompra): Promise<CompraDetalle> {
-  return apiFetch<CompraDetalle>(`/api/compras/${id}/corregir`, { method: 'POST', json: compra })
+  return apiFetch<CompraDetalle>(`/api/compras/${id}/corregir`, { method: 'POST', idempotente: true, json: compra })
 }
