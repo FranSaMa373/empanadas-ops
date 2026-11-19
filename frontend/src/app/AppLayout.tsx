@@ -17,8 +17,10 @@ type Grupo = { etiqueta: string; enlaces: Enlace[] }
 const grupos: Grupo[] = [
   { etiqueta: 'General', enlaces: [{ to: '/', label: 'Inicio', icono: <IconoInicio className="size-4.5" /> }] },
   {
-    etiqueta: 'Abastecimiento',
+    // Everything behind the counter: what an empanada costs. Orders and WhatsApp will get their own group.
+    etiqueta: 'Gestión',
     enlaces: [
+      { to: '/productos', label: 'Productos', icono: <IconoProductos className="size-4.5" />, soloDuenio: true },
       { to: '/insumos', label: 'Insumos', icono: <IconoInsumos className="size-4.5" />, soloDuenio: true },
       { to: '/compras', label: 'Compras', icono: <IconoCompras className="size-4.5" />, soloDuenio: true },
     ],
@@ -54,16 +56,8 @@ function iniciales(nombre: string): string {
 function Producto() {
   return (
     <div className="flex min-w-0 items-center gap-2.5">
-      <span
-        aria-hidden="true"
-        className="grid size-8 shrink-0 place-items-center rounded-control bg-pastel text-sm font-bold tracking-tight text-bordo"
-      >
-        CE
-      </span>
-      <div className="min-w-0 leading-tight">
-        <p className="text-base font-semibold text-rail-ink">La Casa de las Empanadas</p>
-        <p className="truncate text-xs text-rail-soft">Gestión del local</p>
-      </div>
+      <Logo />
+      <p className="min-w-0 text-base leading-tight font-semibold text-rail-ink">La Casa de las Empanadas</p>
     </div>
   )
 }

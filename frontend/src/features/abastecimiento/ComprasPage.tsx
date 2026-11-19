@@ -4,14 +4,16 @@ import { formatPesos } from '../../shared/lib/dinero'
 import { formatFecha } from '../../shared/lib/fechas'
 import { mensajeDeError } from '../../shared/lib/errores'
 import { cn } from '../../shared/lib/cn'
+import { direccionDe, ordenApi, type ColumnaOrden, type Orden } from '../../shared/lib/orden'
 import { estadoModal } from '../../shared/lib/useCerrarModal'
 import { useFiltrosUrl } from '../../shared/lib/useFiltrosUrl'
+import { useOrdenUrl } from '../../shared/lib/useOrdenUrl'
 import { Alert } from '../../shared/ui/Alert'
 import { Button, ButtonLink } from '../../shared/ui/Button'
 import { EmptyState } from '../../shared/ui/EmptyState'
 import { ErrorState } from '../../shared/ui/ErrorState'
 import { Field } from '../../shared/ui/Field'
-import { BotonFiltros, PanelFiltros, ResumenFiltradoTotal } from '../../shared/ui/Filtros'
+import { BotonFiltros, OrdenarPor, PanelFiltros, ResumenFiltradoTotal } from '../../shared/ui/Filtros'
 import { Insignia } from '../../shared/ui/Insignia'
 import { Kpi, GrillaKpis } from '../../shared/ui/Kpi'
 import { PageHeader } from '../../shared/ui/PageHeader'
@@ -19,7 +21,7 @@ import { Paginador } from '../../shared/ui/Paginador'
 import { Select } from '../../shared/ui/Select'
 import { Cargando, Esqueleto } from '../../shared/ui/Skeleton'
 import { ItemMovil, ListaMovil } from '../../shared/ui/ListaMovil'
-import { Cabecera, CabeceraTabla, Celda, Fila, GrupoFilas, Tabla } from '../../shared/ui/Tabla'
+import { Cabecera, CabeceraOrdenable, CabeceraTabla, Celda, Fila, GrupoFilas, Tabla } from '../../shared/ui/Tabla'
 import { Tooltip } from '../../shared/ui/Tooltip'
 import {
   IconoAnular,
@@ -46,6 +48,17 @@ const porcentaje = new Intl.NumberFormat('es-AR', { maximumFractionDigits: 1, si
 
 type EstadoFiltro = 'vigentes' | 'anuladas' | 'todas'
 
+/** Sorted by the server (the list is paginated); without `orden` in the URL, newest first as always. */
+type CampoOrden = 'fecha' | 'codigo' | 'proveedor' | 'total'
+const COLUMNAS_ORDEN: readonly ColumnaOrden<CampoOrden>[] = [
+  { campo: 'fecha', etiqueta: 'Fecha', desc: 'más nuevas primero', asc: 'más viejas primero' },
+  { campo: 'codigo', etiqueta: 'Código', desc: 'de mayor a menor', asc: 'de menor a mayor' },
+  { campo: 'proveedor', etiqueta: 'Proveedor', desc: 'de la Z a la A', asc: 'de la A a la Z' },
+  { campo: 'total', etiqueta: 'Total', desc: 'de mayor a menor', asc: 'de menor a mayor' },
+]
+const CAMPOS_ORDEN = COLUMNAS_ORDEN.map((c) => c.campo)
+const ORDEN_POR_DEFECTO: Orden<CampoOrden> = { campo: 'fecha', direccion: 'desc' }
+
 const estadoApi: Record<EstadoFiltro, EstadoCompras> = { vigentes: 'VIGENTES', anuladas: 'ANULADAS', todas: 'TODAS' }
 
 function esEstado(valor: string): valor is EstadoFiltro {
@@ -70,6 +83,8 @@ export function ComprasPage() {
   const hasta = leer('hasta')
   const estado: EstadoFiltro = esEstado(estadoUrl) ? estadoUrl : 'vigentes'
   const pagina = leerPagina(leer(PAGINA))
+  // A new order starts at page 1.
+  const { orden, fijarOrden, ordenarPor } = useOrdenUrl(CAMPOS_ORDEN, ORDEN_POR_DEFECTO, [PAGINA])
 
   const activos = (q ? 1 : 0) + (desde ? 1 : 0) + (hasta ? 1 : 0) + (estado !== 'vigentes' ? 1 : 0)
   // Open from the start when the URL already carries filters.
@@ -95,6 +110,7 @@ export function ComprasPage() {
     estado: estadoApi[estado],
     desde: desde || undefined,
     hasta: hasta || undefined,
+    orden: ordenApi(orden),
   }
   const compras = useCompras(filtros, pagina)
   const anular = useAnularCompra()
@@ -191,6 +207,7 @@ export function ComprasPage() {
               <option value="todas">Todas</option>
             </Select>
           </div>
+          <OrdenarPor id={`${idFiltros}-orden`} columnas={COLUMNAS_ORDEN} orden={orden} onCambiar={fijarOrden} />
         </PanelFiltros>
       )}
 
@@ -225,6 +242,8 @@ export function ComprasPage() {
           <div aria-busy={compras.isPlaceholderData} className={cn('transition-opacity duration-150', compras.isPlaceholderData && 'opacity-60')}>
             <TablaCompras
               lista={datos.contenido}
+              orden={orden}
+              onOrdenar={ordenarPor}
               anulandoId={anular.isPending ? anular.variables : undefined}
               onAnular={handleAnular}
               search={location.search}
@@ -365,45 +384,52 @@ function EstadoCompra({ anulada }: { anulada: boolean }) {
   return anulada ? <Insignia tono="apagada">Anulada</Insignia> : <Insignia tono="ok">Vigente</Insignia>
 }
 
-function TablaCompras({ lista, ...acciones }: TablaProps) {
+type TablaOrdenableProps = TablaProps & { orden: Orden<CampoOrden>; onOrdenar: (campo: CampoOrden) => void }
+
+function TablaCompras({ lista, orden, onOrdenar, ...acciones }: TablaOrdenableProps) {
+  const ordenable = (campo: CampoOrden) => ({ direccion: direccionDe(orden, campo), onOrdenar: () => onOrdenar(campo) })
   return (
     <Tabla aria-label="Compras" soloEscritorio>
       <CabeceraTabla>
         <Fila>
-          <Cabecera>Código</Cabecera>
-          <Cabecera>Fecha</Cabecera>
-          <Cabecera>Proveedor</Cabecera>
+          <CabeceraOrdenable lado="identidad" {...ordenable('codigo')}>
+            Código
+          </CabeceraOrdenable>
+          <CabeceraOrdenable lado="principal" {...ordenable('proveedor')}>
+            Proveedor
+          </CabeceraOrdenable>
           <Cabecera>Ítems</Cabecera>
-          <Cabecera className="text-right">Total</Cabecera>
+          <CabeceraOrdenable {...ordenable('total')}>Total</CabeceraOrdenable>
+          <CabeceraOrdenable {...ordenable('fecha')}>Fecha</CabeceraOrdenable>
           <Cabecera>Estado</Cabecera>
-          <Cabecera className="text-right">Acciones</Cabecera>
+          <Cabecera>Acciones</Cabecera>
         </Fila>
       </CabeceraTabla>
 
       {lista.map((compra) => (
         <GrupoFilas key={compra.id} className={cn(compra.anulada && 'bg-page text-soft')}>
           <Fila>
-            <Celda etiqueta="Código" className="dinero font-semibold whitespace-nowrap">
+            <Celda etiqueta="Código" lado="identidad" className="dinero font-semibold whitespace-nowrap">
               {compra.codigoVisible}
             </Celda>
-            <Celda etiqueta="Fecha" className="dinero whitespace-nowrap">
-              {formatFecha(compra.fecha)}
-            </Celda>
-            <Celda etiqueta="Proveedor" className="break-words">
+            <Celda etiqueta="Proveedor" lado="principal" className="break-words">
               {compra.proveedor ?? <span className="text-soft">Sin proveedor</span>}
             </Celda>
-            <Celda etiqueta="Ítems" className="dinero whitespace-nowrap text-soft">
-              {formatCantidadItems(compra.cantidadItems)}
+            <Celda etiqueta="Ítems" className="dinero text-soft">
+              {compra.cantidadItems}
             </Celda>
-            <Celda etiqueta="Total" className="text-right whitespace-nowrap">
+            <Celda etiqueta="Total">
               <span className={cn('dinero font-semibold', compra.anulada && 'line-through')}>
                 {formatPesos(compra.totalCentavos)}
               </span>
             </Celda>
+            <Celda etiqueta="Fecha" className="dinero">
+              {formatFecha(compra.fecha)}
+            </Celda>
             <Celda etiqueta="Estado">
               <EstadoCompra anulada={compra.anulada} />
             </Celda>
-            <Celda className="py-1 sm:text-right">
+            <Celda className="py-1">
               <AccionesCompra compra={compra} {...acciones} />
             </Celda>
           </Fila>

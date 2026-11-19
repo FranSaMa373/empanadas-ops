@@ -18,7 +18,9 @@ function Icono({ className, children, ...props }: ComponentProps<'svg'>) {
       strokeLinejoin="round"
       aria-hidden="true"
       focusable="false"
-      className={cn('size-6 shrink-0', className)}
+      // Default size only when the caller gives none: cn() does not merge classes, and with both
+      // present the CSS order decides (size-6 used to win over every size-4.5 / size-4).
+      className={cn(!className?.includes('size-') && 'size-6', 'shrink-0', className)}
       {...props}
     >
       {children}
@@ -158,6 +160,14 @@ export const IconoBaja = (p: P) => (
   <Icono {...p}>
     <path d="M12 5v14" />
     <path d="m6 13 6 6 6-6" />
+  </Icono>
+)
+
+/** Up and down chevrons: a column that can sort the list but does not right now. */
+export const IconoOrdenable = (p: P) => (
+  <Icono {...p}>
+    <path d="m8 9.5 4-4 4 4" />
+    <path d="m8 14.5 4 4 4-4" />
   </Icono>
 )
 

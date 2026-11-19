@@ -4,6 +4,7 @@ import { ApiError } from '../../api/client'
 import { Alert } from '../../shared/ui/Alert'
 import { Button } from '../../shared/ui/Button'
 import { Field } from '../../shared/ui/Field'
+import { Logo } from '../../shared/ui/Logo'
 
 type Props = {
   onLogin: (email: string, password: string) => Promise<void>
@@ -37,12 +38,7 @@ export function LoginPage({ onLogin }: Props) {
     <main className="grid min-h-dvh grid-rows-[auto_1fr] lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] lg:grid-rows-1">
       <div data-rail className="bg-rail px-5 py-5 text-rail-ink sm:px-10 sm:py-8 lg:flex lg:flex-col lg:justify-between lg:p-12">
         <div className="flex items-center gap-2.5">
-          <span
-            aria-hidden="true"
-            className="grid size-8 shrink-0 place-items-center rounded-control bg-pastel text-sm font-bold tracking-tight text-bordo"
-          >
-            CE
-          </span>
+          <Logo />
           <p className="text-sm font-semibold text-rail-soft">Empanadas Ops</p>
         </div>
         <div className="mt-5 lg:mt-0">

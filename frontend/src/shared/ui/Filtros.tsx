@@ -1,6 +1,8 @@
 import type { ReactNode } from 'react'
+import type { ColumnaOrden, Orden } from '../lib/orden'
 import { Button } from './Button'
 import { IconoFiltros } from './icons'
+import { Select } from './Select'
 
 type BotonProps = {
   abierto: boolean
@@ -34,6 +36,43 @@ export function PanelFiltros({ id, children }: PanelProps) {
       {/* "Limpiar filtros" lives in the results summary below, visible even with this panel closed. */}
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">{children}</div>
     </section>
+  )
+}
+
+type OrdenarPorProps<C extends string> = {
+  id: string
+  columnas: readonly ColumnaOrden<C>[]
+  orden: Orden<C>
+  onCambiar: (orden: Orden<C>) => void
+}
+
+/**
+ * "Ordenar por", for phones only: below 640px the lists have no column headers,
+ * so the same orders (and the same `orden` in the URL) are offered here.
+ */
+export function OrdenarPor<C extends string>({ id, columnas, orden, onCambiar }: OrdenarPorProps<C>) {
+  return (
+    <div className="space-y-1 sm:hidden">
+      <label htmlFor={id} className="block text-sm font-semibold">
+        Ordenar por
+      </label>
+      <Select
+        id={id}
+        value={`${orden.campo}:${orden.direccion}`}
+        onChange={(e) => {
+          const [campo, direccion] = e.target.value.split(':') as [C, 'asc' | 'desc']
+          onCambiar({ campo, direccion })
+        }}
+      >
+        {columnas.flatMap((columna) =>
+          (['desc', 'asc'] as const).map((direccion) => (
+            <option key={`${columna.campo}-${direccion}`} value={`${columna.campo}:${direccion}`}>
+              {columna.etiqueta}: {columna[direccion]}
+            </option>
+          )),
+        )}
+      </Select>
+    </div>
   )
 }
 

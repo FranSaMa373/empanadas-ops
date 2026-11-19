@@ -236,10 +236,10 @@ function ItemsCompra({ compra }: { compra: CompraDetalle }) {
       <table role="table" className="w-full border-collapse text-left text-base max-sm:block">
         <CabeceraTabla>
           <Fila>
-            <Cabecera>Insumo</Cabecera>
-            <Cabecera className="text-right">Cantidad</Cabecera>
-            <Cabecera className="text-right">Costo del ítem</Cabecera>
-            <Cabecera className="text-right">Costo unitario</Cabecera>
+            <Cabecera lado="principal">Insumo</Cabecera>
+            <Cabecera>Cantidad</Cabecera>
+            <Cabecera>Costo unitario</Cabecera>
+            <Cabecera>Costo del ítem</Cabecera>
           </Fila>
         </CabeceraTabla>
         {compra.items.map((item) => {
@@ -247,16 +247,13 @@ function ItemsCompra({ compra }: { compra: CompraDetalle }) {
           return (
             <GrupoFilas key={item.insumoId}>
               <Fila className="max-sm:px-0!">
-                <Celda etiqueta="Insumo" className="font-medium break-words">
+                <Celda etiqueta="Insumo" lado="principal" className="font-medium break-words">
                   {item.insumoNombre}
                 </Celda>
-                <Celda etiqueta="Cantidad" className="dinero text-right whitespace-nowrap">
+                <Celda etiqueta="Cantidad" className="dinero">
                   {formatCantidad(item.cantidad, item.unidadBase)}
                 </Celda>
-                <Celda etiqueta="Costo del ítem" className="dinero text-right font-semibold whitespace-nowrap">
-                  {formatPesos(item.costoCentavos)}
-                </Celda>
-                <Celda etiqueta="Costo unitario" className="dinero text-right whitespace-nowrap">
+                <Celda etiqueta="Costo unitario" className="dinero">
                   {unitario ? (
                     <>
                       {unitario.principal}
@@ -265,6 +262,9 @@ function ItemsCompra({ compra }: { compra: CompraDetalle }) {
                   ) : (
                     <span className="text-soft">—</span>
                   )}
+                </Celda>
+                <Celda etiqueta="Costo del ítem" className="dinero font-semibold">
+                  {formatPesos(item.costoCentavos)}
                 </Celda>
               </Fila>
             </GrupoFilas>

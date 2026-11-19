@@ -749,6 +749,11 @@ export interface operations {
                 estado?: "VIGENTES" | "ANULADAS" | "TODAS";
                 desde?: string;
                 hasta?: string;
+                /**
+                 * @description <campo>,<asc|desc>; campo: fecha, codigo, proveedor, total
+                 * @example fecha,desc
+                 */
+                orden?: string;
                 pagina?: number;
                 tamanio?: number;
             };

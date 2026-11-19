@@ -26,6 +26,8 @@ export type FiltrosCompras = {
   estado?: EstadoCompras
   desde?: string
   hasta?: string
+  /** "fecha,desc": see CompraController for the fields. */
+  orden?: string
 }
 
 export const TAMANIO_PAGINA = 20

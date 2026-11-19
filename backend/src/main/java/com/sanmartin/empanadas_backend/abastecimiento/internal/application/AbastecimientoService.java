@@ -5,6 +5,7 @@ import com.sanmartin.empanadas_backend.abastecimiento.internal.application.query
 import com.sanmartin.empanadas_backend.abastecimiento.internal.application.query.CompraResumen;
 import com.sanmartin.empanadas_backend.abastecimiento.internal.application.query.EstadoInsumo;
 import com.sanmartin.empanadas_backend.abastecimiento.internal.application.query.FiltrosCompra;
+import com.sanmartin.empanadas_backend.abastecimiento.internal.application.query.OrdenCompra;
 import com.sanmartin.empanadas_backend.abastecimiento.internal.domain.CodigoCompra;
 import com.sanmartin.empanadas_backend.abastecimiento.internal.domain.Compra;
 import com.sanmartin.empanadas_backend.abastecimiento.internal.domain.CostoVigente;
@@ -132,6 +133,7 @@ public class AbastecimientoService {
     @Transactional(readOnly = true)
     public Pagina<CompraResumen> listCompras(
             @NotNull FiltrosCompra filtros,
+            @NotNull OrdenCompra orden,
             @Min(value = 0, message = "La página no puede ser negativa") int pagina,
             @Min(value = 1, message = "El tamaño de página debe ser al menos 1")
             @Max(value = TAMANIO_PAGINA_MAXIMO, message = "El tamaño de página no puede superar " + TAMANIO_PAGINA_MAXIMO)
@@ -143,7 +145,7 @@ public class AbastecimientoService {
         Long codigo = filtros.codigo().map(CodigoCompra::numero).orElse(null);
         String patron = codigo == null ? PatronBusqueda.contiene(filtros.texto()) : null;
         return Pagina.de(compras.search(filtros.anulada(), filtros.desde(), filtros.hasta(), codigo, patron,
-                PageRequest.of(pagina, tamanio)));
+                PageRequest.of(pagina, tamanio, orden.sort())));
     }
 
     /** Everything about one purchase, items included, for the detail dialog. */

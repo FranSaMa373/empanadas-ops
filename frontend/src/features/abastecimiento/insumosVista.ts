@@ -1,3 +1,4 @@
+import { compararConNulosAlFinal, type Orden } from '../../shared/lib/orden'
 import { normalizar } from '../../shared/lib/texto'
 import type { Insumo, UnidadBase } from './abastecimientoApi'
 
@@ -28,6 +29,43 @@ export function filtrarInsumos(insumos: Insumo[], filtros: FiltrosInsumos): Insu
     if (filtros.costo === 'sin' && insumo.costoUnitario != null) return false
     return !texto || normalizar(insumo.nombre).includes(texto)
   })
+}
+
+/**
+ * Supplies sort in the browser: the list is not paginated on purpose (a bounded set,
+ * and the purchase form and the recipe editor need all of it), so it is all here already.
+ */
+export type CampoOrdenInsumos = 'nombre' | 'costo' | 'actualizado'
+
+/**
+ * The cost as the column shows it (per kg, per l or per unit), so the order matches
+ * what the eye compares. Null before the first purchase.
+ */
+function costoMostrado(insumo: Insumo): number | null {
+  if (insumo.costoUnitario == null) return null
+  return insumo.unidadBase === 'UNIDAD' ? insumo.costoUnitario : insumo.costoUnitario * 1000
+}
+
+function actualizadoEn(insumo: Insumo): number | null {
+  if (!insumo.costoActualizadoEn) return null
+  const instante = Date.parse(insumo.costoActualizadoEn)
+  return Number.isNaN(instante) ? null : instante
+}
+
+/** A sorted copy. Supplies without cost or without purchases go last in both directions; ties by name. */
+export function ordenarInsumos(insumos: Insumo[], orden: Orden<CampoOrdenInsumos>): Insumo[] {
+  const valores: Record<CampoOrdenInsumos, (insumo: Insumo) => number | string | null> = {
+    nombre: (insumo) => insumo.nombre,
+    costo: costoMostrado,
+    actualizado: actualizadoEn,
+  }
+  const valor = valores[orden.campo]
+  return [...insumos].sort(
+    (a, b) =>
+      compararConNulosAlFinal(valor(a), valor(b), orden.direccion) ||
+      compararConNulosAlFinal(a.nombre, b.nombre, 'asc') ||
+      a.id - b.id,
+  )
 }
 
 export function esUnidadBase(valor: string): valor is UnidadBase {
