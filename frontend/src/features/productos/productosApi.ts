@@ -25,8 +25,6 @@ export type DefinirReceta = { rinde: number; version: number; ingredientes: Ingr
 export type FiltrosProductos = {
   texto?: string
   estado?: EstadoProductos
-  /** "nombre,asc" or "nombre,desc": the cost is computed on read, so it does not sort. */
-  orden?: string
 }
 
 export const TAMANIO_PAGINA = 20

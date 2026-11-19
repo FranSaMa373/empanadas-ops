@@ -5,34 +5,6 @@ Las entradas más nuevas van arriba.
 
 ---
 
-## 2026-11-04 — Orden por columnas (compras, productos, insumos)
-
-### Decisiones
-
-- **Un clic en la cabecera ordena:** el primero de mayor a menor, el siguiente de menor a mayor, y así. Una sola columna a la vez. El orden vive en la URL como los filtros (`?orden=fecha-desc`) y vuelve a la página 1.
-- **Compras y productos ordenan en la base** (están paginados): `orden=<campo>,<asc|desc>` contra una lista blanca; un campo o sentido desconocido es 400. Sin `orden`, el orden de siempre. Desempate estable (compras por código e id, productos por id); las compras sin proveedor van al final en los dos sentidos.
-- **Productos ordena solo por nombre:** el costo se calcula al leer cada página, así que no se puede ordenar la lista entera por él (`orden=costo,…` es 400); tampoco la cantidad de ingredientes.
-- **Insumos ordena en el navegador:** la lista no está paginada a propósito y ya está entera en el cliente. Los insumos sin costo o sin compras van al final en los dos sentidos.
-- **En el celular** no hay cabeceras: el panel de Filtros ofrece los mismos órdenes en "Ordenar por".
-
-### Implementado
-
-- Backend: `OrdenCompra` y `OrdenProducto` (en `application/query`) parsean el parámetro y arman el `Sort`; las consultas `search` ya no traen `order by` fijo. `GET /api/compras?orden=` y `GET /api/productos?orden=` documentados en OpenAPI.
-- Tests por HTTP: cada campo de compras en los dos sentidos, desempate, combinado con filtro y con la página 2, orden inválido 400; productos por nombre en los dos sentidos, `costo` 400.
-- Frontend: `CabeceraOrdenable` (botón dentro de la cabecera, `aria-sort`, flecha en la columna activa, doble chevron en las demás), `OrdenarPor` (select del celular), `useOrdenUrl` y `shared/lib/orden.ts`; usados en Compras, Productos e Insumos. Ícono nuevo `IconoOrdenable`. `schema.d.ts` regenerado.
-
----
-
-## 2026-11-04 — Menú: grupo Gestión
-
-- **Íconos al tamaño pedido:** el componente base aplicaba `size-6` (24 px) además del tamaño que se le pasaba, y `cn()` no reemplaza clases, así que el orden del CSS decidía y ganaba 24 px. Ahora el tamaño por defecto solo se usa cuando no se pide otro. Verificado en Inicio, Insumos, Compras y Productos: 43 íconos con su tamaño (14, 16, 18 y 28 px).
-- En las columnas alineadas a la derecha, la flecha de orden va siempre a la derecha del título, colgando en el espacio entre columnas: así el título termina donde terminan los valores. Compras muestra solo el número de ítems (la columna ya dice "Ítems"). Productos ya no muestra la cantidad de ingredientes.
-- **Columnas ordenadas igual en todas las tablas:** código y nombre a la izquierda; el resto pegado a la derecha y alineado a la derecha, desde el borde hacia adentro: acciones, estado, fechas, montos y otros datos. Compras pasa a Código · Proveedor · Ítems · Total · Fecha · Estado · Acciones; el detalle de una compra muestra el costo unitario antes del costo del ítem, como la receta. En insumos, "Costo actual" pasa a "Costo" y "Actualizado" a "Última actualización".
-- El cuadrado "CE" se reemplaza por el dibujo del favicon (componente `Logo`), como marcador hasta que exista el logo real. Se quitó el subtítulo "Gestión del local" de la barra lateral: repetía el grupo de abajo.
-- "Abastecimiento" y "Cocina" se unen en **Gestión** (Productos, Insumos, Compras): para el dueño es una sola tarea, saber cuánto cuesta lo que hace. Los grupos del menú siguen cómo piensa el usuario, no los módulos del backend (`abastecimiento` y `productos` no cambian). Pedidos, comandas y WhatsApp tendrán su propio grupo.
-
----
-
 ## 2026-11-04 — Productos (empanadas) con receta y costo directo
 
 ### Decisiones
@@ -49,8 +21,6 @@ Las entradas más nuevas van arriba.
 - V9 (`producto`, `receta`, `receta_ingrediente`). `Producto`, `Receta`, `IngredienteReceta`, `CostoReceta` (función pura), `ProductosService`, `ProductoController`.
 - API: `GET /api/productos` (paginado, `texto`, `estado`), `GET /{id}`, `POST`, `PUT /{id}` (renombrar), `POST /{id}/desactivar|reactivar`, `PUT /{id}/receta` (crea o reemplaza), `DELETE /{id}/receta?version=`. Solo el dueño.
 - Tests: `CostoRecetaTest`, `ProductoTest` y `ProductosApiTest` por HTTP.
-- Frontend: entrada **Productos** (grupo Cocina) con listado paginado (búsqueda y estado en la URL), columna "Costo por unidad" (monto, "Incompleto" con el motivo o "Sin receta"), acciones con íconos (ver, editar nombre, desactivar/reactivar). Detalles del producto como diálogo sobre la lista (`/productos/:id`): la receta (ingrediente, cantidad, costo unitario, subtotal, ingrediente inactivo marcado) y el costo por unidad; desde ahí se abre el editor de receta (`/productos/:id/receta`): rinde, ingredientes en la unidad base del insumo, sin repetir insumos; guardar sin cambios no envía nada. Crear un producto abre sus detalles para cargarle la receta. Las consultas de productos no usan el cache de 30 s: el costo depende de compras que se registran en otra pantalla.
-- `Insignia` suma el tono `aviso`; ícono nuevo `IconoProductos`.
 
 ---
 

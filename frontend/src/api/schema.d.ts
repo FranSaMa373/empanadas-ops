@@ -572,11 +572,6 @@ export interface operations {
             query?: {
                 texto?: string;
                 estado?: "ACTIVOS" | "INACTIVOS" | "TODOS";
-                /**
-                 * @description nombre,asc (default) or nombre,desc
-                 * @example nombre,asc
-                 */
-                orden?: string;
                 pagina?: number;
                 tamanio?: number;
             };

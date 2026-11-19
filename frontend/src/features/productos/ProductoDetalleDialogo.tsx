@@ -116,10 +116,10 @@ function Detalle({ producto, onCerrar }: { producto: ProductoDetalle; onCerrar: 
             <Tabla aria-label="Receta">
               <CabeceraTabla>
                 <Fila>
-                  <Cabecera lado="principal">Ingrediente</Cabecera>
-                  <Cabecera>Cantidad{receta.rinde > 1 ? ' (por tanda)' : ''}</Cabecera>
-                  <Cabecera>Costo unitario</Cabecera>
-                  <Cabecera>Subtotal</Cabecera>
+                  <Cabecera>Ingrediente</Cabecera>
+                  <Cabecera className="text-right">Cantidad{receta.rinde > 1 ? ' (por tanda)' : ''}</Cabecera>
+                  <Cabecera className="text-right">Costo unitario</Cabecera>
+                  <Cabecera className="text-right">Subtotal</Cabecera>
                 </Fila>
               </CabeceraTabla>
               {receta.ingredientes.map((ingrediente) => {
@@ -130,16 +130,16 @@ function Detalle({ producto, onCerrar }: { producto: ProductoDetalle; onCerrar: 
                 return (
                   <GrupoFilas key={ingrediente.insumoId} className={cn(!ingrediente.insumoActivo && 'bg-page')}>
                     <Fila>
-                      <Celda etiqueta="Ingrediente" lado="principal" className="font-semibold">
+                      <Celda etiqueta="Ingrediente" className="font-semibold">
                         <span className="inline-flex flex-wrap items-center gap-x-2 gap-y-1">
                           {ingrediente.nombre}
                           {!ingrediente.insumoActivo && <Insignia tono="aviso">Inactivo</Insignia>}
                         </span>
                       </Celda>
-                      <Celda etiqueta="Cantidad" className="dinero">
+                      <Celda etiqueta="Cantidad" className="dinero sm:text-right">
                         {formatCantidadBase(ingrediente.cantidad, ingrediente.unidadBase)}
                       </Celda>
-                      <Celda etiqueta="Costo unitario">
+                      <Celda etiqueta="Costo unitario" className="sm:text-right">
                         {costo ? (
                           <>
                             <span className="dinero">{costo.principal}</span>
@@ -149,7 +149,7 @@ function Detalle({ producto, onCerrar }: { producto: ProductoDetalle; onCerrar: 
                           <span className="text-soft">Sin compra</span>
                         )}
                       </Celda>
-                      <Celda etiqueta="Subtotal" className="dinero">
+                      <Celda etiqueta="Subtotal" className="dinero sm:text-right">
                         {ingrediente.subtotalCentavos == null ? '—' : formatPesos(ingrediente.subtotalCentavos)}
                       </Celda>
                     </Fila>

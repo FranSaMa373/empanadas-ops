@@ -3,11 +3,9 @@ package com.sanmartin.empanadas_backend.productos.internal.web;
 import com.sanmartin.empanadas_backend.productos.internal.application.ProductosService;
 import com.sanmartin.empanadas_backend.productos.internal.application.command.DefinirReceta;
 import com.sanmartin.empanadas_backend.productos.internal.application.query.EstadoProducto;
-import com.sanmartin.empanadas_backend.productos.internal.application.query.OrdenProducto;
 import com.sanmartin.empanadas_backend.productos.internal.application.query.ProductoDetalle;
 import com.sanmartin.empanadas_backend.productos.internal.application.query.ProductoResumen;
 import com.sanmartin.empanadas_backend.shared.persistence.Pagina;
-import io.swagger.v3.oas.annotations.Parameter;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
 import lombok.RequiredArgsConstructor;
@@ -21,19 +19,13 @@ public class ProductoController {
 
     private final ProductosService service;
 
-    /**
-     * GET /api/productos?texto=&estado=ACTIVOS|INACTIVOS|TODOS&orden=nombre,asc|nombre,desc&pagina=&tamanio=
-     * Unknown estado or orden = 400. Only the name sorts: the cost is computed on read.
-     */
+    /** GET /api/productos?texto=&estado=ACTIVOS|INACTIVOS|TODOS&pagina=&tamanio= (unknown estado = 400). */
     @GetMapping
     public Pagina<ProductoResumen> listar(@RequestParam(required = false) String texto,
                                           @RequestParam(required = false) EstadoProducto estado,
-                                          @Parameter(description = "nombre,asc (default) or nombre,desc",
-                                                  example = "nombre,asc")
-                                          @RequestParam(required = false) String orden,
                                           @RequestParam(required = false) Integer pagina,
                                           @RequestParam(required = false) Integer tamanio) {
-        return service.listProductos(texto, estado, OrdenProducto.parse(orden),
+        return service.listProductos(texto, estado,
                 pagina == null ? 0 : pagina,
                 tamanio == null ? ProductosService.TAMANIO_PAGINA : tamanio);
     }

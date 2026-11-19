@@ -361,38 +361,4 @@ class ProductosApiTest {
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.detail").value("El producto 'Queso' está inactivo"));
     }
-
-    // ---------- orden-columnas S3: products sort by name only ----------
-
-    @Test
-    void ordena_por_nombre_en_ambos_sentidos_y_por_defecto_ascendente() throws Exception {
-        crearProducto("carne");
-        crearProducto("Pollo");
-        crearProducto("Humita");
-
-        mvc.perform(get("/api/productos").with(duenio))
-                .andExpect(jsonPath("$.contenido[*].nombre", contains("carne", "Humita", "Pollo")));
-        mvc.perform(get("/api/productos").param("orden", "nombre,asc").with(duenio))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.contenido[*].nombre", contains("carne", "Humita", "Pollo")));
-        mvc.perform(get("/api/productos").param("orden", "nombre,desc").with(duenio))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.contenido[*].nombre", contains("Pollo", "Humita", "carne")));
-        mvc.perform(get("/api/productos").param("orden", "nombre,desc").param("tamanio", "2").param("pagina", "1")
-                        .with(duenio))
-                .andExpect(jsonPath("$.total").value(3))
-                .andExpect(jsonPath("$.contenido[*].nombre", contains("carne")));
-        mvc.perform(get("/api/productos").param("orden", "nombre,desc").param("texto", "o").with(duenio))
-                .andExpect(jsonPath("$.contenido[*].nombre", contains("Pollo")));
-    }
-
-    @Test
-    void el_costo_y_los_ingredientes_no_se_ordenan_y_un_orden_desconocido_da_400() throws Exception {
-        for (String orden : new String[] {"costo,desc", "costoPorUnidad,asc", "cantidadIngredientes,asc",
-                "nombre,arriba", "nombre"}) {
-            mvc.perform(get("/api/productos").param("orden", orden).with(duenio))
-                    .andExpect(status().isBadRequest())
-                    .andExpect(jsonPath("$.detail").value(org.hamcrest.Matchers.containsString("orden")));
-        }
-    }
 }
