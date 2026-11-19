@@ -151,9 +151,9 @@ Tablet (React PWA)─►│   ├─ /api/*  ─────┼─► Spring Boo
 | `shared` | Núcleo compartido mínimo: `Dinero`, `Clock`, errores base | — | — | R0 |
 | `usuarios` | Usuarios, roles, sesión, números autorizados | —. API pública: `UsuarioActualProvider`, `NombresUsuarios` | — | R0 |
 | `configuracion` | Horarios, canales y comisiones, textos, parámetros | `configuracion.actualizada` | — | R1 |
-| `catalogo` | Lo que se vende (unidad, docena, promos: presentaciones o combos de los productos), categorías, precios, disponibilidad, alias | `presentacion.disponibilidad_cambiada` | API de costos de `productos` | R1 |
+| `catalogo` | A cuánto se vende la empanada: tarifas (precio por unidad; Común por defecto) y su asignación a cada producto, combos del dueño, calculadora de precios y márgenes de contribución. Nadie depende de él. Disponibilidad, categorías y alias quedan fuera por ahora | — | API pública `RecetasProductos` / `CostoProducto` de `productos` (`allowedDependencies`: `shared`, `productos`) | R1 (hecho) |
 | `abastecimiento` | Insumos, compras, gastos, unidades | `CompraRegistrada`, `CompraAnulada`, `CompraCorregida` (hechos); `gasto.registrado`, `insumo.costo_cambiado` (previstos). API pública: `CostosInsumos`, `CantidadInsumo` | — | R1 |
-| `productos` | El producto es la empanada (el gusto): su receta (rinde, cantidades brutas) y su costo directo, calculado al leer | — (por ahora). API pública: `RecetasProductos` / `ProductoConReceta` | API pública `CostosInsumos` de `abastecimiento` | R1 (hecho) |
+| `productos` | El producto es la empanada (el gusto): su receta (rinde, cantidades brutas) y su costo directo, calculado al leer | — (por ahora). API pública: `RecetasProductos` / `ProductoConReceta`, `CostoProducto` / `EstadoCosto` | API pública `CostosInsumos` de `abastecimiento` | R1 (hecho) |
 | `stock` | Stock de insumos y empanadas como libro de movimientos inmutable (ingreso, egreso, ajuste); el saldo es una caché reconstruible. Nadie depende de él | — | `CompraRegistrada`, `CompraAnulada`, `CompraCorregida` (sincrónicos, misma transacción); APIs `CostosInsumos`/`CantidadInsumo`, `RecetasProductos`/`ProductoConReceta` y `NombresUsuarios` | Adelantado de R4 (hecho) |
 | `finanzas` | Costos fijos, empleados, equilibrio, margen por canal, dashboard | `alerta_margen.generada` | `receta.costo_cambiado`, pedidos, pagos | R1 |
 | `pedidos` | Pedidos, ítems, estados, historial, jornadas, retiro programado | `pedido.creado`, `pedido.estado_cambiado` | `pago.registrado` | R1 |
@@ -335,13 +335,6 @@ Table configuracion {
 }
 
 // ---------- Catálogo y costeo ----------
-Table categoria {
-  id bigint [pk, increment]
-  nombre text [not null, unique]
-  orden integer [not null, default: 0]
-  activo boolean [not null, default: true]
-}
-
 // Módulo productos (V9, implementado): el producto es la empanada; lo que se vende es otra cosa (catálogo).
 Table producto {
   id bigint [pk, increment]
@@ -367,20 +360,40 @@ Table receta_ingrediente {
   indexes { (producto_id, insumo_id) [unique] }
 }
 
-// Catálogo (previsto): lo que se vende. Nombre definitivo a decidir (presentación, combo).
-Table presentacion {
+// Módulo catalogo (V14, implementado): a cuánto se vende la empanada. Solo hay precio por unidad:
+// la docena es × 12 y la media × 6; los descuentos existen solo como combos.
+Table tarifa {
   id bigint [pk, increment]
-  categoria_id bigint [not null]
-  nombre text [not null]
-  descripcion text
-  unidades_por_presentacion integer [not null, default: 1, note: '12 para una docena']
-  precio_centavos bigint [not null]
-  alias text[] [note: 'abreviaturas y sinónimos (ej. JyQ)']
-  disponible_hoy boolean [not null, default: true]
+  nombre text [not null, note: 'único sin distinguir mayúsculas: índice sobre lower(nombre)']
+  precio_unidad bigint [note: 'centavos, > 0; nulo solo en Común hasta que el dueño lo cargue']
+  comun boolean [not null, default: false, note: 'a lo sumo una (índice único parcial); Común se crea en V14 y siempre está activa']
   activo boolean [not null, default: true]
-  orden integer [not null, default: 0]
+  version bigint [not null, default: 0]
   creado_en timestamptz [not null]
   actualizado_en timestamptz [not null]
+}
+
+Table producto_tarifa {
+  producto_id bigint [pk, note: 'de productos, SIN foreign key; sin fila = Común']
+  tarifa_id bigint [not null]
+}
+
+Table combo {
+  id bigint [pk, increment]
+  nombre text [not null, note: 'único sin distinguir mayúsculas']
+  cantidad integer [not null, note: 'empanadas del combo, > 0']
+  precio bigint [not null, note: 'centavos, > 0']
+  activo boolean [not null, default: true]
+  version bigint [not null, default: 0]
+  creado_en timestamptz [not null]
+  actualizado_en timestamptz [not null]
+}
+
+Table combo_tarifa {
+  combo_id bigint [not null]
+  tarifa_id bigint [not null, note: 'tarifas que admite ("con lomo" = Común + Lomo)']
+
+  indexes { (combo_id, tarifa_id) [pk] }
 }
 
 Table insumo {
@@ -627,7 +640,10 @@ Table asistente_accion {
 }
 
 Ref: numero_autorizado.usuario_id > usuario.id
-Ref: presentacion.categoria_id > categoria.id
+Ref: producto_tarifa.tarifa_id > tarifa.id
+// producto_tarifa.producto_id -> producto.id: referencia lógica entre módulos, sin FK (se valida con RecetasProductos)
+Ref: combo_tarifa.combo_id > combo.id [delete: cascade]
+Ref: combo_tarifa.tarifa_id > tarifa.id
 Ref: receta.producto_id - producto.id
 Ref: receta_ingrediente.producto_id > receta.producto_id
 // receta_ingrediente.insumo_id -> insumo.id: referencia lógica entre módulos, sin FK (se valida con CostosInsumos)
@@ -682,7 +698,8 @@ Podés pegar el bloque en dbdiagram.io para ver el diagrama.
 - **Cuántas empanadas salen con el stock:** el **mínimo** entre los ingredientes de `stock ÷ cantidad por empanada`; el ingrediente que da el mínimo es el **limitante**.
 - **Equilibrio semanal** = fijos semanales ÷ (precio − costo variable por docena). Fijos semanales = mensuales ÷ **4,33** + sueldos semanales.
 - **Margen por canal** = precio − costo − comisión del canal.
-- **Calculadora de precios:** aislada en una clase propia, porque las reglas (docena surtida, combos, redondeo) se definen con el relevamiento.
+- **Calculadora de precios** (`CalculadoraPrecios`, en `catalogo`): todo es una surtida. Fuera de los combos, el precio es Σ `cantidad × precio por unidad` de la tarifa de cada producto (Común si no tiene otra); la docena es × 12 y la media docena × 6, sin precio propio. Un combo cobra su precio fijo si la cantidad coincide y todas las empanadas son de tarifas que admite. Todo en centavos enteros: no hay redondeo.
+- **Margen de contribución** = precio − costo por empanada (sin gastos fijos), por unidad, media docena y docena; sin precio o con costo incompleto no hay número. El de un combo es un **rango**: `precio − cantidad × costo del gusto admitido más caro` a `precio − cantidad × costo del más barato`. El margen real sale de las ventas.
 
 ## 9. Flujos clave
 
@@ -859,7 +876,7 @@ Prioridad absoluta: **costeo y precios**, **máquinas de estado** y **permisos**
 
 - [ ] Versiones definitivas: Spring Modulith compatible con Boot 4.1, Flyway con PostgreSQL 18, Lombok (≥ 1.18.42) y ByteBuddy/Mockito compatibles con JDK 25.
 - [ ] Nombre de los starters de Boot 4.1 (sesión JDBC, actuator, seguridad).
-- [ ] Reglas de precio (docena surtida, lomo, combos, redondeo) tras el relevamiento.
+- [x] Reglas de precio (docena surtida, lomo, combos, redondeo): resueltas en el catálogo (2026-11-19). Tarifas con solo precio por unidad, todo es una surtida, descuentos solo como combos, centavos enteros sin redondeo (ver 8.2).
 - [ ] Si el portal de PedidosYa permite exportar el reporte de ventas.
 - [ ] Qué cubre exactamente el flujo del dueño en R2 (compras y gastos primero; consultas después).
 - [ ] Hosting y dominio definitivos.
