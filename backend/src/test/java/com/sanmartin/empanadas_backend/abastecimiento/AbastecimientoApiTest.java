@@ -930,6 +930,46 @@ class AbastecimientoApiTest {
         assertInsumoIntacto(aceite, "Aceite", "GRAMO", version);
     }
 
+    // ---------- stock L21: unidadEditable tells the form whether the unit can still change ----------
+
+    private ResultActions unidadEditableDe(long id, boolean esperado) throws Exception {
+        return todosLosInsumos()
+                .andExpect(jsonPath("$[?(@.id == %d)].unidadEditable".formatted(id)).value(contains(esperado)));
+    }
+
+    @Test
+    void un_insumo_nuevo_tiene_la_unidad_editable() throws Exception {
+        long aceite = crearInsumo("Aceite", "GRAMO");
+
+        unidadEditableDe(aceite, true);
+        editarInsumo(aceite, "{\"nombre\":\"Aceite girasol\",\"version\":0}")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.unidadEditable").value(true));
+    }
+
+    @Test
+    void con_una_compra_la_unidad_deja_de_ser_editable_en_el_listado_y_en_la_edicion() throws Exception {
+        long queso = crearInsumo("Queso", "GRAMO");
+        long tapas = crearInsumo("Tapas", "UNIDAD");
+        comprar(compra(HOY, queso, "1", "KILOGRAMO", 1_000_000)).andExpect(status().isCreated());
+
+        unidadEditableDe(queso, false);
+        unidadEditableDe(tapas, true);
+        editarInsumo(queso, "{\"nombre\":\"Queso Mimito\",\"version\":%d}".formatted(versionDe(queso)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.unidadEditable").value(false));
+    }
+
+    @Test
+    void con_una_compra_anulada_la_unidad_tampoco_es_editable() throws Exception {
+        long aceite = crearInsumo("Aceite", "GRAMO");
+        long compraId = idDe(comprar(compra(HOY, aceite, "1", "KILOGRAMO", 500_000)).andExpect(status().isCreated()));
+        mvc.perform(post("/api/compras/{id}/anular", compraId).with(duenio).with(csrf()).with(nuevaClave()))
+                .andExpect(status().isNoContent());
+
+        unidadEditableDe(aceite, false);
+    }
+
     @Test
     void con_compras_mandar_la_misma_unidad_no_es_un_cambio() throws Exception {
         long queso = crearInsumo("Queso", "GRAMO");

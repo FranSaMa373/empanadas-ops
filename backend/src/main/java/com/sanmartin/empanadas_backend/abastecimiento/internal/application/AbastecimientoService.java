@@ -86,7 +86,8 @@ public class AbastecimientoService {
     }
 
     /**
-     * Fixes a supply: the name always; the unit only while no purchase uses it.
+     * Fixes a supply: the name always; the unit only while no purchase uses it and its stock never
+     * moved. This is the authoritative rule; {@link UnidadesFijas} mirrors it for the screens.
      *
      * @param unidadBase null = keep the current unit
      * @param version    the version the client read; a different one means someone else changed it (409)

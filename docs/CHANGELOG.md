@@ -67,6 +67,15 @@ Propuestas aprobadas una por una por el dueño. Para el dueño no cambia nada en
 - **Frontend:** cada envío lleva su clave, que se reusa si el mismo envío se repite sin cambios y se renueva al cambiar el formulario o después de guardar. El contrato OpenAPI declara el encabezado y `schema.d.ts` se regeneró.
 - Tests: `IdempotenciaApiTest` (repetido, simultáneo, otro cuerpo u otro endpoint, sin clave, otra clave, error y reintento, anular, lista de stock, ajuste, 24 h, limpieza, contrato); los tests existentes mandan una clave nueva por pedido.
 
+### La unidad de un insumo, en gris cuando ya no se puede cambiar
+
+"No se puede hacer que si ya tiene movimientos el frontend lo ponga en grisesito como que no se puede modificar?" (dueño).
+
+- **`unidadEditable` en `GET /api/insumos` y en la respuesta de `PUT /api/insumos/{id}`:** `true` solo si el insumo no tiene ninguna compra (válida o anulada) ni ningún movimiento de stock, es decir, cuando el backend aceptaría cambiar la unidad. Se calcula para toda la lista con dos consultas (`CompraRepository.insumosConItems` y `MovimientosDeInsumos.conMovimientos`, implementado por stock), sin una consulta por insumo. La regla que manda sigue siendo la de `updateInsumo` (con el insumo bloqueado); esto es solo la pista para la pantalla.
+- **"Editar insumo":** antes adivinaba con `costoActualizadoEn` y no veía las compras anuladas ni los ajustes. Ahora, sin `unidadEditable`, "Se mide en" queda deshabilitado (gris) y abajo dice "No se puede cambiar: este insumo ya tiene compras o movimientos de stock. Si la unidad está mal, creá un insumo nuevo y desactivá este."
+- **Unidad y stock juntos:** si la unidad todavía se puede cambiar y se cambian las dos cosas, primero se guarda el insumo (nombre y unidad) y después el ajuste, contado en la unidad nueva; al revés, el ajuste le daría un movimiento al insumo y el backend rechazaría la unidad. Desaparece el aviso "Para cambiar la unidad, dejá el stock como está…". Sin cambio de unidad, el ajuste sigue yendo primero.
+- **`InsumosPage` (470 líneas) y `ProductosPage` (444) partidos** según la regla del dueño: la página, la tabla de escritorio, la lista del teléfono, las acciones de cada fila, las celdas compartidas y (en insumos) el panel de filtros, cada archivo con menos de 300 líneas. En pantalla no cambia nada.
+
 ---
 
 ## 2026-11-04 — Orden por columnas (compras, productos, insumos)

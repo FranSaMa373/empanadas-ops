@@ -12,6 +12,9 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import java.util.Collection;
+import java.util.Set;
+
 /**
  * A conscious shortcut of the aggregate: the {@code Stock} owns its movements but does not map
  * them as a collection, because the history only grows and loading it to append one line would
@@ -22,6 +25,10 @@ import org.springframework.data.repository.query.Param;
 public interface MovimientoRepository extends JpaRepository<Movimiento, Long> {
 
     boolean existsByItem(ItemStock item);
+
+    /** The ids, among {@code itemIds}, of the items of this type with at least one movement. */
+    @Query("select distinct m.item.itemId from Movimiento m where m.item.tipo = :tipoItem and m.item.itemId in :itemIds")
+    Set<Long> itemsConMovimientos(@Param("tipoItem") TipoItem tipoItem, @Param("itemIds") Collection<Long> itemIds);
 
     /**
      * One page of movements of one item type. {@code itemId}, {@code tipo} and {@code origen} are

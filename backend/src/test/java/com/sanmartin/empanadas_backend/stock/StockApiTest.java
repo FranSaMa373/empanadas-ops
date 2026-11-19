@@ -26,6 +26,7 @@ import java.util.List;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.containsInAnyOrder;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.hasSize;
@@ -548,6 +549,21 @@ class StockApiTest {
                 .andExpect(jsonPath("$[?(@.id == %d)].unidadBase".formatted(queso)).value("GRAMO"))
                 .andExpect(jsonPath("$[?(@.id == %d)].nombre".formatted(queso)).value("Queso"));
         assertThat(estado()).isEqualTo(antes);
+    }
+
+    @Test
+    void con_solo_un_ajuste_de_stock_la_unidad_deja_de_ser_editable() throws Exception {
+        long queso = crearInsumo("Queso", "GRAMO");
+        long tapas = crearInsumo("Tapas", "UNIDAD");
+        cargarStockInicial(queso, "5000"); // no purchase at all: only the movement blocks the unit
+
+        mvc.perform(get("/api/insumos").with(duenio))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[?(@.id == %d)].unidadEditable".formatted(queso)).value(contains(false)))
+                .andExpect(jsonPath("$[?(@.id == %d)].unidadEditable".formatted(tapas)).value(contains(true)));
+        json(put("/api/insumos/{id}", queso), "{\"nombre\":\"Queso cremoso\",\"version\":0}")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.unidadEditable").value(false));
     }
 
     @Test
