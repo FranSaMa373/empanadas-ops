@@ -16,16 +16,22 @@ import org.springframework.web.context.request.RequestContextHolder;
 import org.springframework.web.context.request.ServletRequestAttributes;
 import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.servlet.HandlerMapping;
+import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.node.ArrayNode;
+import tools.jackson.databind.node.DecimalNode;
+import tools.jackson.databind.node.ObjectNode;
 
 import java.lang.reflect.Method;
 import java.lang.reflect.Parameter;
+import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.HexFormat;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.regex.Pattern;
@@ -127,15 +133,39 @@ class IdempotenciaInterceptor implements MethodInterceptor {
         return UUID.fromString(encabezado.strip());
     }
 
-    /** The {@code @RequestBody} argument as JSON (field order fixed by the record), or "" without one. */
+    /**
+     * The {@code @RequestBody} argument as JSON (field order fixed by the record), or "" without one.
+     * Decimals are normalized only here, for the hash: 5, 5.0 and 5.00 are the same submission (L25).
+     */
     private String cuerpo(MethodInvocation invocation) {
         Parameter[] parametros = invocation.getMethod().getParameters();
         for (int i = 0; i < parametros.length; i++) {
             if (parametros[i].isAnnotationPresent(RequestBody.class)) {
-                return json.writeValueAsString(invocation.getArguments()[i]);
+                JsonNode arbol = json.valueToTree(invocation.getArguments()[i]);
+                return json.writeValueAsString(arbol == null ? null : decimalesNormalizados(arbol));
             }
         }
         return "";
+    }
+
+    /**
+     * Rewrites every decimal without trailing zeros and without exponent (5.00 and 5E+0 become 5,
+     * 0.10 becomes 0.1), so numerically equal amounts hash the same. Objects keep their order.
+     */
+    private static JsonNode decimalesNormalizados(JsonNode nodo) {
+        if (nodo.isBigDecimal()) {
+            return DecimalNode.valueOf(new BigDecimal(nodo.decimalValue().stripTrailingZeros().toPlainString()));
+        }
+        if (nodo instanceof ObjectNode objeto) {
+            for (String campo : List.copyOf(objeto.propertyNames())) {
+                objeto.replace(campo, decimalesNormalizados(objeto.get(campo)));
+            }
+        } else if (nodo instanceof ArrayNode lista) {
+            for (int i = 0; i < lista.size(); i++) {
+                lista.set(i, decimalesNormalizados(lista.get(i)));
+            }
+        }
+        return nodo;
     }
 
     /** The concrete path goes in too: the same key to void purchase 7 and then purchase 8 is a 422. */

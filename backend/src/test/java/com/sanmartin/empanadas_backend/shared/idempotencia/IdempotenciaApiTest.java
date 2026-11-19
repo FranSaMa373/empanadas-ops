@@ -184,6 +184,57 @@ class IdempotenciaApiTest {
         assertThat(saldos()).contains("5000");
     }
 
+    /** L25 "Si normaliza": 5, 5.0 and 5.00 are the same number, so the same submission. */
+    @Test
+    void la_misma_cantidad_escrita_con_otros_decimales_es_el_mismo_envio() throws Exception {
+        long queso = crearInsumo("Queso");
+        String clave = nueva();
+
+        MockHttpServletResponse primera = enviar(post("/api/compras"), clave, compra(queso, "5"))
+                .andExpect(status().isCreated()).andReturn().getResponse();
+        MockHttpServletResponse conUnDecimal = enviar(post("/api/compras"), clave, compra(queso, "5.0"))
+                .andReturn().getResponse();
+        MockHttpServletResponse conDosDecimales = enviar(post("/api/compras"), clave, compra(queso, "5.00"))
+                .andReturn().getResponse();
+
+        mismaRespuesta(primera, conUnDecimal);
+        mismaRespuesta(primera, conDosDecimales);
+        assertThat(comprasRegistradas()).isEqualTo(1);
+        assertThat(movimientosDeInsumos()).isEqualTo(1);
+        assertThat(saldos()).contains("5000");
+    }
+
+    @Test
+    void la_misma_clave_con_otra_cantidad_sigue_siendo_422_aunque_se_normalicen_los_decimales() throws Exception {
+        long queso = crearInsumo("Queso");
+        String clave = nueva();
+        enviar(post("/api/compras"), clave, compra(queso, "5")).andExpect(status().isCreated());
+
+        problema(enviar(post("/api/compras"), clave, compra(queso, "6")), 422,
+                "La clave de idempotencia ya se usó para otro pedido");
+        problema(enviar(post("/api/compras"), clave, compra(queso, "6.0")), 422,
+                "La clave de idempotencia ya se usó para otro pedido");
+
+        assertThat(comprasRegistradas()).isEqualTo(1);
+        assertThat(movimientosDeInsumos()).isEqualTo(1);
+        assertThat(saldos()).contains("5000").doesNotContain("6000");
+    }
+
+    /** "El 5.0 y 5 es lo mismo pero 6.3 y 6 no lo son": only trailing zeros go, nothing is rounded. */
+    @Test
+    void la_misma_clave_con_6_y_despues_6_3_es_422_y_no_crea_nada() throws Exception {
+        long queso = crearInsumo("Queso");
+        String clave = nueva();
+        enviar(post("/api/compras"), clave, compra(queso, "6")).andExpect(status().isCreated());
+
+        problema(enviar(post("/api/compras"), clave, compra(queso, "6.3")), 422,
+                "La clave de idempotencia ya se usó para otro pedido");
+
+        assertThat(comprasRegistradas()).isEqualTo(1);
+        assertThat(movimientosDeInsumos()).isEqualTo(1);
+        assertThat(saldos()).contains("6000").doesNotContain("6300");
+    }
+
     @Test
     void dos_envios_simultaneos_con_la_misma_clave_registran_una_compra_y_responden_lo_mismo() throws Exception {
         long queso = crearInsumo("Queso");
