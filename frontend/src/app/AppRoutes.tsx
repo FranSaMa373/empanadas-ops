@@ -7,6 +7,13 @@ import { InsumoDetalleDialogo } from '../features/abastecimiento/InsumoDetalleDi
 import { InsumosPage } from '../features/abastecimiento/InsumosPage'
 import { EditarInsumoDialogo, NuevoInsumoDialogo } from '../features/abastecimiento/InsumoDialogo'
 import { MovimientosInsumosPage, NuevoMovimientoInsumosDialogo } from '../features/abastecimiento/MovimientosInsumosPage'
+import { CambiarTarifaDialogo } from '../features/catalogo/CambiarTarifaDialogo'
+import { EditarComboDialogo, NuevoComboDialogo } from '../features/catalogo/ComboDialogos'
+import { CombosPage } from '../features/catalogo/CombosPage'
+import { CotizarPage } from '../features/catalogo/CotizarPage'
+import { MargenesPage } from '../features/catalogo/MargenesPage'
+import { EditarTarifaDialogo, NuevaTarifaDialogo } from '../features/catalogo/TarifaDialogos'
+import { TarifasPage } from '../features/catalogo/TarifasPage'
 import { HomePage } from '../features/inicio/HomePage'
 import { MovimientosProductosPage, NuevoMovimientoProductosDialogo } from '../features/productos/MovimientosProductosPage'
 import { EditarProductoDialogo, NuevoProductoDialogo } from '../features/productos/ProductoDialogos'
@@ -59,6 +66,19 @@ export function AppRoutes({ usuario, onLogout }: Props) {
           <Route path="productos/movimientos" element={<MovimientosProductosPage />}>
             <Route path="nuevo" element={<NuevoMovimientoProductosDialogo />} />
           </Route>
+          {/* Catálogo: four sub-tabs, each its own route with its dialogs. */}
+          <Route path="catalogo" element={<MargenesPage />}>
+            <Route path="productos/:id/tarifa" element={<CambiarTarifaDialogo />} />
+          </Route>
+          <Route path="catalogo/tarifas" element={<TarifasPage />}>
+            <Route path="nueva" element={<NuevaTarifaDialogo />} />
+            <Route path=":id/editar" element={<EditarTarifaDialogo />} />
+          </Route>
+          <Route path="catalogo/combos" element={<CombosPage />}>
+            <Route path="nuevo" element={<NuevoComboDialogo />} />
+            <Route path=":id/editar" element={<EditarComboDialogo />} />
+          </Route>
+          <Route path="catalogo/cotizar" element={<CotizarPage />} />
         </Route>
 
         <Route path="*" element={<Navigate to="/" replace />} />

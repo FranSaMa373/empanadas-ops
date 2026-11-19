@@ -1,0 +1,217 @@
+import { useId, useState } from 'react'
+import type { FormEvent } from 'react'
+import { formatPesos } from '../../shared/lib/dinero'
+import { mensajeDeError } from '../../shared/lib/errores'
+import { Alert } from '../../shared/ui/Alert'
+import { Button } from '../../shared/ui/Button'
+import { Card } from '../../shared/ui/Card'
+import { ErrorState } from '../../shared/ui/ErrorState'
+import { Input } from '../../shared/ui/Input'
+import { PageHeader } from '../../shared/ui/PageHeader'
+import { Select } from '../../shared/ui/Select'
+import { Cargando, Esqueleto } from '../../shared/ui/Skeleton'
+import { Cabecera, CabeceraTabla, Celda, Fila, GrupoFilas, Tabla } from '../../shared/ui/Tabla'
+import { Tooltip } from '../../shared/ui/Tooltip'
+import { IconoMas, IconoQuitar } from '../../shared/ui/icons'
+import type { Cotizacion } from './catalogoApi'
+import { PestaniasCatalogo } from './PestaniasCatalogo'
+import { useCombos, useCotizar, useMargenes } from './queries'
+
+type Linea = { clave: number; productoId: string; cantidad: string }
+
+let siguienteClave = 1
+const lineaVacia = (): Linea => ({ clave: siguienteClave++, productoId: '', cantidad: '' })
+
+/**
+ * Route /catalogo/cotizar: try prices before orders exist. Without a combo every empanada is
+ * charged by unit with its tarifa ("internamente son todas surtidas"); with one, the combo's price
+ * if the empanadas fit it. Nothing is stored.
+ */
+export function CotizarPage() {
+  const margenes = useMargenes() // active products with their tarifa and price
+  const combos = useCombos()
+  const cotizar = useCotizar()
+  const id = useId()
+  const [comboId, setComboId] = useState('')
+  const [lineas, setLineas] = useState<Linea[]>(() => [lineaVacia()])
+  const [error, setError] = useState<string | null>(null)
+
+  const productos = margenes.data?.productos ?? []
+  const activos = combos.data?.filter((c) => c.activo) ?? []
+  const combo = activos.find((c) => String(c.id) === comboId)
+  const elegidas = lineas.reduce((suma, l) => suma + (Number(l.cantidad) || 0), 0)
+
+  function cambiar(cambio: () => void) {
+    cambio()
+    setError(null)
+    cotizar.reset() // the result on screen no longer matches what is chosen
+  }
+
+  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    const completas = lineas.filter((l) => l.productoId || l.cantidad)
+    if (completas.length === 0) {
+      setError('Elegí al menos una empanada.')
+      return
+    }
+    if (completas.some((l) => !l.productoId || !Number.isInteger(Number(l.cantidad)) || Number(l.cantidad) < 1)) {
+      setError('Cada ítem necesita un producto y una cantidad entera mayor a cero.')
+      return
+    }
+    cotizar.mutate({
+      comboId: combo?.id,
+      lineas: completas.map((l) => ({ productoId: Number(l.productoId), cantidad: Number(l.cantidad) })),
+    })
+  }
+
+  return (
+    <>
+      <PageHeader title="Catálogo" description="Probá cuánto sale un pedido, por unidad o con un combo. No se guarda nada." />
+      <PestaniasCatalogo />
+
+      {margenes.isPending || combos.isPending ? (
+        <Cargando etiqueta="Cargando productos…">
+          <Esqueleto className="h-48 w-full" />
+        </Cargando>
+      ) : margenes.isError || combos.isError ? (
+        <ErrorState
+          error={margenes.error ?? combos.error}
+          title="No se pudieron cargar los productos"
+          onRetry={() => void Promise.all([margenes.refetch(), combos.refetch()])}
+        />
+      ) : (
+        <div className="grid gap-4 lg:grid-cols-2 lg:items-start">
+          <Card>
+            <form onSubmit={handleSubmit} className="space-y-4">
+              <div className="space-y-1">
+                <label htmlFor={`${id}-combo`} className="block text-sm font-semibold">
+                  Combo
+                </label>
+                <Select id={`${id}-combo`} value={comboId} onChange={(e) => cambiar(() => setComboId(e.target.value))}>
+                  <option value="">Sin combo: por unidad</option>
+                  {activos.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.nombre} · {c.cantidad} empanadas · {formatPesos(c.precio)}
+                    </option>
+                  ))}
+                </Select>
+              </div>
+
+              <fieldset className="space-y-2">
+                <legend className="text-sm font-semibold">Empanadas</legend>
+                {lineas.map((linea, i) => (
+                  <div key={linea.clave} className="flex items-center gap-2">
+                    <Select
+                      aria-label={`Producto del ítem ${i + 1}`}
+                      className="min-w-0 flex-1"
+                      value={linea.productoId}
+                      onChange={(e) =>
+                        cambiar(() =>
+                          setLineas((ls) => ls.map((l) => (l.clave === linea.clave ? { ...l, productoId: e.target.value } : l))),
+                        )
+                      }
+                    >
+                      <option value="">Elegí un producto</option>
+                      {productos.map((p) => (
+                        <option key={p.productoId} value={p.productoId}>
+                          {p.nombre} ({p.tarifaNombre})
+                        </option>
+                      ))}
+                    </Select>
+                    <Input
+                      aria-label={`Cantidad del ítem ${i + 1}`}
+                      className="w-20"
+                      inputMode="numeric"
+                      autoComplete="off"
+                      placeholder="0"
+                      value={linea.cantidad}
+                      onChange={(e) =>
+                        cambiar(() =>
+                          setLineas((ls) => ls.map((l) => (l.clave === linea.clave ? { ...l, cantidad: e.target.value } : l))),
+                        )
+                      }
+                    />
+                    <Tooltip texto="Quitar">
+                      <Button
+                        variant="ghost"
+                        icono
+                        aria-label={`Quitar el ítem ${i + 1}`}
+                        disabled={lineas.length === 1}
+                        onClick={() => cambiar(() => setLineas((ls) => ls.filter((l) => l.clave !== linea.clave)))}
+                      >
+                        <IconoQuitar className="size-4.5" />
+                      </Button>
+                    </Tooltip>
+                  </div>
+                ))}
+                <Button variant="secondary" onClick={() => cambiar(() => setLineas((ls) => [...ls, lineaVacia()]))}>
+                  <IconoMas className="size-4.5" />
+                  Agregar empanada
+                </Button>
+                <p className="dinero text-sm text-soft">
+                  {combo ? `${elegidas} de ${combo.cantidad} empanadas` : `${elegidas} empanadas`}
+                </p>
+              </fieldset>
+
+              {error && <Alert>{error}</Alert>}
+              {cotizar.isError && <Alert>{mensajeDeError(cotizar.error)}</Alert>}
+              <Button type="submit" disabled={cotizar.isPending}>
+                {cotizar.isPending ? 'Calculando…' : 'Calcular'}
+              </Button>
+            </form>
+          </Card>
+
+          {cotizar.data && <Resultado cotizacion={cotizar.data} />}
+        </div>
+      )}
+    </>
+  )
+}
+
+function Resultado({ cotizacion }: { cotizacion: Cotizacion }) {
+  const ahorro = cotizacion.totalSinCombo - cotizacion.total
+  return (
+    <section aria-label="Resultado" className="space-y-3">
+      <Tabla aria-label="Detalle de la cotización">
+        <CabeceraTabla>
+          <Fila>
+            <Cabecera lado="principal">Producto</Cabecera>
+            <Cabecera>Cantidad</Cabecera>
+            <Cabecera>Precio</Cabecera>
+            <Cabecera>Subtotal</Cabecera>
+          </Fila>
+        </CabeceraTabla>
+        {cotizacion.lineas.map((l) => (
+          <GrupoFilas key={l.productoId}>
+            <Fila>
+              <Celda etiqueta="Producto" lado="principal">
+                <span className="font-semibold">{l.nombre}</span> <span className="text-sm text-soft">{l.tarifaNombre}</span>
+              </Celda>
+              <Celda etiqueta="Cantidad" className="dinero">
+                {l.cantidad}
+              </Celda>
+              <Celda etiqueta="Precio" className="dinero whitespace-nowrap">
+                {formatPesos(l.precioUnidad)}
+              </Celda>
+              <Celda etiqueta="Subtotal" className="dinero whitespace-nowrap">
+                {formatPesos(l.subtotal)}
+              </Celda>
+            </Fila>
+          </GrupoFilas>
+        ))}
+      </Tabla>
+      <Card className="space-y-1">
+        <p className="flex items-baseline justify-between gap-3 text-lg font-semibold">
+          <span>{cotizacion.comboNombre ? `Total con ${cotizacion.comboNombre}` : 'Total'}</span>
+          <span className="dinero">{formatPesos(cotizacion.total)}</span>
+        </p>
+        {cotizacion.comboId != null && (
+          <p className="dinero text-sm text-soft">
+            Por unidad saldría {formatPesos(cotizacion.totalSinCombo)}
+            {ahorro > 0 ? `: el combo ahorra ${formatPesos(ahorro)}.` : '.'}
+          </p>
+        )}
+      </Card>
+    </section>
+  )
+}

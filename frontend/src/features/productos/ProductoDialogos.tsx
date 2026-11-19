@@ -10,6 +10,9 @@ import { ErrorState } from '../../shared/ui/ErrorState'
 import { Field } from '../../shared/ui/Field'
 import { Cargando, Esqueleto } from '../../shared/ui/Skeleton'
 import { useDialogo } from '../../shared/ui/useDialogo'
+import { tarifaComun } from '../catalogo/catalogoApi'
+import { useAsignarTarifa, useTarifaDeProducto, useTarifas } from '../catalogo/queries'
+import { SelectorTarifa } from '../catalogo/SelectorTarifa'
 import { useSaldo } from '../stock/queries'
 import { EditarProductoForm } from './EditarProductoForm'
 import { useCrearProducto, useProducto, useProductos } from './queries'
@@ -31,17 +34,35 @@ function NuevoProductoForm() {
   const navigate = useNavigate()
   const location = useLocation()
   const crear = useCrearProducto()
+  const asignar = useAsignarTarifa()
+  const tarifas = useTarifas()
+  const comun = tarifas.data ? tarifaComun(tarifas.data) : undefined
   const [nombre, setNombre] = useState('')
+  // null = Común (also while the tarifas load): a new product needs nothing else for it.
+  const [tarifaId, setTarifaId] = useState<number | null>(null)
+  // The product was created but its tarifa was not assigned: "Guardar" only retries the tarifa.
+  const [creadoId, setCreadoId] = useState<number | null>(null)
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    try {
-      const creado = await crear.mutateAsync(nombre.trim())
-      // Next step is always the recipe: open the new product's details in place of this dialog.
-      navigate({ pathname: `/productos/${creado.id}`, search: location.search }, { replace: true, state: estadoModal })
-    } catch {
-      // The error is rendered from crear.error below.
+    let id = creadoId
+    if (id == null) {
+      try {
+        id = (await crear.mutateAsync(nombre.trim())).id
+      } catch {
+        return // The error is rendered from crear.error below.
+      }
     }
+    if (tarifaId != null && tarifaId !== comun?.id) {
+      try {
+        await asignar.mutateAsync({ productoId: id, tarifaId })
+      } catch {
+        setCreadoId(id) // rendered below; creating it again would answer "ya existe"
+        return
+      }
+    }
+    // Next step is always the recipe: open the new product's details in place of this dialog.
+    navigate({ pathname: `/productos/${id}`, search: location.search }, { replace: true, state: estadoModal })
   }
 
   return (
@@ -53,12 +74,32 @@ function NuevoProductoForm() {
           data-autofocus
           placeholder="Ej: Jamón y queso"
           value={nombre}
+          readOnly={creadoId != null}
           onChange={(e) => {
             marcarSucio()
             setNombre(e.target.value)
           }}
         />
+        {tarifas.data ? (
+          <SelectorTarifa
+            tarifas={tarifas.data}
+            value={tarifaId ?? comun?.id ?? 0}
+            hint="Común es la de todas las empanadas; elegí otra si esta vale distinto, como las de lomo."
+            onChange={(id) => {
+              marcarSucio()
+              setTarifaId(id)
+            }}
+          />
+        ) : tarifas.isError ? (
+          <p className="text-sm text-soft">No se pudieron cargar las tarifas: se crea con Común y la cambiás después.</p>
+        ) : null}
         {crear.isError && <Alert>{mensajeDeError(crear.error)}</Alert>}
+        {asignar.isError && (
+          <Alert>
+            El producto se creó, pero no se le asignó la tarifa: {mensajeDeError(asignar.error)} Tocá “Asignar tarifa”
+            para volver a intentarlo.
+          </Alert>
+        )}
       </CuerpoDialog>
       <PieDialog>
         <span />
@@ -66,8 +107,8 @@ function NuevoProductoForm() {
           <Button variant="secondary" onClick={solicitarCierre}>
             Cancelar
           </Button>
-          <Button type="submit" disabled={crear.isPending}>
-            {crear.isPending ? 'Guardando…' : 'Crear producto'}
+          <Button type="submit" disabled={crear.isPending || asignar.isPending}>
+            {crear.isPending || asignar.isPending ? 'Guardando…' : creadoId != null ? 'Asignar tarifa' : 'Crear producto'}
           </Button>
         </div>
       </PieDialog>
@@ -92,7 +133,7 @@ function SoloCerrar({ onCerrar, children }: { onCerrar: () => void; children: Re
 /** The most the products API returns in one page: a shop's whole menu (like the Movimientos filter). */
 const PRODUCTOS_MAXIMO = 100
 
-/** Route /productos/:id/editar: rename and count the stock, from the list. */
+/** Route /productos/:id/editar: rename, change the tarifa and count the stock, from the list. */
 export function EditarProductoDialogo() {
   const id = Number(useParams().id)
   const cerrar = useCerrarModal(LISTA)
@@ -102,6 +143,8 @@ export function EditarProductoDialogo() {
   // Every product, to refuse a taken name before saving anything (see EditarProductoForm). The
   // list on screen is one filtered page, so it is not enough; the backend still has the last word.
   const productos = useProductos({ estado: 'TODOS', orden: 'nombre,asc' }, 0, PRODUCTOS_MAXIMO)
+  const tarifas = useTarifas()
+  const tarifa = useTarifaDeProducto(id)
 
   return (
     <Dialog titulo={producto.data ? `Editar ${producto.data.nombre}` : 'Editar producto'} onCerrar={cerrar}>
@@ -121,7 +164,15 @@ export function EditarProductoDialogo() {
             onRetry={() => void productos.refetch()}
           />
         </SoloCerrar>
-      ) : !producto.data || saldo.data === undefined || !productos.data ? (
+      ) : tarifas.isError || tarifa.isError ? (
+        <SoloCerrar onCerrar={cerrar}>
+          <ErrorState
+            error={tarifas.error ?? tarifa.error}
+            title="No se pudo cargar la tarifa"
+            onRetry={() => void Promise.all([tarifas.refetch(), tarifa.refetch()])}
+          />
+        </SoloCerrar>
+      ) : !producto.data || saldo.data === undefined || !productos.data || !tarifas.data || !tarifa.data ? (
         <CuerpoDialog>
           <Cargando etiqueta="Cargando…">
             <Esqueleto className="h-20 w-full" />
@@ -132,6 +183,8 @@ export function EditarProductoDialogo() {
           producto={producto.data}
           productos={productos.data.contenido}
           stock={saldo.data}
+          tarifas={tarifas.data}
+          tarifaId={tarifa.data.tarifaId}
           // A failed refetch keeps the last balance, so `data` is only undefined before the first answer.
           refrescarStock={async () => (await saldo.refetch()).data ?? 0}
         />
