@@ -193,14 +193,14 @@ public class CatalogoService {
         Map<Long, Tarifa> porId = tarifasPorId();
         Function<Long, Tarifa> tarifaDe = tarifaDeProducto(porId);
 
-        List<MargenesCatalogo.Producto> margenesProductos = activos.stream().map(p -> {
+        List<MargenesCatalogo.MargenProducto> margenesProductos = activos.stream().map(p -> {
             Tarifa tarifa = tarifaDe.apply(p.id());
-            return new MargenesCatalogo.Producto(p.id(), p.nombre(), tarifa.getId(), tarifa.getNombre(),
+            return new MargenesCatalogo.MargenProducto(p.id(), p.nombre(), tarifa.getId(), tarifa.getNombre(),
                     tarifa.getPrecioUnidad(), p.estado(), p.centavosPorUnidad(),
                     MargenFormatos.de(tarifa.getPrecioUnidad(), p.centavosPorUnidad()));
         }).toList();
 
-        List<MargenesCatalogo.Combo> margenesCombos = combos.findAllConTarifas().stream()
+        List<MargenesCatalogo.MargenCombo> margenesCombos = combos.findAllConTarifas().stream()
                 .filter(Combo::isActivo)
                 .map(combo -> {
                     List<CostoProducto> admitidos = activos.stream()
@@ -209,7 +209,7 @@ public class CatalogoService {
                     int sinCosto = (int) admitidos.stream().filter(p -> !p.tieneCosto()).count();
                     RangoMargen rango = RangoMargen.de(combo.getPrecio(), combo.getCantidad(),
                             admitidos.stream().map(CostoProducto::centavosPorUnidad).toList());
-                    return new MargenesCatalogo.Combo(combo.getId(), combo.getNombre(), combo.getCantidad(),
+                    return new MargenesCatalogo.MargenCombo(combo.getId(), combo.getNombre(), combo.getCantidad(),
                             combo.getPrecio(), admitidos.size(), sinCosto, rango);
                 }).toList();
 
@@ -222,7 +222,7 @@ public class CatalogoService {
      */
     @Transactional(readOnly = true)
     public Cotizacion cotizar(@Valid @NotNull Cotizar cmd) {
-        Set<Long> ids = cmd.lineas().stream().map(Cotizar.Linea::productoId).collect(Collectors.toSet());
+        Set<Long> ids = cmd.lineas().stream().map(Cotizar.LineaACotizar::productoId).collect(Collectors.toSet());
         Map<Long, CostoProducto> estados = productos.costosDe(ids);
         Function<Long, Tarifa> tarifaDe = tarifaDeProducto(tarifasPorId());
 
@@ -243,7 +243,7 @@ public class CatalogoService {
         PrecioPedido precio = CalculadoraPrecios.precioDe(cmd.lineas().stream()
                 .map(l -> new LineaPrecio(l.productoId(), l.cantidad(), tarifaDe.apply(l.productoId()).getPrecioUnidad()))
                 .toList());
-        List<Cotizacion.Linea> lineas = precio.subtotales().stream()
+        List<Cotizacion.LineaCotizada> lineas = precio.subtotales().stream()
                 .map(s -> lineaDe(s, estados.get(s.productoId()).nombre(), tarifaDe.apply(s.productoId()).getNombre()))
                 .toList();
 
@@ -255,7 +255,7 @@ public class CatalogoService {
         if (!combo.isActivo()) {
             throw new ConflictoException("El combo '%s' está inactivo".formatted(combo.getNombre()));
         }
-        int elegidas = lineas.stream().mapToInt(Cotizacion.Linea::cantidad).sum();
+        int elegidas = lineas.stream().mapToInt(Cotizacion.LineaCotizada::cantidad).sum();
         if (elegidas != combo.getCantidad()) {
             throw new DatoInvalidoException("El combo '%s' lleva %d empanadas y elegiste %d"
                     .formatted(combo.getNombre(), combo.getCantidad(), elegidas));
@@ -356,8 +356,8 @@ public class CatalogoService {
                 c.getVersion());
     }
 
-    private static Cotizacion.Linea lineaDe(Subtotal s, String nombre, String tarifa) {
-        return new Cotizacion.Linea(s.productoId(), nombre, tarifa, s.cantidad(), s.precioUnidad(), s.subtotal());
+    private static Cotizacion.LineaCotizada lineaDe(Subtotal s, String nombre, String tarifa) {
+        return new Cotizacion.LineaCotizada(s.productoId(), nombre, tarifa, s.cantidad(), s.precioUnidad(), s.subtotal());
     }
 
     private static ConflictoException tarifaDuplicada(String nombre) {

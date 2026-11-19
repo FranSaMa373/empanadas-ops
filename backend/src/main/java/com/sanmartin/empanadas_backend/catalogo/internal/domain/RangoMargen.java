@@ -1,5 +1,7 @@
 package com.sanmartin.empanadas_backend.catalogo.internal.domain;
 
+import jakarta.validation.constraints.NotNull;
+
 import java.util.Collection;
 import java.util.Objects;
 
@@ -7,7 +9,7 @@ import java.util.Objects;
  * Contribution margin of a combo before knowing its flavours: from all of them being the most
  * expensive to make (minimo) to all being the cheapest (maximo). The real one comes from sales.
  */
-public record RangoMargen(long minimo, long maximo) {
+public record RangoMargen(@NotNull Long minimo, @NotNull Long maximo) {
 
     /**
      * @param costosUnidad cost per empanada of every product the combo admits; a null entry = unknown cost
