@@ -482,6 +482,7 @@ export interface components {
             activo: boolean;
             /** Format: int64 */
             version: number;
+            unidadEditable: boolean;
         };
         IngresoProductoRequest: {
             cantidad: number;

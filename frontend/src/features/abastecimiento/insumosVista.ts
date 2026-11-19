@@ -1,4 +1,4 @@
-import { compararConNulosAlFinal, type Orden } from '../../shared/lib/orden'
+import { compararConNulosAlFinal, type ColumnaOrden, type Orden } from '../../shared/lib/orden'
 import { normalizar } from '../../shared/lib/texto'
 import type { Insumo, UnidadBase } from './abastecimientoApi'
 
@@ -36,6 +36,13 @@ export function filtrarInsumos(insumos: Insumo[], filtros: FiltrosInsumos): Insu
  * and the purchase form and the recipe editor need all of it), so it is all here already.
  */
 export type CampoOrdenInsumos = 'nombre' | 'costo' | 'actualizado'
+
+/** Sorted in the browser (see ordenarInsumos); without `orden` in the URL, by name as the API sends them. */
+export const COLUMNAS_ORDEN_INSUMOS: readonly ColumnaOrden<CampoOrdenInsumos>[] = [
+  { campo: 'nombre', etiqueta: 'Nombre', desc: 'de la Z a la A', asc: 'de la A a la Z' },
+  { campo: 'costo', etiqueta: 'Costo', desc: 'de mayor a menor', asc: 'de menor a mayor' },
+  { campo: 'actualizado', etiqueta: 'Actualización', desc: 'más recientes primero', asc: 'más antiguos primero' },
+]
 
 /**
  * The cost as the column shows it (per kg, per l or per unit), so the order matches

@@ -26,10 +26,9 @@ type Props = {
 }
 
 /**
- * The body of "Editar insumo" (EditarInsumoDialogo). Name always; unit only while the supply has
- * no purchases. The list only says whether it has a valid purchase (it has a cost): then the unit
- * is locked and says why. A supply whose only purchases were voided looks free here, and the
- * backend answers with the reason (409).
+ * The body of "Editar insumo" (EditarInsumoDialogo). Name always; unit only while the backend says
+ * `unidadEditable` (no purchase, valid or voided, and no stock movement): otherwise the unit is
+ * greyed out and says why. The backend still checks it on save (409).
  *
  * The stock field is the count ("editar -> cambiás el número"): saving a different number sends
  * it with the balance seen when the dialog opened, and the backend records the difference as an
@@ -47,9 +46,10 @@ export function EditarInsumoForm({ insumo, insumos, stock, refrescarStock }: Pro
   const [stockTexto, setStockTexto] = useState(() => stockParaEditar(stock))
   const [errorNombre, setErrorNombre] = useState<string | null>(null)
   const [errorStock, setErrorStock] = useState<string | null>(null)
-  // The adjustment was saved but the name was not: see handleSubmit.
+  // Only one of the two requests was saved: see handleSubmit.
   const [nombreSinGuardar, setNombreSinGuardar] = useState(false)
-  const unidadBloqueada = insumo.costoActualizadoEn != null
+  const [stockSinGuardar, setStockSinGuardar] = useState(false)
+  const unidadBloqueada = !insumo.unidadEditable
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -80,31 +80,25 @@ export function EditarInsumoForm({ insumo, insumos, stock, refrescarStock }: Pro
         return
       }
     }
-    // The adjustment would give the supply a movement, and then the backend refuses the new unit.
-    if (cambiaUnidad && cambiaStock) {
-      setErrorStock('Para cambiar la unidad, dejá el stock como está: guardá la unidad y después ajustá el stock.')
-      return
-    }
 
     actualizar.reset()
     ajustar.reset()
     setNombreSinGuardar(false)
-    // Adjustment first, then the supply's PUT ("si uno falla todo falla", L18–L19): the adjustment
-    // is the request that can answer 409 because the stock moved, and the name was validated above,
-    // so a failed adjustment leaves nothing saved. Gap left: the PUT failing after the adjustment
-    // (network, a concurrent edit). The adjustment stays (it is in Movimientos) and the form says so;
-    // the next "Guardar" only resends the supply, because `visto` is now the counted stock.
-    if (cambiaStock) {
+    setStockSinGuardar(false)
+
+    async function guardarStock() {
       try {
         await ajustar.mutateAsync({ contado, visto })
       } catch (error) {
         // Rendered from ajustar.error below. On a 409 the next try starts from the current balance.
         if (error instanceof ApiError && error.status === 409) setVisto(await refrescarStock())
-        return
+        return false
       }
       setVisto(contado)
+      return true
     }
-    if (cambiaInsumo) {
+
+    async function guardarInsumo() {
       try {
         await actualizar.mutateAsync({
           nombre: nombre.trim(),
@@ -113,8 +107,30 @@ export function EditarInsumoForm({ insumo, insumos, stock, refrescarStock }: Pro
           version: insumo.version,
         })
       } catch {
-        // Rendered from actualizar.error below.
-        // Only the name can follow an adjustment: a new unit with a new stock was refused above.
+        return false // rendered from actualizar.error below
+      }
+      return true
+    }
+
+    // Two ordered requests ("si uno falla todo falla", L18–L19); the name was validated above, so
+    // the first request failing leaves nothing saved.
+    // - Unit and stock change together (L21): the supply's PUT first, then the adjustment, counted in
+    //   the new unit. The other way round the adjustment would give the supply a movement and the
+    //   backend would refuse the new unit. Gap left: the adjustment failing after the PUT; the form
+    //   says so and the next "Guardar" only resends the stock (the list refetched the new unit).
+    // - Otherwise the adjustment first: it is the request that can answer 409 because the stock moved.
+    //   Gap left: the PUT failing after it (network, a concurrent edit). The adjustment stays (it is in
+    //   Movimientos) and the form says so; the next "Guardar" only resends the supply, because
+    //   `visto` is now the counted stock.
+    if (cambiaUnidad && cambiaStock) {
+      if (!(await guardarInsumo())) return
+      if (!(await guardarStock())) {
+        setStockSinGuardar(true)
+        return
+      }
+    } else {
+      if (cambiaStock && !(await guardarStock())) return
+      if (cambiaInsumo && !(await guardarInsumo())) {
         if (cambiaStock) setNombreSinGuardar(true)
         return
       }
@@ -149,7 +165,6 @@ export function EditarInsumoForm({ insumo, insumos, stock, refrescarStock }: Pro
             aria-describedby={unidadBloqueada ? idAyudaUnidad : undefined}
             onChange={(e) => {
               marcarSucio()
-              setErrorStock(null)
               setUnidadBase(e.target.value as UnidadBase)
             }}
           >
@@ -161,19 +176,20 @@ export function EditarInsumoForm({ insumo, insumos, stock, refrescarStock }: Pro
           </Select>
           {unidadBloqueada && (
             <p id={idAyudaUnidad} className="text-sm text-soft">
-              No se puede cambiar: este insumo ya tiene compras. Si la unidad está mal, creá un insumo nuevo y desactivá
-              este.
+              No se puede cambiar: este insumo ya tiene compras o movimientos de stock. Si la unidad está mal, creá un
+              insumo nuevo y desactivá este.
             </p>
           )}
         </div>
 
         <Field
-          label={`Stock (${nombreUnidad[insumo.unidadBase]})`}
+          // The selected unit: with a new unit the count is sent after it is saved (see handleSubmit).
+          label={`Stock (${nombreUnidad[unidadBase]})`}
           inputMode="decimal"
           autoComplete="off"
           value={stockTexto}
           error={errorStock ?? undefined}
-          hint={`Registrado: ${formatStock(visto, insumo.unidadBase)}. Si contaste otra cantidad, escribila: la diferencia queda anotada como un ajuste.`}
+          hint={`Registrado: ${formatStock(visto, unidadBase)}. Si contaste otra cantidad, escribila: la diferencia queda anotada como un ajuste.`}
           onChange={(e) => {
             marcarSucio()
             setErrorStock(null)
@@ -190,7 +206,15 @@ export function EditarInsumoForm({ insumo, insumos, stock, refrescarStock }: Pro
           ) : (
             <Alert>{mensajeDeError(actualizar.error)}</Alert>
           ))}
-        {ajustar.isError && <Alert>{mensajeDeError(ajustar.error)}</Alert>}
+        {ajustar.isError &&
+          (stockSinGuardar ? (
+            <Alert>
+              Se guardaron el nombre y la unidad, pero no se ajustó el stock: {mensajeDeError(ajustar.error)} Tocá
+              “Guardar cambios” para volver a intentarlo.
+            </Alert>
+          ) : (
+            <Alert>{mensajeDeError(ajustar.error)}</Alert>
+          ))}
       </CuerpoDialog>
 
       <PieDialog>

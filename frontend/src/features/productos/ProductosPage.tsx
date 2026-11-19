@@ -2,7 +2,7 @@ import { useEffect, useId, useRef, useState } from 'react'
 import { Outlet, useLocation } from 'react-router'
 import { cn } from '../../shared/lib/cn'
 import { mensajeDeError } from '../../shared/lib/errores'
-import { direccionDe, ordenApi, type ColumnaOrden, type Orden } from '../../shared/lib/orden'
+import { ordenApi, type ColumnaOrden, type Orden } from '../../shared/lib/orden'
 import { estadoModal } from '../../shared/lib/useCerrarModal'
 import { useFiltrosUrl } from '../../shared/lib/useFiltrosUrl'
 import { useOrdenUrl } from '../../shared/lib/useOrdenUrl'
@@ -12,30 +12,18 @@ import { EmptyState } from '../../shared/ui/EmptyState'
 import { ErrorState } from '../../shared/ui/ErrorState'
 import { Field } from '../../shared/ui/Field'
 import { BotonFiltros, OrdenarPor, PanelFiltros } from '../../shared/ui/Filtros'
-import { Insignia } from '../../shared/ui/Insignia'
-import { ItemMovil, ListaMovil } from '../../shared/ui/ListaMovil'
 import { PageHeader } from '../../shared/ui/PageHeader'
 import { Paginador } from '../../shared/ui/Paginador'
 import { Select } from '../../shared/ui/Select'
 import { Cargando, Esqueleto } from '../../shared/ui/Skeleton'
-import { Cabecera, CabeceraOrdenable, CabeceraTabla, Celda, Fila, GrupoFilas, Tabla } from '../../shared/ui/Tabla'
-import { Tooltip } from '../../shared/ui/Tooltip'
-import {
-  IconoAnular,
-  IconoEditar,
-  IconoEgresar,
-  IconoIngresar,
-  IconoMas,
-  IconoOjo,
-  IconoProductos,
-  IconoReactivar,
-} from '../../shared/ui/icons'
+import { IconoMas, IconoProductos } from '../../shared/ui/icons'
 import { useSaldosDe } from '../stock/queries'
-import { formatStock } from '../stock/stockVista'
-import { CostoProducto } from './CostoProducto'
+import type { Acciones } from './AccionesProducto'
+import { ListaProductosMovil } from './ListaProductosMovil'
 import { PestaniasProductos } from './MovimientosProductosPage'
 import { TAMANIO_PAGINA, type EstadoProductos, type FiltrosProductos, type ProductoResumen } from './productosApi'
 import { useDesactivarProducto, useProductos, useReactivarProducto } from './queries'
+import { TablaProductos } from './TablaProductos'
 
 /** URL query keys: filters and the page (1-based in the URL, 0-based for the API). */
 const CLAVES_FILTRO = ['q', 'estado']
@@ -239,206 +227,5 @@ export function ProductosPage() {
       {/* /productos/nuevo, /:id, /:id/editar, /:id/receta, /:id/ingresar and /:id/egresar render their dialog here. */}
       <Outlet />
     </>
-  )
-}
-
-type Acciones = {
-  search: string
-  /** The product being deactivated or reactivated right now. */
-  ocupadoId: number | undefined
-  onDesactivar: (producto: ProductoResumen) => void
-  onReactivar: (producto: ProductoResumen) => void
-  /** The product's balance in empanadas; undefined while the balances load (or failed). */
-  stockDe: (producto: ProductoResumen) => number | undefined
-}
-
-type ListaProps = { lista: ProductoResumen[]; acciones: Acciones }
-
-/**
- * Row actions as icon buttons, like Insumos: ver detalle, editar (name and the stock count),
- * ingresar stock, egresar, desactivar/reactivar. Without a recipe nothing can add stock (the
- * backend refuses), so "Ingresar stock" is disabled and its tooltip says why.
- */
-function AccionesProducto({ producto, acciones }: { producto: ProductoResumen; acciones: Acciones }) {
-  const ocupado = acciones.ocupadoId === producto.id
-  const sinReceta = producto.estadoCosto === 'SIN_RECETA'
-  const sinStock = acciones.stockDe(producto) === 0
-  return (
-    <div className="flex gap-2 sm:justify-end sm:gap-1.5">
-      <Tooltip texto="Ver detalles">
-        <ButtonLink
-          to={{ pathname: `/productos/${producto.id}`, search: acciones.search }}
-          state={estadoModal}
-          variant="secondary"
-          icono
-          aria-label={`Ver detalles de ${producto.nombre}`}
-        >
-          <IconoOjo className="size-4.5" />
-        </ButtonLink>
-      </Tooltip>
-      <Tooltip texto="Editar">
-        <ButtonLink
-          to={{ pathname: `/productos/${producto.id}/editar`, search: acciones.search }}
-          state={estadoModal}
-          variant="secondary"
-          icono
-          aria-label={`Editar ${producto.nombre}`}
-        >
-          <IconoEditar className="size-4.5" />
-        </ButtonLink>
-      </Tooltip>
-      {sinReceta ? (
-        // aria-disabled, not disabled: it keeps focus so the tooltip can explain why.
-        <Tooltip texto="Cargale una receta para ingresar stock">
-          <Button
-            variant="secondary"
-            icono
-            aria-disabled
-            aria-label={`Ingresar stock de ${producto.nombre}: necesita una receta`}
-          >
-            <IconoIngresar className="size-4.5" />
-          </Button>
-        </Tooltip>
-      ) : (
-        <Tooltip texto="Ingresar stock">
-          <ButtonLink
-            to={{ pathname: `/productos/${producto.id}/ingresar`, search: acciones.search }}
-            state={estadoModal}
-            variant="secondary"
-            icono
-            aria-label={`Ingresar stock de ${producto.nombre}`}
-          >
-            <IconoIngresar className="size-4.5" />
-          </ButtonLink>
-        </Tooltip>
-      )}
-      {sinStock ? (
-        <Tooltip texto="Sin stock para egresar">
-          <Button variant="secondary" icono aria-disabled aria-label={`Egresar ${producto.nombre}: no hay stock`}>
-            <IconoEgresar className="size-4.5" />
-          </Button>
-        </Tooltip>
-      ) : (
-        <Tooltip texto="Egresar">
-          <ButtonLink
-            to={{ pathname: `/productos/${producto.id}/egresar`, search: acciones.search }}
-            state={estadoModal}
-            variant="secondary"
-            icono
-            aria-label={`Egresar stock de ${producto.nombre}`}
-          >
-            <IconoEgresar className="size-4.5" />
-          </ButtonLink>
-        </Tooltip>
-      )}
-      {producto.activo ? (
-        <Tooltip texto={ocupado ? 'Desactivando…' : 'Desactivar'}>
-          <Button
-            variant="danger-quiet"
-            icono
-            aria-label={ocupado ? `Desactivando producto ${producto.nombre}` : `Desactivar producto ${producto.nombre}`}
-            onClick={() => acciones.onDesactivar(producto)}
-            disabled={ocupado}
-          >
-            <IconoAnular className="size-4.5" />
-          </Button>
-        </Tooltip>
-      ) : (
-        <Tooltip texto={ocupado ? 'Reactivando…' : 'Reactivar'}>
-          <Button
-            variant="secondary"
-            icono
-            aria-label={ocupado ? `Reactivando producto ${producto.nombre}` : `Reactivar producto ${producto.nombre}`}
-            onClick={() => acciones.onReactivar(producto)}
-            disabled={ocupado}
-          >
-            <IconoReactivar className="size-4.5" />
-          </Button>
-        </Tooltip>
-      )}
-    </div>
-  )
-}
-
-function Inactivo() {
-  return <Insignia tono="apagada">Inactivo</Insignia>
-}
-
-type TablaProps = ListaProps & { orden: Orden<CampoOrden>; onOrdenar: () => void }
-
-function TablaProductos({ lista, acciones, orden, onOrdenar }: TablaProps) {
-  return (
-    <Tabla aria-label="Productos" soloEscritorio>
-      <CabeceraTabla>
-        <Fila>
-          <CabeceraOrdenable lado="principal" direccion={direccionDe(orden, 'nombre')} onOrdenar={onOrdenar}>
-            Producto
-          </CabeceraOrdenable>
-          <Cabecera>Stock</Cabecera>
-          <Cabecera>Costo unitario</Cabecera>
-          <Cabecera>Acciones</Cabecera>
-        </Fila>
-      </CabeceraTabla>
-
-      {lista.map((producto) => (
-        <GrupoFilas key={producto.id} className={cn(!producto.activo && 'bg-page text-soft')}>
-          <Fila>
-            <Celda etiqueta="Producto" lado="principal" className="font-semibold">
-              <span className="inline-flex flex-wrap items-center gap-x-2 gap-y-1">
-                {producto.nombre}
-                {!producto.activo && <Inactivo />}
-              </span>
-            </Celda>
-            <Celda etiqueta="Stock" className="dinero">
-              {stockTexto(producto, acciones)}
-            </Celda>
-            <Celda etiqueta="Costo">
-              <CostoProducto
-                estado={producto.estadoCosto}
-                costoCentavos={producto.costoCentavos}
-                insumosSinCosto={producto.insumosSinCosto}
-              />
-            </Celda>
-            <Celda className="py-1">
-              <AccionesProducto producto={producto} acciones={acciones} />
-            </Celda>
-          </Fila>
-        </GrupoFilas>
-      ))}
-    </Tabla>
-  )
-}
-
-/** Empanadas in units; a dash while the balances load or if they failed (the Alert says why). */
-function stockTexto(producto: ProductoResumen, acciones: Acciones): string {
-  const cantidad = acciones.stockDe(producto)
-  return cantidad === undefined ? '—' : formatStock(cantidad, null)
-}
-
-/** Below 640px: name and cost on one line, the stock on the second, then the actions. */
-function ListaProductosMovil({ lista, acciones }: ListaProps) {
-  return (
-    <ListaMovil aria-label="Productos">
-      {lista.map((producto) => (
-        <ItemMovil key={producto.id} className={cn(!producto.activo && 'bg-page text-soft')}>
-          <div className="flex items-start justify-between gap-3">
-            <p className="min-w-0 font-semibold break-words">
-              {producto.nombre} {!producto.activo && <Inactivo />}
-            </p>
-            <div className="shrink-0 text-right">
-              <CostoProducto
-                estado={producto.estadoCosto}
-                costoCentavos={producto.costoCentavos}
-                insumosSinCosto={producto.insumosSinCosto}
-              />
-            </div>
-          </div>
-          <p className="dinero mt-0.5 text-sm text-soft">Stock {stockTexto(producto, acciones)}</p>
-          <div className="mt-2">
-            <AccionesProducto producto={producto} acciones={acciones} />
-          </div>
-        </ItemMovil>
-      ))}
-    </ListaMovil>
   )
 }
