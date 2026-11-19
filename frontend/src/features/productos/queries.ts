@@ -14,6 +14,7 @@ import {
   type ProductoDetalle,
   type RenombrarProducto,
 } from './productosApi'
+import { clavesStock } from '../stock/queries'
 
 const PRODUCTOS = ['productos'] as const
 
@@ -69,10 +70,13 @@ export function useCrearProducto() {
 }
 
 export function useRenombrarProducto(id: number) {
+  const queryClient = useQueryClient()
   const { guardado, invalidarTodo } = useAlGuardar()
   return useMutation({
     mutationFn: (cambios: RenombrarProducto) => renombrarProducto(id, cambios),
-    onSuccess: guardado,
+    // The product's movements show its current name.
+    onSuccess: (detalle) =>
+      Promise.all([guardado(detalle), queryClient.invalidateQueries({ queryKey: clavesStock.movimientos('PRODUCTO') })]),
     // A 409 may mean the version was stale: refetch so the next try sends the current one.
     onError: invalidarTodo,
   })

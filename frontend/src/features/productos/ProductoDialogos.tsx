@@ -10,8 +10,9 @@ import { ErrorState } from '../../shared/ui/ErrorState'
 import { Field } from '../../shared/ui/Field'
 import { Cargando, Esqueleto } from '../../shared/ui/Skeleton'
 import { useDialogo } from '../../shared/ui/useDialogo'
-import type { ProductoDetalle } from './productosApi'
-import { useCrearProducto, useProducto, useRenombrarProducto } from './queries'
+import { useSaldo } from '../stock/queries'
+import { EditarProductoForm } from './EditarProductoForm'
+import { useCrearProducto, useProducto, useProductos } from './queries'
 
 const LISTA = '/productos'
 
@@ -88,11 +89,19 @@ function SoloCerrar({ onCerrar, children }: { onCerrar: () => void; children: Re
   )
 }
 
-/** Route /productos/:id/editar: rename from the list. */
+/** The most the products API returns in one page: a shop's whole menu (like the Movimientos filter). */
+const PRODUCTOS_MAXIMO = 100
+
+/** Route /productos/:id/editar: rename and count the stock, from the list. */
 export function EditarProductoDialogo() {
   const id = Number(useParams().id)
   const cerrar = useCerrarModal(LISTA)
   const producto = useProducto(id)
+  // Asked on open (staleTime 0): the stock field starts from the current balance.
+  const saldo = useSaldo('PRODUCTO', id)
+  // Every product, to refuse a taken name before saving anything (see EditarProductoForm). The
+  // list on screen is one filtered page, so it is not enough; the backend still has the last word.
+  const productos = useProductos({ estado: 'TODOS', orden: 'nombre,asc' }, 0, PRODUCTOS_MAXIMO)
 
   return (
     <Dialog titulo={producto.data ? `Editar ${producto.data.nombre}` : 'Editar producto'} onCerrar={cerrar}>
@@ -100,64 +109,33 @@ export function EditarProductoDialogo() {
         <SoloCerrar onCerrar={cerrar}>
           <ErrorState error={producto.error} title="No se pudo cargar el producto" onRetry={() => void producto.refetch()} />
         </SoloCerrar>
-      ) : !producto.data ? (
+      ) : saldo.isError ? (
+        <SoloCerrar onCerrar={cerrar}>
+          <ErrorState error={saldo.error} title="No se pudo cargar el stock" onRetry={() => void saldo.refetch()} />
+        </SoloCerrar>
+      ) : productos.isError ? (
+        <SoloCerrar onCerrar={cerrar}>
+          <ErrorState
+            error={productos.error}
+            title="No se pudieron cargar los productos"
+            onRetry={() => void productos.refetch()}
+          />
+        </SoloCerrar>
+      ) : !producto.data || saldo.data === undefined || !productos.data ? (
         <CuerpoDialog>
           <Cargando etiqueta="Cargando…">
             <Esqueleto className="h-20 w-full" />
           </Cargando>
         </CuerpoDialog>
       ) : (
-        <RenombrarForm producto={producto.data} />
+        <EditarProductoForm
+          producto={producto.data}
+          productos={productos.data.contenido}
+          stock={saldo.data}
+          // A failed refetch keeps the last balance, so `data` is only undefined before the first answer.
+          refrescarStock={async () => (await saldo.refetch()).data ?? 0}
+        />
       )}
     </Dialog>
-  )
-}
-
-function RenombrarForm({ producto }: { producto: ProductoDetalle }) {
-  const { marcarSucio, estaSucio, solicitarCierre, cerrar } = useDialogo()
-  const renombrar = useRenombrarProducto(producto.id)
-  const [nombre, setNombre] = useState(producto.nombre)
-
-  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    if (!estaSucio()) {
-      cerrar()
-      return
-    }
-    try {
-      await renombrar.mutateAsync({ nombre: nombre.trim(), version: producto.version })
-      cerrar()
-    } catch {
-      // Rendered below.
-    }
-  }
-
-  return (
-    <form onSubmit={handleSubmit} className="flex min-h-0 flex-1 flex-col">
-      <CuerpoDialog className="space-y-4">
-        <Field
-          label="Nombre"
-          required
-          data-autofocus
-          value={nombre}
-          onChange={(e) => {
-            marcarSucio()
-            setNombre(e.target.value)
-          }}
-        />
-        {renombrar.isError && <Alert>{mensajeDeError(renombrar.error)}</Alert>}
-      </CuerpoDialog>
-      <PieDialog>
-        <span />
-        <div className="flex flex-col-reverse gap-2 sm:flex-row">
-          <Button variant="secondary" onClick={solicitarCierre}>
-            Cancelar
-          </Button>
-          <Button type="submit" disabled={renombrar.isPending}>
-            {renombrar.isPending ? 'Guardando…' : 'Guardar cambios'}
-          </Button>
-        </div>
-      </PieDialog>
-    </form>
   )
 }

@@ -21,6 +21,7 @@ import jakarta.servlet.http.Cookie;
 
 import java.time.LocalDate;
 import java.time.ZoneId;
+import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.contains;
@@ -72,6 +73,17 @@ class AbastecimientoApiTest {
     // ---------- helpers ----------
 
     /**
+     * A fresh Idempotency-Key per request (S18 item 16): every call of these tests is a new
+     * submission; repeated keys are covered by IdempotenciaApiTest.
+     */
+    private static RequestPostProcessor nuevaClave() {
+        return request -> {
+            request.addHeader("Idempotency-Key", UUID.randomUUID().toString());
+            return request;
+        };
+    }
+
+    /**
      * Real double-submit CSRF (cookie + header), like the browser does.
      * Not SecurityMockMvcRequestPostProcessors.csrf(): it permanently wraps the
      * CsrfTokenRepository of the shared context and breaks AuthFlowTest afterwards.
@@ -94,7 +106,7 @@ class AbastecimientoApiTest {
     }
 
     private long crearInsumo(String nombre, String unidadBase) throws Exception {
-        String body = mvc.perform(post("/api/insumos").with(duenio).with(csrf())
+        String body = mvc.perform(post("/api/insumos").with(duenio).with(csrf()).with(nuevaClave())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"nombre\":\"%s\",\"unidadBase\":\"%s\"}".formatted(nombre, unidadBase)))
                 .andExpect(status().isCreated())
@@ -103,7 +115,7 @@ class AbastecimientoApiTest {
     }
 
     private ResultActions comprar(String json) throws Exception {
-        return mvc.perform(post("/api/compras").with(duenio).with(csrf())
+        return mvc.perform(post("/api/compras").with(duenio).with(csrf()).with(nuevaClave())
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(json));
     }
@@ -141,7 +153,7 @@ class AbastecimientoApiTest {
     void empleado_recibe_403() throws Exception {
         mvc.perform(get("/api/insumos").with(empleado)).andExpect(status().isForbidden());
         mvc.perform(get("/api/compras").with(empleado)).andExpect(status().isForbidden());
-        mvc.perform(post("/api/insumos").with(empleado).with(csrf())
+        mvc.perform(post("/api/insumos").with(empleado).with(csrf()).with(nuevaClave())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"nombre\":\"Queso\",\"unidadBase\":\"GRAMO\"}"))
                 .andExpect(status().isForbidden());
@@ -152,11 +164,11 @@ class AbastecimientoApiTest {
         long queso = crearInsumo("Queso", "GRAMO");
         long id = idDe(comprar(compra(HOY, queso, "1", "KILOGRAMO", 1_000_000)).andExpect(status().isCreated()));
 
-        mvc.perform(post("/api/compras").with(empleado).with(csrf())
+        mvc.perform(post("/api/compras").with(empleado).with(csrf()).with(nuevaClave())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(compra(HOY, queso, "1", "KILOGRAMO", 2_000_000)))
                 .andExpect(status().isForbidden());
-        mvc.perform(post("/api/compras/{id}/anular", id).with(empleado).with(csrf()))
+        mvc.perform(post("/api/compras/{id}/anular", id).with(empleado).with(csrf()).with(nuevaClave()))
                 .andExpect(status().isForbidden());
 
         // nothing changed: one valid purchase, original cost
@@ -182,7 +194,7 @@ class AbastecimientoApiTest {
     void nombre_duplicado_sin_importar_mayusculas_devuelve_409() throws Exception {
         crearInsumo("Queso", "GRAMO");
 
-        mvc.perform(post("/api/insumos").with(duenio).with(csrf())
+        mvc.perform(post("/api/insumos").with(duenio).with(csrf()).with(nuevaClave())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"nombre\":\"QUESO\",\"unidadBase\":\"GRAMO\"}"))
                 .andExpect(status().isConflict())
@@ -192,7 +204,7 @@ class AbastecimientoApiTest {
 
     @Test
     void nombre_vacio_devuelve_400() throws Exception {
-        mvc.perform(post("/api/insumos").with(duenio).with(csrf())
+        mvc.perform(post("/api/insumos").with(duenio).with(csrf()).with(nuevaClave())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"nombre\":\"  \",\"unidadBase\":\"GRAMO\"}"))
                 .andExpect(status().isBadRequest());
@@ -263,7 +275,7 @@ class AbastecimientoApiTest {
         comprar(compra(HOY.minusDays(3), queso, "1", "KILOGRAMO", 1_000_000)).andExpect(status().isCreated());
         long nueva = idDe(comprar(compra(HOY, queso, "1", "KILOGRAMO", 1_300_000)).andExpect(status().isCreated()));
 
-        mvc.perform(post("/api/compras/{id}/anular", nueva).with(duenio).with(csrf()))
+        mvc.perform(post("/api/compras/{id}/anular", nueva).with(duenio).with(csrf()).with(nuevaClave()))
                 .andExpect(status().isNoContent());
 
         insumos().andExpect(jsonPath("$[0].costoUnitario").value(1000.0));
@@ -278,7 +290,7 @@ class AbastecimientoApiTest {
         long queso = crearInsumo("Queso", "GRAMO");
         long unica = idDe(comprar(compra(HOY, queso, "1", "KILOGRAMO", 1_000_000)).andExpect(status().isCreated()));
 
-        mvc.perform(post("/api/compras/{id}/anular", unica).with(duenio).with(csrf()))
+        mvc.perform(post("/api/compras/{id}/anular", unica).with(duenio).with(csrf()).with(nuevaClave()))
                 .andExpect(status().isNoContent());
 
         insumos().andExpect(jsonPath("$[0].costoUnitario").value(nullValue()))
@@ -289,23 +301,23 @@ class AbastecimientoApiTest {
     void anular_dos_veces_devuelve_409() throws Exception {
         long queso = crearInsumo("Queso", "GRAMO");
         long id = idDe(comprar(compra(HOY, queso, "1", "KILOGRAMO", 1_000_000)).andExpect(status().isCreated()));
-        mvc.perform(post("/api/compras/{id}/anular", id).with(duenio).with(csrf())).andExpect(status().isNoContent());
+        mvc.perform(post("/api/compras/{id}/anular", id).with(duenio).with(csrf()).with(nuevaClave())).andExpect(status().isNoContent());
 
-        mvc.perform(post("/api/compras/{id}/anular", id).with(duenio).with(csrf()))
+        mvc.perform(post("/api/compras/{id}/anular", id).with(duenio).with(csrf()).with(nuevaClave()))
                 .andExpect(status().isConflict())
                 .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON));
     }
 
     @Test
     void anular_una_compra_inexistente_devuelve_404() throws Exception {
-        mvc.perform(post("/api/compras/{id}/anular", 999_999).with(duenio).with(csrf()))
+        mvc.perform(post("/api/compras/{id}/anular", 999_999).with(duenio).with(csrf()).with(nuevaClave()))
                 .andExpect(status().isNotFound());
     }
 
     // ---------- S12: correcting a purchase ----------
 
     private ResultActions corregir(long id, String json) throws Exception {
-        return mvc.perform(post("/api/compras/{id}/corregir", id).with(duenio).with(csrf())
+        return mvc.perform(post("/api/compras/{id}/corregir", id).with(duenio).with(csrf()).with(nuevaClave())
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(json));
     }
@@ -428,7 +440,7 @@ class AbastecimientoApiTest {
         long queso = crearInsumo("Queso", "GRAMO");
         long id = idDe(comprar(compra(HOY, queso, "1", "KILOGRAMO", 1_000_000)).andExpect(status().isCreated()));
 
-        mvc.perform(post("/api/compras/{id}/corregir", id).with(empleado).with(csrf())
+        mvc.perform(post("/api/compras/{id}/corregir", id).with(empleado).with(csrf()).with(nuevaClave())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(compra(HOY, queso, "1", "KILOGRAMO", 2_000_000)))
                 .andExpect(status().isForbidden());
@@ -765,7 +777,7 @@ class AbastecimientoApiTest {
         String ticket = compra(HOY, queso, "1", "KILOGRAMO", 1_000_000);
         ResultActions alta = comprar(ticket).andExpect(status().isCreated());
         long id = idDe(alta);
-        mvc.perform(post("/api/compras/{id}/anular", id).with(duenio).with(csrf())).andExpect(status().isNoContent());
+        mvc.perform(post("/api/compras/{id}/anular", id).with(duenio).with(csrf()).with(nuevaClave())).andExpect(status().isNoContent());
 
         corregir(id, ticket).andExpect(status().isConflict());
 
@@ -775,7 +787,7 @@ class AbastecimientoApiTest {
     // ---------- codigo-insumos-edicion S4 / S5: editing a supply ----------
 
     private ResultActions editarInsumo(RequestPostProcessor quien, long id, String json) throws Exception {
-        return mvc.perform(put("/api/insumos/{id}", id).with(quien).with(csrf())
+        return mvc.perform(put("/api/insumos/{id}", id).with(quien).with(csrf()).with(nuevaClave())
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(json));
     }
@@ -807,7 +819,7 @@ class AbastecimientoApiTest {
         long queso = crearInsumo("Queso", "GRAMO");
         String json = "{\"nombre\":\"Otro\",\"version\":0}";
 
-        mvc.perform(put("/api/insumos/{id}", queso).with(csrf()).contentType(MediaType.APPLICATION_JSON).content(json))
+        mvc.perform(put("/api/insumos/{id}", queso).with(csrf()).with(nuevaClave()).contentType(MediaType.APPLICATION_JSON).content(json))
                 .andExpect(status().isUnauthorized());
         editarInsumo(empleado, queso, json).andExpect(status().isForbidden());
 
@@ -906,7 +918,7 @@ class AbastecimientoApiTest {
     void con_compras_aunque_esten_anuladas_no_se_puede_cambiar_la_unidad() throws Exception {
         long aceite = crearInsumo("Aceite", "GRAMO");
         long compraId = idDe(comprar(compra(HOY, aceite, "1", "KILOGRAMO", 500_000)).andExpect(status().isCreated()));
-        mvc.perform(post("/api/compras/{id}/anular", compraId).with(duenio).with(csrf())).andExpect(status().isNoContent());
+        mvc.perform(post("/api/compras/{id}/anular", compraId).with(duenio).with(csrf()).with(nuevaClave())).andExpect(status().isNoContent());
         int version = versionDe(aceite);
 
         editarInsumo(aceite, "{\"nombre\":\"Aceite girasol\",\"unidadBase\":\"MILILITRO\",\"version\":%d}".formatted(version))
@@ -916,6 +928,46 @@ class AbastecimientoApiTest {
 
         // Rejected as a whole: the name in the same request was not applied either.
         assertInsumoIntacto(aceite, "Aceite", "GRAMO", version);
+    }
+
+    // ---------- stock L21: unidadEditable tells the form whether the unit can still change ----------
+
+    private ResultActions unidadEditableDe(long id, boolean esperado) throws Exception {
+        return todosLosInsumos()
+                .andExpect(jsonPath("$[?(@.id == %d)].unidadEditable".formatted(id)).value(contains(esperado)));
+    }
+
+    @Test
+    void un_insumo_nuevo_tiene_la_unidad_editable() throws Exception {
+        long aceite = crearInsumo("Aceite", "GRAMO");
+
+        unidadEditableDe(aceite, true);
+        editarInsumo(aceite, "{\"nombre\":\"Aceite girasol\",\"version\":0}")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.unidadEditable").value(true));
+    }
+
+    @Test
+    void con_una_compra_la_unidad_deja_de_ser_editable_en_el_listado_y_en_la_edicion() throws Exception {
+        long queso = crearInsumo("Queso", "GRAMO");
+        long tapas = crearInsumo("Tapas", "UNIDAD");
+        comprar(compra(HOY, queso, "1", "KILOGRAMO", 1_000_000)).andExpect(status().isCreated());
+
+        unidadEditableDe(queso, false);
+        unidadEditableDe(tapas, true);
+        editarInsumo(queso, "{\"nombre\":\"Queso Mimito\",\"version\":%d}".formatted(versionDe(queso)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.unidadEditable").value(false));
+    }
+
+    @Test
+    void con_una_compra_anulada_la_unidad_tampoco_es_editable() throws Exception {
+        long aceite = crearInsumo("Aceite", "GRAMO");
+        long compraId = idDe(comprar(compra(HOY, aceite, "1", "KILOGRAMO", 500_000)).andExpect(status().isCreated()));
+        mvc.perform(post("/api/compras/{id}/anular", compraId).with(duenio).with(csrf()).with(nuevaClave()))
+                .andExpect(status().isNoContent());
+
+        unidadEditableDe(aceite, false);
     }
 
     @Test
@@ -933,11 +985,11 @@ class AbastecimientoApiTest {
     // ---------- codigo-insumos-edicion S6: deactivate / reactivate ----------
 
     private ResultActions desactivar(RequestPostProcessor quien, long id) throws Exception {
-        return mvc.perform(post("/api/insumos/{id}/desactivar", id).with(quien).with(csrf()));
+        return mvc.perform(post("/api/insumos/{id}/desactivar", id).with(quien).with(csrf()).with(nuevaClave()));
     }
 
     private ResultActions reactivar(RequestPostProcessor quien, long id) throws Exception {
-        return mvc.perform(post("/api/insumos/{id}/reactivar", id).with(quien).with(csrf()));
+        return mvc.perform(post("/api/insumos/{id}/reactivar", id).with(quien).with(csrf()).with(nuevaClave()));
     }
 
     @Test
@@ -1005,8 +1057,8 @@ class AbastecimientoApiTest {
         long tapas = crearInsumo("Tapas", "UNIDAD");
         desactivar(duenio, tapas).andExpect(status().isNoContent());
 
-        mvc.perform(post("/api/insumos/{id}/desactivar", queso).with(csrf())).andExpect(status().isUnauthorized());
-        mvc.perform(post("/api/insumos/{id}/reactivar", tapas).with(csrf())).andExpect(status().isUnauthorized());
+        mvc.perform(post("/api/insumos/{id}/desactivar", queso).with(csrf()).with(nuevaClave())).andExpect(status().isUnauthorized());
+        mvc.perform(post("/api/insumos/{id}/reactivar", tapas).with(csrf()).with(nuevaClave())).andExpect(status().isUnauthorized());
         desactivar(empleado, queso).andExpect(status().isForbidden());
         reactivar(empleado, tapas).andExpect(status().isForbidden());
 

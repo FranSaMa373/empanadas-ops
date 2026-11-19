@@ -5,6 +5,7 @@ import type { Me } from '../api/client'
 import { cn } from '../shared/lib/cn'
 import { Button } from '../shared/ui/Button'
 import { IconoCerrar, IconoCompras, IconoInicio, IconoInsumos, IconoMenu, IconoProductos, IconoSalir } from '../shared/ui/icons'
+import { Logo } from '../shared/ui/Logo'
 
 type Props = {
   usuario: Me
@@ -25,17 +26,15 @@ const grupos: Grupo[] = [
       { to: '/compras', label: 'Compras', icono: <IconoCompras className="size-4.5" />, soloDuenio: true },
     ],
   },
-  {
-    etiqueta: 'Cocina',
-    enlaces: [{ to: '/productos', label: 'Productos', icono: <IconoProductos className="size-4.5" />, soloDuenio: true }],
-  },
 ]
 
 /** Breadcrumb of the current screen, from the first URL segment. */
 function migas(pathname: string): string[] {
-  if (pathname.startsWith('/insumos')) return ['Abastecimiento', 'Insumos']
-  if (pathname.startsWith('/compras')) return ['Abastecimiento', 'Compras']
-  if (pathname.startsWith('/productos')) return ['Cocina', 'Productos']
+  if (pathname.startsWith('/insumos/movimientos')) return ['Gestión', 'Insumos', 'Movimientos']
+  if (pathname.startsWith('/insumos')) return ['Gestión', 'Insumos']
+  if (pathname.startsWith('/productos/movimientos')) return ['Gestión', 'Productos', 'Movimientos']
+  if (pathname.startsWith('/compras')) return ['Gestión', 'Compras']
+  if (pathname.startsWith('/productos')) return ['Gestión', 'Productos']
   return ['Inicio']
 }
 

@@ -1,4 +1,17 @@
+import type { ColumnaOrden } from '../../shared/lib/orden'
 import type { Insumo } from './abastecimientoApi'
+
+/** The Estado filter of Compras as it reads in the URL; vigentes when absent. */
+export type EstadoFiltroCompras = 'vigentes' | 'anuladas' | 'todas'
+
+/** Sorted by the server (the list is paginated); without `orden` in the URL, newest first as always. */
+export type CampoOrdenCompras = 'fecha' | 'codigo' | 'proveedor' | 'total'
+export const COLUMNAS_ORDEN_COMPRAS: readonly ColumnaOrden<CampoOrdenCompras>[] = [
+  { campo: 'fecha', etiqueta: 'Fecha', desc: 'más nuevas primero', asc: 'más viejas primero' },
+  { campo: 'codigo', etiqueta: 'Código', desc: 'de mayor a menor', asc: 'de menor a mayor' },
+  { campo: 'proveedor', etiqueta: 'Proveedor', desc: 'de la Z a la A', asc: 'de la A a la Z' },
+  { campo: 'total', etiqueta: 'Total', desc: 'de mayor a menor', asc: 'de menor a mayor' },
+]
 
 /** "1 ítem", "3 ítems" */
 export function formatCantidadItems(cantidad: number): string {

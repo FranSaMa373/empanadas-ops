@@ -19,14 +19,16 @@ public interface ProductoRepository extends JpaRepository<Producto, Long> {
 
     boolean existsByNombreIgnoreCaseAndIdNot(String nombre, Long id);
 
-    /** One page of rows, filtered and sorted in the database; the recipe is not loaded. */
+    /**
+     * One page of rows, filtered and sorted in the database; the recipe is not loaded.
+     * The order comes from the {@link Pageable}'s sort (see {@code OrdenProducto}).
+     */
     @Query(value = """
             select new com.sanmartin.empanadas_backend.productos.internal.application.query.FilaProducto(
                        p.id, p.nombre, p.activo)
             from Producto p
             where p.activo = coalesce(:activo, p.activo)
               and (:patron is null or lower(p.nombre) like :patron escape '\\')
-            order by lower(p.nombre), p.id
             """,
             countQuery = """
             select count(p)
@@ -35,6 +37,15 @@ public interface ProductoRepository extends JpaRepository<Producto, Long> {
               and (:patron is null or lower(p.nombre) like :patron escape '\\')
             """)
     Page<FilaProducto> search(@Param("activo") Boolean activo, @Param("patron") String patron, Pageable pageable);
+
+    /** Id, name and status of the given products (names for other modules), no recipe loaded. */
+    @Query("""
+            select new com.sanmartin.empanadas_backend.productos.internal.application.query.FilaProducto(
+                       p.id, p.nombre, p.activo)
+            from Producto p
+            where p.id in :ids
+            """)
+    List<FilaProducto> findFilas(@Param("ids") Collection<Long> ids);
 
     /** The ingredients of a page of products, only what the cost needs: one query for the whole page. */
     @Query("""

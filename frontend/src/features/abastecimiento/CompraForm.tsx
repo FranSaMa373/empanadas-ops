@@ -9,13 +9,11 @@ import { Alert } from '../../shared/ui/Alert'
 import { Button } from '../../shared/ui/Button'
 import { CuerpoDialog, PieDialog } from '../../shared/ui/Dialog'
 import { Field } from '../../shared/ui/Field'
-import { Input } from '../../shared/ui/Input'
-import { Select } from '../../shared/ui/Select'
-import { Tooltip } from '../../shared/ui/Tooltip'
 import { useDialogo } from '../../shared/ui/useDialogo'
-import { IconoMas, IconoQuitar } from '../../shared/ui/icons'
+import { IconoMas } from '../../shared/ui/icons'
 import type { Insumo, LineaCompra, NuevaCompra, UnidadCompra } from './abastecimientoApi'
-import { nombreUnidad, unidadesDeCompra } from './unidades'
+import { columnasItem, ItemCompraFila } from './ItemCompraFila'
+import { unidadesDeCompra } from './unidades'
 
 /** What the person is typing: always strings, converted only on submit. */
 export type LineaBorrador = {
@@ -30,13 +28,6 @@ export type LineaBorrador = {
 // localhost, and the shop's tablet opens the app over plain HTTP on the LAN.
 let siguienteClave = 1
 const lineaVacia = (): LineaBorrador => ({ clave: siguienteClave++, insumoId: '', cantidad: '', unidad: '', costo: '' })
-
-/**
- * Item grid. Phones: Insumo on its own line, then Cantidad + Unidad, then Costo
- * with the remove button. From 640px: one line per item.
- */
-const columnasItem =
-  'grid grid-cols-6 gap-x-2 gap-y-2 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_5.5rem_minmax(0,1.3fr)_2.25rem] sm:items-center'
 
 /** "1,5" or "1.5" -> 1.5; at most 4 decimals, like the column numeric(18,4). */
 function parseCantidad(texto: string): number | null {
@@ -173,90 +164,24 @@ export function CompraForm({ insumos, inicial, textoGuardar, guardando, error, o
           )}
 
           <div className="max-sm:divide-y max-sm:divide-line sm:space-y-2">
-            {lineas.map((linea, i) => {
-              const insumo = porId.get(linea.insumoId)
-              const unidades = insumo ? unidadesDeCompra[insumo.unidadBase] : []
-
-              return (
-                <fieldset key={linea.clave} className={cn(columnasItem, 'max-sm:py-3 max-sm:first:pt-0')}>
-                  <legend className="sr-only">Ítem {i + 1}</legend>
-
-                  <label className="col-span-6 space-y-1 sm:col-span-1 sm:space-y-0">
-                    <span className="block text-sm font-semibold sm:sr-only">Insumo</span>
-                    <Select value={linea.insumoId} onChange={(e) => elegirInsumo(linea.clave, e.target.value)}>
-                      <option value="">Elegí…</option>
-                      {insumos.map((op) => (
-                        // Supplies already used in another item are disabled.
-                        <option
-                          key={op.id}
-                          value={op.id}
-                          disabled={op.id !== Number(linea.insumoId) && usados.has(String(op.id))}
-                        >
-                          {op.activo ? op.nombre : `${op.nombre} (inactivo)`}
-                        </option>
-                      ))}
-                    </Select>
-                  </label>
-
-                  <label className="col-span-3 space-y-1 sm:col-span-1 sm:space-y-0">
-                    <span className="block text-sm font-semibold sm:sr-only">Cantidad</span>
-                    <Input
-                      inputMode="decimal"
-                      placeholder="1,5"
-                      value={linea.cantidad}
-                      onChange={(e) => actualizar(linea.clave, { cantidad: e.target.value })}
-                    />
-                  </label>
-
-                  <label className="col-span-3 space-y-1 sm:col-span-1 sm:space-y-0">
-                    <span className="block text-sm font-semibold sm:sr-only">Unidad</span>
-                    <Select
-                      value={linea.unidad}
-                      disabled={!insumo}
-                      onChange={(e) => actualizar(linea.clave, { unidad: e.target.value as UnidadCompra })}
-                    >
-                      {!insumo && <option value="">—</option>}
-                      {unidades.map((u) => (
-                        <option key={u} value={u}>
-                          {nombreUnidad[u]}
-                        </option>
-                      ))}
-                    </Select>
-                  </label>
-
-                  <label className="col-span-5 space-y-1 sm:col-span-1 sm:space-y-0">
-                    <span className="block text-sm font-semibold sm:sr-only">Costo del ítem ($)</span>
-                    <Input
-                      inputMode="decimal"
-                      placeholder="10.000"
-                      value={linea.costo}
-                      onChange={(e) => actualizar(linea.clave, { costo: e.target.value })}
-                    />
-                  </label>
-
-                  <div className="col-span-1 flex justify-end self-end">
-                    <Tooltip texto={ultimoItem ? 'Una compra necesita al menos un ítem' : 'Quitar ítem'} alinear="fin">
-                      {/* aria-disabled, not disabled: it keeps focus and the hint that explains why. */}
-                      <Button
-                        variant="ghost"
-                        icono
-                        className="text-soft hover:text-danger"
-                        aria-label={`Quitar ítem ${i + 1}`}
-                        aria-disabled={ultimoItem}
-                        aria-describedby={ultimoItem ? idAyuda : undefined}
-                        onClick={() => {
-                          if (ultimoItem) return
-                          marcarSucio()
-                          setLineas((actuales) => actuales.filter((l) => l.clave !== linea.clave))
-                        }}
-                      >
-                        <IconoQuitar className="size-4.5" />
-                      </Button>
-                    </Tooltip>
-                  </div>
-                </fieldset>
-              )
-            })}
+            {lineas.map((linea, i) => (
+              <ItemCompraFila
+                key={linea.clave}
+                linea={linea}
+                i={i}
+                insumo={porId.get(linea.insumoId)}
+                insumos={insumos}
+                usados={usados}
+                ultimoItem={ultimoItem}
+                idAyuda={idAyuda}
+                onElegirInsumo={elegirInsumo}
+                onActualizar={actualizar}
+                onQuitar={(clave) => {
+                  marcarSucio()
+                  setLineas((actuales) => actuales.filter((l) => l.clave !== clave))
+                }}
+              />
+            ))}
           </div>
 
           <div className="flex flex-col items-start gap-2 pt-1 sm:flex-row sm:items-center sm:gap-3">

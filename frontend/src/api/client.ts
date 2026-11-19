@@ -1,3 +1,4 @@
+import { claveDe, ENCABEZADO_IDEMPOTENCIA, olvidarClave } from './idempotencia'
 import type { components } from './schema'
 
 /** Respuesta de GET /api/me, generada desde el OpenAPI del backend. */
@@ -60,9 +61,17 @@ export function olvidarCsrf(): void {
 type Opciones = Omit<RequestInit, 'body'> & {
   json?: unknown
   form?: Record<string, string>
+  /**
+   * The endpoint creates or moves something: send an Idempotency-Key, the same one while this
+   * submission is retried unchanged (see ./idempotencia).
+   */
+  idempotente?: boolean
 }
 
-export async function apiFetch<T>(path: string, { json, form, headers, ...init }: Opciones = {}): Promise<T> {
+export async function apiFetch<T>(
+  path: string,
+  { json, form, headers, idempotente, ...init }: Opciones = {},
+): Promise<T> {
   const method = (init.method ?? 'GET').toUpperCase()
   const modifica = method !== 'GET' && method !== 'HEAD'
 
@@ -83,6 +92,9 @@ export async function apiFetch<T>(path: string, { json, form, headers, ...init }
     body = new URLSearchParams(form)
   }
 
+  const cuerpoJson = typeof body === 'string' ? body : undefined
+  if (idempotente) finalHeaders.set(ENCABEZADO_IDEMPOTENCIA, claveDe(method, path, cuerpoJson))
+
   const response = await fetch(path, {
     ...init,
     method,
@@ -95,6 +107,7 @@ export async function apiFetch<T>(path: string, { json, form, headers, ...init }
   if (!response.ok) {
     throw new ApiError(response.status, await leerProblema(response))
   }
+  if (idempotente) olvidarClave(method, path, cuerpoJson)
 
   if (response.status === 204) return undefined as T
   return (await response.json()) as T

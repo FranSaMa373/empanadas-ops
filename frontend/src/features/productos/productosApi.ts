@@ -25,6 +25,8 @@ export type DefinirReceta = { rinde: number; version: number; ingredientes: Ingr
 export type FiltrosProductos = {
   texto?: string
   estado?: EstadoProductos
+  /** "nombre,asc" or "nombre,desc": the cost is computed on read, so it does not sort. */
+  orden?: string
 }
 
 export const TAMANIO_PAGINA = 20
@@ -49,7 +51,7 @@ export function getProducto(id: number): Promise<ProductoDetalle> {
 }
 
 export function crearProducto(nombre: string): Promise<ProductoDetalle> {
-  return apiFetch<ProductoDetalle>('/api/productos', { method: 'POST', json: { nombre } })
+  return apiFetch<ProductoDetalle>('/api/productos', { method: 'POST', idempotente: true, json: { nombre } })
 }
 
 export function renombrarProducto(id: number, cambios: RenombrarProducto): Promise<ProductoDetalle> {
@@ -58,11 +60,11 @@ export function renombrarProducto(id: number, cambios: RenombrarProducto): Promi
 
 /** Soft delete: the product keeps its recipe and can be reactivated. */
 export function desactivarProducto(id: number): Promise<void> {
-  return apiFetch<void>(`/api/productos/${id}/desactivar`, { method: 'POST' })
+  return apiFetch<void>(`/api/productos/${id}/desactivar`, { method: 'POST', idempotente: true })
 }
 
 export function reactivarProducto(id: number): Promise<void> {
-  return apiFetch<void>(`/api/productos/${id}/reactivar`, { method: 'POST' })
+  return apiFetch<void>(`/api/productos/${id}/reactivar`, { method: 'POST', idempotente: true })
 }
 
 /** Creates or replaces the whole recipe. */

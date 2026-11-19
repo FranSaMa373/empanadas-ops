@@ -5,6 +5,107 @@ Las entradas más nuevas van arriba.
 
 ---
 
+## 2026-11-05 — Stock de insumos y empanadas (libro de movimientos)
+
+Para el dueño: cada insumo y cada empanada muestra cuánto hay. Las compras suman stock solas; desde la lista se egresa ("gasté X de queso") y, editando el insumo o el producto, se corrige el número contado. Al cargar empanadas hechas, el tilde "Usar insumos actuales" descuenta lo que gasta la receta. Insumos y Productos suman una subpestaña **Movimientos** con cada ingreso, egreso y ajuste, su origen y quién lo hizo.
+
+### Decisiones
+
+- **Un solo libro para insumos y empanadas.** En pantalla se ven separados, pero por dentro funcionan igual: un módulo `stock` con un libro genérico (tipo de ítem `INSUMO` / `PRODUCTO`). Cada cambio es un movimiento inmutable (`INGRESO`, `EGRESO`, `AJUSTE`, con cantidad con signo, saldo resultante, origen, motivo, fecha y usuario); el saldo es una caché que se reconstruye sumando los movimientos. Los movimientos no se editan ni se borran: un error se arregla con otro movimiento.
+- **Las compras mueven el stock con eventos sincrónicos, en la misma transacción.** `abastecimiento` publica `CompraRegistrada`, `CompraAnulada` y `CompraCorregida`, y `stock` los escucha con un `@EventListener` común (no `@ApplicationModuleListener`): si el stock falla, la compra se revierte. Una compra sin su ingreso de stock sería un libro que miente. Registrar es un `INGRESO` por línea (origen `CO-n`); anular, los movimientos inversos. Editar una compra sin cambios no publica nada.
+- **Corregir una compra es UN movimiento neto por insumo** (cantidad nueva − anterior), no "deshacer y volver a cargar". El caso del dueño: "si corrige una compra y pone que en vez de 5 compro 7, se suman exactamente dos". Con el piso en cero, deshacer y rehacer pierde lo que ya se gastó: con 1 g en stock, −5 → 0 y +7 deja 7 en lugar de 3.
+- **Piso en cero solo al anular o corregir una compra.** Lo que se compró pudo haberse gastado ya; asumir que no pasa "es muy irresponsable" (dueño), así que se resta lo que hay y el saldo no baja de 0. El movimiento guarda lo que se restó de verdad y lo que se pidió (`solicitada`), así la suma de los movimientos sigue dando el saldo.
+- **El egreso manual y el tilde bloquean en lugar de cortar en cero.** Si el stock no alcanza, se avisa (qué falta, cuánto hay y cuánto se pidió) y no se guarda nada. Con el tilde, un solo aviso lista todos los insumos que faltan y sugiere destildar "Usar insumos actuales": si el dueño quiere cargarlas igual, saca el tilde y las empanadas entran sin tocar los insumos.
+- **El ajuste se hace editando el número.** Editar → cambiar el stock → el sistema calcula la diferencia y la anota como `AJUSTE` (puede subir o bajar). El formulario manda también el saldo que vio el usuario; si cambió mientras editaba, 409 con el valor actual, en lugar de pisar un movimiento que no vio.
+- **Sin receta, no se agrega stock a un producto** (ni ingreso ni ajuste hacia arriba): 409 "No se puede agregar stock a un producto sin receta". En la lista, "Ingresar stock" queda deshabilitado y lo explica.
+- **No se cambia la unidad de un insumo con movimientos de stock** (decidido por el dueño): el stock se guarda en la unidad base, así que 5000 g pasarían a ser 5000 u sin que nadie se entere. 409 "No se puede cambiar la unidad de un insumo que ya tiene movimientos de stock. Creá un insumo nuevo y desactivá este." Abastecimiento lo pregunta por un puerto propio (`MovimientosDeInsumos`) que implementa stock, para no crear un ciclo entre módulos.
+- **Las empanadas se cuentan enteras:** una cantidad con decimales es 400. Con el tilde, cada insumo baja `cantidad de la receta × N / rinde` (4 decimales), y cada egreso queda enlazado al ingreso de las empanadas (`lote_id`, motivo "N × producto").
+- **Todo empieza en 0 y el primer conteo es un ajuste.** El sistema no está en producción y no tiene compras: no hay migración de datos.
+- **`/api/stock/**` es solo del dueño**, como insumos, compras y productos.
+- **Fuera de alcance:** disponibilidad para la venta, "cantidad previsible", anular un ingreso de empanadas y precios.
+- **Nota sobre entradas anteriores:** "Sin stock en esta etapa" (R1, insumos y compras) y "El stock no se muestra hasta que el backend lo modele" (rediseño v2) ya no describen el sistema: el stock existe desde esta entrada, como libro de movimientos y antes de R4. Esas entradas se dejan como estaban, porque registran lo que se decidió en su momento.
+
+### Implementado
+
+- V10 (`saldo_stock`, `movimiento_stock`), sin claves foráneas a tablas de otros módulos y con `CHECK (saldo >= 0)` como última red. Módulo `stock` (depende de `shared`, `usuarios`, `abastecimiento` y `productos`; nadie depende de él): `Saldo`, `Movimiento`, `StockService`, `ComprasEnStock` (el listener) y `StockController`. Bloqueo de saldos con `PESSIMISTIC_WRITE`, siempre productos antes que insumos y por id ascendente.
+- APIs públicas nuevas: `CantidadInsumo` y los tres eventos de compra en `abastecimiento` (`anularCompra` recibe ahora quién anula), `RecetasProductos` / `ProductoConReceta` en `productos` y `NombresUsuarios` en `usuarios`.
+- API: `GET /api/stock/saldos`, `GET /api/stock/movimientos` (paginado, más nuevos primero), `POST /api/stock/insumos/{id}/egresos`, `PUT /api/stock/insumos/{id}`, `POST /api/stock/productos/{id}/ingresos`, `POST /api/stock/productos/{id}/egresos`, `PUT /api/stock/productos/{id}`.
+- Tests: `SaldoTest` (dominio, hoy `StockTest`) y `StockApiTest` por HTTP.
+- Frontend: columna de stock en Insumos y Productos; acciones Egresar (insumos y productos) e Ingresar stock (productos, con el tilde); el campo de stock en los diálogos de edición hace el ajuste; subpestañas "Movimientos" (`/insumos/movimientos`, `/productos/movimientos`) con `SubPestanias` y la tabla compartida `MovimientosStock`. Íconos nuevos para ingresar y egresar. `schema.d.ts` regenerado.
+- **Tooltip que desbordaba en el celular:** usaba `whitespace-nowrap`, así que una ayuda larga (el aviso de costo incompleto) empujaba la página hacia el costado a 390 px aunque estuviera invisible. Ahora tiene ancho máximo y corta en varias líneas. Lo encontró la verificación en el navegador.
+
+### Correcciones tras la primera revisión del dueño
+
+- **El ajuste es un origen, no un tipo** (dueño: "cuál es su función en el tipo? confundir?"). El tipo dice qué le pasó al stock (`INGRESO` / `EGRESO`) y el origen por qué: un ajuste hacia arriba es un ingreso con origen Ajuste, hacia abajo un egreso. V11 convierte los ajustes existentes según el signo y deja el `CHECK` en `INGRESO` / `EGRESO` (V10 queda igual).
+- **Cantidades sin signo en la tabla de movimientos:** "dice que se egresó y la cantidad dice −200". El tipo ya dice la dirección; también la traza del piso en cero ("se pidió 5 kg"). Por dentro la cantidad sigue con signo, para que la suma dé el saldo.
+- **Orígenes más cortos:** "Manual" para los ingresos y egresos a mano, "Producción" también para los insumos que gastó una tanda (con "N × producto" abajo).
+- **Flechas de orden en Movimientos:** Origen, Cantidad, Saldo, Fecha y Tipo ordenan en la base (`orden=<campo>,<asc|desc>`, lista blanca; desconocido = 400; desempate por id). La cantidad ordena por tamaño, porque se muestra sin signo, y el origen por lo que dice la tabla. Ítem y Usuario no ordenan: son nombres de otros módulos. Nuevo filtro **Origen** (`origen=`).
+- **Insumos sin columna Unidad:** el stock ya dice "58 kg"; la unidad pasa a **Ver detalles** (`/insumos/:id`), con el stock, el costo y su última actualización y el estado.
+- **"Costo unitario"** en lugar de "Costo por unidad" (lista y detalle de productos).
+- **"Nuevo movimiento" en cada subpestaña Movimientos**, con varios ítems a la vez en una sola transacción ("por si no querés ir uno a uno"): una operación para toda la lista (Ingreso / Egreso / Ajuste, decidido por el dueño), y por línea el ítem, la cantidad (en el ajuste, lo contado), el motivo y, para empanadas que entran, "Usar insumos actuales". API `POST /api/stock/insumos/movimientos` y `POST /api/stock/productos/movimientos` (1 a 100 líneas, cada una con su `operacion`): todo o nada, se bloquean todos los saldos antes de aplicar (productos y después insumos, por id), las líneas se aplican en orden (una línea ve lo que dejó la anterior: dos tandas con el tilde comparten insumos), el mismo ítem dos veces es 400 y el error dice la línea ("Línea 2: …"). Las acciones de cada fila siguen.
+- **Ingreso manual de insumos** (`POST /api/stock/insumos/{id}/ingresos`, origen Manual, motivo opcional) y **motivo opcional en el ingreso de empanadas**, guardado en el movimiento de las empanadas con o sin el tilde (los insumos gastados siguen diciendo "N × producto").
+
+### Revisión clase a clase (backend)
+
+Propuestas aprobadas una por una por el dueño. Para el dueño no cambia nada en pantalla, salvo que pedir el stock de varios ítems devuelve siempre uno por ítem.
+
+- **V12, la base también cuida el libro** (V10 y V11 quedan igual): clave foránea `movimiento_stock (tipo_item, item_id)` → `saldo_stock`, `CHECK` del signo (`INGRESO` positivo, `EGRESO` negativo o 0 cuando el piso cortó), `CHECK` de orígenes válidos, índice único parcial `(compra_id, item_id, origen)` para que una compra no cuente dos veces, y la columna `version` del saldo.
+- **El stock fabrica sus movimientos:** `Saldo` pasa a llamarse `Stock` (la tabla sigue siendo `saldo_stock`) y es el agregado: `ingresar` / `egresar` / `egresarHastaCero` / `ajustar` reciben un contexto (origen, referencia sellada `DeCompra` / `DeLote` / `Ninguna`, motivo, usuario, instante) y devuelven el `Movimiento`; el tipo sale del signo. Fuera el `@Builder` de 11 parámetros. `egresar` lanza `StockInsuficiente` (ítem, disponible, pedido) en lugar de `alcanza()` + `egresar()`. Más de 4 decimales se rechaza. `Movimiento` embebe `ItemStock`. `@Version` en el stock.
+- **`StockService` (561 líneas) partido** según la regla del dueño ("máximo normalmente son 200/300"): `ComandosStock`, `Produccion`, `ComprasEnStock`, `ConsultasStock`, `BloqueoDeStock` (dueño del orden de bloqueo) y `MensajesStock` (todos los textos, armados con los datos de las excepciones). Bloqueos, orden y todo-o-nada iguales.
+- **"Línea N:" lo decide la web:** el índice de la línea que falló viaja en `ErrorEnLinea`; los endpoints de lista lo muestran y los de un ítem no. Desaparece el `boolean numeradas`. Los textos no cambian.
+- **`@CantidadStock`** (`shared/validation`): `@NotNull` + `@PositiveOrZero` + `@Digits(14, 4)` con los mismos mensajes, sobreescribibles por campo; los campos siguen requeridos en el contrato OpenAPI.
+- **`GET /api/stock/saldos?ids=`** devuelve exactamente un elemento por id pedido (0 si no tiene fila); sin `ids`, igual que antes.
+- **Las compras siguen moviendo el stock en forma sincrónica, a propósito;** `docs/arquitectura.md` §6.3.3 deja escrito cuándo pasar a `@ApplicationModuleListener` (un segundo consumidor, como finanzas, o el bot del dueño).
+- Tests: `StockTest` reemplaza a `SaldoTest` (movimientos devueltos, `StockInsuficiente`, escala, ajuste sin cambio); `StockApiTest` verifica después de cada escenario que la suma de los movimientos de cada ítem dé su saldo.
+
+### Idempotencia de los comandos
+
+"Si una persona aprieta 15 veces el botón de guardar compra igualmente se debería mandar una única compra" (dueño). Para el dueño no cambia nada en pantalla: apretar Guardar varias veces, o reintentar después de un corte, guarda una sola vez.
+
+- **`Idempotency-Key` obligatorio** (UUID) en todo lo que crea o mueve algo: registrar, corregir y anular compras; crear, desactivar y reactivar insumos y productos; todos los `POST` de `/api/stock` (de un ítem y en lista) y los ajustes `PUT /api/stock/insumos/{id}` y `PUT /api/stock/productos/{id}`. Sin el encabezado o con algo que no es un UUID: 400.
+- **Un mecanismo para todos** (`shared/idempotencia`): `@Idempotente` en el controller; la clave se guarda en la misma transacción que la operación (V13, tabla `idempotencia`). Misma clave = misma respuesta (el mismo 201 con el mismo JSON, o el mismo 204) sin ejecutar de nuevo, también si llegan las dos a la vez; un error no guarda la clave y el reintento se ejecuta; la misma clave para otro pedido es 422 "La clave de idempotencia ya se usó para otro pedido". Las claves duran 24 h y una tarea diaria borra las vencidas.
+- **Frontend:** cada envío lleva su clave, que se reusa si el mismo envío se repite sin cambios y se renueva al cambiar el formulario o después de guardar. El contrato OpenAPI declara el encabezado y `schema.d.ts` se regeneró.
+- Tests: `IdempotenciaApiTest` (repetido, simultáneo, otro cuerpo u otro endpoint, sin clave, otra clave, error y reintento, anular, lista de stock, ajuste, 24 h, limpieza, contrato); los tests existentes mandan una clave nueva por pedido.
+
+### La unidad de un insumo, en gris cuando ya no se puede cambiar
+
+"No se puede hacer que si ya tiene movimientos el frontend lo ponga en grisesito como que no se puede modificar?" (dueño).
+
+- **`unidadEditable` en `GET /api/insumos` y en la respuesta de `PUT /api/insumos/{id}`:** `true` solo si el insumo no tiene ninguna compra (válida o anulada) ni ningún movimiento de stock, es decir, cuando el backend aceptaría cambiar la unidad. Se calcula para toda la lista con dos consultas (`CompraRepository.insumosConItems` y `MovimientosDeInsumos.conMovimientos`, implementado por stock), sin una consulta por insumo. La regla que manda sigue siendo la de `updateInsumo` (con el insumo bloqueado); esto es solo la pista para la pantalla.
+- **"Editar insumo":** antes adivinaba con `costoActualizadoEn` y no veía las compras anuladas ni los ajustes. Ahora, sin `unidadEditable`, "Se mide en" queda deshabilitado (gris) y abajo dice "No se puede cambiar: este insumo ya tiene compras o movimientos de stock. Si la unidad está mal, creá un insumo nuevo y desactivá este."
+- **Unidad y stock juntos:** si la unidad todavía se puede cambiar y se cambian las dos cosas, primero se guarda el insumo (nombre y unidad) y después el ajuste, contado en la unidad nueva; al revés, el ajuste le daría un movimiento al insumo y el backend rechazaría la unidad. Desaparece el aviso "Para cambiar la unidad, dejá el stock como está…". Sin cambio de unidad, el ajuste sigue yendo primero.
+- **`InsumosPage` (470 líneas) y `ProductosPage` (444) partidos** según la regla del dueño: la página, la tabla de escritorio, la lista del teléfono, las acciones de cada fila, las celdas compartidas y (en insumos) el panel de filtros, cada archivo con menos de 300 líneas. En pantalla no cambia nada.
+
+---
+
+## 2026-11-04 — Orden por columnas (compras, productos, insumos)
+
+### Decisiones
+
+- **Un clic en la cabecera ordena:** el primero de mayor a menor, el siguiente de menor a mayor, y así. Una sola columna a la vez. El orden vive en la URL como los filtros (`?orden=fecha-desc`) y vuelve a la página 1.
+- **Compras y productos ordenan en la base** (están paginados): `orden=<campo>,<asc|desc>` contra una lista blanca; un campo o sentido desconocido es 400. Sin `orden`, el orden de siempre. Desempate estable (compras por código e id, productos por id); las compras sin proveedor van al final en los dos sentidos.
+- **Productos ordena solo por nombre:** el costo se calcula al leer cada página, así que no se puede ordenar la lista entera por él (`orden=costo,…` es 400); tampoco la cantidad de ingredientes.
+- **Insumos ordena en el navegador:** la lista no está paginada a propósito y ya está entera en el cliente. Los insumos sin costo o sin compras van al final en los dos sentidos.
+- **En el celular** no hay cabeceras: el panel de Filtros ofrece los mismos órdenes en "Ordenar por".
+
+### Implementado
+
+- Backend: `OrdenCompra` y `OrdenProducto` (en `application/query`) parsean el parámetro y arman el `Sort`; las consultas `search` ya no traen `order by` fijo. `GET /api/compras?orden=` y `GET /api/productos?orden=` documentados en OpenAPI.
+- Tests por HTTP: cada campo de compras en los dos sentidos, desempate, combinado con filtro y con la página 2, orden inválido 400; productos por nombre en los dos sentidos, `costo` 400.
+- Frontend: `CabeceraOrdenable` (botón dentro de la cabecera, `aria-sort`, flecha en la columna activa, doble chevron en las demás), `OrdenarPor` (select del celular), `useOrdenUrl` y `shared/lib/orden.ts`; usados en Compras, Productos e Insumos. Ícono nuevo `IconoOrdenable`. `schema.d.ts` regenerado.
+
+---
+
+## 2026-11-04 — Menú: grupo Gestión
+
+- **Íconos al tamaño pedido:** el componente base aplicaba `size-6` (24 px) además del tamaño que se le pasaba, y `cn()` no reemplaza clases, así que el orden del CSS decidía y ganaba 24 px. Ahora el tamaño por defecto solo se usa cuando no se pide otro. Verificado en Inicio, Insumos, Compras y Productos: 43 íconos con su tamaño (14, 16, 18 y 28 px).
+- En las columnas alineadas a la derecha, la flecha de orden va siempre a la derecha del título, colgando en el espacio entre columnas: así el título termina donde terminan los valores. Compras muestra solo el número de ítems (la columna ya dice "Ítems"). Productos ya no muestra la cantidad de ingredientes.
+- **Columnas ordenadas igual en todas las tablas:** código y nombre a la izquierda; el resto pegado a la derecha y alineado a la derecha, desde el borde hacia adentro: acciones, estado, fechas, montos y otros datos. Compras pasa a Código · Proveedor · Ítems · Total · Fecha · Estado · Acciones; el detalle de una compra muestra el costo unitario antes del costo del ítem, como la receta. En insumos, "Costo actual" pasa a "Costo" y "Actualizado" a "Última actualización".
+- El cuadrado "CE" se reemplaza por el dibujo del favicon (componente `Logo`), como marcador hasta que exista el logo real. Se quitó el subtítulo "Gestión del local" de la barra lateral: repetía el grupo de abajo.
+- "Abastecimiento" y "Cocina" se unen en **Gestión** (Productos, Insumos, Compras): para el dueño es una sola tarea, saber cuánto cuesta lo que hace. Los grupos del menú siguen cómo piensa el usuario, no los módulos del backend (`abastecimiento` y `productos` no cambian). Pedidos, comandas y WhatsApp tendrán su propio grupo.
+
+---
+
 ## 2026-11-04 — Productos (empanadas) con receta y costo directo
 
 ### Decisiones
@@ -21,6 +122,8 @@ Las entradas más nuevas van arriba.
 - V9 (`producto`, `receta`, `receta_ingrediente`). `Producto`, `Receta`, `IngredienteReceta`, `CostoReceta` (función pura), `ProductosService`, `ProductoController`.
 - API: `GET /api/productos` (paginado, `texto`, `estado`), `GET /{id}`, `POST`, `PUT /{id}` (renombrar), `POST /{id}/desactivar|reactivar`, `PUT /{id}/receta` (crea o reemplaza), `DELETE /{id}/receta?version=`. Solo el dueño.
 - Tests: `CostoRecetaTest`, `ProductoTest` y `ProductosApiTest` por HTTP.
+- Frontend: entrada **Productos** (grupo Cocina) con listado paginado (búsqueda y estado en la URL), columna "Costo por unidad" (monto, "Incompleto" con el motivo o "Sin receta"), acciones con íconos (ver, editar nombre, desactivar/reactivar). Detalles del producto como diálogo sobre la lista (`/productos/:id`): la receta (ingrediente, cantidad, costo unitario, subtotal, ingrediente inactivo marcado) y el costo por unidad; desde ahí se abre el editor de receta (`/productos/:id/receta`): rinde, ingredientes en la unidad base del insumo, sin repetir insumos; guardar sin cambios no envía nada. Crear un producto abre sus detalles para cargarle la receta. Las consultas de productos no usan el cache de 30 s: el costo depende de compras que se registran en otra pantalla.
+- `Insignia` suma el tono `aviso`; ícono nuevo `IconoProductos`.
 
 ---
 

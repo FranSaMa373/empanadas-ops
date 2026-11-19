@@ -2,27 +2,28 @@ import { useEffect, useId, useRef, useState } from 'react'
 import { Outlet, useLocation } from 'react-router'
 import { cn } from '../../shared/lib/cn'
 import { mensajeDeError } from '../../shared/lib/errores'
+import { ordenApi, type ColumnaOrden, type Orden } from '../../shared/lib/orden'
 import { estadoModal } from '../../shared/lib/useCerrarModal'
 import { useFiltrosUrl } from '../../shared/lib/useFiltrosUrl'
+import { useOrdenUrl } from '../../shared/lib/useOrdenUrl'
 import { Alert } from '../../shared/ui/Alert'
 import { Button, ButtonLink } from '../../shared/ui/Button'
 import { EmptyState } from '../../shared/ui/EmptyState'
 import { ErrorState } from '../../shared/ui/ErrorState'
 import { Field } from '../../shared/ui/Field'
-import { BotonFiltros, PanelFiltros } from '../../shared/ui/Filtros'
-import { Insignia } from '../../shared/ui/Insignia'
-import { ItemMovil, ListaMovil } from '../../shared/ui/ListaMovil'
+import { BotonFiltros, OrdenarPor, PanelFiltros } from '../../shared/ui/Filtros'
 import { PageHeader } from '../../shared/ui/PageHeader'
 import { Paginador } from '../../shared/ui/Paginador'
 import { Select } from '../../shared/ui/Select'
 import { Cargando, Esqueleto } from '../../shared/ui/Skeleton'
-import { Cabecera, CabeceraTabla, Celda, Fila, GrupoFilas, Tabla } from '../../shared/ui/Tabla'
-import { Tooltip } from '../../shared/ui/Tooltip'
-import { IconoAnular, IconoEditar, IconoMas, IconoOjo, IconoProductos, IconoReactivar } from '../../shared/ui/icons'
-import { CostoProducto } from './CostoProducto'
+import { IconoMas, IconoProductos } from '../../shared/ui/icons'
+import { useSaldosDe } from '../stock/queries'
+import type { Acciones } from './AccionesProducto'
+import { ListaProductosMovil } from './ListaProductosMovil'
+import { PestaniasProductos } from './MovimientosProductosPage'
 import { TAMANIO_PAGINA, type EstadoProductos, type FiltrosProductos, type ProductoResumen } from './productosApi'
-import { formatIngredientes } from './productosVista'
 import { useDesactivarProducto, useProductos, useReactivarProducto } from './queries'
+import { TablaProductos } from './TablaProductos'
 
 /** URL query keys: filters and the page (1-based in the URL, 0-based for the API). */
 const CLAVES_FILTRO = ['q', 'estado']
@@ -30,6 +31,17 @@ const PAGINA = 'pagina'
 const ESPERA_BUSQUEDA_MS = 300
 
 type EstadoFiltro = 'activos' | 'inactivos' | 'todos'
+
+/**
+ * Sorted by the server, by name only: the cost is computed on read for each page,
+ * so neither it nor the ingredient count can order the whole list.
+ */
+type CampoOrden = 'nombre'
+const COLUMNAS_ORDEN: readonly ColumnaOrden<CampoOrden>[] = [
+  { campo: 'nombre', etiqueta: 'Nombre', desc: 'de la Z a la A', asc: 'de la A a la Z' },
+]
+const CAMPOS_ORDEN = COLUMNAS_ORDEN.map((c) => c.campo)
+const ORDEN_POR_DEFECTO: Orden<CampoOrden> = { campo: 'nombre', direccion: 'asc' }
 
 const estadoApi: Record<EstadoFiltro, EstadoProductos> = { activos: 'ACTIVOS', inactivos: 'INACTIVOS', todos: 'TODOS' }
 
@@ -53,6 +65,8 @@ export function ProductosPage() {
   const q = leer('q')
   const estado: EstadoFiltro = esEstado(estadoUrl) ? estadoUrl : 'activos'
   const pagina = leerPagina(leer(PAGINA))
+  // A new order starts at page 1.
+  const { orden, fijarOrden, ordenarPor } = useOrdenUrl(CAMPOS_ORDEN, ORDEN_POR_DEFECTO, [PAGINA])
   const activos = (q ? 1 : 0) + (estado !== 'activos' ? 1 : 0)
   const [abierto, setAbierto] = useState(activos > 0)
 
@@ -70,11 +84,13 @@ export function ProductosPage() {
     return () => window.clearTimeout(espera)
   }, [texto, q, fijar])
 
-  const filtros: FiltrosProductos = { texto: q || undefined, estado: estadoApi[estado] }
+  const filtros: FiltrosProductos = { texto: q || undefined, estado: estadoApi[estado], orden: ordenApi(orden) }
   const productos = useProductos(filtros, pagina)
   const desactivar = useDesactivarProducto()
   const reactivar = useReactivarProducto()
   const datos = productos.data
+  // The balances of this page's products, in one call; one per product (0 if it never moved).
+  const saldos = useSaldosDe('PRODUCTO', datos?.contenido.map((p) => p.id) ?? [])
 
   // The page went past the end (e.g. the last product of the last page was deactivated).
   const totalPaginas = datos?.totalPaginas
@@ -106,6 +122,8 @@ export function ProductosPage() {
     ocupadoId: desactivar.isPending ? desactivar.variables : reactivar.isPending ? reactivar.variables : undefined,
     onDesactivar: handleDesactivar,
     onReactivar: (producto) => reactivar.mutate(producto.id),
+    // The key carries the page's ids: another page's balances are never read as this page's.
+    stockDe: (producto) => saldos.data?.get(producto.id),
   }
   const errorAccion = desactivar.error ?? reactivar.error
 
@@ -128,8 +146,14 @@ export function ProductosPage() {
           </>
         }
       />
+      <PestaniasProductos />
 
       {errorAccion != null && <Alert className="mb-4">{mensajeDeError(errorAccion)}</Alert>}
+      {saldos.isError && (
+        <div className="mb-4">
+          <ErrorState error={saldos.error} title="No se pudo cargar el stock" onRetry={() => void saldos.refetch()} />
+        </div>
+      )}
 
       {abierto && (
         <PanelFiltros id={idFiltros}>
@@ -148,6 +172,7 @@ export function ProductosPage() {
               <option value="todos">Todos</option>
             </Select>
           </div>
+          <OrdenarPor id={`${idFiltros}-orden`} columnas={COLUMNAS_ORDEN} orden={orden} onCambiar={fijarOrden} />
         </PanelFiltros>
       )}
 
@@ -179,7 +204,12 @@ export function ProductosPage() {
             aria-busy={productos.isPlaceholderData}
             className={cn('transition-opacity duration-150', productos.isPlaceholderData && 'opacity-60')}
           >
-            <TablaProductos lista={datos!.contenido} acciones={acciones} />
+            <TablaProductos
+              lista={datos!.contenido}
+              acciones={acciones}
+              orden={orden}
+              onOrdenar={() => ordenarPor('nombre')}
+            />
             <ListaProductosMovil lista={datos!.contenido} acciones={acciones} />
           </div>
           <Paginador
@@ -194,153 +224,8 @@ export function ProductosPage() {
         </div>
       )}
 
-      {/* /productos/nuevo, /:id, /:id/editar and /:id/receta render their dialog here, over the list. */}
+      {/* /productos/nuevo, /:id, /:id/editar, /:id/receta, /:id/ingresar and /:id/egresar render their dialog here. */}
       <Outlet />
     </>
-  )
-}
-
-type Acciones = {
-  search: string
-  /** The product being deactivated or reactivated right now. */
-  ocupadoId: number | undefined
-  onDesactivar: (producto: ProductoResumen) => void
-  onReactivar: (producto: ProductoResumen) => void
-}
-
-type ListaProps = { lista: ProductoResumen[]; acciones: Acciones }
-
-/** Row actions as icon buttons, like Insumos: ver detalle, editar nombre, desactivar/reactivar. */
-function AccionesProducto({ producto, acciones }: { producto: ProductoResumen; acciones: Acciones }) {
-  const ocupado = acciones.ocupadoId === producto.id
-  return (
-    <div className="flex gap-2 sm:justify-end sm:gap-1.5">
-      <Tooltip texto="Ver detalles">
-        <ButtonLink
-          to={{ pathname: `/productos/${producto.id}`, search: acciones.search }}
-          state={estadoModal}
-          variant="secondary"
-          icono
-          aria-label={`Ver detalles de ${producto.nombre}`}
-        >
-          <IconoOjo className="size-4.5" />
-        </ButtonLink>
-      </Tooltip>
-      <Tooltip texto="Editar nombre">
-        <ButtonLink
-          to={{ pathname: `/productos/${producto.id}/editar`, search: acciones.search }}
-          state={estadoModal}
-          variant="secondary"
-          icono
-          aria-label={`Editar nombre de ${producto.nombre}`}
-        >
-          <IconoEditar className="size-4.5" />
-        </ButtonLink>
-      </Tooltip>
-      {producto.activo ? (
-        <Tooltip texto={ocupado ? 'Desactivando…' : 'Desactivar'}>
-          <Button
-            variant="danger-quiet"
-            icono
-            aria-label={ocupado ? `Desactivando producto ${producto.nombre}` : `Desactivar producto ${producto.nombre}`}
-            onClick={() => acciones.onDesactivar(producto)}
-            disabled={ocupado}
-          >
-            <IconoAnular className="size-4.5" />
-          </Button>
-        </Tooltip>
-      ) : (
-        <Tooltip texto={ocupado ? 'Reactivando…' : 'Reactivar'}>
-          <Button
-            variant="secondary"
-            icono
-            aria-label={ocupado ? `Reactivando producto ${producto.nombre}` : `Reactivar producto ${producto.nombre}`}
-            onClick={() => acciones.onReactivar(producto)}
-            disabled={ocupado}
-          >
-            <IconoReactivar className="size-4.5" />
-          </Button>
-        </Tooltip>
-      )}
-    </div>
-  )
-}
-
-function Inactivo() {
-  return <Insignia tono="apagada">Inactivo</Insignia>
-}
-
-function ingredientes(producto: ProductoResumen): string {
-  return producto.cantidadIngredientes === 0 ? '—' : formatIngredientes(producto.cantidadIngredientes)
-}
-
-function TablaProductos({ lista, acciones }: ListaProps) {
-  return (
-    <Tabla aria-label="Productos" soloEscritorio>
-      <CabeceraTabla>
-        <Fila>
-          <Cabecera>Producto</Cabecera>
-          <Cabecera>Receta</Cabecera>
-          <Cabecera className="text-right">Costo por unidad</Cabecera>
-          <Cabecera className="text-right">Acciones</Cabecera>
-        </Fila>
-      </CabeceraTabla>
-
-      {lista.map((producto) => (
-        <GrupoFilas key={producto.id} className={cn(!producto.activo && 'bg-page text-soft')}>
-          <Fila>
-            <Celda etiqueta="Producto" className="font-semibold">
-              <span className="inline-flex flex-wrap items-center gap-x-2 gap-y-1">
-                {producto.nombre}
-                {!producto.activo && <Inactivo />}
-              </span>
-            </Celda>
-            <Celda etiqueta="Receta" className="text-soft">
-              {ingredientes(producto)}
-            </Celda>
-            <Celda etiqueta="Costo" className="text-right">
-              <CostoProducto
-                estado={producto.estadoCosto}
-                costoCentavos={producto.costoCentavos}
-                insumosSinCosto={producto.insumosSinCosto}
-              />
-            </Celda>
-            <Celda className="py-1 sm:text-right">
-              <AccionesProducto producto={producto} acciones={acciones} />
-            </Celda>
-          </Fila>
-        </GrupoFilas>
-      ))}
-    </Tabla>
-  )
-}
-
-/** Below 640px: name and cost on one line, the ingredient count below, then the actions. */
-function ListaProductosMovil({ lista, acciones }: ListaProps) {
-  return (
-    <ListaMovil aria-label="Productos">
-      {lista.map((producto) => (
-        <ItemMovil key={producto.id} className={cn(!producto.activo && 'bg-page text-soft')}>
-          <div className="flex items-start justify-between gap-3">
-            <p className="min-w-0 font-semibold break-words">
-              {producto.nombre} {!producto.activo && <Inactivo />}
-            </p>
-            <div className="shrink-0 text-right">
-              <CostoProducto
-                estado={producto.estadoCosto}
-                costoCentavos={producto.costoCentavos}
-                insumosSinCosto={producto.insumosSinCosto}
-              />
-            </div>
-          </div>
-          <p className="mt-0.5 text-sm text-soft">
-            {producto.cantidadIngredientes === 0 ? 'Sin receta' : formatIngredientes(producto.cantidadIngredientes)}
-          </p>
-          <div className="mt-2">
-            <AccionesProducto producto={producto} acciones={acciones} />
-          </div>
-        </ItemMovil>
-      ))}
-    </ListaMovil>
   )
 }

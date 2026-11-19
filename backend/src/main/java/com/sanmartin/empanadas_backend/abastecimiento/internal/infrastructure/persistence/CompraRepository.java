@@ -13,8 +13,10 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import java.time.LocalDate;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 
 public interface CompraRepository extends JpaRepository<Compra, Long> {
 
@@ -87,6 +89,10 @@ public interface CompraRepository extends JpaRepository<Compra, Long> {
     /** Whether any purchase, voided or not, has a line of this supply (its unit can no longer change). */
     @Query("select count(i) > 0 from CompraItem i where i.insumo.id = :insumoId")
     boolean existsItemByInsumoId(@Param("insumoId") Long insumoId);
+
+    /** The same question for a whole list: the ids, among {@code insumoIds}, used by any purchase line (voided or not). */
+    @Query("select distinct i.insumo.id from CompraItem i where i.insumo.id in :insumoIds")
+    Set<Long> insumosConItems(@Param("insumoIds") Collection<Long> insumoIds);
 
     /** Valid (non-voided) purchase lines of one supply: the input of CostoVigente. */
     @Query("""

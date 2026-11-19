@@ -103,7 +103,7 @@ class AbastecimientoServiceQueryTest {
     void sin_estado_trae_solo_las_vigentes() {
         long vigente = comprar(BigDecimal.ONE, 1_000_000);
         long anulada = comprar(BigDecimal.ONE, 900_000);
-        service.anularCompra(anulada);
+        service.anularCompra(anulada, usuarioId);
 
         Pagina<CompraResumen> pagina = service.listCompras(FiltrosCompra.ninguno(), OrdenCompra.POR_DEFECTO, 0, 20);
 
