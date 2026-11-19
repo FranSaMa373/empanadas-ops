@@ -1,5 +1,6 @@
 package com.sanmartin.empanadas_backend.productos.internal.domain;
 
+import com.sanmartin.empanadas_backend.productos.EstadoCosto;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.util.Collection;

@@ -189,10 +189,7 @@ public class ProductosService {
     }
 
     private static ProductoResumen resumenDe(FilaProducto fila, List<LineaCosto> lineas, Map<Long, CostoInsumo> insumos) {
-        CostoReceta costo = lineas.isEmpty() ? CostoReceta.sinReceta()
-                : CostoReceta.de(lineas.getFirst().rinde(),
-                        lineas.stream().map(l -> new LineaReceta(l.insumoId(), l.cantidad())).toList(),
-                        insumoId -> costoUnitario(insumos, insumoId));
+        CostoReceta costo = CalculoCostos.costoDe(lineas, insumos);
         return new ProductoResumen(fila.id(), fila.nombre(), fila.activo(), lineas.size(),
                 costo.estado(), costo.centavosPorUnidad(), costo.insumosSinCosto());
     }
@@ -209,7 +206,7 @@ public class ProductosService {
                 ingredientes.stream().map(IngredienteReceta::getInsumoId).collect(Collectors.toSet()));
         CostoReceta costo = CostoReceta.de(receta.getRinde(),
                 ingredientes.stream().map(i -> new LineaReceta(i.getInsumoId(), i.getCantidad())).toList(),
-                insumoId -> costoUnitario(insumos, insumoId));
+                insumoId -> CalculoCostos.costoUnitario(insumos, insumoId));
         List<ProductoDetalle.Ingrediente> lineas = ingredientes.stream()
                 .map(i -> ingredienteDe(i, insumos.get(i.getInsumoId())))
                 .toList();
@@ -228,11 +225,6 @@ public class ProductosService {
                         .setScale(0, RoundingMode.HALF_EVEN).longValueExact();
         return new ProductoDetalle.Ingrediente(insumo.id(), insumo.nombre(), insumo.unidadBase(),
                 ingrediente.getCantidad(), insumo.costoUnitario(), subtotal, insumo.activo());
-    }
-
-    private static BigDecimal costoUnitario(Map<Long, CostoInsumo> insumos, Long insumoId) {
-        CostoInsumo insumo = insumos.get(insumoId);
-        return insumo == null ? null : insumo.costoUnitario();
     }
 
     private static ConflictoException nombreDuplicado(String nombre) {

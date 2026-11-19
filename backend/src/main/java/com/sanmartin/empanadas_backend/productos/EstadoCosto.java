@@ -1,4 +1,4 @@
-package com.sanmartin.empanadas_backend.productos.internal.domain;
+package com.sanmartin.empanadas_backend.productos;
 
 /** Whether a product's direct cost can be stated. */
 public enum EstadoCosto {
