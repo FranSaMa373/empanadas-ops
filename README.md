@@ -28,7 +28,8 @@ Este proyecto suma un canal de WhatsApp y una capa de gestión **sin reemplazar 
 - Recetas con merma y rendimiento: costo por empanada y por docena.
 - Catálogo con precios: tarifas (Común por defecto) con precio por unidad, combos del dueño, margen de contribución por empanada y por combo, y cotizador.
 - Stock de insumos y empanadas como libro de movimientos: las compras suman solas, egresos, ajustes por conteo y consumo de la receta al cargar empanadas.
-- Costos fijos, punto de equilibrio y margen por canal.
+- Costos fijos con su frecuencia (semanal a anual) e historial de montos, totales por semana y por mes, y punto de equilibrio en docenas por día y por semana (rango del gusto que más deja al que menos, con los días que abre el local).
+- Margen por canal.
 - Alerta cuando la suba de un insumo reduce el margen de un producto.
 
 **WhatsApp**

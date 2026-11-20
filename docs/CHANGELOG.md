@@ -5,6 +5,43 @@ Las entradas más nuevas van arriba.
 
 ---
 
+## 2026-11-20 — Costos fijos y punto de equilibrio
+
+Para el dueño: una sección **Costos fijos** en Gestión junta lo que el local paga venda o no venda (luz, gas, alquiler, sueldos…). Cada gasto se carga como viene (semanal, quincenal, mensual, bimestral o anual) y el sistema lo pasa a semana y a mes, con los totales por categoría. Cuando un monto cambia, el anterior queda en el historial con su fecha. La pestaña **Equilibrio** dice cuántas docenas hay que vender por día y por semana para no perder, como un rango del gusto que más deja al que menos, según los días que abre el local.
+
+### Decisiones
+
+- **Cada gasto con su frecuencia** ("Cada gasto con su frecuencia"): "Cargás el monto como viene (semanal, quincenal, mensual, bimestral) y el sistema lo pasa a semana y a mes."
+- **Sueldos como un gasto fijo por empleado** ("Un gasto fijo por empleado"): categoría Sueldos, una línea por persona con su monto y frecuencia. La ficha de empleado completa queda para más adelante.
+- **Monto actual + historial:** "Al cambiarlo, el anterior queda con su fecha: después se puede ver cómo subió cada gasto."
+- **Equilibrio junto con los fijos:** "Fijos + margen del catálogo → cuántas empanadas por semana y por día para no perder."
+- **Equilibrio como rango, como los combos:** "Entre 1.800 y 2.100 por semana": del gusto que más deja al que menos. Con ventas se calculará con la mezcla real.
+- **Días abiertos configurables, en docenas por día:** "Configurable pero mas que empanadas por dia, docena por dia." Se muestran docenas por semana y por día (÷ días abiertos).
+- **Valores por defecto del agente, a confirmar en la revisión:**
+  - D1: frecuencias SEMANAL, QUINCENAL, MENSUAL, BIMESTRAL y ANUAL, normalizadas con 52 semanas y 12 meses por año. QUINCENAL son 24 pagos por año. Los totales se llevan como centavos por año exactos: semanal = anual ÷ 52, mensual = anual ÷ 12, redondeados una sola vez (HALF_EVEN).
+  - D2: categorías SERVICIOS, ALQUILER, SUELDOS, MANTENIMIENTO, PUBLICIDAD, IMPUESTOS y OTROS; concepto único sin distinguir mayúsculas; borrado lógico (`activo`), los inactivos no cuentan.
+  - D3: el historial son filas inmutables (monto, vigente desde). Cambiar el monto agrega una fila, con fecha de hoy por defecto (se puede elegir otra, nunca futura); el monto actual es la última con fecha ≤ hoy. Una fecha ya cargada es 409; un error se corrige agregando otra fila. Se permite una fecha anterior a la del monto actual (corrección tardía): queda en el historial pero no reemplaza al actual.
+  - D4: equilibrio semanal = fijos por semana ÷ margen de contribución por empanada, redondeado hacia arriba a empanadas enteras. El producto que más deja da el mínimo y el que menos el máximo (empate: el primero por nombre). Las docenas por semana y por día salen de las empanadas enteras (un solo redondeo, 1 decimal). Sin costo completo o sin precio, el producto no entra y se nombra; con margen ≤ 0 el máximo es "no se cubre" y se nombra. Sin costos fijos, los dos extremos son 0. Usa los márgenes del catálogo por un puerto público nuevo.
+  - D5: los días abiertos se guardan en la tabla `configuracion` (clave `finanzas.dias_abiertos`, de 1 a 7; 6 si no está cargada).
+
+### Implementado
+
+- V15: `costo_fijo` (concepto único por `lower(concepto)`, categoría, frecuencia, `activo`, `version`) y `costo_fijo_monto` (monto en centavos > 0, `vigente_desde`, única por costo y fecha).
+- Módulo `finanzas` (`allowedDependencies = {"shared", "catalogo"}`; solo del dueño, nunca expuesto al asistente de WhatsApp): `Frecuencia`, `TotalFijo`, `CostoFijo` / `CostoFijoMonto`, `CalculadoraEquilibrio` (función pura), `FinanzasService` y `FinanzasController`.
+- API pública de `catalogo`: `MargenesProductos.margenesPorUnidad()` con `MargenUnidad` (precio, costo y margen de una empanada de cada producto activo; los mismos números que la pantalla de márgenes).
+- API: `GET` / `POST /api/finanzas/costos-fijos` (`estado=ACTIVOS` por defecto), `GET` / `PUT /api/finanzas/costos-fijos/{id}` (con `version`), `POST /api/finanzas/costos-fijos/{id}/montos`, `POST /api/finanzas/costos-fijos/{id}/desactivar` y `/reactivar`, `GET /api/finanzas/resumen` (por semana y por mes, en total y por categoría), `GET` / `PUT /api/finanzas/configuracion` (`diasAbiertos`) y `GET /api/finanzas/equilibrio` (`semanalFijos`, `diasAbiertos`, `minimo` y `maximo` opcionales, `sinMargen`, `noCubren`; cada extremo con producto, margen por unidad, empanadas y docenas por semana y por día).
+- Tests: `FrecuenciaTest`, `CostoFijoTest` y `CalculadoraEquilibrioTest` (dominio) y `FinanzasApiTest` (10 casos por HTTP). La suite completa: 335 tests en verde.
+- Frontend: **Costos fijos** en el grupo Gestión (entre Catálogo e Insumos), con subpestañas **Costos fijos** (`/costos-fijos`: totales por semana, por mes y por categoría; alta, edición, cambio de monto con fecha, historial, desactivar y reactivar; el formulario anticipa el monto por semana y por mes) y **Equilibrio** (`/costos-fijos/equilibrio`: el rango en docenas por día y por semana, el selector de días que abre el local y los gustos que no entran o no cubren). `schema.d.ts` regenerado.
+
+### Pendiente
+
+- El equilibrio real, con la mezcla de lo que se vende, llega con los pedidos.
+- La ficha de empleado: por ahora cada sueldo es un costo fijo de la categoría Sueldos.
+- El anticipo por semana y por mes del formulario puede diferir en ~1 peso del total que calcula el backend (redondea distinto).
+- Siguen el margen por canal y el tablero.
+
+---
+
 ## 2026-11-19 — Catálogo con precios (tarifas, combos y márgenes)
 
 Para el dueño: una sección **Catálogo** en Gestión dice a cuánto se vende cada empanada y cuánto deja sobre su costo. Cada empanada tiene una tarifa (Común salvo que se le asigne otra, por ejemplo Lomo); la tarifa fija el precio por unidad, y la docena y la media docena salen solas. Las ofertas se arman como combos ("2 docenas y media con lomo a tanto"). Una pestaña **Cotizar** permite probar cuánto sale un pedido, por unidad o con un combo, sin guardar nada.
