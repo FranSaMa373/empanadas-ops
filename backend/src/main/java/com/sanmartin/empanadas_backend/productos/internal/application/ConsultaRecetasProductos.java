@@ -1,9 +1,14 @@
 package com.sanmartin.empanadas_backend.productos.internal.application;
 
 import com.sanmartin.empanadas_backend.abastecimiento.CantidadInsumo;
+import com.sanmartin.empanadas_backend.abastecimiento.CostoInsumo;
+import com.sanmartin.empanadas_backend.abastecimiento.CostosInsumos;
+import com.sanmartin.empanadas_backend.productos.CostoProducto;
 import com.sanmartin.empanadas_backend.productos.ProductoConReceta;
 import com.sanmartin.empanadas_backend.productos.RecetasProductos;
 import com.sanmartin.empanadas_backend.productos.internal.application.query.FilaProducto;
+import com.sanmartin.empanadas_backend.productos.internal.application.query.LineaCosto;
+import com.sanmartin.empanadas_backend.productos.internal.domain.CostoReceta;
 import com.sanmartin.empanadas_backend.productos.internal.domain.Producto;
 import com.sanmartin.empanadas_backend.productos.internal.domain.Receta;
 import com.sanmartin.empanadas_backend.productos.internal.infrastructure.persistence.ProductoRepository;
@@ -11,6 +16,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -27,6 +33,7 @@ import java.util.stream.Collectors;
 class ConsultaRecetasProductos implements RecetasProductos {
 
     private final ProductoRepository productos;
+    private final CostosInsumos costos;
 
     @Override
     public Optional<ProductoConReceta> productoDe(Long id) {
@@ -39,6 +46,36 @@ class ConsultaRecetasProductos implements RecetasProductos {
             return Map.of(); // nothing to ask: no query
         }
         return productos.findFilas(ids).stream().collect(Collectors.toMap(FilaProducto::id, FilaProducto::nombre));
+    }
+
+    @Override
+    public Map<Long, CostoProducto> costosDe(Set<Long> ids) {
+        if (ids == null || ids.isEmpty()) {
+            return Map.of();
+        }
+        return costosDe(productos.findFilas(ids)).stream()
+                .collect(Collectors.toMap(CostoProducto::id, c -> c));
+    }
+
+    @Override
+    public List<CostoProducto> activosConCosto() {
+        return costosDe(productos.findActivas());
+    }
+
+    /** Same three queries as the product list: rows, their cost lines, one batch of supply costs. */
+    private List<CostoProducto> costosDe(List<FilaProducto> filas) {
+        if (filas.isEmpty()) {
+            return List.of();
+        }
+        Map<Long, List<LineaCosto>> lineasPorProducto = productos
+                .findLineasDeCosto(filas.stream().map(FilaProducto::id).toList()).stream()
+                .collect(Collectors.groupingBy(LineaCosto::productoId, LinkedHashMap::new, Collectors.toList()));
+        Map<Long, CostoInsumo> insumos = costos.costosDe(lineasPorProducto.values().stream()
+                .flatMap(List::stream).map(LineaCosto::insumoId).collect(Collectors.toSet()));
+        return filas.stream().map(fila -> {
+            CostoReceta costo = CalculoCostos.costoDe(lineasPorProducto.getOrDefault(fila.id(), List.of()), insumos);
+            return new CostoProducto(fila.id(), fila.nombre(), fila.activo(), costo.estado(), costo.centavosPorUnidad());
+        }).toList();
     }
 
     private static ProductoConReceta deProducto(Producto producto) {

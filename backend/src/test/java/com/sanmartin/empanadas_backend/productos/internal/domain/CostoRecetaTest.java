@@ -1,5 +1,6 @@
 package com.sanmartin.empanadas_backend.productos.internal.domain;
 
+import com.sanmartin.empanadas_backend.productos.EstadoCosto;
 import org.junit.jupiter.api.Test;
 
 import java.math.BigDecimal;

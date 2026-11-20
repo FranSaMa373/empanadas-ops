@@ -47,6 +47,16 @@ public interface ProductoRepository extends JpaRepository<Producto, Long> {
             """)
     List<FilaProducto> findFilas(@Param("ids") Collection<Long> ids);
 
+    /** Id, name and status of every active product, by name (the catalog lists all of them). */
+    @Query("""
+            select new com.sanmartin.empanadas_backend.productos.internal.application.query.FilaProducto(
+                       p.id, p.nombre, p.activo)
+            from Producto p
+            where p.activo = true
+            order by lower(p.nombre), p.id
+            """)
+    List<FilaProducto> findActivas();
+
     /** The ingredients of a page of products, only what the cost needs: one query for the whole page. */
     @Query("""
             select new com.sanmartin.empanadas_backend.productos.internal.application.query.LineaCosto(
