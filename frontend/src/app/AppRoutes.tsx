@@ -14,6 +14,10 @@ import { CotizarPage } from '../features/catalogo/CotizarPage'
 import { MargenesPage } from '../features/catalogo/MargenesPage'
 import { EditarTarifaDialogo, NuevaTarifaDialogo } from '../features/catalogo/TarifaDialogos'
 import { TarifasPage } from '../features/catalogo/TarifasPage'
+import { EditarCostoFijoDialogo, NuevoCostoFijoDialogo } from '../features/finanzas/CostoFijoDialogos'
+import { CostosFijosPage } from '../features/finanzas/CostosFijosPage'
+import { EquilibrioPage } from '../features/finanzas/EquilibrioPage'
+import { CambiarMontoDialogo, CostoFijoDetalleDialogo } from '../features/finanzas/MontoDialogos'
 import { HomePage } from '../features/inicio/HomePage'
 import { MovimientosProductosPage, NuevoMovimientoProductosDialogo } from '../features/productos/MovimientosProductosPage'
 import { EditarProductoDialogo, NuevoProductoDialogo } from '../features/productos/ProductoDialogos'
@@ -79,6 +83,14 @@ export function AppRoutes({ usuario, onLogout }: Props) {
             <Route path=":id/editar" element={<EditarComboDialogo />} />
           </Route>
           <Route path="catalogo/cotizar" element={<CotizarPage />} />
+          {/* Costos fijos: the list with its dialogs, and the break-even tab (a static segment outranks ":id"). */}
+          <Route path="costos-fijos" element={<CostosFijosPage />}>
+            <Route path="nuevo" element={<NuevoCostoFijoDialogo />} />
+            <Route path=":id" element={<CostoFijoDetalleDialogo />} />
+            <Route path=":id/editar" element={<EditarCostoFijoDialogo />} />
+            <Route path=":id/monto" element={<CambiarMontoDialogo />} />
+          </Route>
+          <Route path="costos-fijos/equilibrio" element={<EquilibrioPage />} />
         </Route>
 
         <Route path="*" element={<Navigate to="/" replace />} />

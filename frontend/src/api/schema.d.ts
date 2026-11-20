@@ -84,6 +84,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/finanzas/costos-fijos/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["costo"];
+        put: operations["actualizarCosto"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/finanzas/configuracion": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["configuracion"];
+        put: operations["actualizarConfiguracion"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/catalogo/tarifas/{id}": {
         parameters: {
             query?: never;
@@ -324,6 +356,70 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/finanzas/costos-fijos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["costos"];
+        put?: never;
+        post: operations["crearCosto"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/finanzas/costos-fijos/{id}/reactivar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["reactivarCosto"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/finanzas/costos-fijos/{id}/montos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["agregarMonto"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/finanzas/costos-fijos/{id}/desactivar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["desactivarCosto"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/compras": {
         parameters: {
             query?: never;
@@ -532,6 +628,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/finanzas/resumen": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["resumen"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/finanzas/equilibrio": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["equilibrio"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/compras/{id}": {
         parameters: {
             query?: never;
@@ -660,6 +788,54 @@ export interface components {
             version: number;
             unidadEditable: boolean;
         };
+        ActualizarCostoFijoRequest: {
+            concepto: string;
+            /** @enum {string} */
+            categoria: "SERVICIOS" | "ALQUILER" | "SUELDOS" | "MANTENIMIENTO" | "PUBLICIDAD" | "IMPUESTOS" | "OTROS";
+            /** @enum {string} */
+            frecuencia: "SEMANAL" | "QUINCENAL" | "MENSUAL" | "BIMESTRAL" | "ANUAL";
+            /** Format: int64 */
+            version: number;
+        };
+        CostoFijoDetalle: {
+            /** Format: int64 */
+            id: number;
+            concepto: string;
+            /** @enum {string} */
+            categoria: "SERVICIOS" | "ALQUILER" | "SUELDOS" | "MANTENIMIENTO" | "PUBLICIDAD" | "IMPUESTOS" | "OTROS";
+            /** @enum {string} */
+            frecuencia: "SEMANAL" | "QUINCENAL" | "MENSUAL" | "BIMESTRAL" | "ANUAL";
+            /** Format: int64 */
+            montoActual: number;
+            /** Format: date */
+            vigenteDesde: string;
+            /** Format: int64 */
+            semanal: number;
+            /** Format: int64 */
+            mensual: number;
+            activo: boolean;
+            /** Format: int64 */
+            version: number;
+            historial: components["schemas"]["MontoHistorico"][];
+        };
+        MontoHistorico: {
+            /** Format: int64 */
+            id: number;
+            /** Format: int64 */
+            monto: number;
+            /** Format: date */
+            vigenteDesde: string;
+            /** Format: date-time */
+            creadoEn: string;
+        };
+        ConfiguracionFinanzasRequest: {
+            /** Format: int32 */
+            diasAbiertos: number;
+        };
+        ConfiguracionFinanzas: {
+            /** Format: int32 */
+            diasAbiertos: number;
+        };
         ActualizarTarifaRequest: {
             nombre: string;
             /** Format: int64 */
@@ -766,6 +942,23 @@ export interface components {
             nombre: string;
             /** @enum {string} */
             unidadBase: "GRAMO" | "MILILITRO" | "UNIDAD";
+        };
+        CrearCostoFijoRequest: {
+            concepto: string;
+            /** @enum {string} */
+            categoria: "SERVICIOS" | "ALQUILER" | "SUELDOS" | "MANTENIMIENTO" | "PUBLICIDAD" | "IMPUESTOS" | "OTROS";
+            /** @enum {string} */
+            frecuencia: "SEMANAL" | "QUINCENAL" | "MENSUAL" | "BIMESTRAL" | "ANUAL";
+            /** Format: int64 */
+            monto: number;
+            /** Format: date */
+            vigenteDesde?: string;
+        };
+        AgregarMontoRequest: {
+            /** Format: int64 */
+            monto: number;
+            /** Format: date */
+            vigenteDesde?: string;
         };
         Linea: {
             /** Format: int64 */
@@ -925,6 +1118,64 @@ export interface components {
             email: string;
             /** @enum {string} */
             rol: "DUENIO" | "EMPLEADO";
+        };
+        ResumenCostosFijos: {
+            /** Format: int32 */
+            cantidad: number;
+            /** Format: int64 */
+            semanal: number;
+            /** Format: int64 */
+            mensual: number;
+            porCategoria: components["schemas"]["TotalCategoria"][];
+        };
+        TotalCategoria: {
+            /** @enum {string} */
+            categoria: "SERVICIOS" | "ALQUILER" | "SUELDOS" | "MANTENIMIENTO" | "PUBLICIDAD" | "IMPUESTOS" | "OTROS";
+            /** Format: int32 */
+            cantidad: number;
+            /** Format: int64 */
+            semanal: number;
+            /** Format: int64 */
+            mensual: number;
+        };
+        EquilibrioVista: {
+            /** Format: int64 */
+            semanalFijos: number;
+            /** Format: int32 */
+            diasAbiertos: number;
+            minimo?: components["schemas"]["EscenarioEquilibrio"];
+            maximo?: components["schemas"]["EscenarioEquilibrio"];
+            sinMargen: string[];
+            noCubren: string[];
+        };
+        EscenarioEquilibrio: {
+            producto?: string;
+            /** Format: int64 */
+            margenUnidad?: number;
+            /** Format: int64 */
+            empanadasSemana: number;
+            docenasSemana: number;
+            docenasDia: number;
+        };
+        CostoFijoFila: {
+            /** Format: int64 */
+            id: number;
+            concepto: string;
+            /** @enum {string} */
+            categoria: "SERVICIOS" | "ALQUILER" | "SUELDOS" | "MANTENIMIENTO" | "PUBLICIDAD" | "IMPUESTOS" | "OTROS";
+            /** @enum {string} */
+            frecuencia: "SEMANAL" | "QUINCENAL" | "MENSUAL" | "BIMESTRAL" | "ANUAL";
+            /** Format: int64 */
+            montoActual: number;
+            /** Format: date */
+            vigenteDesde: string;
+            /** Format: int64 */
+            semanal: number;
+            /** Format: int64 */
+            mensual: number;
+            activo: boolean;
+            /** Format: int64 */
+            version: number;
         };
         CompraResumen: {
             /** Format: int64 */
@@ -1197,6 +1448,98 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["InsumoResponse"];
+                };
+            };
+        };
+    };
+    costo: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["CostoFijoDetalle"];
+                };
+            };
+        };
+    };
+    actualizarCosto: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ActualizarCostoFijoRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["CostoFijoDetalle"];
+                };
+            };
+        };
+    };
+    configuracion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ConfiguracionFinanzas"];
+                };
+            };
+        };
+    };
+    actualizarConfiguracion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConfiguracionFinanzasRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ConfiguracionFinanzas"];
                 };
             };
         };
@@ -1669,6 +2012,130 @@ export interface operations {
             };
         };
     };
+    costos: {
+        parameters: {
+            query?: {
+                estado?: "ACTIVOS" | "INACTIVOS" | "TODOS";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["CostoFijoFila"][];
+                };
+            };
+        };
+    };
+    crearCosto: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description UUID chosen by the client per submission: the same key and request run once (24 h); a retry answers the first result */
+                "Idempotency-Key": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CrearCostoFijoRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["CostoFijoDetalle"];
+                };
+            };
+        };
+    };
+    reactivarCosto: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description UUID chosen by the client per submission: the same key and request run once (24 h); a retry answers the first result */
+                "Idempotency-Key": string;
+            };
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    agregarMonto: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description UUID chosen by the client per submission: the same key and request run once (24 h); a retry answers the first result */
+                "Idempotency-Key": string;
+            };
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AgregarMontoRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["CostoFijoDetalle"];
+                };
+            };
+        };
+    };
+    desactivarCosto: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description UUID chosen by the client per submission: the same key and request run once (24 h); a retry answers the first result */
+                "Idempotency-Key": string;
+            };
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     listar_2: {
         parameters: {
             query?: {
@@ -2062,6 +2529,46 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["MeResponse"];
+                };
+            };
+        };
+    };
+    resumen: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ResumenCostosFijos"];
+                };
+            };
+        };
+    };
+    equilibrio: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["EquilibrioVista"];
                 };
             };
         };
