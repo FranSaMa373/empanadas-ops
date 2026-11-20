@@ -5,6 +5,40 @@ Las entradas más nuevas van arriba.
 
 ---
 
+## 2026-11-19 — Catálogo con precios (tarifas, combos y márgenes)
+
+Para el dueño: una sección **Catálogo** en Gestión dice a cuánto se vende cada empanada y cuánto deja sobre su costo. Cada empanada tiene una tarifa (Común salvo que se le asigne otra, por ejemplo Lomo); la tarifa fija el precio por unidad, y la docena y la media docena salen solas. Las ofertas se arman como combos ("2 docenas y media con lomo a tanto"). Una pestaña **Cotizar** permite probar cuánto sale un pedido, por unidad o con un combo, sin guardar nada.
+
+### Decisiones
+
+- **Tarifas, con Común por defecto** ("vamos con tarifas"). "Las únicas que tienen un precio distinto son las de lomo", y una categoría exclusiva para el lomo "sería raro": hay una tarifa **Común** para el general de las empanadas y tarifas propias con su precio. Común se crea con la base (V14) **sin precio**, porque los precios reales no van al repositorio; el dueño se lo pone desde la pantalla. No se puede desactivar ni renombrar. Todo producto usa Común salvo que se le asigne otra, al crearlo o después.
+- **Un solo precio por tarifa: la unidad.** "La docena básica va a ser precio de unidad por 12, lo mismo con la media docena": la docena (× 12) y la media docena (× 6) se muestran calculadas. Se descartó poder cambiar el precio de la docena o la media: una docena más barata es un combo ("Siempre combo").
+- **Todo es una surtida.** "Internamente son todas surtidas (las cuentas)": fuera de los combos, cualquier conjunto de empanadas cuesta Σ cantidad × precio por unidad de la tarifa de cada producto (3 de lomo + 9 comunes = 3 × Lomo + 9 × Común). Los descuentos existen solo como combos.
+- **Combos que arma el dueño:** nombre, cantidad de empanadas, precio fijo y las tarifas que admite (al menos una): "con lomo" = Común + Lomo, "sin lomo" = Común. Un combo se puede desactivar y reactivar.
+- **Margen de contribución, no ganancia neta.** El margen es precio − costo de insumos de la empanada; los gastos fijos se reparten según lo que se vende, así que la ganancia real sale de las ventas y los costos fijos (features siguientes). Por producto: unidad, media docena y docena; "Incompleto" o "Sin receta" cuando el costo no se puede dar, nunca un número sobre un costo parcial. Por combo, antes de saber los gustos: **rango del peor al mejor caso** (todos los gustos admitidos más caros de hacer → todos los más baratos); "Incompleto" si algún producto admitido no tiene costo completo.
+- **Fuera de alcance:** productos que no son empanadas ("no entra en el scope por ahora"), disponibilidad y agotado ("Dejarlo para pedidos"), categorías del menú, alias, historial de precios y pedidos. La `presentacion` que esbozaba `docs/arquitectura.md` (y la "presentación" de la entrada de productos) no se usó: la reemplazan las tarifas y los combos.
+- **Valores por defecto del agente, a confirmar en la revisión:**
+  - D1: precios en centavos (`bigint`, > 0); nombres de tarifas y combos únicos sin distinguir mayúsculas; el catálogo es solo del dueño (`/api/catalogo/**`); los comandos usan la idempotencia (`Idempotency-Key`) y el bloqueo optimista (`version`) existentes.
+  - D2: la asignación producto → tarifa vive en `catalogo` (sin fila = Común) y `productos` no sabe nada de precios. Una tarifa en uso (por un producto o un combo activo) no se desactiva: 409 que dice cuántos la usan.
+  - D5: la pestaña Cotizar, para probar las reglas antes de que existan los pedidos.
+
+### Implementado
+
+- V14: `tarifa` (precio por unidad nulo solo en Común; a lo sumo una Común y siempre activa), `producto_tarifa` (solo los productos que no usan Común; sin clave foránea a `producto`, como entre módulos), `combo` y `combo_tarifa`.
+- Módulo `catalogo` (`allowedDependencies = {"shared", "productos"}`; nadie depende de él): `Tarifa`, `AsignacionTarifa`, `Combo`, `CalculadoraPrecios` (función pura), `MargenFormatos`, `RangoMargen`, `CatalogoService` y `CatalogoController`.
+- API pública de `productos` ampliada: `RecetasProductos.costosDe(ids)` y `activosConCosto()` con `CostoProducto`; `EstadoCosto` pasa al paquete público.
+- API: `GET` / `POST /api/catalogo/tarifas`, `PUT /api/catalogo/tarifas/{id}` (nombre, precio por unidad, `version`), `POST /api/catalogo/tarifas/{id}/desactivar` y `/reactivar`; `GET` / `PUT /api/catalogo/productos/{id}/tarifa`; `GET` / `POST /api/catalogo/combos`, `PUT /api/catalogo/combos/{id}` (con `version`), `POST /api/catalogo/combos/{id}/desactivar` y `/reactivar`; `GET /api/catalogo/margenes`; `POST /api/catalogo/cotizacion` (combo opcional y líneas producto-cantidad → total, total sin combo y el detalle por línea). Con combo, la cantidad tiene que coincidir y cada empanada ser de una tarifa que el combo admite (400 que dice cuál).
+- Tests: `TarifaTest` y `CalculadoraPreciosTest` (dominio) y `CatalogoApiTest` por HTTP.
+- Frontend: **Catálogo** en el grupo Gestión, con subpestañas **Márgenes** (`/catalogo`, con el atajo para cambiar la tarifa de cada empanada y el aviso cuando Común todavía no tiene precio), **Tarifas**, **Combos** y **Cotizar**. Selector de tarifa al crear y al editar un producto (Común por defecto). `schema.d.ts` regenerado.
+
+### Pendiente
+
+- Desactivar una tarifa al mismo tiempo que se le asigna a un producto no está bloqueado: las dos operaciones pueden cruzarse y dejar un producto con una tarifa inactiva.
+- El margen real por ventas llega con los pedidos ("va a haber registro de ventas con número de cantidad por producto").
+- Siguen los costos fijos y el punto de equilibrio.
+
+---
+
 ## 2026-11-05 — Stock de insumos y empanadas (libro de movimientos)
 
 Para el dueño: cada insumo y cada empanada muestra cuánto hay. Las compras suman stock solas; desde la lista se egresa ("gasté X de queso") y, editando el insumo o el producto, se corrige el número contado. Al cargar empanadas hechas, el tilde "Usar insumos actuales" descuenta lo que gasta la receta. Insumos y Productos suman una subpestaña **Movimientos** con cada ingreso, egreso y ajuste, su origen y quién lo hizo.
