@@ -3,8 +3,10 @@ import {
   crearProducto,
   definirReceta,
   desactivarProducto,
+  getOrdenComanda,
   getProducto,
   listarProductos,
+  ordenarComanda,
   quitarReceta,
   reactivarProducto,
   renombrarProducto,
@@ -25,6 +27,7 @@ export const clavesProductos = {
   pagina: (filtros: FiltrosProductos, pagina: number, tamanio: number) =>
     [...PRODUCTOS, 'lista', { ...filtros, pagina, tamanio }] as const,
   detalle: (id: number) => [...PRODUCTOS, 'detalle', id] as const,
+  ordenComanda: [...PRODUCTOS, 'orden-comanda'] as const,
 }
 
 /** One page of products; the current page stays on screen while the next one loads. */
@@ -47,6 +50,17 @@ export function useProducto(id: number) {
     staleTime: 0,
     enabled: Number.isInteger(id) && id > 0,
   })
+}
+
+/** The active products in the comanda's order; asked again every time the dialog opens. */
+export function useOrdenComanda() {
+  return useQuery({ queryKey: clavesProductos.ordenComanda, queryFn: getOrdenComanda, staleTime: 0 })
+}
+
+/** Saves the comanda order; every products key is refreshed (each row and detail carries its position). */
+export function useOrdenarComanda() {
+  const { invalidarTodo } = useAlGuardar()
+  return useMutation({ mutationFn: ordenarComanda, onSuccess: invalidarTodo, onError: invalidarTodo })
 }
 
 /**

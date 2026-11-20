@@ -14,6 +14,7 @@ import { SelectorTarifa } from '../catalogo/SelectorTarifa'
 import { useAjustarProducto } from '../stock/queries'
 import { formatStock, parseStock, stockParaEditar } from '../stock/stockVista'
 import type { ProductoDetalle } from './productosApi'
+import { AYUDA_NOMBRE_CORTO, errorNombreCorto } from './productosVista'
 import { useRenombrarProducto } from './queries'
 
 type Props = {
@@ -46,6 +47,8 @@ export function EditarProductoForm({ producto, productos, stock, refrescarStock,
   // Something before the tarifa was saved but the tarifa was not: see handleSubmit.
   const [tarifaSinGuardar, setTarifaSinGuardar] = useState(false)
   const [nombre, setNombre] = useState(producto.nombre)
+  const [nombreCorto, setNombreCorto] = useState(producto.nombreCorto ?? '')
+  const [errorCorto, setErrorCorto] = useState<string | null>(null)
   // The balance the person is editing from; after a 409 it becomes the current one.
   const [visto, setVisto] = useState(stock)
   const [stockTexto, setStockTexto] = useState(() => stockParaEditar(stock))
@@ -66,7 +69,8 @@ export function EditarProductoForm({ producto, productos, stock, refrescarStock,
       return
     }
     // Read at submit time: once a request is saved the detail is refreshed, so a retry only resends what still differs.
-    const cambiaNombre = nombre.trim() !== producto.nombre
+    // Both names travel in the same request (the PUT replaces them together).
+    const cambiaNombre = nombre.trim() !== producto.nombre || nombreCorto.trim() !== (producto.nombreCorto ?? '')
     const cambiaStock = contado !== visto
     const cambiaTarifa = tarifaId !== tarifaGuardada
 
@@ -78,6 +82,11 @@ export function EditarProductoForm({ producto, productos, stock, refrescarStock,
       }
       if (nombreEnUso(nombre, producto.id, productos)) {
         setErrorNombre(`Ya existe un producto llamado '${nombre.trim()}'`)
+        return
+      }
+      const error = errorNombreCorto(nombreCorto)
+      if (error) {
+        setErrorCorto(error)
         return
       }
     }
@@ -104,7 +113,11 @@ export function EditarProductoForm({ producto, productos, stock, refrescarStock,
     }
     if (cambiaNombre) {
       try {
-        await renombrar.mutateAsync({ nombre: nombre.trim(), version: producto.version })
+        await renombrar.mutateAsync({
+          nombre: nombre.trim(),
+          nombreCorto: nombreCorto.trim() || undefined,
+          version: producto.version,
+        })
       } catch {
         // Rendered below.
         if (cambiaStock) setNombreSinGuardar(true)
@@ -137,6 +150,19 @@ export function EditarProductoForm({ producto, productos, stock, refrescarStock,
             marcarSucio()
             setErrorNombre(null)
             setNombre(e.target.value)
+          }}
+        />
+        <Field
+          label="Nombre corto (comanda)"
+          placeholder="Ej: JyQ"
+          autoComplete="off"
+          value={nombreCorto}
+          error={errorCorto ?? undefined}
+          hint={AYUDA_NOMBRE_CORTO}
+          onChange={(e) => {
+            marcarSucio()
+            setErrorCorto(null)
+            setNombreCorto(e.target.value)
           }}
         />
         <Field

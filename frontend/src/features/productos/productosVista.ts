@@ -50,3 +50,14 @@ export function formatSinCompra(insumos: number): string {
 export function formatRinde(rinde: number): string {
   return `${rinde} ${rinde === 1 ? 'empanada' : 'empanadas'}`
 }
+
+/** Most letters of a short name: it must fit a cell of the 80 mm comanda (the backend checks it too). */
+export const NOMBRE_CORTO_MAXIMO = 12
+export const AYUDA_NOMBRE_CORTO = 'Hasta 12 letras, como en la comanda de papel: JyQ'
+
+/** The same rule as the backend: trimmed, counted in letters (an accent is one). null = valid. */
+export function errorNombreCorto(texto: string): string | null {
+  return [...texto.trim()].length > NOMBRE_CORTO_MAXIMO
+    ? `El nombre corto puede tener hasta ${NOMBRE_CORTO_MAXIMO} letras`
+    : null
+}

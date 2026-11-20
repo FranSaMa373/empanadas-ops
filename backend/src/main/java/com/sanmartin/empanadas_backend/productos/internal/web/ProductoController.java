@@ -1,5 +1,7 @@
 package com.sanmartin.empanadas_backend.productos.internal.web;
 
+import com.sanmartin.empanadas_backend.productos.ProductoDeComanda;
+import com.sanmartin.empanadas_backend.productos.RecetasProductos;
 import com.sanmartin.empanadas_backend.productos.internal.application.ProductosService;
 import com.sanmartin.empanadas_backend.productos.internal.application.command.DefinirReceta;
 import com.sanmartin.empanadas_backend.productos.internal.application.query.EstadoProducto;
@@ -15,12 +17,15 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
 
+import java.util.List;
+
 @RestController
 @RequestMapping("/api/productos")
 @RequiredArgsConstructor
 public class ProductoController {
 
     private final ProductosService service;
+    private final RecetasProductos recetas;
 
     /**
      * GET /api/productos?texto=&estado=ACTIVOS|INACTIVOS|TODOS&orden=nombre,asc|nombre,desc&pagina=&tamanio=
@@ -48,12 +53,28 @@ public class ProductoController {
     @ResponseStatus(HttpStatus.CREATED)
     @Idempotente
     public ProductoDetalle crear(@Valid @RequestBody CrearProductoRequest request) {
-        return service.crearProducto(request.nombre());
+        return service.crearProducto(request.nombre(), request.nombreCorto());
     }
 
     @PutMapping("/{id}")
     public ProductoDetalle renombrar(@PathVariable Long id, @Valid @RequestBody RenombrarProductoRequest request) {
-        return service.renameProducto(id, request.nombre(), request.version());
+        return service.renameProducto(id, request.nombre(), request.nombreCorto(), request.version());
+    }
+
+    /** The rows of the printed comanda: active products in order, with the short name or else the name. */
+    @GetMapping("/orden-comanda")
+    public List<ProductoDeComanda> ordenComanda() {
+        return recetas.productosDeComanda();
+    }
+
+    /**
+     * Saves the whole comanda order. Every active product exactly once, or 400 and nothing changes.
+     * Idempotent by nature (the same body leaves the same order), so no Idempotency-Key, like the other PUTs.
+     */
+    @PutMapping("/orden-comanda")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void ordenarComanda(@Valid @RequestBody OrdenComandaRequest request) {
+        service.ordenarComanda(request.ids());
     }
 
     /** Soft delete: kept with its recipe, hidden from the list unless asked for. */

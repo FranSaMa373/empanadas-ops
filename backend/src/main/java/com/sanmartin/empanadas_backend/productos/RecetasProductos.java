@@ -19,4 +19,7 @@ public interface RecetasProductos {
 
     /** Every active product with its cost, sorted by name. */
     List<CostoProducto> activosConCosto();
+
+    /** The rows of the printed comanda: every active product, in the owner's comanda order. */
+    List<ProductoDeComanda> productosDeComanda();
 }

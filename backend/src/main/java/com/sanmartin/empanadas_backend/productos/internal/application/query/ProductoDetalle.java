@@ -11,11 +11,15 @@ import java.util.List;
 /**
  * A product with its recipe (null when it has none) and its direct cost.
  *
+ * @param nombreCorto   abbreviation printed in the comanda; null = the comanda prints the name
+ * @param ordenComanda  position of the product in the comanda, from 1
  * @param version       send it back on every change; a stale one is a 409
  * @param costoCentavos direct cost of one empanada; null unless estadoCosto is COMPLETO
  */
 public record ProductoDetalle(@NotNull Long id,
                               @NotNull String nombre,
+                              String nombreCorto,
+                              @NotNull Integer ordenComanda,
                               @NotNull Boolean activo,
                               @NotNull Long version,
                               Receta receta,

@@ -15,6 +15,7 @@ import { useAsignarTarifa, useTarifaDeProducto, useTarifas } from '../catalogo/q
 import { SelectorTarifa } from '../catalogo/SelectorTarifa'
 import { useSaldo } from '../stock/queries'
 import { EditarProductoForm } from './EditarProductoForm'
+import { AYUDA_NOMBRE_CORTO, errorNombreCorto } from './productosVista'
 import { useCrearProducto, useProducto, useProductos } from './queries'
 
 const LISTA = '/productos'
@@ -38,6 +39,8 @@ function NuevoProductoForm() {
   const tarifas = useTarifas()
   const comun = tarifas.data ? tarifaComun(tarifas.data) : undefined
   const [nombre, setNombre] = useState('')
+  const [nombreCorto, setNombreCorto] = useState('')
+  const [errorCorto, setErrorCorto] = useState<string | null>(null)
   // null = Común (also while the tarifas load): a new product needs nothing else for it.
   const [tarifaId, setTarifaId] = useState<number | null>(null)
   // The product was created but its tarifa was not assigned: "Guardar" only retries the tarifa.
@@ -47,8 +50,13 @@ function NuevoProductoForm() {
     event.preventDefault()
     let id = creadoId
     if (id == null) {
+      const error = errorNombreCorto(nombreCorto)
+      if (error) {
+        setErrorCorto(error)
+        return
+      }
       try {
-        id = (await crear.mutateAsync(nombre.trim())).id
+        id = (await crear.mutateAsync({ nombre: nombre.trim(), nombreCorto: nombreCorto.trim() || undefined })).id
       } catch {
         return // The error is rendered from crear.error below.
       }
@@ -78,6 +86,20 @@ function NuevoProductoForm() {
           onChange={(e) => {
             marcarSucio()
             setNombre(e.target.value)
+          }}
+        />
+        <Field
+          label="Nombre corto (comanda)"
+          placeholder="Ej: JyQ"
+          autoComplete="off"
+          value={nombreCorto}
+          readOnly={creadoId != null}
+          error={errorCorto ?? undefined}
+          hint={AYUDA_NOMBRE_CORTO}
+          onChange={(e) => {
+            marcarSucio()
+            setErrorCorto(null)
+            setNombreCorto(e.target.value)
           }}
         />
         {tarifas.data ? (
