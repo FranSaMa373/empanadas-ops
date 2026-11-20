@@ -34,6 +34,8 @@ public class SecurityConfig {
                         .requestMatchers("/api/insumos/**", "/api/compras/**", "/api/productos/**", "/api/stock/**",
                                 "/api/catalogo/**", "/api/finanzas/**")
                         .hasRole("DUENIO")
+                        // Orders are for staff too (D5), except opening hours and the cash close.
+                        .requestMatchers("/api/pedidos/configuracion", "/api/pedidos/cierre").hasRole("DUENIO")
                         .requestMatchers("/api/**").authenticated()
                         .anyRequest().permitAll())
                 .formLogin(form -> form
