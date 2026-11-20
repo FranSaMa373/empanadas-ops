@@ -34,5 +34,16 @@ public sealed interface Referencia {
         }
     }
 
+    /**
+     * An order moved the empanadas (origins PEDIDO, PRODUCCION_PEDIDO, CANCELACION_PEDIDO).
+     *
+     * @param pedidoId the order's id in the orders module; no foreign key
+     */
+    record DePedido(Long pedidoId) implements Referencia {
+        public DePedido {
+            Objects.requireNonNull(pedidoId);
+        }
+    }
+
     record Ninguna() implements Referencia { }
 }

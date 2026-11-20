@@ -13,6 +13,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import java.util.Collection;
+import java.util.List;
 import java.util.Set;
 
 /**
@@ -25,6 +26,13 @@ import java.util.Set;
 public interface MovimientoRepository extends JpaRepository<Movimiento, Long> {
 
     boolean existsByItem(ItemStock item);
+
+    /** Whether an order already has a movement of this origin (StockDePedidos' idempotency). */
+    boolean existsByPedidoIdAndOrigen(Long pedidoId, OrigenMovimiento origen);
+
+    /** The movements of an order with these origins, in ledger order. */
+    @Query("select m from Movimiento m where m.pedidoId = :pedidoId and m.origen in :origenes order by m.id")
+    List<Movimiento> deUnPedido(@Param("pedidoId") Long pedidoId, @Param("origenes") Collection<OrigenMovimiento> origenes);
 
     /** The ids, among {@code itemIds}, of the items of this type with at least one movement. */
     @Query("select distinct m.item.itemId from Movimiento m where m.item.tipo = :tipoItem and m.item.itemId in :itemIds")

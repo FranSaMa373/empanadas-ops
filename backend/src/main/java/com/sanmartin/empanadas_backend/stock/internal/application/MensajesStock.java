@@ -2,10 +2,12 @@ package com.sanmartin.empanadas_backend.stock.internal.application;
 
 import com.sanmartin.empanadas_backend.abastecimiento.CostoInsumo;
 import com.sanmartin.empanadas_backend.abastecimiento.UnidadBase;
+import com.sanmartin.empanadas_backend.stock.InsumoFaltantePedido;
 import com.sanmartin.empanadas_backend.stock.internal.domain.StockInsuficiente;
 
 import java.math.BigDecimal;
 import java.util.List;
+import java.util.stream.Collectors;
 
 /**
  * Every text the stock commands show the user, built from the data the exceptions carry. One place,
@@ -55,6 +57,34 @@ public final class MensajesStock {
     /** "3 × Carne": the motivo of the supplies an empanada batch spent. */
     static String lote(BigDecimal cantidad, String producto) {
         return "%s × %s".formatted(cantidad.stripTrailingZeros().toPlainString(), producto);
+    }
+
+    /** The motivo of an order's movements: "Pedido N° 37". */
+    static String pedido(int numeroDelDia) {
+        return "Pedido N° %d".formatted(numeroDelDia);
+    }
+
+    static String pedidoCancelado(int numeroDelDia) {
+        return pedido(numeroDelDia) + " cancelado";
+    }
+
+    /** "Verdura no tiene receta: se sumaron 2 para el pedido sin descontar insumos". */
+    static String avisoSinReceta(String producto, BigDecimal producidas) {
+        return "%s no tiene receta: se sumaron %s para el pedido sin descontar insumos"
+                .formatted(producto, producidas.stripTrailingZeros().toPlainString());
+    }
+
+    /**
+     * "Carne: se produjeron 3 para el pedido y no alcanzaron los insumos: Queso (se necesitaban
+     * 300 g, se descontaron 100 g)".
+     */
+    static String avisoInsumosFaltantes(String producto, BigDecimal producidas, List<InsumoFaltantePedido> faltantes) {
+        String detalle = faltantes.stream()
+                .map(f -> "%s (se necesitaban %s, se descontaron %s)".formatted(f.insumo(),
+                        formato(f.necesario(), f.unidad()), formato(f.descontado(), f.unidad())))
+                .collect(Collectors.joining("; "));
+        return "%s: se produjeron %s para el pedido y no alcanzaron los insumos: %s"
+                .formatted(producto, producidas.stripTrailingZeros().toPlainString(), detalle);
     }
 
     static String unidad(UnidadBase unidadBase) {

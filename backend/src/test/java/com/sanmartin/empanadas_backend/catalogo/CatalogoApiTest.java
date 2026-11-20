@@ -2,6 +2,8 @@ package com.sanmartin.empanadas_backend.catalogo;
 
 import com.jayway.jsonpath.JsonPath;
 import com.sanmartin.empanadas_backend.TestcontainersConfiguration;
+import com.sanmartin.empanadas_backend.shared.exception.ConflictoException;
+import com.sanmartin.empanadas_backend.shared.exception.DatoInvalidoException;
 import com.sanmartin.empanadas_backend.usuarios.Rol;
 import com.sanmartin.empanadas_backend.usuarios.internal.domain.Usuario;
 import com.sanmartin.empanadas_backend.usuarios.internal.infrastructure.persistence.UsuarioRepository;
@@ -21,9 +23,11 @@ import org.springframework.test.web.servlet.request.RequestPostProcessor;
 
 import java.time.LocalDate;
 import java.time.ZoneId;
+import java.util.List;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.nullValue;
@@ -48,6 +52,7 @@ class CatalogoApiTest {
     @Autowired MockMvc mvc;
     @Autowired UsuarioRepository usuarios;
     @Autowired JdbcTemplate jdbc;
+    @Autowired PreciosPedidos preciosPedidos;
 
     private final RequestPostProcessor duenio = user(DUENIO_EMAIL).roles("DUENIO");
     private final RequestPostProcessor empleado = user("empleado@catalogo.test").roles("EMPLEADO");
@@ -464,6 +469,121 @@ class CatalogoApiTest {
         cotizar(sinLomo, linea(carne, 11))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.detail").value("El combo 'Sin lomo' lleva 12 empanadas y elegiste 11"));
+    }
+
+    // ---------- automatic combos (S12 of pedidos-comanda) ----------
+
+    @Test
+    void cotizar_sin_combo_aplica_los_combos_mas_baratos() throws Exception {
+        preciarComun(COMUN);
+        long carne = crearProducto("Carne");
+        long pollo = crearProducto("Pollo");
+        long docena = leer(crearCombo("Docena", 12, 1_600_000, comunId()), "$.id");
+
+        cotizar(null, String.join(",", linea(carne, 14), linea(pollo, 11)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.total").value(2 * 1_600_000 + COMUN))
+                .andExpect(jsonPath("$.totalSinCombo").value(25 * COMUN))
+                .andExpect(jsonPath("$.comboId").value(nullValue()))
+                .andExpect(jsonPath("$.combos", hasSize(1)))
+                .andExpect(jsonPath("$.combos[0].comboId").value(docena))
+                .andExpect(jsonPath("$.combos[0].nombre").value("Docena"))
+                .andExpect(jsonPath("$.combos[0].veces").value(2))
+                .andExpect(jsonPath("$.limiteSuperado").value(false))
+                .andExpect(jsonPath("$.lineas[0].subtotal").value(14 * COMUN));
+    }
+
+    @Test
+    void cotizar_sin_combo_elige_con_o_sin_lomo_segun_el_pedido() throws Exception {
+        preciarComun(COMUN);
+        long lomo = lomo();
+        long carne = crearProducto("Carne");
+        long lomoProducto = crearProducto("Lomo");
+        asignar(lomoProducto, lomo).andExpect(status().isOk());
+        long conLomo = leer(crearCombo("2,5 docenas con lomo", 30, 4_000_000, comunId(), lomo), "$.id");
+        long sinLomo = leer(crearCombo("2,5 docenas sin lomo", 30, 3_500_000, comunId()), "$.id");
+
+        cotizar(null, String.join(",", linea(lomoProducto, 2), linea(carne, 28)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.total").value(4_000_000))
+                .andExpect(jsonPath("$.totalSinCombo").value(2 * LOMO + 28 * COMUN))
+                .andExpect(jsonPath("$.combos[0].comboId").value(conLomo));
+        cotizar(null, linea(carne, 30))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.total").value(3_500_000))
+                .andExpect(jsonPath("$.combos[0].comboId").value(sinLomo));
+
+        // An inactive combo is never applied.
+        enviar("POST", "/api/catalogo/combos/{id}/desactivar", "", sinLomo).andExpect(status().isNoContent());
+        cotizar(null, linea(carne, 30))
+                .andExpect(jsonPath("$.total").value(4_000_000))
+                .andExpect(jsonPath("$.combos[0].comboId").value(conLomo));
+    }
+
+    @Test
+    void cotizar_con_combo_elegido_sigue_igual_y_lo_informa_en_combos() throws Exception {
+        preciarComun(COMUN);
+        long carne = crearProducto("Carne");
+        long caro = leer(crearCombo("Docena cara", 12, 1_900_000, comunId()), "$.id");
+
+        cotizar(caro, linea(carne, 12))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.total").value(1_900_000))
+                .andExpect(jsonPath("$.comboId").value(caro))
+                .andExpect(jsonPath("$.combos[0].comboId").value(caro))
+                .andExpect(jsonPath("$.combos[0].veces").value(1));
+        // Without choosing it, a combo dearer than by unit is not applied.
+        cotizar(null, linea(carne, 12))
+                .andExpect(jsonPath("$.total").value(12 * COMUN))
+                .andExpect(jsonPath("$.combos", hasSize(0)));
+    }
+
+    @Test
+    void puerto_precios_pedidos_aplica_combos_o_cobra_por_unidad() throws Exception {
+        preciarComun(COMUN);
+        long lomo = lomo();
+        long carne = crearProducto("Carne");
+        long lomoProducto = crearProducto("Lomo");
+        asignar(lomoProducto, lomo).andExpect(status().isOk());
+        long docena = leer(crearCombo("Docena", 12, 1_600_000, comunId()), "$.id");
+
+        PrecioOptimo optimo = preciosPedidos.precioDe(List.of(
+                new CantidadProducto(carne, 13), new CantidadProducto(lomoProducto, 1)), true);
+        assertThat(optimo.total()).isEqualTo(1_600_000 + COMUN + LOMO);
+        assertThat(optimo.totalPorUnidad()).isEqualTo(13 * COMUN + LOMO);
+        assertThat(optimo.combos()).containsExactly(new ComboAplicado(docena, "Docena", 12, 1_600_000L, 1));
+        assertThat(optimo.lineas()).containsExactly(
+                new LineaPrecioOptimo(carne, comunId(), 13, 1, COMUN, COMUN),
+                new LineaPrecioOptimo(lomoProducto, lomo, 1, 1, LOMO, LOMO));
+        assertThat(optimo.limiteSuperado()).isFalse();
+
+        PrecioOptimo porUnidad = preciosPedidos.precioDe(List.of(new CantidadProducto(carne, 13)), false);
+        assertThat(porUnidad.total()).isEqualTo(13 * COMUN);
+        assertThat(porUnidad.combos()).isEmpty();
+        assertThat(porUnidad.lineas()).containsExactly(new LineaPrecioOptimo(carne, comunId(), 13, 13, COMUN, 13 * COMUN));
+    }
+
+    @Test
+    void puerto_precios_pedidos_rechaza_como_cotizar() throws Exception {
+        long carne = crearProducto("Carne");
+
+        assertThatThrownBy(() -> preciosPedidos.precioDe(List.of(new CantidadProducto(carne, 1)), true))
+                .isInstanceOf(ConflictoException.class)
+                .hasMessage("La tarifa 'Común' todavía no tiene precio");
+        preciarComun(COMUN);
+        assertThatThrownBy(() -> preciosPedidos.precioDe(List.of(new CantidadProducto(999_999L, 1)), true))
+                .isInstanceOf(DatoInvalidoException.class)
+                .hasMessage("No existe el producto 999999");
+        assertThatThrownBy(() -> preciosPedidos.precioDe(List.of(new CantidadProducto(carne, 0)), true))
+                .isInstanceOf(DatoInvalidoException.class)
+                .hasMessage("La cantidad tiene que ser mayor a 0");
+        assertThatThrownBy(() -> preciosPedidos.precioDe(List.of(), true))
+                .isInstanceOf(DatoInvalidoException.class)
+                .hasMessage("Elegí al menos una empanada");
+        enviar("POST", "/api/productos/{id}/desactivar", "", carne).andExpect(status().isNoContent());
+        assertThatThrownBy(() -> preciosPedidos.precioDe(List.of(new CantidadProducto(carne, 1)), true))
+                .isInstanceOf(ConflictoException.class)
+                .hasMessage("El producto 'Carne' está inactivo");
     }
 
     @Test
