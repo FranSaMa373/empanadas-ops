@@ -5,6 +5,7 @@ import type { Me } from '../api/client'
 import { cn } from '../shared/lib/cn'
 import { Button } from '../shared/ui/Button'
 import {
+  IconoCalendario,
   IconoCerrar,
   IconoCompras,
   IconoInicio,
@@ -32,6 +33,7 @@ const grupos: Grupo[] = [
     enlaces: [
       { to: '/productos', label: 'Productos', icono: <IconoProductos className="size-4.5" />, soloDuenio: true },
       { to: '/catalogo', label: 'Catálogo', icono: <IconoMoneda className="size-4.5" />, soloDuenio: true },
+      { to: '/costos-fijos', label: 'Costos fijos', icono: <IconoCalendario className="size-4.5" />, soloDuenio: true },
       { to: '/insumos', label: 'Insumos', icono: <IconoInsumos className="size-4.5" />, soloDuenio: true },
       { to: '/compras', label: 'Compras', icono: <IconoCompras className="size-4.5" />, soloDuenio: true },
     ],
@@ -48,6 +50,8 @@ function migas(pathname: string): string[] {
   if (pathname.startsWith('/catalogo/combos')) return ['Gestión', 'Catálogo', 'Combos']
   if (pathname.startsWith('/catalogo/cotizar')) return ['Gestión', 'Catálogo', 'Cotizar']
   if (pathname.startsWith('/catalogo')) return ['Gestión', 'Catálogo']
+  if (pathname.startsWith('/costos-fijos/equilibrio')) return ['Gestión', 'Costos fijos', 'Equilibrio']
+  if (pathname.startsWith('/costos-fijos')) return ['Gestión', 'Costos fijos']
   if (pathname.startsWith('/productos')) return ['Gestión', 'Productos']
   return ['Inicio']
 }
