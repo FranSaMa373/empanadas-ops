@@ -4,7 +4,16 @@ import { NavLink, Outlet, useLocation } from 'react-router'
 import type { Me } from '../api/client'
 import { cn } from '../shared/lib/cn'
 import { Button } from '../shared/ui/Button'
-import { IconoCerrar, IconoCompras, IconoInicio, IconoInsumos, IconoMenu, IconoProductos, IconoSalir } from '../shared/ui/icons'
+import {
+  IconoCerrar,
+  IconoCompras,
+  IconoInicio,
+  IconoInsumos,
+  IconoMenu,
+  IconoMoneda,
+  IconoProductos,
+  IconoSalir,
+} from '../shared/ui/icons'
 import { Logo } from '../shared/ui/Logo'
 
 type Props = {
@@ -18,10 +27,11 @@ type Grupo = { etiqueta: string; enlaces: Enlace[] }
 const grupos: Grupo[] = [
   { etiqueta: 'General', enlaces: [{ to: '/', label: 'Inicio', icono: <IconoInicio className="size-4.5" /> }] },
   {
-    // Everything behind the counter: what an empanada costs. Orders and WhatsApp will get their own group.
+    // Everything behind the counter: what an empanada costs and sells for. Orders and WhatsApp will get their own group.
     etiqueta: 'Gestión',
     enlaces: [
       { to: '/productos', label: 'Productos', icono: <IconoProductos className="size-4.5" />, soloDuenio: true },
+      { to: '/catalogo', label: 'Catálogo', icono: <IconoMoneda className="size-4.5" />, soloDuenio: true },
       { to: '/insumos', label: 'Insumos', icono: <IconoInsumos className="size-4.5" />, soloDuenio: true },
       { to: '/compras', label: 'Compras', icono: <IconoCompras className="size-4.5" />, soloDuenio: true },
     ],
@@ -34,6 +44,10 @@ function migas(pathname: string): string[] {
   if (pathname.startsWith('/insumos')) return ['Gestión', 'Insumos']
   if (pathname.startsWith('/productos/movimientos')) return ['Gestión', 'Productos', 'Movimientos']
   if (pathname.startsWith('/compras')) return ['Gestión', 'Compras']
+  if (pathname.startsWith('/catalogo/tarifas')) return ['Gestión', 'Catálogo', 'Tarifas']
+  if (pathname.startsWith('/catalogo/combos')) return ['Gestión', 'Catálogo', 'Combos']
+  if (pathname.startsWith('/catalogo/cotizar')) return ['Gestión', 'Catálogo', 'Cotizar']
+  if (pathname.startsWith('/catalogo')) return ['Gestión', 'Catálogo']
   if (pathname.startsWith('/productos')) return ['Gestión', 'Productos']
   return ['Inicio']
 }

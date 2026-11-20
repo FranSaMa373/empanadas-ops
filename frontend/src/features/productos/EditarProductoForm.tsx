@@ -8,6 +8,9 @@ import { Button } from '../../shared/ui/Button'
 import { CuerpoDialog, PieDialog } from '../../shared/ui/Dialog'
 import { Field } from '../../shared/ui/Field'
 import { useDialogo } from '../../shared/ui/useDialogo'
+import type { TarifaVista } from '../catalogo/catalogoApi'
+import { useAsignarTarifa } from '../catalogo/queries'
+import { SelectorTarifa } from '../catalogo/SelectorTarifa'
 import { useAjustarProducto } from '../stock/queries'
 import { formatStock, parseStock, stockParaEditar } from '../stock/stockVista'
 import type { ProductoDetalle } from './productosApi'
@@ -21,6 +24,9 @@ type Props = {
   stock: number
   /** Asks the balance again (after a 409) and returns it. */
   refrescarStock: () => Promise<number>
+  /** Every tarifa (the selector offers the active ones) and the product's current one. */
+  tarifas: readonly TarifaVista[]
+  tarifaId: number
 }
 
 /**
@@ -29,10 +35,16 @@ type Props = {
  * the difference as an adjustment (409 if the balance moved meanwhile). Without a recipe the count
  * can only go down: the backend says so.
  */
-export function EditarProductoForm({ producto, productos, stock, refrescarStock }: Props) {
+export function EditarProductoForm({ producto, productos, stock, refrescarStock, tarifas, tarifaId: tarifaActual }: Props) {
   const { marcarSucio, estaSucio, solicitarCierre, cerrar } = useDialogo()
   const renombrar = useRenombrarProducto(producto.id)
   const ajustar = useAjustarProducto(producto.id)
+  const asignar = useAsignarTarifa()
+  const [tarifaId, setTarifaId] = useState(tarifaActual)
+  // The tarifa saved so far: a retry only resends it if it still differs.
+  const [tarifaGuardada, setTarifaGuardada] = useState(tarifaActual)
+  // Something before the tarifa was saved but the tarifa was not: see handleSubmit.
+  const [tarifaSinGuardar, setTarifaSinGuardar] = useState(false)
   const [nombre, setNombre] = useState(producto.nombre)
   // The balance the person is editing from; after a 409 it becomes the current one.
   const [visto, setVisto] = useState(stock)
@@ -56,6 +68,7 @@ export function EditarProductoForm({ producto, productos, stock, refrescarStock 
     // Read at submit time: once a request is saved the detail is refreshed, so a retry only resends what still differs.
     const cambiaNombre = nombre.trim() !== producto.nombre
     const cambiaStock = contado !== visto
+    const cambiaTarifa = tarifaId !== tarifaGuardada
 
     // Validated before sending anything, so a bad name never leaves the adjustment saved alone.
     if (cambiaNombre) {
@@ -71,7 +84,9 @@ export function EditarProductoForm({ producto, productos, stock, refrescarStock 
 
     renombrar.reset()
     ajustar.reset()
+    asignar.reset()
     setNombreSinGuardar(false)
+    setTarifaSinGuardar(false)
     // Adjustment first, then the name ("si uno falla todo falla", L18–L19): the adjustment is the
     // request that can answer 409 because the stock moved, and the name was validated above, so a
     // failed adjustment leaves nothing saved. Gap left: the rename failing after the adjustment
@@ -95,6 +110,16 @@ export function EditarProductoForm({ producto, productos, stock, refrescarStock 
         if (cambiaStock) setNombreSinGuardar(true)
         return
       }
+    }
+    // The tarifa last: it lives in another module and cannot conflict with the two above.
+    if (cambiaTarifa) {
+      try {
+        await asignar.mutateAsync({ productoId: producto.id, tarifaId })
+      } catch {
+        if (cambiaStock || cambiaNombre) setTarifaSinGuardar(true)
+        return
+      }
+      setTarifaGuardada(tarifaId)
     }
     cerrar()
   }
@@ -139,7 +164,22 @@ export function EditarProductoForm({ producto, productos, stock, refrescarStock 
           ) : (
             <Alert>{mensajeDeError(renombrar.error)}</Alert>
           ))}
+        <SelectorTarifa
+          tarifas={tarifas}
+          value={tarifaId}
+          onChange={(id) => {
+            marcarSucio()
+            setTarifaId(id)
+          }}
+        />
         {ajustar.isError && <Alert>{mensajeDeError(ajustar.error)}</Alert>}
+        {asignar.isError && (
+          <Alert>
+            {tarifaSinGuardar ? 'Lo demás se guardó, pero no la tarifa: ' : ''}
+            {mensajeDeError(asignar.error)}
+            {tarifaSinGuardar ? ' Tocá “Guardar cambios” para volver a intentarlo.' : ''}
+          </Alert>
+        )}
       </CuerpoDialog>
       <PieDialog>
         <span />
@@ -147,8 +187,8 @@ export function EditarProductoForm({ producto, productos, stock, refrescarStock 
           <Button variant="secondary" onClick={solicitarCierre}>
             Cancelar
           </Button>
-          <Button type="submit" disabled={renombrar.isPending || ajustar.isPending}>
-            {renombrar.isPending || ajustar.isPending ? 'Guardando…' : 'Guardar cambios'}
+          <Button type="submit" disabled={renombrar.isPending || ajustar.isPending || asignar.isPending}>
+            {renombrar.isPending || ajustar.isPending || asignar.isPending ? 'Guardando…' : 'Guardar cambios'}
           </Button>
         </div>
       </PieDialog>

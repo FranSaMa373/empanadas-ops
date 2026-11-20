@@ -11,8 +11,8 @@ import java.util.List;
  * @param comboId       null when no combo was chosen
  */
 public record Cotizacion(@NotNull Long total, @NotNull Long totalSinCombo, Long comboId, String comboNombre,
-                         @NotNull List<Linea> lineas) {
+                         @NotNull List<LineaCotizada> lineas) {
 
-    public record Linea(@NotNull Long productoId, @NotNull String nombre, @NotNull String tarifaNombre,
+    public record LineaCotizada(@NotNull Long productoId, @NotNull String nombre, @NotNull String tarifaNombre,
                         @NotNull Integer cantidad, @NotNull Long precioUnidad, @NotNull Long subtotal) { }
 }

@@ -84,6 +84,54 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/catalogo/tarifas/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["actualizarTarifa"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/catalogo/productos/{productoId}/tarifa": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["tarifaDeProducto"];
+        put: operations["asignarTarifa"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/catalogo/combos/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["actualizarCombo"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/stock/productos/{id}/ingresos": {
         parameters: {
             query?: never;
@@ -324,6 +372,118 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/catalogo/tarifas": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["tarifas"];
+        put?: never;
+        post: operations["crearTarifa"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/catalogo/tarifas/{id}/reactivar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["reactivarTarifa"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/catalogo/tarifas/{id}/desactivar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["desactivarTarifa"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/catalogo/cotizacion": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["cotizar"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/catalogo/combos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["combos"];
+        put?: never;
+        post: operations["crearCombo"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/catalogo/combos/{id}/reactivar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["reactivarCombo"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/catalogo/combos/{id}/desactivar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["desactivarCombo"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/stock/saldos": {
         parameters: {
             query?: never;
@@ -380,6 +540,22 @@ export interface paths {
             cookie?: never;
         };
         get: operations["detalle_1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/catalogo/margenes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["margenes"];
         put?: never;
         post?: never;
         delete?: never;
@@ -484,6 +660,67 @@ export interface components {
             version: number;
             unidadEditable: boolean;
         };
+        ActualizarTarifaRequest: {
+            nombre: string;
+            /** Format: int64 */
+            precioUnidad?: number;
+            /** Format: int64 */
+            version: number;
+        };
+        TarifaVista: {
+            /** Format: int64 */
+            id: number;
+            nombre: string;
+            /** Format: int64 */
+            precioUnidad?: number;
+            /** Format: int64 */
+            precioMediaDocena?: number;
+            /** Format: int64 */
+            precioDocena?: number;
+            comun: boolean;
+            activo: boolean;
+            /** Format: int64 */
+            version: number;
+        };
+        AsignarTarifaRequest: {
+            /** Format: int64 */
+            tarifaId: number;
+        };
+        TarifaDeProducto: {
+            /** Format: int64 */
+            productoId: number;
+            /** Format: int64 */
+            tarifaId: number;
+            tarifaNombre: string;
+        };
+        ActualizarComboRequest: {
+            nombre?: string;
+            /** Format: int32 */
+            cantidad?: number;
+            /** Format: int64 */
+            precio?: number;
+            tarifaIds?: number[];
+            /** Format: int64 */
+            version: number;
+        };
+        ComboVista: {
+            /** Format: int64 */
+            id: number;
+            nombre: string;
+            /** Format: int32 */
+            cantidad: number;
+            /** Format: int64 */
+            precio: number;
+            tarifas: components["schemas"]["TarifaAdmitida"][];
+            activo: boolean;
+            /** Format: int64 */
+            version: number;
+        };
+        TarifaAdmitida: {
+            /** Format: int64 */
+            id: number;
+            nombre: string;
+        };
         IngresoProductoRequest: {
             cantidad: number;
             usarInsumos: boolean;
@@ -573,6 +810,52 @@ export interface components {
             /** Format: int64 */
             costoCentavos: number;
             costoUnitario: number;
+        };
+        TarifaRequest: {
+            nombre: string;
+            /** Format: int64 */
+            precioUnidad?: number;
+        };
+        Cotizar: {
+            /** Format: int64 */
+            comboId?: number;
+            lineas: components["schemas"]["LineaACotizar"][];
+        };
+        LineaACotizar: {
+            /** Format: int64 */
+            productoId: number;
+            /** Format: int32 */
+            cantidad: number;
+        };
+        Cotizacion: {
+            /** Format: int64 */
+            total: number;
+            /** Format: int64 */
+            totalSinCombo: number;
+            /** Format: int64 */
+            comboId?: number;
+            comboNombre?: string;
+            lineas: components["schemas"]["LineaCotizada"][];
+        };
+        LineaCotizada: {
+            /** Format: int64 */
+            productoId: number;
+            nombre: string;
+            tarifaNombre: string;
+            /** Format: int32 */
+            cantidad: number;
+            /** Format: int64 */
+            precioUnidad: number;
+            /** Format: int64 */
+            subtotal: number;
+        };
+        GuardarCombo: {
+            nombre?: string;
+            /** Format: int32 */
+            cantidad?: number;
+            /** Format: int64 */
+            precio?: number;
+            tarifaIds: number[];
         };
         MovimientoVista: {
             /** Format: int64 */
@@ -670,6 +953,53 @@ export interface components {
             total: number;
             /** Format: int32 */
             totalPaginas: number;
+        };
+        MargenCombo: {
+            /** Format: int64 */
+            comboId: number;
+            nombre: string;
+            /** Format: int32 */
+            cantidad: number;
+            /** Format: int64 */
+            precio: number;
+            /** Format: int32 */
+            productosAdmitidos: number;
+            /** Format: int32 */
+            productosSinCosto: number;
+            rango?: components["schemas"]["RangoMargen"];
+        };
+        MargenFormatos: {
+            /** Format: int64 */
+            unidad: number;
+            /** Format: int64 */
+            mediaDocena: number;
+            /** Format: int64 */
+            docena: number;
+        };
+        MargenProducto: {
+            /** Format: int64 */
+            productoId: number;
+            nombre: string;
+            /** Format: int64 */
+            tarifaId: number;
+            tarifaNombre: string;
+            /** Format: int64 */
+            precioUnidad?: number;
+            /** @enum {string} */
+            estadoCosto: "SIN_RECETA" | "INCOMPLETO" | "COMPLETO";
+            /** Format: int64 */
+            costoUnidad?: number;
+            margen?: components["schemas"]["MargenFormatos"];
+        };
+        MargenesCatalogo: {
+            productos: components["schemas"]["MargenProducto"][];
+            combos: components["schemas"]["MargenCombo"][];
+        };
+        RangoMargen: {
+            /** Format: int64 */
+            minimo: number;
+            /** Format: int64 */
+            maximo: number;
         };
         CsrfToken: {
             token?: string;
@@ -867,6 +1197,106 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["InsumoResponse"];
+                };
+            };
+        };
+    };
+    actualizarTarifa: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ActualizarTarifaRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["TarifaVista"];
+                };
+            };
+        };
+    };
+    tarifaDeProducto: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                productoId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["TarifaDeProducto"];
+                };
+            };
+        };
+    };
+    asignarTarifa: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                productoId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AsignarTarifaRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["TarifaDeProducto"];
+                };
+            };
+        };
+    };
+    actualizarCombo: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ActualizarComboRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ComboVista"];
                 };
             };
         };
@@ -1350,6 +1780,216 @@ export interface operations {
             };
         };
     };
+    tarifas: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["TarifaVista"][];
+                };
+            };
+        };
+    };
+    crearTarifa: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description UUID chosen by the client per submission: the same key and request run once (24 h); a retry answers the first result */
+                "Idempotency-Key": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TarifaRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["TarifaVista"];
+                };
+            };
+        };
+    };
+    reactivarTarifa: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description UUID chosen by the client per submission: the same key and request run once (24 h); a retry answers the first result */
+                "Idempotency-Key": string;
+            };
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    desactivarTarifa: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description UUID chosen by the client per submission: the same key and request run once (24 h); a retry answers the first result */
+                "Idempotency-Key": string;
+            };
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    cotizar: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Cotizar"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Cotizacion"];
+                };
+            };
+        };
+    };
+    combos: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ComboVista"][];
+                };
+            };
+        };
+    };
+    crearCombo: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description UUID chosen by the client per submission: the same key and request run once (24 h); a retry answers the first result */
+                "Idempotency-Key": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GuardarCombo"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ComboVista"];
+                };
+            };
+        };
+    };
+    reactivarCombo: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description UUID chosen by the client per submission: the same key and request run once (24 h); a retry answers the first result */
+                "Idempotency-Key": string;
+            };
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    desactivarCombo: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description UUID chosen by the client per submission: the same key and request run once (24 h); a retry answers the first result */
+                "Idempotency-Key": string;
+            };
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     saldos: {
         parameters: {
             query: {
@@ -1444,6 +2084,26 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["CompraDetalle"];
+                };
+            };
+        };
+    };
+    margenes: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["MargenesCatalogo"];
                 };
             };
         };
