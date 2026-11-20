@@ -1,0 +1,266 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=1366">
+<title>Tomar pedido · 03 Como la comanda de papel</title>
+<!--
+  Direction 03: the screen copies the paper comanda (number, name, the 12 flavours as fixed lines)
+  and the kitchen wall (the 15-minute times as a column on the left).
+  Colours and font family come only from design/system.md. Sizes are a justified exception for this
+  counter screen (brief: body ≥18px, targets ≥56px, older staff): 18 / 20 / 24 / 32 / 44 px.
+-->
+<style>
+  :root {
+    --color-page:#faf0e2; --color-panel:#fffcf7; --color-wash:#f6e3c8; --color-pastel:#f0d2a8;
+    --color-ink:#2b1910; --color-soft:#6a5244; --color-bordo:#7a1c08; --color-bordo-strong:#541203;
+    --color-accent:#9a3412; --color-line:#ebdcc6; --color-line-strong:#9c8170;
+    --color-ok:#2e6a2c; --color-ok-wash:#e5efda; --color-focus:#9a3412;
+    --font-sans:"Inter Variable", ui-sans-serif, system-ui, sans-serif;
+    --radius-panel:0.5rem; --radius-control:0.375rem;
+  }
+  * { box-sizing:border-box; }
+  html, body { margin:0; }
+  body { width:1366px; height:768px; display:grid; grid-template-columns:200px 1fr; gap:12px; padding:12px; background:var(--color-page); color:var(--color-ink); font-family:var(--font-sans); font-size:18px; line-height:1.35; }
+  :focus-visible { outline:3px solid var(--color-focus); outline-offset:2px; }
+  button { font:inherit; color:inherit; cursor:pointer; }
+  button[aria-disabled="true"] { cursor:not-allowed; opacity:.5; }
+  .num { font-variant-numeric:tabular-nums; }
+  svg.i { width:22px; height:22px; flex:none; }
+  .grow { flex:1; }
+  .btn { display:inline-flex; align-items:center; justify-content:center; gap:6px; min-height:56px; padding:6px 16px; border-radius:var(--radius-control); font-weight:600; border:1px solid var(--color-line-strong); background:var(--color-panel); transition:background-color 150ms; }
+  .btn:hover { background:var(--color-wash); }
+  .btn.primary, .btn.sel { background:var(--color-bordo); border-color:var(--color-bordo); color:#ffffff; }
+  .btn.primary:hover, .btn.sel:hover { background:var(--color-bordo-strong); }
+  kbd { font:inherit; font-size:14px; border:1px solid currentColor; border-radius:4px; padding:0 4px; }
+
+  /* The kitchen wall */
+  .pared { background:var(--color-panel); border:1px solid var(--color-line); border-radius:var(--radius-panel); padding:10px; display:flex; flex-direction:column; gap:5px; }
+  .pared h2 { font-size:20px; margin:0 0 2px; }
+  .pared p { margin:0 0 4px; font-size:16px; color:var(--color-soft); }
+  .pared .btn { width:100%; font-size:24px; justify-content:flex-start; padding:0 14px; }
+  .pared .btn.ya { font-size:18px; line-height:1.15; text-align:left; }
+  .pared .ahora { font-size:15px; color:var(--color-soft); text-align:center; }
+
+  /* The paper comanda */
+  .hoja { background:var(--color-panel); border:1px solid var(--color-line-strong); border-radius:var(--radius-panel); padding:12px 16px; display:flex; flex-direction:column; gap:10px; min-width:0; }
+  .cab { display:flex; align-items:flex-end; gap:16px; padding-bottom:10px; border-bottom:2px solid var(--color-ink); }
+  .nro { display:flex; flex-direction:column; align-items:center; }
+  .nro small { font-size:15px; color:var(--color-soft); }
+  .n { font-size:40px; font-weight:700; line-height:1; padding:4px 14px; border:3px solid transparent; border-radius:9999px; }
+  .n.circ { border-color:var(--color-ink); }
+  label { display:block; font-size:16px; font-weight:600; margin-bottom:2px; }
+  label span { font-weight:400; color:var(--color-soft); }
+  input { font:inherit; font-size:20px; width:100%; min-height:56px; padding:0 12px; border:1px solid var(--color-line-strong); border-radius:var(--radius-control); background:var(--color-panel); color:var(--color-ink); }
+  input:hover { border-color:var(--color-soft); } input:focus-visible { border-color:var(--color-accent); }
+  .campo { flex:1; }
+  .retira { min-width:190px; }
+  .retira strong { display:flex; align-items:center; min-height:56px; font-size:26px; }
+  .retira strong.falta { font-size:18px; color:var(--color-accent); }
+  .pill { display:inline-flex; align-items:center; border-radius:9999px; padding:2px 10px; font-size:15px; font-weight:600; background:var(--color-pastel); color:var(--color-bordo); white-space:nowrap; align-self:flex-start; }
+
+  .gustos { display:grid; grid-template-columns:1fr 1fr; gap:0 24px; }
+  .colh { display:grid; grid-template-columns:1fr 184px 128px; gap:8px; font-size:14px; font-weight:600; text-transform:uppercase; letter-spacing:0.05em; color:var(--color-soft); padding:0 0 4px; border-bottom:1px solid var(--color-line-strong); }
+  .colh span:nth-child(2), .colh span:nth-child(3) { text-align:center; }
+  .fila { display:grid; grid-template-columns:1fr 184px 128px; gap:8px; align-items:center; padding:3px 0; border-bottom:1px solid var(--color-line); min-height:63px; }
+  .fila.en { background:var(--color-page); }
+  .fila .nom { font-size:20px; font-weight:600; display:flex; align-items:center; gap:6px; }
+  .fila .key { font-size:13px; font-weight:400; color:var(--color-soft); border:1px solid var(--color-line-strong); border-radius:4px; padding:0 3px; }
+  .st { font-size:16px; display:flex; align-items:center; gap:6px; }
+  .lv-mucho { color:var(--color-ok); } .lv-hay { color:var(--color-soft); } .lv-pocas { color:var(--color-accent); } .lv-no { color:var(--color-soft); }
+  .ofre { color:var(--color-bordo); font-weight:600; display:inline-flex; align-items:center; gap:2px; }
+  .ctl { display:flex; align-items:center; gap:4px; }
+  .ctl .btn { min-width:56px; padding:0; }
+  .q { width:56px; height:56px; display:grid; place-items:center; font-size:26px; font-weight:700; border:3px solid transparent; border-radius:9999px; }
+  .q.h { border-color:var(--color-ink); }
+  .q.cero { color:var(--color-soft); font-weight:400; }
+  .seg { display:flex; }
+  .seg .btn { flex:1; padding:0 4px; font-size:17px; }
+  .seg .btn:first-child { border-radius:var(--radius-control) 0 0 var(--radius-control); }
+  .seg .btn:last-child { border-radius:0 var(--radius-control) var(--radius-control) 0; border-left:0; }
+  .nohay { grid-column:2 / 4; font-size:16px; color:var(--color-soft); display:flex; align-items:center; gap:6px; }
+
+  .combos { display:flex; gap:8px; align-items:center; }
+  .combos .btn { flex-direction:column; gap:0; line-height:1.15; padding:4px 12px; }
+  .combos .btn small { font-size:15px; font-weight:400; }
+  .combos .lbl { font-weight:600; }
+  .estado { font-weight:600; margin:0; }
+  .estado.falta { color:var(--color-accent); }
+
+  .pie { display:flex; align-items:center; gap:16px; border-top:2px solid var(--color-ink); padding-top:10px; margin-top:auto; }
+  .tot { font-size:36px; font-weight:700; margin:0; }
+  .det { margin:0; font-size:16px; color:var(--color-soft); }
+  .print { min-height:68px; font-size:24px; padding:0 28px; }
+  .faltan { margin:0; color:var(--color-accent); font-weight:600; font-size:17px; max-width:260px; }
+  .ok-msg { margin:0; background:var(--color-ok-wash); color:var(--color-ok); border-radius:var(--radius-control); padding:6px 10px; font-weight:600; font-size:16px; max-width:300px; }
+  .sr { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; }
+  @media (prefers-reduced-motion: reduce) { * { transition-duration:0.01ms !important; } }
+</style>
+</head>
+<body>
+<nav class="pared" aria-labelledby="h-retira">
+  <h2 id="h-retira">Retira</h2>
+  <p class="num">Como la pared de la cocina. Son las 20:02.</p>
+  <div id="slots" role="group" aria-labelledby="h-retira" style="display:flex;flex-direction:column;gap:5px"></div>
+  <p class="ahora" style="margin:auto 0 0;text-align:left;line-height:1.3">Atajos: <kbd>F1</kbd>…<kbd>F12</kbd> suman, <kbd>Mayús</kbd>+<kbd>F</kbd> quita, <kbd>Ctrl+P</kbd> imprime.</p>
+</nav>
+
+<main class="hoja" aria-labelledby="h-hoja">
+  <h1 id="h-hoja" class="sr">Comanda nueva</h1>
+  <div class="cab">
+    <div class="nro"><small>Pedido</small><span class="n num" id="nro"></span></div>
+    <div class="campo"><label for="nom">Nombre <span>(opcional)</span></label><input id="nom" autocomplete="off" placeholder="Ej.: María"></div>
+    <div class="campo"><label for="tel">Teléfono <span>(opcional)</span></label><input id="tel" inputmode="tel" autocomplete="off" placeholder="Ej.: 351 555-1234"></div>
+    <div class="retira"><p style="font-size:16px;font-weight:600;margin:0 0 2px">Retira</p><strong class="num" id="retira" aria-live="polite"></strong></div>
+    <span class="pill">Datos de ejemplo</span>
+  </div>
+
+  <div class="gustos" id="gustos"></div>
+
+  <div class="combos">
+    <span class="lbl" id="h-combo">Combo:</span>
+    <div id="combos" role="group" aria-labelledby="h-combo" style="display:flex;gap:8px"></div>
+    <span class="grow"></span>
+    <button class="btn" id="surtida" data-k="surtida"></button>
+  </div>
+  <p class="estado" id="estado" aria-live="polite"></p>
+
+  <div class="pie">
+    <div><span>Total</span><p class="tot num" id="total" aria-live="polite"></p></div>
+    <div class="grow"><p class="det num" id="det"></p><p class="det" style="color:var(--color-ink)">Se cobra al retirar (Mercado Pago o efectivo).</p></div>
+    <div id="aviso"></div>
+    <button class="btn primary print" id="print" data-k="print">
+      <svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 9V3h10v6"/><rect x="3" y="9" width="18" height="8" rx="1.5"/><path d="M7 14h10v7H7z"/></svg>
+      Imprimir comanda <kbd>Ctrl+P</kbd>
+    </button>
+  </div>
+</main>
+<script>
+const PRECIO = { comun:1500, lomo:2000 };
+const GUSTOS = [
+  ['carne-suave','Carne suave',46,'comun'],['carne-picante','Carne picante',31,'comun'],['pollo','Pollo',38,'comun'],['jyq','Jamón y queso',24,'comun'],
+  ['humita','Humita',8,'comun'],['caprese','Caprese',15,'comun'],['verdura','Verdura',12,'comun'],['cyq','Cebolla y queso',27,'comun'],
+  ['roquefort','Roquefort',5,'comun'],['arabe','Árabe',19,'comun'],['lomo','Lomo',0,'lomo'],['atun','Atún',9,'comun']
+].map(([id,n,s,t]) => ({ id, n, s, t }));
+const COMBOS = [
+  { id:'', n:'Ninguno', d:'por unidad' },
+  { id:'media', n:'Media docena', c:6, p:8500, sinLomo:true },
+  { id:'docena', n:'Docena', c:12, p:16000, sinLomo:true },
+  { id:'d25', n:'2,5 docenas sin lomo', c:30, p:35000, sinLomo:true },
+];
+const SLOTS = ['ya','20:15','20:30','20:45','21:00','21:15','21:30','21:45','22:00'];
+const S = { q:{}, m:{}, combo:'', slot:null, num:37, msg:'' };
+const $ = id => document.getElementById(id);
+const plata = n => '$ ' + n.toLocaleString('es-AR');
+const CHECK = '<svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7"/></svg>';
+const MAS = '<svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>';
+const MENOS = '<svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14"/></svg>';
+const SUBE = '<svg class="i" style="width:16px;height:16px" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5"/><path d="m6 11 6-6 6 6"/></svg>';
+const BAN = '<svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m5.6 5.6 12.8 12.8"/></svg>';
+
+const combo = () => COMBOS.find(c => c.id && c.id === S.combo);
+const cant = () => Object.values(S.q).reduce((a, b) => a + b, 0);
+const queda = g => g.s - (S.q[g.id] || 0);
+const permitido = g => !(combo() && combo().sinLomo && g.t === 'lomo');
+const nivel = r => r >= 30 ? ['mucho','Hay mucho'] : r >= 10 ? ['hay','Hay'] : r > 0 ? ['pocas','Quedan pocas'] : ['no','No hay'];
+function motivoNo(g) {
+  if (g.s === 0) return 'No hay hoy: no se puede agregar';
+  if (queda(g) <= 0) return 'Ya pediste todas las que hay';
+  if (!permitido(g)) return 'No entra en este combo';
+  const c = combo(); if (c && cant() >= c.c) return 'El combo ya está completo';
+  return '';
+}
+const ofrecer = () => GUSTOS.filter(g => permitido(g) && queda(g) > 0).sort((a, b) => queda(b) - queda(a)).slice(0, 3).map(g => g.id);
+function meta() { const c = combo(); if (c) return c.c; const n = cant(); return n < 12 ? 12 : Math.ceil((n + 1) / 12) * 12; }
+let avisoT;
+function sumar(id, d) {
+  const g = GUSTOS.find(x => x.id === id);
+  if (d > 0 && motivoNo(g)) { $('estado').textContent = g.n + ': ' + motivoNo(g); $('estado').className = 'estado falta'; clearTimeout(avisoT); avisoT = setTimeout(render, 2500); return; }
+  const v = Math.max(0, (S.q[id] || 0) + d);
+  if (v) { S.q[id] = v; S.m[id] = S.m[id] || 'H'; } else { delete S.q[id]; delete S.m[id]; }
+  S.msg = ''; render();
+}
+function surtida() {
+  let falta = meta() - cant();
+  const el = GUSTOS.filter(g => permitido(g) && queda(g) > 0).sort((a, b) => queda(b) - queda(a)).slice(0, 6);
+  for (let i = 0; falta > 0 && el.some(g => queda(g) > 0) && i < 500; i++) {
+    const g = el[i % el.length];
+    if (queda(g) > 0) { S.q[g.id] = (S.q[g.id] || 0) + 1; S.m[g.id] = S.m[g.id] || 'H'; falta--; }
+  }
+  S.msg = ''; render();
+}
+function precio() { const c = combo(); if (c) return cant() === c.c ? c.p : null; return GUSTOS.reduce((a, g) => a + (S.q[g.id] || 0) * PRECIO[g.t], 0); }
+function faltan() {
+  const p = [];
+  if (!cant()) p.push('Anotá al menos una empanada.');
+  const c = combo(); if (c && cant() && cant() < c.c) p.push(`Faltan ${c.c - cant()} para completar el combo.`);
+  if (c && cant() > c.c) p.push(`Sobran ${cant() - c.c} para el combo: quitá ${cant() - c.c} o elegí otro.`);
+  if (S.slot === null) p.push('Elegí la hora a la izquierda, o Mostrador.');
+  return p;
+}
+function fila(g, i) {
+  const q = S.q[g.id] || 0, r = queda(g), [lv, txt] = nivel(r), no = motivoNo(g), h = S.m[g.id] !== 'F', of = ofrecer().includes(g.id);
+  const st = `<span class="st lv-${lv} num"><strong>${txt}</strong>${r > 0 ? ': ' + r : ''}${of ? ` · <span class="ofre">${SUBE}Ofrecé</span>` : ''}</span>`;
+  if (!g.s) return `<div class="fila" role="group" aria-label="${g.n}"><div><span class="nom">${g.n}<span class="key" aria-hidden="true">F${i + 1}</span></span>${st}</div><span class="nohay">${BAN}No hay hoy: no se puede anotar</span></div>`;
+  return `<div class="fila ${q ? 'en' : ''}" role="group" aria-label="${g.n}">
+    <div><span class="nom">${g.n}<span class="key" aria-hidden="true">F${i + 1}</span></span>${st}</div>
+    <div class="ctl"><button class="btn" data-k="m-${g.id}" aria-label="Quitar una de ${g.n}" aria-disabled="${q ? 'false' : 'true'}" onclick="sumar('${g.id}',-1)">${MENOS}</button>
+      <span class="q num ${q ? (h ? 'h' : '') : 'cero'}" aria-label="${q} ${q ? (h ? 'al horno' : 'fritas') : ''}">${q || '0'}</span>
+      <button class="btn" data-k="p-${g.id}" aria-label="Sumar una de ${g.n}" aria-disabled="${no ? 'true' : 'false'}" ${no ? `title="${no}"` : ''} onclick="sumar('${g.id}',1)">${MAS}</button></div>
+    <div class="seg" role="group" aria-label="Cocción de ${g.n}">
+      <button class="btn ${q && h ? 'sel' : ''}" aria-pressed="${!!q && h}" aria-disabled="${q ? 'false' : 'true'}" data-k="h-${g.id}" onclick="if(S.q['${g.id}']){S.m['${g.id}']='H';render()}">Horno</button>
+      <button class="btn ${q && !h ? 'sel' : ''}" aria-pressed="${!!q && !h}" aria-disabled="${q ? 'false' : 'true'}" data-k="f-${g.id}" onclick="if(S.q['${g.id}']){S.m['${g.id}']='F';render()}">Frita</button>
+    </div></div>`;
+}
+function render() {
+  const foco = document.activeElement && document.activeElement.dataset && document.activeElement.dataset.k;
+  const c = combo(), n = cant(), v = Object.keys(S.q).map(k => S.m[k]);
+  const todoH = v.length && !v.includes('F');
+  $('nro').textContent = S.num;
+  $('nro').className = 'n num' + (todoH ? ' circ' : '');
+  $('nro').setAttribute('aria-label', `Pedido número ${S.num}` + (todoH ? ', todo al horno' : ''));
+
+  $('slots').innerHTML = SLOTS.map(s => { const sel = S.slot === s; return `<button class="btn num ${s === 'ya' ? 'ya' : ''} ${sel ? 'sel' : ''}" aria-pressed="${sel}" data-k="s-${s}" onclick="S.slot='${s}';S.msg='';render()">${sel ? CHECK : ''}${s === 'ya' ? 'Mostrador /<br>ahora' : s}</button>`; }).join('');
+  $('retira').textContent = S.slot === null ? 'Elegí a la izquierda' : S.slot === 'ya' ? 'Mostrador' : S.slot;
+  $('retira').className = 'num' + (S.slot === null ? ' falta' : '');
+
+  const head = '<div class="colh" aria-hidden="true"><span>Gusto y lo que hay</span><span>Cantidad</span><span>Horno o frita</span></div>';
+  $('gustos').innerHTML = `<div>${head}${GUSTOS.slice(0, 6).map((g, i) => fila(g, i)).join('')}</div><div>${head}${GUSTOS.slice(6).map((g, i) => fila(g, i + 6)).join('')}</div>`;
+
+  $('combos').innerHTML = COMBOS.map(x => { const sel = x.id === S.combo; return `<button class="btn ${sel ? 'sel' : ''}" aria-pressed="${sel}" data-k="c-${x.id}" onclick="S.combo='${x.id}';S.msg='';render()"><span style="display:inline-flex;gap:4px;align-items:center">${sel ? CHECK : ''}${x.n}</span><small class="num">${x.c ? x.c + ' · ' + plata(x.p) : x.d}</small></button>`; }).join('');
+  const falt = meta() - n;
+  $('surtida').innerHTML = MAS + (falt > 0 ? `Surtida sugerida (+${falt})` : 'Surtida sugerida');
+  $('surtida').setAttribute('aria-disabled', falt > 0 ? 'false' : 'true');
+  $('estado').textContent = c ? (n < c.c ? `${c.n}: llevás ${n} de ${c.c}. Faltan ${c.c - n}.` : n > c.c ? `${c.n} es de ${c.c} y llevás ${n}: quitá ${n - c.c} o elegí otro combo.` : `${c.n}: completo.`) : n ? `Llevás ${n} empanada${n === 1 ? '' : 's'}. “Surtida sugerida” completa la docena con las que más hay.` : 'Anotá cada gusto con + o usá “Surtida sugerida”.';
+  $('estado').className = 'estado' + (c && n !== c.c ? ' falta' : '');
+
+  const p = precio();
+  $('total').textContent = p === null ? '—' : plata(p);
+  const com = GUSTOS.filter(g => g.t === 'comun').reduce((a, g) => a + (S.q[g.id] || 0), 0), lo = n - com;
+  $('det').textContent = c ? (n === c.c ? `${c.n}: ${c.c} por ${plata(c.p)}` : `El precio del combo (${plata(c.p)}) va cuando esté completo.`) : n ? [com ? `${com} × $ 1.500` : '', lo ? `${lo} Lomo × $ 2.000` : ''].filter(Boolean).join(' + ') : 'Común $ 1.500 c/u · Lomo $ 2.000 c/u';
+
+  const f = faltan();
+  $('aviso').innerHTML = S.msg ? `<p class="ok-msg" role="status">${S.msg}</p>` : f.length ? `<p class="faltan" id="falta1">${f[0]}</p>` : '';
+  $('print').setAttribute('aria-disabled', f.length ? 'true' : 'false');
+  if (f.length) $('print').setAttribute('aria-describedby', 'falta1'); else $('print').removeAttribute('aria-describedby');
+  if (foco) { const el = document.querySelector(`[data-k="${foco}"]`); if (el) el.focus(); }
+}
+function imprimir() {
+  if (faltan().length) return;
+  const hecho = S.num, quien = $('nom').value.trim();
+  Object.assign(S, { q:{}, m:{}, combo:'', slot:null, num:S.num + 1 });
+  $('nom').value = ''; $('tel').value = '';
+  S.msg = `Se imprimió la N° ${hecho}${quien ? ' de ' + quien : ''} (local y cocina). Hoja nueva: N° ${S.num}.`;
+  render(); $('nom').focus();
+}
+$('print').onclick = imprimir;
+$('surtida').onclick = () => { if ($('surtida').getAttribute('aria-disabled') !== 'true') surtida(); };
+document.addEventListener('keydown', e => {
+  const m = /^F(\d{1,2})$/.exec(e.key);
+  if (m && +m[1] >= 1 && +m[1] <= 12) { e.preventDefault(); sumar(GUSTOS[+m[1] - 1].id, e.shiftKey ? -1 : 1); }
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'p') { e.preventDefault(); imprimir(); }
+});
+render();
+</script>
+</body>
+</html>

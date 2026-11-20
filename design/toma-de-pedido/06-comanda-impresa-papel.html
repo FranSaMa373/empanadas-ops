@@ -1,0 +1,213 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=1366">
+<title>Comanda impresa · 06 Copia de la comanda de papel (80 mm)</title>
+<!--
+  T3 printed comanda (S10, S13, L6–L9): it copies the preprinted paper comanda the shop already knows.
+  Products in two columns (ceil(n/2) rows) with an H and an F column each; the quantity goes in its column;
+  every OVEN quantity (H) is circled, fried quantities (F) are plain; empty cells stay blank.
+  No MIXTO box, no FRITA labels: the column and the circle already say it. Time is the biggest thing.
+  Paper is #ffffff, print is Ink; the page around it uses design/system.md tokens only.
+  T4 (owner review L11): order number on the name line and the same size ("N° 41 · María"); total and
+  breakdown compact; the flavour grid gets the room (taller rows, bigger quantities and circles), above all
+  on the COCINA copy, which keeps only the time, number/name and the flavours.
+-->
+<style>
+  :root {
+    --color-page:#faf0e2; --color-panel:#fffcf7; --color-wash:#f6e3c8; --color-pastel:#f0d2a8;
+    --color-ink:#2b1910; --color-soft:#6a5244; --color-bordo:#7a1c08;
+    --color-line:#ebdcc6; --color-line-strong:#9c8170; --color-focus:#9a3412;
+    --font-sans:"Inter Variable", ui-sans-serif, system-ui, sans-serif;
+    --radius-panel:0.5rem; --radius-control:0.375rem;
+    --shadow-popover:0 4px 12px -2px rgb(43 25 16 / 0.22);
+  }
+  * { box-sizing:border-box; }
+  html, body { margin:0; }
+  body { width:1366px; min-height:960px; background:var(--color-page); color:var(--color-ink); font-family:var(--font-sans); font-size:16px; line-height:1.4; padding:14px 22px; }
+  :focus-visible { outline:3px solid var(--color-focus); outline-offset:2px; }
+  p { margin:0; }
+  h1 { font-size:22px; font-weight:600; letter-spacing:-0.025em; margin:0; }
+  .top { display:flex; align-items:center; gap:16px; margin-bottom:12px; }
+  .grow { flex:1; }
+  .pill { display:inline-flex; align-items:center; border-radius:9999px; padding:2px 10px; font-size:14px; font-weight:600; background:var(--color-pastel); color:var(--color-bordo); }
+  .demo { border:2px dashed var(--color-line-strong); border-radius:var(--radius-control); padding:4px 10px; font-size:13px; color:var(--color-soft); display:flex; align-items:center; gap:8px; }
+  .dbtn { min-height:32px; min-width:48px; font:inherit; font-size:14px; font-weight:600; border:1px solid var(--color-line-strong); border-radius:var(--radius-control); background:var(--color-panel); color:var(--color-ink); cursor:pointer; }
+  .dbtn[aria-pressed="true"] { background:var(--color-ink); border-color:var(--color-ink); color:#ffffff; }
+
+  .ejemplos { display:flex; gap:28px; }
+  .ejemplo h2 { font-size:17px; font-weight:600; margin:0 0 2px; }
+  .ejemplo > p { margin:0 0 10px; color:var(--color-soft); font-size:14px; max-width:620px; min-height:40px; }
+  .copias { display:flex; gap:16px; align-items:flex-start; }
+
+  /* Paper: 80 mm roll, about 72 mm printable */
+  .ticket { width:80mm; background:#ffffff; color:var(--color-ink); padding:4mm; font-size:13px; line-height:1.3; box-shadow:var(--shadow-popover); font-variant-numeric:tabular-nums; }
+  .t-copia { display:block; text-align:center; font-weight:800; font-size:13px; letter-spacing:0.05em; border:2px solid var(--color-ink); padding:1px 0; margin-bottom:4px; }
+  .t-copia.coc { background:var(--color-ink); color:#ffffff; font-size:16px; }
+  .t-hora { text-align:center; border-bottom:2px solid var(--color-ink); padding-bottom:2px; }
+  .t-hora small { display:block; font-size:12px; font-weight:700; letter-spacing:0.05em; }
+  .t-hora strong { display:block; font-size:66px; font-weight:800; line-height:1; letter-spacing:-0.03em; }
+  .t-hora strong.mostr { font-size:40px; line-height:1.4; letter-spacing:0; }
+  .t-cab { font-size:17px; font-weight:700; line-height:1.25; margin-top:3px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .t-meta { font-size:11px; }
+
+  /* The preprinted grid: product | H | F, two columns */
+  .t-grilla { display:grid; grid-template-columns:1fr 1fr; gap:0 4px; margin-top:5px; }
+  .t-tab { border-collapse:collapse; width:100%; table-layout:fixed; }
+  .t-tab th, .t-tab td { border:1px solid var(--color-ink); padding:0; height:32px; }
+  .t-tab th { height:15px; font-size:10px; font-weight:800; line-height:1; }
+  .t-tab th:first-child { text-align:left; padding-left:3px; }
+  .t-tab col.h, .t-tab col.f { width:32px; }
+  .t-tab td.g { font-size:13px; font-weight:700; line-height:1.05; padding:0 2px 0 3px; overflow:hidden; }
+  .t-tab td.c { text-align:center; font-size:18px; font-weight:800; }
+  .t-o { display:inline-grid; place-items:center; width:28px; height:28px; border:2px solid var(--color-ink); border-radius:9999px; font-size:17px; }
+  /* Cocina: the grid is the point, so it gets the biggest rows, names and numbers */
+  .coc .t-tab th, .coc .t-tab td { height:40px; }
+  .coc .t-tab th { height:15px; }
+  .coc .t-tab td.g { font-size:13.5px; font-weight:800; padding:0 1px 0 2px; }
+  .coc .t-tab td.c { font-size:23px; }
+  .coc .t-o { width:31px; height:31px; border-width:2.5px; font-size:21px; }
+
+  .t-sep { border:0; border-top:1px dashed var(--color-ink); margin:4px 0 3px; }
+  .t-cant { font-size:13px; font-weight:700; margin-top:4px; }
+  .t-fila { display:flex; justify-content:space-between; }
+  .t-tot { font-size:14px; font-weight:800; }
+  .t-des { font-size:11px; line-height:1.3; }
+  .t-cobro { text-align:center; font-size:11px; font-weight:800; border:1px solid var(--color-ink); padding:1px; margin-top:4px; }
+  .t-corte { text-align:center; font-size:12px; color:var(--color-soft); margin-top:6px; border-top:1px dashed var(--color-line-strong); padding-top:2px; }
+
+  .notas { margin-top:16px; background:var(--color-panel); border:1px solid var(--color-line); border-radius:var(--radius-panel); padding:10px 16px; max-width:1320px; font-size:15px; }
+  .notas h2 { font-size:16px; margin:0 0 4px; }
+  .notas ul { margin:0; padding-left:20px; }
+  @media (prefers-reduced-motion: reduce) { * { transition-duration:0.01ms !important; } }
+</style>
+</head>
+<body>
+<header class="top">
+  <h1>Comanda impresa: igual a la de papel (80 mm, dos copias)</h1>
+  <span class="pill">Datos de ejemplo</span>
+  <span class="grow"></span>
+  <div class="demo" role="group" aria-labelledby="h-demo">
+    <p id="h-demo"><strong>Control del boceto</strong> (no se imprime). Productos en la comanda:</p>
+    <button class="dbtn" data-n="12">12</button><button class="dbtn" data-n="16">16</button>
+  </div>
+</header>
+
+<main class="ejemplos">
+  <section class="ejemplo" aria-labelledby="h-a">
+    <h2 id="h-a">Pedido por teléfono: N° 41, María, retira 20:30</h2>
+    <p>JyQ 3 al horno; Caprese 2 al horno y 1 frita; Pollo 3 y 3; Lomo 2 fritas. Al horno con redondel, fritas sin. El combo se aplicó solo.</p>
+    <div class="copias" id="copias-a"></div>
+  </section>
+  <section class="ejemplo" aria-labelledby="h-b">
+    <h2 id="h-b">Mostrador: N° 42, sin hora</h2>
+    <p>30 empanadas para llevar ya. Sin hora: arriba dice MOSTRADOR en grande, donde iría la hora.</p>
+    <div class="copias" id="copias-b"></div>
+  </section>
+</main>
+
+<aside class="notas" aria-labelledby="h-n">
+  <h2 id="h-n">Cómo se lee</h2>
+  <ul>
+    <li>La grilla es la comanda preimpresa: cada producto con su columna <strong>H</strong> (horno) y <strong>F</strong> (frita). Lo al horno va con redondel; lo frito, sin. Lo que no se pidió queda en blanco.</li>
+    <li>Los productos, su orden y su nombre corto salen de la configuración (borrador: “después lo cambiaremos”). Si hay más productos, la grilla crece (probá 16 arriba).</li>
+    <li>Número y nombre van juntos en una línea, del mismo tamaño. <strong>Copia local</strong>: total, combo y “A cobrar al retirar” en chico, abajo. <strong>Copia cocina</strong>: solo la hora, número y nombre, y la grilla grande (filas más altas, números y redondeles más grandes); sin precios ni hora de toma, para la pared de 15 minutos. El redondel exige imprimir en modo gráfico.</li>
+  </ul>
+</aside>
+
+<script>
+const PRECIO = { comun:1500, lomo:2000 };
+const COMBOS = [
+  { n:'Media docena', c:6, p:8500, t:['comun'] }, { n:'Docena', c:12, p:16000, t:['comun'] },
+  { n:'2,5 docenas sin lomo', c:30, p:35000, t:['comun'] }, { n:'2,5 docenas con lomo', c:30, p:40000, t:['comun','lomo'] },
+];
+/* Same product configuration as 05 (S13): [id, short name, tarifa, order, only in the 16 demo] */
+const CATALOGO = [
+  ['jyq','JyQ','comun',1], ['csuave','C. suave','comun',2], ['cpicante','C. picante','comun',3], ['pollo','Pollo','comun',4],
+  ['humita','Humita','comun',5], ['cyq','CyQ','comun',6], ['caprese','Caprese','comun',7], ['verdura','Verdura','comun',8],
+  ['roque','Roque','comun',9], ['arabe','Árabe','comun',10], ['atun','Atún','comun',11], ['lomo','Lomo','lomo',12],
+  ['cuchillo','Cuchillo','comun',3.5,1], ['ppicante','P. picante','comun',4.5,1], ['espinaca','Espinaca','comun',8.5,1], ['calabaza','Calabaza','comun',9.5,1],
+].map(([id, a, t, o, extra]) => ({ id, a, t, o, extra: !!extra }));
+let PRODUCTOS = [];
+const activos = n => { PRODUCTOS = CATALOGO.filter(g => n > 12 || !g.extra).sort((x, y) => x.o - y.o); };
+
+const A = { n:41, hora:'20:30', cli:'María', tel:'351 555-1234', tomado:'20:04',
+  h:{ jyq:3, caprese:2, pollo:3 }, f:{ caprese:1, pollo:3, lomo:2 } };
+const B = { n:42, hora:null, cli:null, tel:null, tomado:'20:09',
+  h:{ csuave:6, humita:3, arabe:6, verdura:6 }, f:{ humita:3, cyq:6 } };
+const plata = n => '$ ' + n.toLocaleString('es-AR');
+
+/* Same cheapest-price search as 05: combos filled only with admitted tarifas, plus loose units. */
+function cotizar(c, l) {
+  const W = l + 1, best = new Float64Array((c + 1) * W), pick = new Array((c + 1) * W);
+  for (let cc = 0; cc <= c; cc++) for (let ll = 0; ll <= l; ll++) {
+    let b = cc * PRECIO.comun + ll * PRECIO.lomo, ch = null;
+    for (const k of COMBOS) {
+      const okC = k.t.includes('comun'), okL = k.t.includes('lomo');
+      for (let x = okL ? Math.min(k.c, ll) : 0; x >= 0; x--) {
+        const y = k.c - x;
+        if (y > cc || (y > 0 && !okC)) continue;
+        const v = k.p + best[(cc - y) * W + (ll - x)];
+        if (v < b) { b = v; ch = [k, y, x]; }
+      }
+    }
+    best[cc * W + ll] = b; pick[cc * W + ll] = ch;
+  }
+  const usados = []; let cc = c, ll = l;
+  while (pick[cc * W + ll]) { const [k, y, x] = pick[cc * W + ll]; const u = usados.find(z => z.k === k); u ? u.n++ : usados.push({ k, n:1 }); cc -= y; ll -= x; }
+  return { total: best[c * W + l], unidad: c * PRECIO.comun + l * PRECIO.lomo, usados, sueltasC: cc, sueltasL: ll };
+}
+function sumas(p) {
+  let c = 0, l = 0, h = 0, f = 0;
+  CATALOGO.forEach(g => { const q = (p.h[g.id] || 0) + (p.f[g.id] || 0); h += p.h[g.id] || 0; f += p.f[g.id] || 0; if (g.t === 'lomo') l += q; else c += q; });
+  return { c, l, h, f, n: c + l };
+}
+function tabla(p, lista) {
+  const fila = g => { const h = p.h[g.id], f = p.f[g.id];
+    return `<tr><td class="g">${g.a}</td><td class="c">${h ? `<span class="t-o" aria-label="${h} al horno">${h}</span>` : ''}</td><td class="c">${f ? `<span aria-label="${f} fritas">${f}</span>` : ''}</td></tr>`; };
+  return `<table class="t-tab"><colgroup><col><col class="h"><col class="f"></colgroup><thead><tr><th scope="col">Gusto</th><th scope="col">H</th><th scope="col">F</th></tr></thead><tbody>${lista.map(fila).join('')}</tbody></table>`;
+}
+function grilla(p) {
+  const m = Math.ceil(PRODUCTOS.length / 2);
+  return `<div class="t-grilla">${tabla(p, PRODUCTOS.slice(0, m))}${tabla(p, PRODUCTOS.slice(m))}</div>`;
+}
+function cabeza(p, copia, coc) {
+  return `<span class="t-copia ${coc ? 'coc' : ''}">${copia}</span>
+    <div class="t-hora">${p.hora ? `<small>RETIRA</small><strong>${p.hora}</strong>` : `<small>SIN HORA</small><strong class="mostr">MOSTRADOR</strong>`}</div>
+    <p class="t-cab">N° ${p.n} · ${p.cli || 'Sin nombre'}</p>`;
+}
+function local(p) {
+  const s = sumas(p), q = cotizar(s.c, s.l);
+  const combo = q.usados.length ? q.usados.map(u => u.n > 1 ? `${u.k.n} ×${u.n}` : u.k.n).join(' + ') : 'Sin combo';
+  const sueltas = [q.sueltasC ? `${q.sueltasC} × $ 1.500` : '', q.sueltasL ? `${q.sueltasL} Lomo × $ 2.000` : ''].filter(Boolean).join(' + ');
+  return `<article class="ticket" aria-label="Copia local del pedido ${p.n}">
+    ${cabeza(p, 'COPIA LOCAL')}
+    <p class="t-meta">${p.tel ? 'Tel. ' + p.tel + ' · ' : ''}20/11 · tomado ${p.tomado}</p>
+    ${grilla(p)}
+    <hr class="t-sep">
+    <p class="t-fila t-tot"><span>${s.n} empanadas · TOTAL</span><span>${plata(q.total)}</span></p>
+    <p class="t-des">${combo}${sueltas ? ' + ' + sueltas : ''}${q.usados.length ? ` · ahorra ${plata(q.unidad - q.total)} (por unidad ${plata(q.unidad)})` : ''}</p>
+    <p class="t-cobro">A COBRAR AL RETIRAR</p>
+    <p class="t-corte">corte</p>
+  </article>`;
+}
+function cocina(p) {
+  const s = sumas(p);
+  return `<article class="ticket coc" aria-label="Copia cocina del pedido ${p.n}">
+    ${cabeza(p, 'COCINA', true)}
+    ${grilla(p)}
+    <p class="t-cant">${s.n} empanadas</p>
+    <p class="t-corte">corte</p>
+  </article>`;
+}
+function render() {
+  document.getElementById('copias-a').innerHTML = local(A) + cocina(A);
+  document.getElementById('copias-b').innerHTML = local(B) + cocina(B);
+  document.querySelectorAll('.dbtn').forEach(b => b.setAttribute('aria-pressed', String(+b.dataset.n === PRODUCTOS.length)));
+}
+document.querySelectorAll('.dbtn').forEach(b => b.onclick = () => { activos(+b.dataset.n); render(); });
+activos(12); render();
+</script>
+</body>
+</html>

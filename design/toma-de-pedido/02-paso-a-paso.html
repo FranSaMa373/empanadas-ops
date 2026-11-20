@@ -1,0 +1,291 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=1366">
+<title>Tomar pedido · 02 Paso a paso</title>
+<!--
+  Direction 02: one question per screen, the same six steps every time, a summary bar that never moves.
+  Colours and font family come only from design/system.md. Sizes are a justified exception for this
+  counter screen (brief: body ≥18px, targets ≥56px, older staff): 18 / 20 / 24 / 32 / 40 px.
+-->
+<style>
+  :root {
+    --color-page:#faf0e2; --color-panel:#fffcf7; --color-wash:#f6e3c8; --color-pastel:#f0d2a8;
+    --color-ink:#2b1910; --color-soft:#6a5244; --color-bordo:#7a1c08; --color-bordo-strong:#541203;
+    --color-accent:#9a3412; --color-accent-wash:#f9e3d8; --color-line:#ebdcc6; --color-line-strong:#9c8170;
+    --color-ok:#2e6a2c; --color-ok-wash:#e5efda; --color-focus:#9a3412;
+    --font-sans:"Inter Variable", ui-sans-serif, system-ui, sans-serif;
+    --radius-panel:0.5rem; --radius-control:0.375rem;
+  }
+  * { box-sizing:border-box; }
+  html, body { margin:0; }
+  body { width:1366px; height:768px; display:flex; flex-direction:column; background:var(--color-page); color:var(--color-ink); font-family:var(--font-sans); font-size:18px; line-height:1.4; }
+  :focus-visible { outline:3px solid var(--color-focus); outline-offset:2px; }
+  button { font:inherit; color:inherit; cursor:pointer; }
+  button[aria-disabled="true"] { cursor:not-allowed; opacity:.5; }
+  .num { font-variant-numeric:tabular-nums; }
+  svg.i { width:22px; height:22px; flex:none; }
+  .sr { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; }
+  .grow { flex:1; }
+  .btn { display:inline-flex; align-items:center; justify-content:center; gap:8px; min-height:56px; padding:8px 20px; border-radius:var(--radius-control); font-weight:600; border:1px solid var(--color-line-strong); background:var(--color-panel); transition:background-color 150ms; }
+  .btn:hover { background:var(--color-wash); }
+  .btn.primary, .btn.sel { background:var(--color-bordo); border-color:var(--color-bordo); color:#ffffff; }
+  .btn.primary:hover, .btn.sel:hover { background:var(--color-bordo-strong); }
+
+  header { display:flex; align-items:center; gap:16px; padding:8px 16px; background:var(--color-panel); border-bottom:1px solid var(--color-line); }
+  .n { font-size:36px; font-weight:700; line-height:1; padding:4px 12px; border:3px solid transparent; border-radius:9999px; }
+  .n.circ { border-color:var(--color-ink); }
+  .pasos { display:flex; gap:6px; list-style:none; margin:0; padding:0; }
+  .pasos button { min-height:56px; padding:4px 12px; border:1px solid var(--color-line-strong); border-radius:var(--radius-control); background:var(--color-panel); display:flex; align-items:center; gap:8px; font-size:17px; }
+  .pasos button[aria-current="step"] { background:var(--color-bordo); border-color:var(--color-bordo); color:#ffffff; font-weight:600; }
+  .pasos .d { width:28px; height:28px; border-radius:9999px; display:grid; place-items:center; font-weight:700; border:2px solid currentColor; font-size:15px; }
+  .pasos .hecho .d { background:var(--color-ok); border-color:var(--color-ok); color:#ffffff; }
+  .pill { display:inline-flex; align-items:center; border-radius:9999px; padding:2px 10px; font-size:15px; font-weight:600; background:var(--color-pastel); color:var(--color-bordo); white-space:nowrap; }
+
+  main { flex:1; padding:16px 24px; overflow:auto; }
+  h1 { font-size:32px; font-weight:700; letter-spacing:-0.025em; margin:0 0 4px; }
+  .ayuda { color:var(--color-soft); margin:0 0 16px; }
+
+  .opciones { display:grid; grid-template-columns:repeat(4,1fr); gap:12px; }
+  .op { min-height:150px; flex-direction:column; align-items:flex-start; justify-content:flex-start; text-align:left; padding:16px; gap:6px; font-size:24px; }
+  .op small { font-size:18px; font-weight:400; }
+  .op.sel small { color:#ffffff; }
+
+  .tiles { display:grid; grid-template-columns:repeat(4,1fr); gap:10px; }
+  .tile { background:var(--color-panel); border:1px solid var(--color-line); border-radius:var(--radius-panel); padding:10px 12px; display:grid; grid-template-columns:1fr auto; gap:6px 10px; align-items:center; }
+  .tile.en { border:2px solid var(--color-bordo); padding:9px 11px; }
+  .tile.cero { background:var(--color-wash); }
+  .nom { font-size:22px; font-weight:600; }
+  .stock { font-size:17px; display:flex; gap:8px; align-items:center; grid-column:1 / -1; }
+  .lv-mucho { color:var(--color-ok); } .lv-hay { color:var(--color-soft); } .lv-pocas { color:var(--color-accent); } .lv-no { color:var(--color-soft); }
+  .bar { height:8px; border-radius:9999px; background:var(--color-wash); border:1px solid var(--color-line-strong); flex:1; overflow:hidden; }
+  .bar b { display:block; height:100%; background:currentColor; }
+  .ofre { font-size:16px; font-weight:600; color:var(--color-bordo); display:inline-flex; gap:4px; align-items:center; }
+  .ctl { grid-column:1 / -1; display:flex; align-items:center; gap:8px; }
+  .ctl .btn { min-width:64px; padding:0; }
+  .ctl .q { flex:1; text-align:center; font-size:28px; font-weight:700; }
+  .razon { grid-column:1 / -1; margin:0; min-height:56px; display:flex; align-items:center; gap:6px; color:var(--color-soft); font-size:17px; }
+  .barra-gustos { display:flex; align-items:center; gap:16px; margin-bottom:12px; }
+  .progreso { font-size:22px; font-weight:600; }
+  .progreso.falta { color:var(--color-accent); }
+
+  .lineas { list-style:none; margin:0; padding:0; display:grid; grid-template-columns:1fr 1fr; gap:10px 24px; }
+  .lineas li { display:flex; align-items:center; gap:12px; background:var(--color-panel); border:1px solid var(--color-line); border-radius:var(--radius-panel); padding:8px 12px; }
+  .lq { width:56px; height:56px; display:grid; place-items:center; font-size:24px; font-weight:700; border:3px solid transparent; border-radius:9999px; flex:none; }
+  .lq.h { border-color:var(--color-ink); }
+  .ln { flex:1; font-size:22px; font-weight:600; }
+  .seg { display:flex; }
+  .seg .btn { min-width:120px; }
+  .seg .btn:first-child { border-radius:var(--radius-control) 0 0 var(--radius-control); }
+  .seg .btn:last-child { border-radius:0 var(--radius-control) var(--radius-control) 0; border-left:0; }
+
+  .slots { display:grid; grid-template-columns:repeat(5,1fr); gap:12px; }
+  .slots .btn { min-height:96px; font-size:32px; }
+  .slots .mostr { grid-column:span 2; font-size:26px; }
+
+  .campos { display:grid; grid-template-columns:1fr 1fr; gap:24px; max-width:900px; }
+  label { display:block; font-size:20px; font-weight:600; margin-bottom:6px; }
+  label span { font-weight:400; color:var(--color-soft); }
+  input { font:inherit; font-size:22px; width:100%; min-height:64px; padding:0 14px; border:1px solid var(--color-line-strong); border-radius:var(--radius-control); background:var(--color-panel); color:var(--color-ink); }
+  input:hover { border-color:var(--color-soft); } input:focus-visible { border-color:var(--color-accent); }
+  .hint { color:var(--color-soft); font-size:17px; margin:6px 0 0; }
+
+  .revisar { display:grid; grid-template-columns:1fr 420px; gap:24px; }
+  .resumen { background:var(--color-panel); border:1px solid var(--color-line); border-radius:var(--radius-panel); padding:16px; }
+  .resumen dl { display:grid; grid-template-columns:200px 1fr auto; gap:0; margin:0; }
+  .resumen dt, .resumen dd { padding:10px 0; border-bottom:1px solid var(--color-line); margin:0; display:flex; align-items:center; }
+  .resumen dt { color:var(--color-soft); }
+  .resumen dd { font-weight:600; }
+  .resumen .cambiar { min-height:44px; font-size:16px; padding:0 12px; margin:6px 0; }
+  .resumen .falta { color:var(--color-accent); }
+  .cierre { display:flex; flex-direction:column; gap:12px; }
+  .tot { font-size:40px; font-weight:700; margin:0; }
+  .cobro { margin:0; display:flex; gap:8px; align-items:center; }
+  .print { min-height:80px; font-size:26px; }
+  .ok-msg { background:var(--color-ok-wash); color:var(--color-ok); border-radius:var(--radius-control); padding:10px 12px; font-weight:600; display:flex; gap:8px; align-items:center; margin:0; }
+
+  footer { display:flex; align-items:center; gap:16px; padding:12px 24px; background:var(--color-panel); border-top:1px solid var(--color-line); }
+  .sum { font-size:20px; }
+  .sum strong { font-size:26px; }
+  kbd { font:inherit; font-size:14px; border:1px solid currentColor; border-radius:4px; padding:0 4px; }
+  @media (prefers-reduced-motion: reduce) { * { transition-duration:0.01ms !important; } }
+</style>
+</head>
+<body>
+<header>
+  <span class="n num" id="nro"></span>
+  <nav aria-label="Pasos del pedido"><ol class="pasos" id="pasos"></ol></nav>
+  <span class="grow"></span>
+  <span class="pill">Datos de ejemplo</span>
+</header>
+<main id="main" tabindex="-1"></main>
+<footer>
+  <p class="sum num grow" id="sum" aria-live="polite" style="margin:0"></p>
+  <button class="btn" id="atras">Atrás</button>
+  <button class="btn primary" id="sig"></button>
+</footer>
+<script>
+const PRECIO = { comun:1500, lomo:2000 };
+const GUSTOS = [
+  ['carne-suave','Carne suave',46,'comun'],['carne-picante','Carne picante',31,'comun'],['pollo','Pollo',38,'comun'],['jyq','Jamón y queso',24,'comun'],
+  ['humita','Humita',8,'comun'],['caprese','Caprese',15,'comun'],['verdura','Verdura',12,'comun'],['cyq','Cebolla y queso',27,'comun'],
+  ['roquefort','Roquefort',5,'comun'],['arabe','Árabe',19,'comun'],['lomo','Lomo',0,'lomo'],['atun','Atún',9,'comun']
+].map(([id,n,s,t]) => ({ id, n, s, t }));
+const COMBOS = [
+  { id:'media', n:'Media docena', c:6, p:8500, sinLomo:true },
+  { id:'docena', n:'Docena', c:12, p:16000, sinLomo:true },
+  { id:'d25', n:'2,5 docenas sin lomo', c:30, p:35000, sinLomo:true },
+  { id:'', n:'Por unidad', d:'Sin combo: cada una a su precio. Común $ 1.500, Lomo $ 2.000.' },
+];
+const SLOTS = ['ya','20:15','20:30','20:45','21:00','21:15','21:30','21:45','22:00'];
+const PASOS = ['Cuántas','Gustos','Horno o frita','Hora','Cliente','Imprimir'];
+const S = { paso:0, q:{}, m:{}, combo:null, slot:null, nom:'', tel:'', num:37, msg:'' };
+const $ = id => document.getElementById(id);
+const plata = n => '$ ' + n.toLocaleString('es-AR');
+const CHECK = '<svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7"/></svg>';
+const MAS = '<svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>';
+const MENOS = '<svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14"/></svg>';
+const SUBE = '<svg class="i" style="width:18px;height:18px" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5"/><path d="m6 11 6-6 6 6"/></svg>';
+const BAN = '<svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m5.6 5.6 12.8 12.8"/></svg>';
+
+const combo = () => COMBOS.find(c => c.id && c.id === S.combo);
+const cant = () => Object.values(S.q).reduce((a, b) => a + b, 0);
+const queda = g => g.s - (S.q[g.id] || 0);
+const permitido = g => !(combo() && combo().sinLomo && g.t === 'lomo');
+const nivel = r => r >= 30 ? ['mucho','Hay mucho'] : r >= 10 ? ['hay','Hay'] : r > 0 ? ['pocas','Quedan pocas'] : ['no','No hay'];
+function motivoNo(g) {
+  if (g.s === 0) return 'No hay hoy: no se puede agregar';
+  if (queda(g) <= 0) return 'Ya pediste todas las que hay';
+  if (!permitido(g)) return 'No entra en este combo';
+  const c = combo(); if (c && cant() >= c.c) return 'El combo ya está completo';
+  return '';
+}
+const ofrecer = () => GUSTOS.filter(g => permitido(g) && queda(g) > 0).sort((a, b) => queda(b) - queda(a)).slice(0, 3).map(g => g.id);
+function meta() { const c = combo(); if (c) return c.c; const n = cant(); return n < 12 ? 12 : Math.ceil((n + 1) / 12) * 12; }
+function sumar(id, d) {
+  const g = GUSTOS.find(x => x.id === id);
+  if (d > 0 && motivoNo(g)) return;
+  const v = Math.max(0, (S.q[id] || 0) + d);
+  if (v) { S.q[id] = v; S.m[id] = S.m[id] || 'H'; } else { delete S.q[id]; delete S.m[id]; }
+  render();
+}
+function surtida() {
+  let falta = meta() - cant();
+  const el = GUSTOS.filter(g => permitido(g) && queda(g) > 0).sort((a, b) => queda(b) - queda(a)).slice(0, 6);
+  for (let i = 0; falta > 0 && el.some(g => queda(g) > 0) && i < 500; i++) {
+    const g = el[i % el.length];
+    if (queda(g) > 0) { S.q[g.id] = (S.q[g.id] || 0) + 1; S.m[g.id] = S.m[g.id] || 'H'; falta--; }
+  }
+  render();
+}
+function precio() { const c = combo(); if (c) return cant() === c.c ? c.p : null; return GUSTOS.reduce((a, g) => a + (S.q[g.id] || 0) * PRECIO[g.t], 0); }
+function metodo() { const v = Object.keys(S.q).map(k => S.m[k]); return v.includes('H') && v.includes('F') ? 'mixto' : v.includes('F') ? 'frito' : v.length ? 'horno' : ''; }
+function faltan() {
+  const p = [];
+  if (S.combo === null) p.push([0, 'Falta elegir cuántas (combo o por unidad).']);
+  if (!cant()) p.push([1, 'Faltan los gustos.']);
+  const c = combo(); if (c && cant() && cant() < c.c) p.push([1, `Faltan ${c.c - cant()} empanadas para completar el combo.`]);
+  if (c && cant() > c.c) p.push([1, `Sobran ${cant() - c.c} para el combo: quitá ${cant() - c.c} o elegí otro combo.`]);
+  if (S.slot === null) p.push([3, 'Falta la hora de retiro (o Mostrador).']);
+  return p;
+}
+function listo(i) {
+  if (i === 0) return S.combo !== null;
+  if (i === 1) { const c = combo(); return cant() > 0 && (!c || cant() === c.c); }
+  if (i === 2) return cant() > 0;
+  if (i === 3) return S.slot !== null;
+  if (i === 4) return !!(S.nom || S.tel);
+  return false;
+}
+const ir = i => { S.paso = i; S.msg = ''; render(); $('main').focus(); };
+
+function vista() {
+  const c = combo(), n = cant();
+  if (S.paso === 0) return `<h1>¿Cuántas empanadas?</h1><p class="ayuda">Si pide un combo, elegilo. Si no, “Por unidad”.</p>
+    <div class="opciones" role="group" aria-label="Combo">${COMBOS.map(x => { const sel = S.combo === x.id; return `<button class="btn op ${sel ? 'sel' : ''}" aria-pressed="${sel}" data-k="c-${x.id}" onclick="S.combo='${x.id}';ir(1)">${sel ? CHECK : ''}<span>${x.n}</span><small class="num">${x.c ? x.c + ' empanadas<br>' + plata(x.p) + (x.sinLomo ? '<br>Sin lomo' : '') : x.d}</small></button>`; }).join('')}</div>
+    <p class="ayuda" style="margin-top:16px">Al tocar una opción pasás solo al paso 2.</p>`;
+  if (S.paso === 1) {
+    const of = ofrecer(), falt = meta() - n;
+    const prog = c ? (n < c.c ? `Llevás ${n} de ${c.c}. Faltan ${c.c - n}.` : n > c.c ? `El combo es de ${c.c} y llevás ${n}: quitá ${n - c.c}.` : `Completo: ${c.c} de ${c.c}.`) : `Llevás ${n}.`;
+    return `<div class="barra-gustos"><h1 style="margin:0">Gustos</h1><span class="progreso ${c && n !== c.c ? 'falta' : ''}" aria-live="polite">${prog}</span><span class="grow"></span>
+      <button class="btn" data-k="surt" aria-disabled="${falt > 0 ? 'false' : 'true'}" onclick="if(${falt}>0)surtida()">${MAS}Surtida sugerida${falt > 0 ? ` (+${falt} de las que más hay)` : ''}</button></div>
+      <div class="tiles">${GUSTOS.map(g => { const q = S.q[g.id] || 0, r = queda(g), [lv, txt] = nivel(r), no = motivoNo(g);
+        return `<div class="tile ${q ? 'en' : ''} ${g.s ? '' : 'cero'}" role="group" aria-label="${g.n}"><span class="nom">${g.n}</span>${of.includes(g.id) ? `<span class="ofre">${SUBE}Ofrecé</span>` : '<span></span>'}
+          <span class="stock lv-${lv} num"><span><strong>${txt}</strong>${r > 0 ? ': ' + r : ''}</span>${g.s ? `<span class="bar" aria-hidden="true"><b style="width:${Math.round(Math.max(0, r) / 46 * 100)}%"></b></span>` : ''}</span>
+          ${g.s ? `<div class="ctl"><button class="btn" data-k="m-${g.id}" aria-label="Quitar una de ${g.n}" aria-disabled="${q ? 'false' : 'true'}" onclick="sumar('${g.id}',-1)">${MENOS}</button><span class="q num">${q}</span><button class="btn" data-k="p-${g.id}" aria-label="Sumar una de ${g.n}" aria-disabled="${no ? 'true' : 'false'}" ${no ? `title="${no}"` : ''} onclick="sumar('${g.id}',1)">${MAS}</button></div>`
+          : `<p class="razon">${BAN}No hay hoy: no se puede agregar</p>`}</div>`; }).join('')}</div>`;
+  }
+  if (S.paso === 2) {
+    const lin = GUSTOS.filter(g => S.q[g.id]);
+    if (!lin.length) return `<h1>¿Horno o frita?</h1><p class="ayuda">Primero elegí los gustos.</p><button class="btn" onclick="ir(1)">Ir a Gustos</button>`;
+    return `<div class="barra-gustos"><h1 style="margin:0">¿Horno o frita?</h1><span class="grow"></span>
+      <button class="btn" data-k="tH" onclick="Object.keys(S.q).forEach(k=>S.m[k]='H');render()">Todas al horno</button>
+      <button class="btn" data-k="tF" onclick="Object.keys(S.q).forEach(k=>S.m[k]='F');render()">Todas fritas</button></div>
+      <p class="ayuda">Pueden mezclarse. El número con redondel quiere decir al horno, como en la comanda.</p>
+      <ul class="lineas">${lin.map(g => { const h = S.m[g.id] === 'H'; return `<li><span class="lq num ${h ? 'h' : ''}" aria-label="${S.q[g.id]} ${h ? 'al horno' : 'fritas'}">${S.q[g.id]}</span><span class="ln">${g.n}</span>
+        <div class="seg" role="group" aria-label="Cocción de ${g.n}"><button class="btn ${h ? 'sel' : ''}" aria-pressed="${h}" data-k="h-${g.id}" onclick="S.m['${g.id}']='H';render()">${h ? CHECK : ''}Horno</button><button class="btn ${h ? '' : 'sel'}" aria-pressed="${!h}" data-k="f-${g.id}" onclick="S.m['${g.id}']='F';render()">${h ? '' : CHECK}Frita</button></div></li>`; }).join('')}</ul>`;
+  }
+  if (S.paso === 3) return `<h1>¿A qué hora retira?</h1><p class="ayuda">Como en la pared de la cocina: cada 15 minutos. Si está en el mostrador, “Mostrador / ahora”.</p>
+    <div class="slots" role="group" aria-label="Hora de retiro">${SLOTS.map(s => { const sel = S.slot === s; return `<button class="btn num ${s === 'ya' ? 'mostr' : ''} ${sel ? 'sel' : ''}" aria-pressed="${sel}" data-k="s-${s}" onclick="S.slot='${s}';ir(4)">${sel ? CHECK : ''}${s === 'ya' ? 'Mostrador / ahora' : s}</button>`; }).join('')}</div>
+    <p class="ayuda" style="margin-top:16px">Al tocar una hora pasás solo al paso 5.</p>`;
+  if (S.paso === 4) return `<h1>¿A nombre de quién?</h1><p class="ayuda">Las dos cosas son opcionales. El número de pedido <strong>N° ${S.num}</strong> ya identifica la comanda, aunque haya dos María.</p>
+    <div class="campos"><div><label for="nom">Nombre <span>(opcional)</span></label><input id="nom" autocomplete="off" value="${S.nom}" oninput="S.nom=this.value;pie()" placeholder="Ej.: María"></div>
+    <div><label for="tel">Teléfono <span>(opcional)</span></label><input id="tel" inputmode="tel" autocomplete="off" value="${S.tel}" oninput="S.tel=this.value;pie()" placeholder="Ej.: 351 555-1234"><p class="hint">Cuando el pedido llegue por WhatsApp, se va a completar solo.</p></div></div>`;
+  const f = faltan(), p = precio(), lin = GUSTOS.filter(g => S.q[g.id]), met = metodo();
+  const fila = (t, v, i, mal) => `<dt>${t}</dt><dd class="${mal ? 'falta' : ''}">${v}</dd><dd><button class="btn cambiar" onclick="ir(${i})">Cambiar</button></dd>`;
+  return `<h1>Revisá y imprimí</h1><p class="ayuda">Leele el pedido al cliente antes de imprimir.</p>
+    <div class="revisar"><div class="resumen"><dl>
+      ${fila('Cuántas', S.combo === null ? 'Falta elegir' : c ? `${c.n} (${c.c})` : 'Por unidad', 0, S.combo === null)}
+      ${fila('Gustos', lin.length ? lin.map(g => `${S.q[g.id]} ${g.n}`).join(', ') : 'Faltan', 1, !lin.length || (c && n !== c.c))}
+      ${fila('Horno o frita', !met ? '—' : met === 'horno' ? 'Todas al horno (N° con redondel)' : met === 'frito' ? 'Todas fritas' : `Mixto: ${lin.filter(g => S.m[g.id] === 'H').reduce((a, g) => a + S.q[g.id], 0)} al horno, ${lin.filter(g => S.m[g.id] === 'F').reduce((a, g) => a + S.q[g.id], 0)} fritas`, 2)}
+      ${fila('Retira', S.slot === null ? 'Falta la hora' : S.slot === 'ya' ? 'Mostrador / ahora' : 'A las ' + S.slot, 3, S.slot === null)}
+      ${fila('Cliente', [S.nom, S.tel].filter(Boolean).join(' · ') || 'Sin nombre', 4)}
+    </dl></div>
+    <div class="cierre"><span>Total</span><p class="tot num">${p === null ? '—' : plata(p)}</p>
+      <p class="cobro">Se cobra al retirar (Mercado Pago o efectivo).</p>
+      ${S.msg ? `<p class="ok-msg" role="status">${CHECK}${S.msg}</p>` :
+      f.length ? `<p class="cobro" style="color:var(--color-accent);font-weight:600" id="fal">${f[0][1]}</p>` : ''}
+      ${S.msg ? `<button class="btn primary print" data-k="nuevo" onclick="nuevo()">Tomar el pedido N° ${S.num + 1}</button>` :
+      `<button class="btn primary print" data-k="print" aria-disabled="${f.length ? 'true' : 'false'}" ${f.length ? 'aria-describedby="fal"' : ''} onclick="imprimir()">Imprimir comanda <kbd>Ctrl+P</kbd></button>`}
+    </div></div>`;
+}
+function pie() {
+  const c = combo(), n = cant(), p = precio();
+  const partes = [`<strong>${n}</strong> empanada${n === 1 ? '' : 's'}`];
+  if (c) partes.push(c.n + (n < c.c ? ` (faltan ${c.c - n})` : n > c.c ? ` (sobran ${n - c.c})` : '')); else if (S.combo === '') partes.push('Por unidad');
+  if (S.slot) partes.push(S.slot === 'ya' ? 'Mostrador' : 'Retira ' + S.slot);
+  if (S.nom) partes.push(S.nom);
+  partes.push(p === null || !n ? 'Total —' : `Total <strong>${plata(p)}</strong>`);
+  $('sum').innerHTML = partes.join(' · ');
+}
+function render() {
+  const foco = document.activeElement && document.activeElement.dataset && document.activeElement.dataset.k;
+  const met = metodo();
+  $('nro').textContent = 'N° ' + S.num;
+  $('nro').className = 'n num' + (met === 'horno' ? ' circ' : '');
+  $('nro').setAttribute('aria-label', `Pedido número ${S.num}` + (met === 'horno' ? ', todo al horno' : ''));
+  $('pasos').innerHTML = PASOS.map((t, i) => `<li><button ${S.paso === i ? 'aria-current="step"' : ''} class="${listo(i) && S.paso !== i ? 'hecho' : ''}" onclick="ir(${i})"><span class="d">${listo(i) && S.paso !== i ? CHECK.replace('class="i"', 'class="i" style="width:16px;height:16px"') : i + 1}</span>${t}<span class="sr">${listo(i) ? ' (hecho)' : ''}</span></button></li>`).join('');
+  $('main').innerHTML = vista();
+  $('atras').setAttribute('aria-disabled', S.paso === 0 ? 'true' : 'false');
+  $('sig').innerHTML = S.paso < 5 ? `Siguiente: ${PASOS[S.paso + 1]} <kbd>Enter</kbd>` : 'Estás en el último paso';
+  $('sig').setAttribute('aria-disabled', S.paso === 5 ? 'true' : 'false');
+  pie();
+  if (foco) { const el = document.querySelector(`[data-k="${foco}"]`); if (el) el.focus(); }
+}
+function imprimir() {
+  if (faltan().length) { ir(faltan()[0][0]); return; }
+  S.msg = `Se imprimió la comanda N° ${S.num}${S.nom ? ' de ' + S.nom : ''} (local y cocina).`;
+  render(); const b = document.querySelector('[data-k="nuevo"]'); if (b) b.focus();
+}
+function nuevo() { Object.assign(S, { num:S.num + 1, paso:0, q:{}, m:{}, combo:null, slot:null, nom:'', tel:'', msg:'' }); render(); $('main').focus(); }
+$('atras').onclick = () => { if (S.paso > 0) ir(S.paso - 1); };
+$('sig').onclick = () => { if (S.paso < 5) ir(S.paso + 1); };
+document.addEventListener('keydown', e => {
+  if (e.key === 'Enter' && !(e.target.tagName === 'BUTTON')) { e.preventDefault(); if (S.paso < 5) ir(S.paso + 1); }
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'p') { e.preventDefault(); if (S.paso !== 5) ir(5); else if (!S.msg) imprimir(); }
+});
+render();
+</script>
+</body>
+</html>
