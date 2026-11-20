@@ -1,37 +1,94 @@
+import { useEffect, useId, useState } from 'react'
 import { Outlet, useLocation } from 'react-router'
-import { cn } from '../../shared/lib/cn'
 import { formatPesos } from '../../shared/lib/dinero'
 import { mensajeDeError } from '../../shared/lib/errores'
-import { formatFecha } from '../../shared/lib/fechas'
 import { estadoModal } from '../../shared/lib/useCerrarModal'
 import { useFiltrosUrl } from '../../shared/lib/useFiltrosUrl'
+import { useOrdenUrl } from '../../shared/lib/useOrdenUrl'
 import { Alert } from '../../shared/ui/Alert'
 import { Button, ButtonLink } from '../../shared/ui/Button'
 import { EmptyState } from '../../shared/ui/EmptyState'
 import { ErrorState } from '../../shared/ui/ErrorState'
-import { ItemMovil, ListaMovil } from '../../shared/ui/ListaMovil'
+import { BotonFiltros, ResumenFiltrado } from '../../shared/ui/Filtros'
 import { PageHeader } from '../../shared/ui/PageHeader'
 import { Cargando, Esqueleto } from '../../shared/ui/Skeleton'
-import { Cabecera, CabeceraTabla, Celda, Fila, GrupoFilas, Tabla } from '../../shared/ui/Tabla'
 import { IconoCalendario, IconoMas } from '../../shared/ui/icons'
-import { AccionesCosto, ConceptoCosto, type Acciones } from './AccionesCosto'
-import { etiquetaCategoria, etiquetaFrecuencia, type CostoFijoFila } from './finanzasApi'
+import type { Acciones } from './AccionesCosto'
+import {
+  CLAVES_FILTRO_COSTOS,
+  COLUMNAS_ORDEN_COSTOS,
+  esCategoria,
+  esEstadoCostos,
+  esFrecuencia,
+  filtrarCostos,
+  filtrosActivos,
+  ordenarCostos,
+  ORDEN_COSTOS_POR_DEFECTO,
+  sumaFiltrada,
+  type FiltrosCostos,
+} from './costosVista'
+import { FiltrosCostosPanel } from './FiltrosCostosPanel'
 import { PestaniasCostosFijos } from './PestaniasCostosFijos'
 import { useCostosFijos, useDesactivarCostoFijo, useReactivarCostoFijo, useResumen } from './queries'
 import { ResumenCostos } from './ResumenCostos'
+import { ListaCostosMovil, TablaCostos } from './TablaCostos'
 
-/** Route /costos-fijos: what the shop pays whether it sells or not. Inactive ones are hidden until asked for (?estado=todos). */
+const ESPERA_BUSQUEDA_MS = 300
+const CAMPOS_ORDEN = COLUMNAS_ORDEN_COSTOS.map((c) => c.campo)
+
+/**
+ * Route /costos-fijos: what the shop pays whether it sells or not. One shop has a handful of
+ * fixed costs, so every one (active or not) is fetched once and filtered and sorted here;
+ * filters and order live in the URL (?q=&categoria=&frecuencia=&estado=&orden=).
+ */
 export function CostosFijosPage() {
   const costos = useCostosFijos()
   const resumen = useResumen()
   const { search } = useLocation()
-  const { leer, fijar } = useFiltrosUrl()
+  const { leer, fijar, limpiar } = useFiltrosUrl()
+  const idFiltros = useId()
   const desactivar = useDesactivarCostoFijo()
   const reactivar = useReactivarCostoFijo()
-  const todos = leer('estado') === 'todos'
-  const inactivos = costos.data?.filter((c) => !c.activo).length ?? 0
-  const activos = (costos.data?.length ?? 0) - inactivos
-  const lista = costos.data?.filter((c) => todos || c.activo) ?? []
+  const { orden, fijarOrden, ordenarPor } = useOrdenUrl(CAMPOS_ORDEN, ORDEN_COSTOS_POR_DEFECTO)
+
+  const q = leer('q')
+  const categoriaUrl = leer('categoria')
+  const frecuenciaUrl = leer('frecuencia')
+  const estadoUrl = leer('estado')
+  const filtros: FiltrosCostos = {
+    q,
+    categoria: esCategoria(categoriaUrl) ? categoriaUrl : '',
+    frecuencia: esFrecuencia(frecuenciaUrl) ? frecuenciaUrl : '',
+    estado: esEstadoCostos(estadoUrl) ? estadoUrl : '',
+  }
+  const activos = filtrosActivos(filtros)
+  const [abierto, setAbierto] = useState(activos > 0)
+
+  // What the person types; it reaches the URL only after a short pause.
+  const [texto, setTexto] = useState(q)
+  const [qVisto, setQVisto] = useState(q)
+  if (q !== qVisto) {
+    setQVisto(q)
+    if (q !== texto.trim()) setTexto(q)
+  }
+  useEffect(() => {
+    const buscado = texto.trim()
+    if (buscado === q) return
+    const espera = window.setTimeout(() => fijar('q', buscado), ESPERA_BUSQUEDA_MS)
+    return () => window.clearTimeout(espera)
+  }, [texto, q, fijar])
+
+  const limpiarFiltros = () => {
+    setTexto('')
+    limpiar(CLAVES_FILTRO_COSTOS)
+  }
+
+  const todos = costos.data ?? []
+  const cantidadActivos = todos.filter((c) => c.activo).length
+  const lista = ordenarCostos(filtrarCostos(todos, filtros), orden)
+  const deEseEstado = filtrarCostos(todos, { q: '', categoria: '', frecuencia: '', estado: filtros.estado })
+  const filtrado = sumaFiltrada(lista)
+
   const error = desactivar.error ?? reactivar.error
   const acciones: Acciones = {
     search,
@@ -54,7 +111,12 @@ export function CostosFijosPage() {
       <PageHeader
         title="Costos fijos"
         description="Lo que pagás vendas o no, cada uno con su frecuencia. El sistema lo pasa a semana y a mes."
-        actions={nuevo}
+        actions={
+          <>
+            <BotonFiltros abierto={abierto} activos={activos} controla={idFiltros} onClick={() => setAbierto((v) => !v)} />
+            {nuevo}
+          </>
+        }
       />
       <PestaniasCostosFijos />
       {error && <Alert className="mb-4">{mensajeDeError(error)}</Alert>}
@@ -66,7 +128,7 @@ export function CostosFijosPage() {
         </Cargando>
       ) : costos.isError ? (
         <ErrorState error={costos.error} title="No se pudieron cargar los costos fijos" onRetry={() => void costos.refetch()} />
-      ) : costos.data.length === 0 ? (
+      ) : todos.length === 0 ? (
         <EmptyState
           title="Todavía no cargaste costos fijos"
           icon={<IconoCalendario className="size-7" />}
@@ -81,7 +143,8 @@ export function CostosFijosPage() {
         </EmptyState>
       ) : (
         <>
-          {activos > 0 &&
+          {/* The cards are always the totals of every active cost, whatever the filters show. */}
+          {cantidadActivos > 0 &&
             (resumen.isError ? (
               <Alert className="mb-4">{mensajeDeError(resumen.error, 'No se pudieron calcular los totales.')}</Alert>
             ) : resumen.data ? (
@@ -89,20 +152,59 @@ export function CostosFijosPage() {
             ) : (
               <Esqueleto className="mb-4 h-24 w-full" />
             ))}
-          {lista.length === 0 ? (
-            <p className="rounded-panel border border-dashed border-line-strong bg-panel p-4 text-base text-soft">
-              No hay costos fijos activos. Los desactivados no cuentan en los totales ni en el equilibrio.
-            </p>
-          ) : (
+
+          {abierto && (
+            <FiltrosCostosPanel
+              id={idFiltros}
+              filtros={filtros}
+              texto={texto}
+              onTexto={setTexto}
+              fijar={fijar}
+              orden={orden}
+              onCambiarOrden={fijarOrden}
+            />
+          )}
+
+          {activos > 0 && lista.length > 0 && (
             <>
-              <TablaCostos lista={lista} acciones={acciones} />
-              <ListaCostosMovil lista={lista} acciones={acciones} />
+              <ResumenFiltrado
+                mostrando={lista.length}
+                total={deEseEstado.length}
+                unidad={['costo fijo', 'costos fijos']}
+                onLimpiar={limpiarFiltros}
+              />
+              {filtrado.cantidad > 0 && (
+                <p className="-mt-1 mb-3 text-sm text-soft">
+                  Filtrado: <span className="dinero font-semibold text-ink">{formatPesos(filtrado.semanal)}</span> por
+                  semana · <span className="dinero font-semibold text-ink">{formatPesos(filtrado.mensual)}</span> por mes
+                  {filtrado.cantidad < lista.length && ' (solo los activos)'}
+                </p>
+              )}
             </>
           )}
-          {(inactivos > 0 || todos) && (
-            <Button variant="ghost" className="mt-3" onClick={() => fijar('estado', todos ? '' : 'todos', [])}>
-              {todos ? 'Ocultar inactivos' : `Ver inactivos (${inactivos})`}
-            </Button>
+
+          {lista.length === 0 && activos === 0 ? (
+            // Only inactive costs exist: the default view (active ones) is empty.
+            <EmptyState title="No hay costos fijos activos" icon={<IconoCalendario className="size-7" />} action={nuevo}>
+              Los desactivados no cuentan en los totales ni en el equilibrio. Los ves en Filtros, con el estado
+              “Inactivos”, y desde ahí los podés reactivar.
+            </EmptyState>
+          ) : lista.length === 0 ? (
+            <EmptyState
+              title="Ningún costo fijo coincide con los filtros"
+              action={
+                <Button variant="secondary" onClick={limpiarFiltros}>
+                  Limpiar filtros
+                </Button>
+              }
+            >
+              Probá con otro concepto, otra categoría, otra frecuencia u otro estado.
+            </EmptyState>
+          ) : (
+            <>
+              <TablaCostos lista={lista} acciones={acciones} orden={orden} onOrdenar={ordenarPor} />
+              <ListaCostosMovil lista={lista} acciones={acciones} />
+            </>
           )}
         </>
       )}
@@ -110,85 +212,5 @@ export function CostosFijosPage() {
       {/* /costos-fijos/nuevo, /:id, /:id/editar and /:id/monto render their dialog here. */}
       <Outlet />
     </>
-  )
-}
-
-type ListaProps = { lista: CostoFijoFila[]; acciones: Acciones }
-
-function Pesos({ centavos, className }: { centavos: number; className?: string }) {
-  return <span className={cn('dinero whitespace-nowrap', className)}>{formatPesos(centavos)}</span>
-}
-
-function TablaCostos({ lista, acciones }: ListaProps) {
-  return (
-    <Tabla aria-label="Costos fijos" soloEscritorio>
-      <CabeceraTabla>
-        <Fila>
-          <Cabecera lado="principal">Concepto</Cabecera>
-          <Cabecera>Categoría</Cabecera>
-          <Cabecera>Frecuencia</Cabecera>
-          <Cabecera>Monto</Cabecera>
-          <Cabecera>Por semana</Cabecera>
-          <Cabecera>Por mes</Cabecera>
-          <Cabecera>Acciones</Cabecera>
-        </Fila>
-      </CabeceraTabla>
-      {lista.map((costo) => (
-        <GrupoFilas key={costo.id} className={cn(!costo.activo && 'bg-page text-soft')}>
-          <Fila>
-            <Celda etiqueta="Concepto" lado="principal" className="font-semibold">
-              <ConceptoCosto costo={costo} />
-            </Celda>
-            <Celda etiqueta="Categoría">
-              {etiquetaCategoria[costo.categoria]}
-            </Celda>
-            <Celda etiqueta="Frecuencia">
-              {etiquetaFrecuencia[costo.frecuencia]}
-            </Celda>
-            <Celda etiqueta="Monto">
-              <Pesos centavos={costo.montoActual} />
-              <span className="dinero block text-xs text-soft">desde {formatFecha(costo.vigenteDesde)}</span>
-            </Celda>
-            <Celda etiqueta="Por semana">
-              <Pesos centavos={costo.semanal} />
-            </Celda>
-            <Celda etiqueta="Por mes">
-              <Pesos centavos={costo.mensual} className="font-semibold" />
-            </Celda>
-            <Celda className="py-1">
-              <AccionesCosto costo={costo} acciones={acciones} />
-            </Celda>
-          </Fila>
-        </GrupoFilas>
-      ))}
-    </Tabla>
-  )
-}
-
-/** Below 640px: concept and amount per month on one line, category, frequency and the amount as paid on the next. */
-function ListaCostosMovil({ lista, acciones }: ListaProps) {
-  return (
-    <ListaMovil aria-label="Costos fijos">
-      {lista.map((costo) => (
-        <ItemMovil key={costo.id} className={cn(!costo.activo && 'bg-page text-soft')}>
-          <div className="flex items-start justify-between gap-3">
-            <p className="min-w-0 font-semibold break-words">
-              <ConceptoCosto costo={costo} />
-            </p>
-            <p className="shrink-0 text-right">
-              <Pesos centavos={costo.mensual} className="text-lg font-semibold" />
-              <span className="text-sm text-soft"> /mes</span>
-            </p>
-          </div>
-          <p className="mt-0.5 text-sm text-soft">
-            {etiquetaCategoria[costo.categoria]} · {etiquetaFrecuencia[costo.frecuencia]}{' '}
-            <Pesos centavos={costo.montoActual} /> · <Pesos centavos={costo.semanal} /> /sem
-          </p>
-          <div className="mt-2">
-            <AccionesCosto costo={costo} acciones={acciones} />
-          </div>
-        </ItemMovil>
-      ))}
-    </ListaMovil>
   )
 }
