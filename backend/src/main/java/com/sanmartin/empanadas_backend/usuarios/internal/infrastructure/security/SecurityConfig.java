@@ -32,7 +32,7 @@ public class SecurityConfig {
                         .requestMatchers("/api/auth/csrf", "/api/auth/login").permitAll()
                         .requestMatchers("/api/usuarios/**").hasRole("DUENIO")
                         .requestMatchers("/api/insumos/**", "/api/compras/**", "/api/productos/**", "/api/stock/**",
-                                "/api/catalogo/**")
+                                "/api/catalogo/**", "/api/finanzas/**")
                         .hasRole("DUENIO")
                         .requestMatchers("/api/**").authenticated()
                         .anyRequest().permitAll())
