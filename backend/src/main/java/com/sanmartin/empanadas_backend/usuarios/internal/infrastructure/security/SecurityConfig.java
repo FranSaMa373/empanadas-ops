@@ -31,7 +31,8 @@ public class SecurityConfig {
                         .requestMatchers("/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html").permitAll()
                         .requestMatchers("/api/auth/csrf", "/api/auth/login").permitAll()
                         .requestMatchers("/api/usuarios/**").hasRole("DUENIO")
-                        .requestMatchers("/api/insumos/**", "/api/compras/**", "/api/productos/**", "/api/stock/**")
+                        .requestMatchers("/api/insumos/**", "/api/compras/**", "/api/productos/**", "/api/stock/**",
+                                "/api/catalogo/**")
                         .hasRole("DUENIO")
                         .requestMatchers("/api/**").authenticated()
                         .anyRequest().permitAll())
