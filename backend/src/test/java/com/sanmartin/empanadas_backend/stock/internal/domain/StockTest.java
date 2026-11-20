@@ -232,4 +232,20 @@ class StockTest {
         assertThat(m.getCompraId()).isNull();
         assertThat(m.getMotivo()).isEqualTo("3 × Carne");
     }
+
+    @Test
+    void un_movimiento_de_pedido_apunta_a_su_pedido() {
+        Stock stock = new Stock(new ItemStock(TipoItem.PRODUCTO, 3L));
+        stock.ingresar(new BigDecimal("5"), MANUAL);
+        ContextoMovimiento pedido = new ContextoMovimiento(OrigenMovimiento.PEDIDO,
+                new Referencia.DePedido(37L), "Pedido N° 37", 7L, AHORA);
+
+        Movimiento m = stock.egresar(new BigDecimal("2"), pedido);
+
+        assertThat(m.referencia()).isEqualTo(new Referencia.DePedido(37L));
+        assertThat(m.getPedidoId()).isEqualTo(37L);
+        assertThat(m.getLoteId()).isNull();
+        assertThat(m.getCompraId()).isNull();
+        assertThat(m.getOrigen()).isEqualTo(OrigenMovimiento.PEDIDO);
+    }
 }

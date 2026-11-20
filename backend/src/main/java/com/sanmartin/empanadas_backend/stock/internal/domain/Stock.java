@@ -62,8 +62,9 @@ public class Stock {
     }
 
     /**
-     * Removes up to {@code c}, stopping at zero. Only for undoing purchases (annul/correct): the
-     * stock may already have been used, and the user decided the balance just stops at zero. The
+     * Removes up to {@code c}, stopping at zero. Only for undoing purchases (annul/correct), where
+     * the stock may already have been used, and for the supplies an order's automatic production
+     * spends (S3: it never blocks); the user decided the balance just stops at zero. The
      * movement records what was actually removed, and what was asked when the floor cut it.
      */
     public Movimiento egresarHastaCero(BigDecimal c, ContextoMovimiento contexto) {

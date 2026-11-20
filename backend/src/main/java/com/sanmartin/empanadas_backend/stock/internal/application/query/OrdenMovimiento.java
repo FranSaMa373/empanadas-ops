@@ -55,9 +55,10 @@ public record OrdenMovimiento(Campo campo, boolean ascendente) {
     }
 
     /**
-     * The origin as the table words it, alphabetically: Ajuste, Anulación de, Compra, Corrección de,
-     * Manual (both manual origins), Producción (the empanadas made and the supplies they used). The
-     * codes' own order would put "Producción" (CONSUMO_PRODUCCION) between Compra and Corrección.
+     * The origin as the table words it, alphabetically: Ajuste, Anulación de, Cancelación de pedido,
+     * Compra, Corrección de, Manual (both manual origins), Pedido, Producción (the empanadas made and
+     * the supplies they used), Producción por pedido. The codes' own order would put "Producción"
+     * (CONSUMO_PRODUCCION) between Compra and Corrección.
      * Keep in step with the frontend's labels (stockVista.ts). In parentheses: Spring Data only
      * leaves an unsafe sort unqualified when it does not look like a property ("case" would get "m.").
      */
@@ -65,12 +66,15 @@ public record OrdenMovimiento(Campo campo, boolean ascendente) {
             (case m.origen
                 when 'AJUSTE' then 1
                 when 'ANULACION_COMPRA' then 2
-                when 'COMPRA' then 3
-                when 'CORRECCION_COMPRA' then 4
-                when 'EGRESO_MANUAL' then 5
-                when 'INGRESO_MANUAL' then 5
-                when 'PRODUCCION' then 6
-                when 'CONSUMO_PRODUCCION' then 6
+                when 'CANCELACION_PEDIDO' then 3
+                when 'COMPRA' then 4
+                when 'CORRECCION_COMPRA' then 5
+                when 'EGRESO_MANUAL' then 6
+                when 'INGRESO_MANUAL' then 6
+                when 'PEDIDO' then 7
+                when 'PRODUCCION' then 8
+                when 'CONSUMO_PRODUCCION' then 8
+                when 'PRODUCCION_PEDIDO' then 9
             end)""";
 
     /**
