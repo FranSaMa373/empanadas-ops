@@ -12,11 +12,13 @@ import com.sanmartin.empanadas_backend.stock.ResultadoPedidoStock;
 import com.sanmartin.empanadas_backend.stock.StockDePedidos;
 import com.sanmartin.empanadas_backend.stock.StockProductoPedido;
 import com.sanmartin.empanadas_backend.stock.internal.application.BloqueoDeStock.Bloqueados;
+import com.sanmartin.empanadas_backend.stock.internal.application.query.SaldoItem;
 import com.sanmartin.empanadas_backend.stock.internal.domain.ContextoMovimiento;
 import com.sanmartin.empanadas_backend.stock.internal.domain.Movimiento;
 import com.sanmartin.empanadas_backend.stock.internal.domain.OrigenMovimiento;
 import com.sanmartin.empanadas_backend.stock.internal.domain.Referencia;
 import com.sanmartin.empanadas_backend.stock.internal.domain.Stock;
+import com.sanmartin.empanadas_backend.stock.internal.domain.TipoItem;
 import com.sanmartin.empanadas_backend.stock.internal.infrastructure.persistence.MovimientoRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -53,6 +55,7 @@ class DescuentoDePedidos implements StockDePedidos {
     private final BloqueoDeStock bloqueo;
     private final Produccion produccion;
     private final MovimientoRepository movimientos;
+    private final ConsultasStock consultas;
     private final CostosInsumos insumos;
     private final RecetasProductos productos;
     private final Clock clock;
@@ -136,6 +139,14 @@ class DescuentoDePedidos implements StockDePedidos {
         ContextoMovimiento contexto = contexto(OrigenMovimiento.CANCELACION_PEDIDO, pedidoId,
                 MensajesStock.pedidoCancelado(numeroDelDia), usuarioId, clock.instant());
         tomadas.forEach((productoId, cantidad) -> movimientos.save(stocks.get(productoId).ingresar(cantidad, contexto)));
+    }
+
+    @Override
+    public Map<Long, BigDecimal> saldosDeProductos(Set<Long> productoIds) {
+        Objects.requireNonNull(productoIds);
+        // A missing row already reads as 0 in ConsultasStock: one entry per requested id.
+        return consultas.saldos(TipoItem.PRODUCTO, productoIds).stream()
+                .collect(Collectors.toMap(SaldoItem::itemId, SaldoItem::cantidad, (a, b) -> a, TreeMap::new));
     }
 
     /** Product id ascending → quantity, a repeated product summed. */

@@ -1,6 +1,9 @@
 package com.sanmartin.empanadas_backend.stock;
 
+import java.math.BigDecimal;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 
 /**
  * Public port for the orders module (S3, D2): an order's empanadas leave stock when it is printed
@@ -39,4 +42,12 @@ public interface StockDePedidos {
      * twice returns once.
      */
     void devolverPedido(Long pedidoId, int numeroDelDia, Long usuarioId);
+
+    /**
+     * Today's stock of each product, for the order screen (S1): staff see it there while
+     * {@code /api/stock} stays owner only. Read-only, no lock: it is information, not a reservation.
+     *
+     * @return one entry per requested id, 0 for a product that never moved; empty for an empty set
+     */
+    Map<Long, BigDecimal> saldosDeProductos(Set<Long> productoIds);
 }

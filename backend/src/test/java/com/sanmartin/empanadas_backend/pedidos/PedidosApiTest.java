@@ -90,6 +90,21 @@ class PedidosApiTest extends PedidosApiSoporte {
     }
 
     @Test
+    void la_toma_le_muestra_al_empleado_el_stock_de_cada_producto_y_0_si_nunca_se_movio() throws Exception {
+        long carne = crearProducto("Carne");
+        long pollo = crearProducto("Pollo");
+        long tapas = crearInsumo("Tapas", "UNIDAD");
+        definirReceta(carne, ing(tapas, "1"));
+        cargarStock("productos", carne, "24");
+
+        consultar(empleado, PEDIDOS + "/toma")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.productos[*].id", contains((int) carne, (int) pollo)))
+                .andExpect(jsonPath("$.productos[0].stock").value(24.0))
+                .andExpect(jsonPath("$.productos[1].stock").value(0));
+    }
+
+    @Test
     void el_duenio_configura_apertura_y_cierre_y_cambian_los_horarios() throws Exception {
         consultar(PEDIDOS + "/configuracion").andExpect(status().isOk())
                 .andExpect(jsonPath("$.apertura").value("19:00"))

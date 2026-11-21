@@ -205,6 +205,21 @@ class StockDePedidosTest {
         return new Escenario(carne, queso, tapas);
     }
 
+    // ---------- saldosDeProductos (S1) ----------
+
+    @Test
+    void los_saldos_de_productos_traen_uno_por_id_y_0_si_nunca_se_movio() throws Exception {
+        Escenario e = carne("10", "1000", "20");
+        long pollo = crearProducto("Pollo");
+        stock.descontarPedido(PEDIDO, 37, lineas(e.carne(), 3), usuarioId);
+
+        assertThat(stock.saldosDeProductos(java.util.Set.of(e.carne(), pollo)))
+                .containsOnlyKeys(e.carne(), pollo)
+                .hasEntrySatisfying(e.carne(), c -> assertThat(c).isEqualByComparingTo("7"))
+                .hasEntrySatisfying(pollo, c -> assertThat(c).isEqualByComparingTo("0"));
+        assertThat(stock.saldosDeProductos(java.util.Set.of())).isEmpty();
+    }
+
     // ---------- descontarPedido ----------
 
     @Test

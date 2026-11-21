@@ -39,6 +39,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.validation.annotation.Validated;
 
+import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -93,8 +94,12 @@ public class PedidosService {
         LocalTime hora = DiaDeNegocio.hora(ahora);
         List<String> horarios = horario.horariosDisponibles(DiaDeNegocio.horaExacta(ahora)).stream()
                 .map(h -> h.format(HH_MM)).toList();
-        List<ProductoTomaPedido> filas = productos.productosDeComanda().stream()
-                .map(p -> new ProductoTomaPedido(p.id(), p.nombre(), p.nombreCorto(), p.orden()))
+        List<ProductoDeComanda> deComanda = productos.productosDeComanda();
+        Map<Long, BigDecimal> saldos = stock.saldosDeProductos(
+                deComanda.stream().map(ProductoDeComanda::id).collect(Collectors.toSet()));
+        List<ProductoTomaPedido> filas = deComanda.stream()
+                .map(p -> new ProductoTomaPedido(p.id(), p.nombre(), p.nombreCorto(), p.orden(),
+                        saldos.getOrDefault(p.id(), BigDecimal.ZERO)))
                 .toList();
         LocalDate fecha = DiaDeNegocio.fecha(ahora);
         return new DatosTomaPedido(fecha, hora, horario.apertura(), horario.cierre(), horarios,
