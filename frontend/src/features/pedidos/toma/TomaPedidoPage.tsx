@@ -6,7 +6,7 @@ import { Alert } from '../../../shared/ui/Alert'
 import { ErrorState } from '../../../shared/ui/ErrorState'
 import { Cargando, Esqueleto } from '../../../shared/ui/Skeleton'
 import { useDialogo } from '../../../shared/ui/useDialogo'
-import { dejarALaCola, imprimirComanda, mientrasSeCrea, type ResultadoImpresion } from '../impresion/impresora'
+import { dejarALaCola, imprimirComanda, mientrasSeCrea } from '../impresion/impresora'
 import { AvisosRechazo } from '../impresion/AvisosRechazo'
 import { useColaImpresion } from '../impresion/useColaImpresion'
 import { getComanda, type ProductoToma } from '../pedidosApi'
@@ -14,6 +14,7 @@ import { clavesPedidos, useCotizacionPedido, useCrearPedido, useDatosToma } from
 import { BotonCerrar, CabeceraToma, type Paso } from './CabeceraToma'
 import { GrillaGustos } from './GrillaGustos'
 import { HoraRetiro } from './HoraRetiro'
+import { avisoDeImpresion, publicarAvisoImpresion } from './avisoImpresion'
 import { ClienteToma, PieRetiro, ResumenToma } from './PasoRetiro'
 import { PieToma } from './PieToma'
 import {
@@ -30,27 +31,17 @@ import {
 } from './tomaPedido'
 import { useDemorado } from './useDemorado'
 
-type Aviso = { texto: string; tono: 'normal' | 'falta' | 'ok' }
+type Aviso = { texto: string; tono: 'normal' | 'falta' }
 
 const AYUDA = 'Anotá cada gusto en su columna: Horno o Frita. Si piden de las dos, van en la misma fila.'
-
-function avisoDeImpresion(r: ResultadoImpresion, deLaCola: boolean): Aviso {
-  const p = r.pedido
-  const quien = p.nombre ? ` de ${p.nombre}` : ''
-  const base = `Pedido N° ${p.numero}${quien} impreso${deLaCola ? ' (desde la cola)' : ''} (local y cocina).`
-  // The explanation goes in the notice of <AvisosRechazo />.
-  if (r.rechazo) return { tono: 'falta', texto: base }
-  if (r.sinConfirmar) return { tono: 'falta', texto: `${base} No se pudo avisar al sistema: se reintenta solo.` }
-  if (p.avisosStock.length) return { tono: 'falta', texto: `${base} Stock: ${p.avisosStock.join(' ')}` }
-  return { tono: 'ok', texto: base }
-}
 
 /**
  * Toma de pedido (S1, S10, L14): the paper comanda on screen inside the large "Tomar pedido" dialog
  * over the Pedidos list, in two steps so there is less on screen at once — 1 "Gustos" (the grid,
  * the count and the live total with the combo), 2 "Retiro y cliente" (the pickup time, name, phone,
- * a summary and "Imprimir comanda"). Staff and owner. After printing it goes back to step 1, empty
- * for the next order; closing with something written asks first.
+ * a summary and "Imprimir comanda"). Staff and owner. A successful print closes the dialog and the
+ * Pedidos page shows "Pedido N° X impreso" (S13 a: an open dialog looked like a failure); if saving
+ * or printing fails the dialog stays open with the error. Closing with something written asks first.
  */
 export function TomaPedido() {
   const dialogo = useDialogo()
@@ -135,7 +126,7 @@ export function TomaPedido() {
         }),
       )
       creado = pedido
-      // Saved: the screen is ready for the next order while the comanda prints.
+      // Saved: the form empties, so a failed print below can never save the same order twice.
       setCantidades({})
       setRetiro(null)
       setSinCombo(false)
@@ -143,12 +134,17 @@ export function TomaPedido() {
       setTelefono('')
       setPaso(1)
       const comanda = await getComanda(pedido.id)
-      setAviso(avisoDeImpresion(await imprimirComanda(comanda), false))
+      publicarAvisoImpresion(avisoDeImpresion(await imprimirComanda(comanda)))
       void refrescar()
+      // Printed: back to Pedidos, where the confirmation shows (S13 a).
+      dialogo.cerrar()
     } catch (e) {
       if (creado) {
+        // Saved but not printed: the dialog stays open with the error and the queue prints it.
         dejarALaCola(creado.id)
-        setAviso({ tono: 'falta', texto: `Se guardó el pedido N° ${creado.numero}; la comanda sale en unos segundos.` })
+        setError(
+          `Se guardó el pedido N° ${creado.numero}, pero no se pudo imprimir: ${mensajeDeError(e)} La comanda sale sola en unos segundos.`,
+        )
       } else {
         setError(mensajeDeError(e, 'No se pudo guardar el pedido. Volvé a intentarlo.'))
       }
@@ -205,7 +201,6 @@ export function TomaPedido() {
       className={cn(
         denso && paso === 1 ? 'min-h-6 text-[15px] font-semibold' : 'min-h-7.5 text-[16px] font-semibold',
         textoAviso.tono === 'falta' && 'text-accent',
-        textoAviso.tono === 'ok' && 'self-start rounded-control bg-ok-wash px-2.5 py-1 text-ok',
       )}
     >
       {textoAviso.texto}

@@ -490,6 +490,7 @@ class PedidosApiTest extends PedidosApiSoporte {
         consultar(PEDIDOS + "/{id}", id).andExpect(jsonPath("$.estado").value("TOMADO"));
 
         accion(id, "impreso").andExpect(status().isOk());
+        accion(id, "listo").andExpect(status().isOk());
         accion(id, "retirado").andExpect(status().isOk()).andExpect(jsonPath("$.retiradoEn").value(not(nullValue())));
         accion(id, "listo").andExpect(status().isConflict())
                 .andExpect(jsonPath("$.detail").value("El pedido N° 1 ya fue retirado"));
@@ -497,6 +498,25 @@ class PedidosApiTest extends PedidosApiSoporte {
         consultar(PEDIDOS + "/{id}", id).andExpect(jsonPath("$.estado").value("RETIRADO"));
 
         accion(999_999L, "listo").andExpect(status().isNotFound());
+    }
+
+    /** S13 (c), L16: Retirado only from Para retirar. */
+    @Test
+    void retirado_desde_en_preparacion_da_409_y_no_cambia_nada() throws Exception {
+        preciarComun(PRECIO_UNIDAD);
+        long carne = crearProducto("Carne");
+        long id = pedido(null, null, linea(carne, 1, 0));
+        accion(empleado, id, "impreso").andExpect(status().isOk());
+
+        accion(empleado, id, "retirado").andExpect(status().isConflict())
+                .andExpect(jsonPath("$.detail").value("Primero pasá el pedido N° 1 a Para retirar"));
+        consultar(PEDIDOS + "/{id}", id)
+                .andExpect(jsonPath("$.estado").value("EN_PREPARACION"))
+                .andExpect(jsonPath("$.retiradoEn").value(nullValue()));
+
+        accion(empleado, id, "listo").andExpect(status().isOk());
+        accion(empleado, id, "retirado").andExpect(status().isOk())
+                .andExpect(jsonPath("$.estado").value("RETIRADO"));
     }
 
     // ---------- tonight's orders (S5) ----------
@@ -511,6 +531,7 @@ class PedidosApiTest extends PedidosApiSoporte {
         long retirado = pedido("20:30", "D", linea(carne, 1, 0));
         long cancelado = pedido("20:45", "E", linea(carne, 1, 0));
         accion(retirado, "impreso").andExpect(status().isOk());
+        accion(retirado, "listo").andExpect(status().isOk());
         accion(retirado, "retirado").andExpect(status().isOk());
         accion(cancelado, "cancelar").andExpect(status().isOk());
         reloj.poner(AHORA.withMinute(40));

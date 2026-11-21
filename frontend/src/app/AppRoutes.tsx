@@ -1,3 +1,4 @@
+import { useQueryClient } from '@tanstack/react-query'
 import { Navigate, Route, Routes, useLocation, useParams } from 'react-router'
 import type { Me } from '../api/client'
 import { ComprasPage } from '../features/abastecimiento/ComprasPage'
@@ -28,6 +29,7 @@ import { ComandasPage } from '../features/pedidos/comandas/ComandasPage'
 import { imprimirComanda } from '../features/pedidos/impresion/impresora'
 import { useColaImpresion } from '../features/pedidos/impresion/useColaImpresion'
 import { getComanda } from '../features/pedidos/pedidosApi'
+import { clavesPedidos } from '../features/pedidos/queries'
 import { mensajeDeError } from '../shared/lib/errores'
 import { MovimientosProductosPage, NuevoMovimientoProductosDialogo } from '../features/productos/MovimientosProductosPage'
 import { EditarProductoDialogo, NuevoProductoDialogo } from '../features/productos/ProductoDialogos'
@@ -41,10 +43,12 @@ import { SoloDuenio } from './SoloDuenio'
 /**
  * The Pedidos screen (S5, S10) also runs the print queue (S6): the counter PC can stay on this screen,
  * with or without the "Tomar pedido" dialog open on top, and every new comanda still comes out.
- * "Reimprimir" prints the order's comanda again (no stock change).
+ * "Reimprimir" prints the order's comanda again (no stock change); "Imprimir" on a card still in
+ * Tomado prints it and marks it printed, and the board moves it to En preparación right away.
  */
 function PedidosConImpresion() {
   const { rechazos, descartarRechazos } = useColaImpresion()
+  const queryClient = useQueryClient()
   return (
     <>
       <AvisosRechazo rechazos={rechazos} onDescartar={descartarRechazos} />
@@ -52,6 +56,7 @@ function PedidosConImpresion() {
         onReimprimir={(id) =>
           void getComanda(id)
             .then(imprimirComanda)
+            .then(() => queryClient.invalidateQueries({ queryKey: clavesPedidos.todos }))
             .catch((error: unknown) => window.alert(`No se pudo reimprimir: ${mensajeDeError(error)}`))
         }
       />

@@ -2,140 +2,96 @@ import { useId } from 'react'
 import { cn } from '../../../shared/lib/cn'
 import { formatPesos } from '../../../shared/lib/dinero'
 import { IconoAlerta } from '../../../shared/ui/icons'
+import { Tooltip } from '../../../shared/ui/Tooltip'
 import { AccionesPedido } from './AccionesPedido'
-import type { PedidoLineaVista, PedidoVista } from './comandasApi'
-import { textoCombos, textoHornoFritas, tituloPedido } from './comandasVista'
-import { PastillaEstado, PastillaPago } from './Pastillas'
+import type { PedidoVista } from './comandasApi'
+import { textoCombos } from './comandasVista'
+import { PastillaPago } from './Pastillas'
+import { renglonesCortos } from './tableroVista'
 
 type Props = {
   pedido: PedidoVista
-  onReimprimir?: (pedidoId: number) => void
+  /** Prints the order's comanda (again, or for the first time while it waits in Tomado). */
+  onImprimir?: (pedidoId: number) => void
 }
 
 /**
- * One order on the counter screen: what the printed comanda says (time, number and name, the
- * product grid with oven quantities circled) plus its two states and the big actions.
+ * One order on the Pedidos board (S13, L18), compact: the pickup time or MOSTRADOR big (what
+ * matters at the counter) with "#41", name and phone, short lines "3× Carne · horno" (the oven count
+ * circled, as on the paper comanda; fried plain), the total with the payment pill and, when printing
+ * went over stock, a warning icon with the warnings as its tooltip. Then one primary action that
+ * moves it to the next column and the secondary actions as icons.
  */
-export function TarjetaPedido({ pedido, onReimprimir }: Props) {
+export function TarjetaPedido({ pedido, onImprimir }: Props) {
   const idTitulo = useId()
-  const terminado = pedido.estado === 'RETIRADO' || pedido.estado === 'CANCELADO'
+  const renglones = renglonesCortos(pedido.lineas)
   const combos = textoCombos(pedido.combos)
+  const contacto = [pedido.nombre?.trim(), pedido.telefono?.trim()].filter(Boolean).join(' · ')
   return (
     <article
       aria-labelledby={idTitulo}
+      data-pedido={pedido.id}
+      data-estado={pedido.estado}
       className={cn(
-        'flex flex-col gap-3 rounded-panel border bg-panel p-4',
-        pedido.estado === 'PARA_RETIRAR' ? 'border-2 border-ok' : 'border-line',
-        terminado && 'opacity-80',
+        'flex flex-col gap-1.5 rounded-panel border border-line bg-panel p-2.5',
+        pedido.estado === 'CANCELADO' && 'opacity-80',
       )}
     >
-      <header className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <h2 id={idTitulo} className="text-2xl font-semibold tracking-tight break-words">
-            {tituloPedido(pedido)}
-          </h2>
-          <p className="text-sm text-soft">
-            Tomado a las <span className="dinero">{pedido.horaPedido}</span>
-            {pedido.telefono && <> · Tel. {pedido.telefono}</>}
-          </p>
-        </div>
-        <p className="shrink-0 text-right leading-none">
-          <span className="sr-only">Retira: </span>
+      <h3 id={idTitulo} className="flex items-baseline justify-between gap-2 leading-none">
+        <span className="min-w-0">
+          <span className="sr-only">Retira </span>
           {pedido.mostrador ? (
-            <span className="text-2xl font-bold tracking-wide">MOSTRADOR</span>
+            <span className="text-lg font-bold tracking-wide">MOSTRADOR</span>
           ) : (
-            <span className="dinero text-5xl font-bold tracking-tight">{pedido.retiraA}</span>
+            <span className="dinero text-2xl font-bold tracking-tight">{pedido.retiraA}</span>
           )}
-        </p>
-      </header>
+        </span>
+        <span className="dinero shrink-0 text-sm font-semibold text-soft">
+          <span className="sr-only">, pedido </span>#{pedido.numero}
+        </span>
+      </h3>
+      {contacto && <p className="truncate text-sm font-semibold">{contacto}</p>}
 
-      <div className="flex flex-wrap gap-2">
-        <PastillaEstado estado={pedido.estado} />
+      <ul className="space-y-0.5 text-sm leading-tight" aria-label="Gustos; el número en círculo va al horno">
+        {renglones.map((r) => (
+          <li key={r.clave} className="flex items-center gap-1" title={r.nombre}>
+            {r.horno ? (
+              <span className="dinero inline-flex size-5.5 shrink-0 items-center justify-center rounded-full border-[1.5px] border-ink text-xs font-bold">
+                {r.cantidad}
+              </span>
+            ) : (
+              <span className="dinero inline-flex w-5.5 shrink-0 justify-center font-bold">{r.cantidad}</span>
+            )}
+            <span className="min-w-0 truncate">
+              × {r.gusto} <span className="text-soft">· {r.horno ? 'horno' : 'frita'}</span>
+            </span>
+          </li>
+        ))}
+      </ul>
+
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-1 border-t border-line pt-1.5">
+        <span className="dinero font-semibold" title={combos ? `Se aplicó: ${combos}` : undefined}>
+          {formatPesos(pedido.total)}
+        </span>
         <PastillaPago pago={pedido.pago} medio={pedido.medioPago} />
-      </div>
-
-      <p className="text-lg">
-        <span className="font-semibold">Cantidad empanadas: {pedido.cantidadEmpanadas}</span>
-        <span className="text-soft"> · {textoHornoFritas(pedido.horno, pedido.fritas)}</span>
-      </p>
-
-      <GrillaLineas lineas={pedido.lineas} />
-
-      <div className="border-t border-line pt-2">
-        <p className="flex items-baseline justify-between gap-3 text-xl font-semibold">
-          <span>Total</span>
-          <span className="dinero">{formatPesos(pedido.total)}</span>
-        </p>
-        {combos ? (
-          <p className="dinero text-sm text-soft">
-            Se aplicó: {combos}
-            {pedido.ahorro > 0 && ` · ahorra ${formatPesos(pedido.ahorro)}`}
-          </p>
-        ) : (
-          !pedido.usarCombos && <p className="text-sm text-soft">Sin combo: por unidad</p>
+        {pedido.avisosStock.length > 0 && (
+          <span className="ml-auto">
+            <Tooltip texto={pedido.avisosStock.join(' ')} alinear="fin">
+              <span
+                role="img"
+                tabIndex={0}
+                data-avisos-stock
+                aria-label={`Avisos de stock: ${pedido.avisosStock.join(' ')}`}
+                className="inline-flex size-6 items-center justify-center rounded-control text-accent"
+              >
+                <IconoAlerta className="size-4.5" />
+              </span>
+            </Tooltip>
+          </span>
         )}
       </div>
 
-      {pedido.avisosStock.length > 0 && (
-        <div className="flex items-start gap-2 rounded-control border border-accent bg-accent-wash px-3 py-2 text-sm text-accent">
-          <IconoAlerta className="mt-0.5 size-4.5 shrink-0" />
-          <div className="min-w-0">
-            <p className="font-semibold">Avisos de stock</p>
-            <ul className="list-disc pl-4">
-              {pedido.avisosStock.map((aviso) => (
-                <li key={aviso}>{aviso}</li>
-              ))}
-            </ul>
-          </div>
-        </div>
-      )}
-
-      <AccionesPedido pedido={pedido} onReimprimir={onReimprimir} />
+      <AccionesPedido pedido={pedido} onImprimir={onImprimir} />
     </article>
-  )
-}
-
-/** Oven quantity circled, as on the paper comanda; blank when that product has none. */
-function Horno({ cantidad }: { cantidad: number }) {
-  if (cantidad === 0) return null
-  return (
-    <span className="dinero inline-flex size-8 items-center justify-center rounded-full border-2 border-ink font-bold">
-      {cantidad}
-    </span>
-  )
-}
-
-/** The products of the order with an H and an F column, like the comanda grid. */
-function GrillaLineas({ lineas }: { lineas: readonly PedidoLineaVista[] }) {
-  return (
-    <table className="w-full text-lg">
-      <caption className="sr-only">Gustos del pedido; el número en círculo va al horno</caption>
-      <thead>
-        <tr className="text-xs font-semibold tracking-wider text-soft uppercase">
-          <th scope="col" className="text-left font-semibold">
-            Gusto
-          </th>
-          <th scope="col" className="w-16 text-center font-semibold">
-            Horno
-          </th>
-          <th scope="col" className="w-16 text-center font-semibold">
-            Frita
-          </th>
-        </tr>
-      </thead>
-      <tbody>
-        {lineas.map((l) => (
-          <tr key={l.productoId} className="border-t border-line">
-            <th scope="row" className="py-1 text-left font-semibold" title={l.nombre}>
-              {l.nombreCorto}
-            </th>
-            <td className="py-1 text-center">
-              <Horno cantidad={l.horno} />
-            </td>
-            <td className="dinero py-1 text-center font-bold">{l.frita > 0 ? l.frita : ''}</td>
-          </tr>
-        ))}
-      </tbody>
-    </table>
   )
 }

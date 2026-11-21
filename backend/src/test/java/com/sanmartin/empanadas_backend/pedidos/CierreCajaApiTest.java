@@ -43,8 +43,10 @@ class CierreCajaApiTest extends PedidosApiSoporte {
         cobrar(duenio, mp2, "MERCADO_PAGO").andExpect(status().isOk());
         cobrar(duenio, efectivo, "EFECTIVO").andExpect(status().isOk());
         accion(mp1, "impreso").andExpect(status().isOk());
+        accion(mp1, "listo").andExpect(status().isOk());
         accion(mp1, "retirado").andExpect(status().isOk());
         accion(sinCobrarRetirado, "impreso").andExpect(status().isOk());
+        accion(sinCobrarRetirado, "listo").andExpect(status().isOk());
         accion(sinCobrarRetirado, "retirado").andExpect(status().isOk());
         accion(cancelado, "cancelar").andExpect(status().isOk());
 

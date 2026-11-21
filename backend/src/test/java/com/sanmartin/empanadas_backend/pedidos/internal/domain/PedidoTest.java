@@ -106,10 +106,18 @@ class PedidoTest {
         assertThat(p.getRetiradoEn()).isEqualTo(AHORA);
     }
 
+    /** S13 (c), L16: "No: primero Listo, después Retirado" (overrules L6 decision #1). */
     @Test
-    void se_puede_retirar_desde_en_preparacion_sin_pasar_por_listo() {
+    void retirar_desde_en_preparacion_da_409_primero_listo_y_no_cambia_nada() {
         Pedido p = pedido();
         p.marcarImpreso(AHORA);
+
+        assertThatThrownBy(() -> p.retirar(AHORA)).isInstanceOf(ConflictoException.class)
+                .hasMessage("Primero pasá el pedido N° 41 a Para retirar");
+        assertThat(p.getEstado()).isEqualTo(EstadoPedido.EN_PREPARACION);
+        assertThat(p.getRetiradoEn()).isNull();
+
+        p.listo();
         p.retirar(AHORA);
         assertThat(p.getEstado()).isEqualTo(EstadoPedido.RETIRADO);
     }
@@ -130,6 +138,7 @@ class PedidoTest {
 
         Pedido retirado = pedido();
         retirado.marcarImpreso(AHORA);
+        retirado.listo();
         retirado.retirar(AHORA);
         assertThatThrownBy(retirado::listo).isInstanceOf(ConflictoException.class)
                 .hasMessage("El pedido N° 41 ya fue retirado");

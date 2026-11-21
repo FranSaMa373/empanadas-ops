@@ -1,56 +1,62 @@
 import { useId, useState } from 'react'
 import { Outlet } from 'react-router'
+import { formatPesos } from '../../../shared/lib/dinero'
 import { mensajeDeError } from '../../../shared/lib/errores'
+import { estadoModal } from '../../../shared/lib/useCerrarModal'
 import { Alert } from '../../../shared/ui/Alert'
-import { EmptyState } from '../../../shared/ui/EmptyState'
-import { ErrorState } from '../../../shared/ui/ErrorState'
 import { ButtonLink } from '../../../shared/ui/Button'
+import { ErrorState } from '../../../shared/ui/ErrorState'
+import { IconoAlerta, IconoMoneda, IconoReloj } from '../../../shared/ui/icons'
+import { GrillaKpis, Kpi } from '../../../shared/ui/Kpi'
 import { PageHeader } from '../../../shared/ui/PageHeader'
 import { Cargando, Esqueleto } from '../../../shared/ui/Skeleton'
-import { estadoModal } from '../../../shared/lib/useCerrarModal'
 import { IconoImprimir } from '../toma/iconos'
+import { AvisoImpreso } from './AvisoImpreso'
 import { usePedidosDeLaNoche } from './queries'
-import { TarjetaPedido } from './TarjetaPedido'
+import { resumenNoche } from './tableroVista'
+import { TableroPedidos } from './TableroPedidos'
 
 type Props = {
-  /** Prints the comanda of that order again; without it the "Reimprimir" button is not shown. */
+  /** Prints the comanda of that order (again); without it "Imprimir" and "Reimprimir" are not shown. */
   onReimprimir?: (pedidoId: number) => void
 }
 
 const horaCorta = new Intl.DateTimeFormat('es-AR', { hour: '2-digit', minute: '2-digit', second: '2-digit' })
 
 /**
- * Route /pedidos, "Pedidos" (S5, S10): tonight's orders on the counter PC, the ones due soonest first
- * (the backend sorts them: active by pickup time, then picked up, then cancelled), refreshed every
- * 10 s. "Tomar pedido" opens the order screen as a large dialog on top (/pedidos/nuevo).
+ * Route /pedidos, "Pedidos" (S5, S10, S13, L18): tonight's orders as a board on the counter PC,
+ * refreshed every 10 s. Header: title, the "Cancelados" toggle (cancelled orders are hidden by
+ * default) and "Tomar pedido", which opens the order screen as a large dialog on top
+ * (/pedidos/nuevo); after it prints, "Pedido N° X impreso" shows here. Then three KPI tiles computed
+ * from tonight's list (Abiertos, Vendido hoy, Por cobrar) and the board, which takes the rest of the
+ * height: from 640px the page is exactly the window tall and only the columns scroll.
  */
 export function ComandasPage({ onReimprimir }: Props) {
   const pedidos = usePedidosDeLaNoche()
-  const idOcultar = useId()
-  const [ocultarTerminados, setOcultarTerminados] = useState(true)
-
+  const idCancelados = useId()
+  const [conCancelados, setConCancelados] = useState(false)
   const todos = pedidos.data ?? []
-  const visibles = ocultarTerminados
-    ? todos.filter((p) => p.estado !== 'RETIRADO' && p.estado !== 'CANCELADO')
-    : todos
-  const ocultos = todos.length - visibles.length
+  const cancelados = todos.filter((p) => p.estado === 'CANCELADO').length
+  const resumen = resumenNoche(todos)
 
   return (
-    <>
+    <div className="flex flex-col sm:h-[calc(100dvh-6.5rem)] sm:min-h-[30rem] lg:h-[calc(100dvh-6rem)]">
       <PageHeader
         title="Pedidos"
-        description="Los pedidos de esta noche: primero los que hay que entregar antes. Se actualiza solo."
         actions={
           <div className="flex flex-wrap items-center gap-3">
-            <label htmlFor={idOcultar} className="flex min-h-11 cursor-pointer items-center gap-2 text-base font-semibold">
+            <label
+              htmlFor={idCancelados}
+              className="flex min-h-11 cursor-pointer items-center gap-2 text-base font-semibold"
+            >
               <input
-                id={idOcultar}
+                id={idCancelados}
                 type="checkbox"
                 className="size-5"
-                checked={ocultarTerminados}
-                onChange={(e) => setOcultarTerminados(e.target.checked)}
+                checked={conCancelados}
+                onChange={(e) => setConCancelados(e.target.checked)}
               />
-              Ocultar retirados y cancelados
+              Cancelados{cancelados > 0 && <span className="dinero text-soft">({cancelados})</span>}
             </label>
             <ButtonLink to="/pedidos/nuevo" state={estadoModal} className="min-h-12 px-5 text-lg sm:min-h-12">
               <IconoImprimir className="size-5.5" />
@@ -60,9 +66,15 @@ export function ComandasPage({ onReimprimir }: Props) {
         }
       />
 
+      <div className="mb-3 empty:hidden">
+        <AvisoImpreso />
+      </div>
+
       {pedidos.isPending ? (
         <Cargando etiqueta="Cargando pedidos…">
-          <div className="grid gap-3 lg:grid-cols-2 2xl:grid-cols-3">
+          <div className="grid gap-3 sm:grid-cols-4">
+            <Esqueleto className="h-80 w-full" />
+            <Esqueleto className="h-80 w-full" />
             <Esqueleto className="h-80 w-full" />
             <Esqueleto className="h-80 w-full" />
           </div>
@@ -70,38 +82,45 @@ export function ComandasPage({ onReimprimir }: Props) {
       ) : pedidos.isError ? (
         <ErrorState error={pedidos.error} title="No se pudieron cargar los pedidos" onRetry={() => void pedidos.refetch()} />
       ) : (
-        <div className="space-y-3">
+        <>
           {pedidos.isRefetchError && (
-            <Alert>
+            <Alert className="mb-3">
               No se pudo actualizar la lista: {mensajeDeError(pedidos.error)} Se muestra lo último que llegó; se vuelve a
               intentar solo.
             </Alert>
           )}
-          <p className="text-sm text-soft">
-            {visibles.length === 1 ? '1 pedido' : `${visibles.length} pedidos`}
-            {ocultos > 0 && ` (${ocultos} retirados o cancelados ocultos)`} · actualizado a las{' '}
-            <span className="dinero">{horaCorta.format(pedidos.dataUpdatedAt)}</span>
-          </p>
-          {visibles.length === 0 ? (
-            <EmptyState title={todos.length === 0 ? 'Todavía no hay pedidos esta noche' : 'No hay pedidos activos'}>
-              {todos.length === 0
-                ? 'Cuando se tome un pedido aparece acá solo.'
-                : 'Todos los pedidos de esta noche ya se retiraron o se cancelaron.'}
-            </EmptyState>
-          ) : (
-            <ul className="grid gap-3 lg:grid-cols-2 2xl:grid-cols-3" aria-label="Pedidos de esta noche">
-              {visibles.map((pedido) => (
-                <li key={pedido.id} className="min-w-0">
-                  <TarjetaPedido pedido={pedido} onReimprimir={onReimprimir} />
-                </li>
-              ))}
-            </ul>
-          )}
-        </div>
+          <div data-kpis-pedidos>
+            <GrillaKpis columnas={3}>
+              <Kpi
+                etiqueta="Abiertos"
+                valor={String(resumen.abiertos)}
+                icono={<IconoReloj className="size-4.5" />}
+                detalle={
+                  <>
+                    Actualizado a las <span className="dinero">{horaCorta.format(pedidos.dataUpdatedAt)}</span>
+                  </>
+                }
+              />
+              <Kpi
+                etiqueta="Vendido hoy"
+                valor={formatPesos(resumen.vendido)}
+                icono={<IconoMoneda className="size-4.5" />}
+                detalle="Sin los cancelados"
+              />
+              <Kpi
+                etiqueta="Por cobrar"
+                valor={formatPesos(resumen.porCobrar)}
+                icono={<IconoAlerta className="size-4.5" />}
+                detalle="Pedidos sin pagar, sin los cancelados"
+              />
+            </GrillaKpis>
+          </div>
+          <TableroPedidos pedidos={todos} conCancelados={conCancelados} onImprimir={onReimprimir} />
+        </>
       )}
 
       {/* /pedidos/nuevo renders the "Tomar pedido" dialog here. */}
       <Outlet />
-    </>
+    </div>
   )
 }

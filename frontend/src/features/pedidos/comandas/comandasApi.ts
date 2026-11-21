@@ -85,7 +85,7 @@ export function marcarListo(id: number): Promise<PedidoVista> {
   return apiFetch<PedidoVista>(`${BASE}/${id}/listo`, { method: 'POST', idempotente: true })
 }
 
-/** From EN_PREPARACION or PARA_RETIRAR. */
+/** Only from PARA_RETIRAR (S13); from EN_PREPARACION it is 409 "Primero pasá el pedido N° X a Para retirar". */
 export function marcarRetirado(id: number): Promise<PedidoVista> {
   return apiFetch<PedidoVista>(`${BASE}/${id}/retirado`, { method: 'POST', idempotente: true })
 }

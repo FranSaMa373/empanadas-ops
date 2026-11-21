@@ -90,7 +90,7 @@ export function marcarListo(id: number): Promise<Pedido> {
   return apiFetch<Pedido>(`${BASE}/${id}/listo`, { method: 'POST', idempotente: true })
 }
 
-/** From EN_PREPARACION or PARA_RETIRAR. */
+/** Only from PARA_RETIRAR ("primero Para retirar, después Retirado", S13); from EN_PREPARACION it is 409. */
 export function marcarRetirado(id: number): Promise<Pedido> {
   return apiFetch<Pedido>(`${BASE}/${id}/retirado`, { method: 'POST', idempotente: true })
 }

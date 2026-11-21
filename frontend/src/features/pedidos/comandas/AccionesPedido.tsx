@@ -1,37 +1,62 @@
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { mensajeDeError } from '../../../shared/lib/errores'
 import { Alert } from '../../../shared/ui/Alert'
 import { Button } from '../../../shared/ui/Button'
 import { CuerpoDialog, Dialog, PieDialog } from '../../../shared/ui/Dialog'
+import { IconoAnular, IconoMoneda, IconoReactivar } from '../../../shared/ui/icons'
+import { Tooltip } from '../../../shared/ui/Tooltip'
+import { IconoImprimir } from '../toma/iconos'
 import type { PedidoVista } from './comandasApi'
 import { tituloPedido } from './comandasVista'
 import { useAccionPedido, type AccionPedido } from './queries'
 
 type Props = {
   pedido: PedidoVista
-  onReimprimir?: (pedidoId: number) => void
+  onImprimir?: (pedidoId: number) => void
 }
 
-// Big touch targets for the counter: taller than the default buttons, text-lg.
-const GRANDE = 'min-h-12 px-4 text-lg sm:min-h-12'
+// Compact, but every target stays 44px at any width.
+const BOTON = 'min-h-11 px-3 text-base sm:min-h-11'
+const ICONO = 'min-h-11 min-w-11 sm:min-h-11 sm:min-w-11'
+
+/** An icon-only secondary action: its name is the aria-label and the tooltip, never a visible word. */
+function AccionIcono(props: {
+  nombre: string
+  pista: string
+  variante?: 'secondary' | 'danger-quiet'
+  disabled: boolean
+  onClick: () => void
+  children: ReactNode
+}) {
+  return (
+    <Tooltip texto={props.pista} alinear="fin">
+      <Button
+        variant={props.variante ?? 'secondary'}
+        icono
+        className={ICONO}
+        aria-label={props.nombre}
+        disabled={props.disabled}
+        onClick={props.onClick}
+      >
+        {props.children}
+      </Button>
+    </Tooltip>
+  )
+}
 
 /**
- * The actions an order allows in its state (mirrors the rules in Pedido.java; the backend still
- * answers 409 with its message if the order moved meanwhile, and that message is shown here).
+ * The actions an order allows in its state (mirrors Pedido.java; the backend still answers 409 with
+ * its message if the order moved meanwhile, and that message is shown here). ONE primary button
+ * moves the card to the next column (L18): "Imprimir" while it waits in Tomado, "Para retirar" in
+ * preparation, "Retirado" only from Para retirar (S13 c, L16, L17). Cobrar (or Anular cobro),
+ * Reimprimir and Cancelar are icon buttons.
  */
-export function AccionesPedido({ pedido, onReimprimir }: Props) {
+export function AccionesPedido({ pedido, onImprimir }: Props) {
   const accion = useAccionPedido(pedido.id)
   const [eligiendoMedio, setEligiendoMedio] = useState(false)
   const [confirmandoCancelar, setConfirmandoCancelar] = useState(false)
 
   const { estado, pago } = pedido
-  const cancelado = estado === 'CANCELADO'
-  const preparando = estado === 'EN_PREPARACION' || estado === 'EN_CAMINO'
-  const puedeListo = preparando
-  const puedeRetirado = preparando || estado === 'PARA_RETIRAR'
-  const puedeCobrar = !cancelado && pago === 'SIN_PAGAR'
-  const puedeAnularCobro = !cancelado && pago === 'PAGADO'
-  const puedeCancelar = !cancelado && estado !== 'RETIRADO' && pago === 'SIN_PAGAR'
   const titulo = tituloPedido(pedido)
   const ocupado = accion.isPending
 
@@ -39,97 +64,108 @@ export function AccionesPedido({ pedido, onReimprimir }: Props) {
     accion.mutate(a, { onSuccess: () => despues?.() })
   }
 
-  if (cancelado) return null
+  if (estado === 'CANCELADO') return null
+
+  const principal: { texto: string; hacer: () => void } | null =
+    estado === 'TOMADO'
+      ? onImprimir
+        ? { texto: 'Imprimir', hacer: () => onImprimir(pedido.id) }
+        : null
+      : estado === 'EN_PREPARACION' || estado === 'EN_CAMINO'
+        ? { texto: 'Para retirar', hacer: () => hacer({ tipo: 'listo' }) }
+        : estado === 'PARA_RETIRAR'
+          ? { texto: 'Retirado', hacer: () => hacer({ tipo: 'retirado' }) }
+          : null
+  const puedeCancelar = estado !== 'RETIRADO' && pago === 'SIN_PAGAR'
 
   return (
-    <div className="space-y-2 border-t border-line pt-3">
-      {estado === 'TOMADO' && <p className="text-sm text-soft">Esperando que salga la comanda impresa.</p>}
-
+    <div className="space-y-1.5">
       {eligiendoMedio ? (
-        <div role="group" aria-label={`¿Cómo pagó el pedido ${titulo}?`} className="space-y-2">
-          <p className="font-semibold">¿Cómo pagó?</p>
-          <div className="flex flex-wrap gap-2">
-            <Button
-              className={GRANDE}
-              disabled={ocupado}
-              onClick={() => hacer({ tipo: 'cobrar', medio: 'MERCADO_PAGO' }, () => setEligiendoMedio(false))}
-            >
-              Mercado Pago
-            </Button>
-            <Button
-              className={GRANDE}
-              disabled={ocupado}
-              onClick={() => hacer({ tipo: 'cobrar', medio: 'EFECTIVO' }, () => setEligiendoMedio(false))}
-            >
-              Efectivo
-            </Button>
-            <Button variant="ghost" className={GRANDE} disabled={ocupado} onClick={() => setEligiendoMedio(false)}>
-              Volver
-            </Button>
-          </div>
+        <div role="group" aria-label={`¿Cómo pagó el pedido ${titulo}?`} className="flex flex-wrap gap-1.5">
+          <Button
+            className={BOTON}
+            disabled={ocupado}
+            onClick={() => hacer({ tipo: 'cobrar', medio: 'MERCADO_PAGO' }, () => setEligiendoMedio(false))}
+          >
+            Mercado Pago
+          </Button>
+          <Button
+            className={BOTON}
+            disabled={ocupado}
+            onClick={() => hacer({ tipo: 'cobrar', medio: 'EFECTIVO' }, () => setEligiendoMedio(false))}
+          >
+            Efectivo
+          </Button>
+          <Button variant="ghost" className={BOTON} disabled={ocupado} onClick={() => setEligiendoMedio(false)}>
+            Volver
+          </Button>
         </div>
       ) : (
-        <div className="flex flex-wrap gap-2">
-          {puedeListo && (
-            <Button className={GRANDE} disabled={ocupado} onClick={() => hacer({ tipo: 'listo' })}>
-              Listo
+        // Wraps: a narrow column puts the icons under the primary action, right-aligned.
+        <div className="flex flex-wrap items-center gap-1.5">
+          {principal && (
+            <Button className={`${BOTON} grow`} data-accion-principal disabled={ocupado} onClick={principal.hacer}>
+              {estado === 'TOMADO' && <IconoImprimir className="size-4.5" />}
+              {principal.texto}
             </Button>
           )}
-          {puedeRetirado && (
-            <Button
-              variant={puedeListo ? 'secondary' : 'primary'}
-              className={GRANDE}
-              disabled={ocupado}
-              onClick={() => hacer({ tipo: 'retirado' })}
-            >
-              Retirado
-            </Button>
-          )}
-          {puedeCobrar && (
-            <Button
-              variant="secondary"
-              className={GRANDE}
-              disabled={ocupado}
-              onClick={() => {
-                accion.reset()
-                setEligiendoMedio(true)
-              }}
-            >
-              Cobrar
-            </Button>
-          )}
-          {onReimprimir && (
-            <Button variant="secondary" className={GRANDE} disabled={ocupado} onClick={() => onReimprimir(pedido.id)}>
-              Reimprimir
-            </Button>
-          )}
-          {puedeAnularCobro && (
-            <Button variant="ghost" className={GRANDE} disabled={ocupado} onClick={() => hacer({ tipo: 'anular-cobro' })}>
-              Anular cobro
-            </Button>
-          )}
-          {puedeCancelar && (
-            <Button
-              variant="danger-quiet"
-              className={GRANDE}
-              disabled={ocupado}
-              onClick={() => {
-                accion.reset()
-                setConfirmandoCancelar(true)
-              }}
-            >
-              Cancelar
-            </Button>
-          )}
+          <div className="ml-auto flex shrink-0 gap-1">
+            {pago === 'SIN_PAGAR' ? (
+              <AccionIcono
+                nombre={`Cobrar el pedido ${titulo}`}
+                pista="Cobrar"
+                disabled={ocupado}
+                onClick={() => {
+                  accion.reset()
+                  setEligiendoMedio(true)
+                }}
+              >
+                <IconoMoneda className="size-5" />
+              </AccionIcono>
+            ) : (
+              <AccionIcono
+                nombre={`Anular el cobro del pedido ${titulo}`}
+                pista="Anular cobro"
+                disabled={ocupado}
+                onClick={() => hacer({ tipo: 'anular-cobro' })}
+              >
+                <IconoReactivar className="size-5" />
+              </AccionIcono>
+            )}
+            {onImprimir && estado !== 'TOMADO' && (
+              <AccionIcono
+                nombre={`Reimprimir la comanda del pedido ${titulo}`}
+                pista="Reimprimir"
+                disabled={ocupado}
+                onClick={() => onImprimir(pedido.id)}
+              >
+                <IconoImprimir className="size-5" />
+              </AccionIcono>
+            )}
+            {puedeCancelar && (
+              <AccionIcono
+                nombre={`Cancelar el pedido ${titulo}`}
+                pista="Cancelar"
+                variante="danger-quiet"
+                disabled={ocupado}
+                onClick={() => {
+                  accion.reset()
+                  setConfirmandoCancelar(true)
+                }}
+              >
+                <IconoAnular className="size-5" />
+              </AccionIcono>
+            )}
+          </div>
         </div>
       )}
 
       {ocupado && (
-        <p role="status" className="text-sm text-soft">
+        <p role="status" className="text-xs text-soft">
           Guardando…
         </p>
       )}
-      {accion.isError && !confirmandoCancelar && <Alert>{mensajeDeError(accion.error)}</Alert>}
+      {accion.isError && !confirmandoCancelar && <Alert className="text-sm">{mensajeDeError(accion.error)}</Alert>}
 
       {confirmandoCancelar && (
         <Dialog

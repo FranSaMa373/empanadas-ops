@@ -263,7 +263,7 @@ Eventos y DTOs como `record`; los eventos como `sealed interface` cuando haya va
 
 ### 6.3.5 Pedidos del mostrador (comanda, cola de impresión y caja)
 
-- **Flujo.** Tomar (`POST /api/pedidos`: Horno y Frita por gusto, retiro a una hora o Mostrador, nombre y teléfono opcionales) → el pedido nace `TOMADO`, que **es la cola de impresión** (`GET /cola-impresion`: los `TOMADO` de hoy, más viejos primero, cada uno con la grilla entera de la comanda) → la PC del mostrador imprime y marca (`POST /{id}/impreso`) → `EN_PREPARACION`, y en la misma transacción `StockDePedidos.descontarPedido` saca las empanadas (los avisos de stock quedan en el pedido) → `PARA_RETIRAR` (Listo) → `RETIRADO`. El cobro es aparte (`SIN_PAGAR` / `PAGADO` con medio `MERCADO_PAGO` o `EFECTIVO`, y anular cobro). Cancelar devuelve el stock si ya había salido (`devolverPedido`); un pedido cobrado no se cancela. Hoy solo la pantalla manual crea pedidos (`canal = MANUAL`); otros canales entran a la misma cola.
+- **Flujo.** Tomar (`POST /api/pedidos`: Horno y Frita por gusto, retiro a una hora o Mostrador, nombre y teléfono opcionales) → el pedido nace `TOMADO`, que **es la cola de impresión** (`GET /cola-impresion`: los `TOMADO` de hoy, más viejos primero, cada uno con la grilla entera de la comanda) → la PC del mostrador imprime y marca (`POST /{id}/impreso`) → `EN_PREPARACION`, y en la misma transacción `StockDePedidos.descontarPedido` saca las empanadas (los avisos de stock quedan en el pedido) → `PARA_RETIRAR` (botón "Para retirar", transición `/listo`) → `RETIRADO` (solo desde `PARA_RETIRAR`). El cobro es aparte (`SIN_PAGAR` / `PAGADO` con medio `MERCADO_PAGO` o `EFECTIVO`, y anular cobro). Cancelar devuelve el stock si ya había salido (`devolverPedido`); un pedido cobrado no se cancela. Hoy solo la pantalla manual crea pedidos (`canal = MANUAL`); otros canales entran a la misma cola.
 - **Precio** con `PreciosPedidos` (el combo más barato, o por unidad con "Quitar combo"); nombres, precios por unidad, combos y totales se **congelan** al crear. `POST /cotizacion` da el precio en vivo sin guardar.
 - **Número del día** (día de negocio en `America/Argentina/Buenos_Aires`): `pedido_numero_dia` con `INSERT … ON CONFLICT DO UPDATE … RETURNING`, que bloquea la fila hasta el commit; `UNIQUE (fecha, numero_del_dia)` es la red. Una noche que pasa la medianoche no se maneja todavía.
 - **Horario** (`HorarioJornada`): apertura y cierre en `configuracion` (`pedidos.apertura`, `pedidos.cierre`, `"19:00"`; sin filas, 19:00–23:00), en horas cada 15 minutos. Los horarios de retiro son las marcas de 15 minutos estrictamente después de ahora, nunca antes de la apertura (a las 12:00 con apertura 19:00 el primero es 19:00) y hasta el cierre; crear un pedido con una hora anterior a la apertura da 400 ("La hora de retiro tiene que ser desde la apertura (19:00)"). Mostrador siempre vale.
@@ -787,8 +787,8 @@ Podés pegar el bloque en dbdiagram.io para ver el diagrama.
 ### 9.1b Pedido en el mostrador (R1, implementado)
 1. Tomar pedido (`/pedidos/nuevo`): Horno y Frita por gusto, hora de retiro o Mostrador, nombre y teléfono opcionales. El precio en vivo sale de `POST /api/pedidos/cotizacion` (combo más barato).
 2. "Imprimir comanda" crea el pedido (`TOMADO`, precios congelados, número del día): queda en la **cola de impresión**.
-3. La pantalla imprime las dos copias de 80 mm y marca el pedido impreso: `EN_PREPARACION`, y sus empanadas salen del stock (el faltante se produce sin bloquear, con aviso). La cola imprime sola lo que quede en `TOMADO` (otra pestaña, un fallo, canales futuros).
-4. En Comandas: Listo (`PARA_RETIRAR`) y Retirado (`RETIRADO`). Cobrar (Mercado Pago o efectivo) va aparte, en cualquier momento antes del cierre de caja. Cancelar (sin cobro) devuelve el stock.
+3. La pantalla imprime las dos copias de 80 mm y marca el pedido impreso: `EN_PREPARACION`, y sus empanadas salen del stock (el faltante se produce sin bloquear, con aviso). La cola imprime sola lo que quede en `TOMADO` (otra pestaña, un fallo, canales futuros). Con la comanda impresa, el diálogo de Tomar pedido se cierra y Pedidos muestra "Pedido N° X impreso".
+4. En Pedidos (un tablero con una columna por estado): "Para retirar" (`PARA_RETIRAR`) y después Retirado (`RETIRADO`; solo desde Para retirar). Cobrar (Mercado Pago o efectivo) va aparte, en cualquier momento antes del cierre de caja. Cancelar (sin cobro) devuelve el stock.
 5. Al final de la noche, el dueño hace el cierre de caja: esperado por medio, contado y diferencia.
 
 ### 9.2 Comando del dueño (R2)
@@ -809,14 +809,14 @@ Podés pegar el bloque en dbdiagram.io para ver el diagrama.
 ### Pedido (implementado, V18)
 ```
 TOMADO ──impreso──► EN_PREPARACION ──listo──► PARA_RETIRAR ──retirado──► RETIRADO
-                     EN_PREPARACION ──retirado (sin pasar por Listo)──────► RETIRADO
 TOMADO | EN_PREPARACION | PARA_RETIRAR ──cancelar (sin cobro)──► CANCELADO
 
 Pago, aparte:  SIN_PAGAR ──cobrar (MERCADO_PAGO | EFECTIVO)──► PAGADO ──anular cobro──► SIN_PAGAR
 ```
 - `impreso` saca las empanadas del stock; cancelar después de imprimir las devuelve. Un pedido cobrado no se cancela (primero se anula el cobro) y, cerrada la caja del día, el cobro ya no se mueve.
 - `RETIRADO` y `CANCELADO` son terminales. `EN_CAMINO` existe para un delivery futuro y nada pasa a él todavía.
-- Listo o Retirado antes de imprimir y repetir una transición son 409; repetir "impreso" no hace nada. Las transiciones inválidas las rechaza el dominio (`Pedido`), no la pantalla.
+- Retirado solo sale de `PARA_RETIRAR` ("primero Listo, después Retirado", S13): desde `EN_PREPARACION` es 409 "Primero pasá el pedido N° X a Para retirar".
+- Para retirar (`/listo`) o Retirado antes de imprimir y repetir una transición son 409; repetir "impreso" no hace nada. Las transiciones inválidas las rechaza el dominio (`Pedido`), no la pantalla.
 - Previsto: los pedidos del bot tendrán que confirmarse antes de entrar a la cola ("el bot va a tener que pedir permiso para aceptar la comanda") y preguntar antes de pasarse del stock.
 
 ### Conversación con el cliente

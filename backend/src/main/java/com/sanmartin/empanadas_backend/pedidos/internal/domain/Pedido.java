@@ -180,11 +180,14 @@ public class Pedido extends Auditable {
         estado = EstadoPedido.PARA_RETIRAR;
     }
 
-    /** The customer took it: from EN_PREPARACION (skipping "Listo") or PARA_RETIRAR. */
+    /** The customer took it: only from PARA_RETIRAR, "primero Listo, después Retirado" (S13, L16). */
     public void retirar(Instant ahora) {
         noCancelado();
         noRetirado();
         impreso();
+        if (estado != EstadoPedido.PARA_RETIRAR) {
+            throw new ConflictoException("Primero pasá el pedido N° %d a Para retirar".formatted(numeroDelDia));
+        }
         estado = EstadoPedido.RETIRADO;
         retiradoEn = ahora;
     }
