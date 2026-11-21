@@ -18,9 +18,12 @@ Este proyecto suma un canal de WhatsApp y una capa de gestión **sin reemplazar 
 ## Funcionalidades
 
 **Operación**
-- Carga manual de pedidos (teléfono y mostrador) con estados, historial y retiro programado.
-- Tablero en tiempo real para la cocina, con alerta sonora, pensado para tablet.
-- Pagos manuales y cobro anticipado.
+- Toma de pedidos en el mostrador (teléfono y mostrador) con una pantalla igual a la comanda de papel: Horno y Frita por gusto, hora de retiro cada 15 minutos o Mostrador, número del día y el combo más barato aplicado solo.
+- Comanda impresa de 80 mm (copia local y de cocina) desde el navegador, con cola de impresión que imprime sola; al imprimirse, las empanadas salen del stock.
+- Pantalla Comandas con los pedidos de la noche: estados (Tomado, En preparación, Para retirar, Retirado, Cancelado) y cobro aparte (Mercado Pago o efectivo).
+- Cierre de caja por día: esperado por medio de pago, lo contado y la diferencia.
+- Tablero en tiempo real para la cocina, con alerta sonora, pensado para tablet (pendiente).
+- Cobro anticipado por Mercado Pago (pendiente).
 - Canales externos (por ejemplo, plataformas de delivery) registrados con comisión configurable y resumen diario.
 
 **Gestión**
@@ -68,7 +71,7 @@ Dueño (WhatsApp) ──► Asistente ─► acción propuesta ─► confirmaci
 - **Eventos sin broker:** outbox transaccional para eventos de dominio e *inbox* en PostgreSQL para los mensajes de WhatsApp. Una pieza menos para operar.
 - **Puertos y adaptadores:** WhatsApp, el LLM y los pagos van detrás de interfaces.
 - **Dinero exacto:** montos en centavos (`long`) y costos unitarios de insumos en `numeric(18,6)`, redondeando una sola vez al final.
-- **Historial confiable:** estados de pedido y acciones del asistente se registran en tablas *append-only*; el precio y el costo se congelan en cada ítem del pedido.
+- **Historial confiable:** el stock es un libro de movimientos *append-only* y el precio, los combos y el total se congelan en cada pedido. El historial de estados del pedido y las acciones del asistente van a seguir la misma regla (previstos).
 - **Dominio puro:** las calculadoras de precios, costos y equilibrio son funciones sin dependencias de framework, cubiertas por tests.
 - **Contrato sincronizado:** los tipos TypeScript se generan desde OpenAPI, así un cambio en el backend rompe la compilación del frontend y no a un usuario. El archivo generado se commitea porque el CI no levanta el backend.
 
@@ -141,6 +144,22 @@ No hay registro público. El primer dueño se crea con
 quitarlas del entorno. La contraseña se guarda como hash BCrypt (coste 12).
 El resto de los usuarios los da de alta el dueño desde el panel (R1).
 
+### PC del mostrador: impresión de la comanda
+
+La comanda se imprime desde el navegador en una impresora térmica de 80 mm:
+
+1. Instalá la impresora térmica como **impresora predeterminada** del sistema, con papel de **80 mm** y en **modo gráfico** (no solo texto): el redondel de las empanadas al horno es un dibujo. Si corta el papel sola, corta entre la copia local y la de cocina.
+2. Abrí Chrome con impresión de quiosco, así `window.print()` va directo a la impresora sin diálogo:
+
+   ```bash
+   google-chrome --kiosk --kiosk-printing http://<servidor>/pedidos/nuevo
+   ```
+
+   (`--kiosk` es opcional: pantalla completa. Sin `--kiosk-printing`, cada comanda abre el diálogo de impresión y hay que confirmarlo.)
+3. Mientras **Tomar pedido** o **Comandas** están abiertas, los pedidos pendientes de imprimir salen solos cada ~5 s.
+
+> Dejá la cola abierta en **una sola PC**: el backend todavía no reparte los pedidos en cola, así que dos PC imprimirían la misma comanda. Sin `--kiosk-printing`, cancelar el diálogo igual marca el pedido como impreso; se reimprime desde Comandas.
+
 ### Tipos de la API
 
 `frontend/src/api/schema.d.ts` se genera desde `/v3/api-docs` y se commitea:
@@ -160,7 +179,7 @@ cd frontend && npm run lint && npm run build # lint + typecheck + build
 ## Roadmap
 
 - [ ] **R0 — Fundaciones:** repo, CI, base migrada, autenticación y esqueleto del frontend
-- [ ] **R1 — Operación y costeo:** catálogo, insumos, recetas, costos fijos, pedidos con carga manual, tablero en tiempo real y pagos manuales
+- [ ] **R1 — Operación y costeo:** catálogo, insumos, recetas, costos fijos, pedidos con carga manual, comanda impresa, cobro manual y cierre de caja (hechos); falta el tablero en tiempo real
 - [ ] **R2 — Asistente del dueño:** compras y gastos por WhatsApp y alerta de margen
 - [ ] **R3 — Bot de clientes:** pedidos por WhatsApp con revisión humana, retiro programado y cobro anticipado
 - [ ] **R4 — Gestión completa:** cantidad previsible y disponibilidad para la venta a partir del stock, dashboard y canales externos (el stock de insumos y empanadas con conteo ya está hecho, como libro de movimientos)

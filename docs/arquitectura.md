@@ -150,14 +150,14 @@ Tablet (React PWA)─►│   ├─ /api/*  ─────┼─► Spring Boo
 |---|---|---|---|---|
 | `shared` | Núcleo compartido mínimo: `Dinero`, `Clock`, errores base | — | — | R0 |
 | `usuarios` | Usuarios, roles, sesión, números autorizados | —. API pública: `UsuarioActualProvider`, `NombresUsuarios` | — | R0 |
-| `configuracion` | Horarios, canales y comisiones, textos, parámetros (hoy la tabla `configuracion` guarda, entre otras, `finanzas.dias_abiertos`, que lee y escribe `finanzas`) | `configuracion.actualizada` | — | R1 |
-| `catalogo` | A cuánto se vende la empanada: tarifas (precio por unidad; Común por defecto) y su asignación a cada producto, combos del dueño, calculadora de precios y márgenes de contribución. Disponibilidad, categorías y alias quedan fuera por ahora | —. API pública: `MargenesProductos` / `MargenUnidad` (margen por empanada de cada producto activo), que consume `finanzas` | API pública `RecetasProductos` / `CostoProducto` de `productos` (`allowedDependencies`: `shared`, `productos`) | R1 (hecho) |
+| `configuracion` | Horarios, canales y comisiones, textos, parámetros (hoy la tabla `configuracion` guarda `finanzas.dias_abiertos`, que lee y escribe `finanzas`, y `pedidos.apertura` / `pedidos.cierre`, que lee y escribe `pedidos`) | `configuracion.actualizada` | — | R1 |
+| `catalogo` | A cuánto se vende la empanada: tarifas (precio por unidad; Común por defecto) y su asignación a cada producto, combos del dueño, calculadora de precios y márgenes de contribución. Disponibilidad, categorías y alias quedan fuera por ahora | —. API pública: `MargenesProductos` / `MargenUnidad` (margen por empanada de cada producto activo), que consume `finanzas`; `PreciosPedidos` / `PrecioOptimo` / `ComboAplicado` (precio más barato con combos automáticos, `CalculadoraCombos`), que consume `pedidos` | API pública `RecetasProductos` / `CostoProducto` de `productos` (`allowedDependencies`: `shared`, `productos`) | R1 (hecho) |
 | `abastecimiento` | Insumos, compras, gastos, unidades | `CompraRegistrada`, `CompraAnulada`, `CompraCorregida` (hechos); `gasto.registrado`, `insumo.costo_cambiado` (previstos). API pública: `CostosInsumos`, `CantidadInsumo` | — | R1 |
-| `productos` | El producto es la empanada (el gusto): su receta (rinde, cantidades brutas) y su costo directo, calculado al leer | — (por ahora). API pública: `RecetasProductos` / `ProductoConReceta`, `CostoProducto` / `EstadoCosto` | API pública `CostosInsumos` de `abastecimiento` | R1 (hecho) |
-| `stock` | Stock de insumos y empanadas como libro de movimientos inmutable (ingreso, egreso, ajuste); el saldo es una caché reconstruible. Nadie depende de él | — | `CompraRegistrada`, `CompraAnulada`, `CompraCorregida` (sincrónicos, misma transacción); APIs `CostosInsumos`/`CantidadInsumo`, `RecetasProductos`/`ProductoConReceta` y `NombresUsuarios` | Adelantado de R4 (hecho) |
+| `productos` | El producto es la empanada (el gusto): su receta (rinde, cantidades brutas) y su costo directo, calculado al leer | — (por ahora). API pública: `RecetasProductos` / `ProductoConReceta`, `CostoProducto` / `EstadoCosto`; `RecetasProductos.productosDeComanda()` / `ProductoDeComanda` (filas de la comanda: activos en el orden del dueño, con nombre corto) | API pública `CostosInsumos` de `abastecimiento` | R1 (hecho) |
+| `stock` | Stock de insumos y empanadas como libro de movimientos inmutable (ingreso, egreso, ajuste); el saldo es una caché reconstruible. Lo usa `pedidos` | —. API pública: `StockDePedidos` (descontar y devolver las empanadas de un pedido, saldos de productos para la toma) | `CompraRegistrada`, `CompraAnulada`, `CompraCorregida` (sincrónicos, misma transacción); APIs `CostosInsumos`/`CantidadInsumo`, `RecetasProductos`/`ProductoConReceta` y `NombresUsuarios` | Adelantado de R4 (hecho) |
 | `finanzas` | Costos fijos con su frecuencia e historial de montos, días abiertos y punto de equilibrio (hechos); margen por canal y dashboard (previstos). Los sueldos son costos fijos de la categoría `SUELDOS`; no hay ficha de empleado. Solo del dueño | `alerta_margen.generada` (previsto) | API pública `MargenesProductos` de `catalogo` (`allowedDependencies`: `shared`, `catalogo`); `receta.costo_cambiado`, pedidos y pagos (previstos) | R1 (en parte: costos fijos y equilibrio hechos) |
-| `pedidos` | Pedidos, ítems, estados, historial, jornadas, retiro programado | `pedido.creado`, `pedido.estado_cambiado` | `pago.registrado` | R1 |
-| `pagos` | Pagos manuales y de Mercado Pago | `pago.registrado`, `pago.anulado` | — | R1 / R3 |
+| `pedidos` | Pedidos del mostrador (Horno y Frita por gusto, precios y combos congelados, número del día, retiro o Mostrador), cola de impresión de la comanda, estados, cobro manual (Mercado Pago o efectivo) como estado aparte, horario de la jornada (mínimo) y cierre de caja por día (§6.3.5). Previstos: historial de estados, jornada completa, eventos | — (por ahora; `pedido.creado` y `pedido.estado_cambiado` previstos) | APIs públicas `RecetasProductos` de `productos`, `PreciosPedidos` de `catalogo`, `StockDePedidos` de `stock`, `UsuarioActualProvider` / `NombresUsuarios` de `usuarios` (`allowedDependencies`: `shared`, `usuarios`, `productos`, `catalogo`, `stock`) | R1 (en parte: carga manual, comanda y cierre de caja hechos) |
+| `pagos` | Pagos de Mercado Pago (cobro anticipado, links). Hoy el cobro manual es un estado del pedido, dentro de `pedidos` | `pago.registrado`, `pago.anulado` | — | R3 |
 | `tablero` | SSE hacia la tablet | — | eventos de pedidos y conversaciones | R1 |
 | `mensajeria` | Webhook, inbox, envío, historial, adaptador de WhatsApp | `mensaje.recibido` | solicitudes de envío | R2 |
 | `asistente` | Bot del dueño: comandos, confirmación, registro de acciones | — | `mensaje.recibido`, `alerta_margen.generada` | R2 |
@@ -165,7 +165,7 @@ Tablet (React PWA)─►│   ├─ /api/*  ─────┼─► Spring Boo
 | `conversaciones` | Bot de clientes: máquina de estados e intérprete de pedidos | `pedido.solicitado`, `conversacion.derivada_a_humano` | `mensaje.recibido` | R3 |
 | `notificaciones` | Avisos al cliente y recordatorios | — | `pedido.estado_cambiado`, `pago.registrado` | R3 |
 
-**Decisión:** la **jornada** vive dentro de `pedidos` hasta que exista `caja`; si crece, se extrae.
+**Decisión:** la **jornada** y el **cierre de caja** viven dentro de `pedidos`; si crecen, se extraen.
 
 **Reglas de dependencia**
 - Un módulo solo usa la **API pública** de otro (eventos y fachada en su paquete raíz).
@@ -194,7 +194,7 @@ com.sanmartin.empanadas_backend
 ├─ pedidos/                       # R1: misma forma
 ├─ productos/                     # Producto (la empanada) + Receta + IngredienteReceta; costo al leer; API pública: RecetasProductos, ProductoConReceta
 ├─ abastecimiento/                # API pública: UnidadBase, CostoInsumo, CostosInsumos, CantidadInsumo y los eventos de compra; el resto en internal/
-├─ stock/                         # libro de movimientos de insumos y empanadas; todo en internal/ (nadie depende de él)
+├─ stock/                         # libro de movimientos de insumos y empanadas; API pública: StockDePedidos (la usa pedidos)
 └─ …
 ```
 
@@ -241,7 +241,7 @@ Eventos y DTOs como `record`; los eventos como `sealed interface` cuando haya va
 
 ### 6.3.3 Stock (libro de movimientos)
 
-- **Un solo módulo para insumos y empanadas.** `stock` lleva un libro genérico: cada fila tiene un tipo de ítem (`INSUMO` / `PRODUCTO`) y el id del ítem en su módulo, sin clave foránea. Depende de `shared`, `usuarios`, `abastecimiento` y `productos` (`allowedDependencies`); nadie depende de él. Nombres y unidades se piden en lote a las APIs públicas (`CostosInsumos.costosDe`, `RecetasProductos.nombresDe`, `NombresUsuarios.nombresDe`), como en §6.3.2.
+- **Un solo módulo para insumos y empanadas.** `stock` lleva un libro genérico: cada fila tiene un tipo de ítem (`INSUMO` / `PRODUCTO`) y el id del ítem en su módulo, sin clave foránea. Depende de `shared`, `usuarios`, `abastecimiento` y `productos` (`allowedDependencies`); `pedidos` depende de él por el puerto `StockDePedidos`. Nombres y unidades se piden en lote a las APIs públicas (`CostosInsumos.costosDe`, `RecetasProductos.nombresDe`, `NombresUsuarios.nombresDe`), como en §6.3.2.
 - **Movimientos inmutables, saldo como caché.** `movimiento_stock` no se actualiza ni se borra (orden del libro = `id`); `saldo_stock` guarda la suma de los movimientos de cada ítem (sin fila = 0) y se puede reconstruir. Cada movimiento guarda el saldo después de aplicarse.
 - **El agregado es el stock de un ítem (`Stock`, tabla `saldo_stock`).** `ingresar`, `egresar`, `egresarHastaCero` y `ajustar` deciden, aplican y **devuelven** el `Movimiento` que lo registra (el tipo sale del signo; `ajustar` sin cambio no devuelve nada); el caso de uso solo lo agrega con `MovimientoRepository.save`. Atajo consciente: el historial nunca se carga como colección, porque solo crece. Cada movimiento recibe un `ContextoMovimiento` (origen, referencia sellada `DeCompra` / `DeLote` / `Ninguna`, motivo, usuario, instante). `egresar` lanza `StockInsuficiente` con los datos (ítem, disponible, pedido) y el texto se arma en un solo lugar (`MensajesStock`). Una cantidad con más de 4 decimales se rechaza. `@Version` en la fila es la segunda red detrás del bloqueo.
 - **Casos de uso separados:** `ComandosStock` (comandos manuales, uno o en lista), `Produccion` (ingreso de empanadas con el tilde: coordina el stock del producto y los de sus insumos, ya bloqueados), `ComprasEnStock` (reacciones a las compras), `ConsultasStock` (saldos y movimientos) y `BloqueoDeStock`, dueño del orden de bloqueo. Cada comando es una lista de líneas; si una falla viaja en `ErrorEnLinea` y la capa web decide: los endpoints de lista anteponen "Línea N:", los de un ítem muestran el error tal cual.
@@ -249,6 +249,7 @@ Eventos y DTOs como `record`; los eventos como `sealed interface` cuando haya va
 - **Las compras mueven el stock con eventos sincrónicos, a propósito.** `AbastecimientoService` publica `CompraRegistrada`, `CompraAnulada` y `CompraCorregida` (records del paquete raíz con `CantidadInsumo` en unidad base) después de `saveAndFlush`, dentro de su transacción; `ComprasEnStock` los escucha con un `@EventListener` común, **no** `@ApplicationModuleListener` (§6.4): si el stock falla, la compra se revierte. Una edición sin cambios no publica nada. Hoy stock es el único consumidor y una compra sin su movimiento sería un libro que miente, así que la atomicidad vale más que el desacople. **Disparador para pasar a `@ApplicationModuleListener`** (asíncrono, con registro de publicación): que aparezca un **segundo consumidor** de los eventos de compra (por ejemplo `finanzas`) o el **bot del dueño**, porque entonces un consumidor lento o caído no puede frenar ni revertir la compra. Ese cambio exige que stock sea idempotente por evento (el índice único de V12 ya impide contar dos veces una compra) y aceptar consistencia eventual en el saldo.
 - **Reglas:** registrar = un `INGRESO` por línea; anular = egresos inversos; corregir = **un movimiento neto por insumo** (nueva − anterior; 0 no genera movimiento). Anular y corregir son lo único que corta en cero (`egresarHastaCero`): el movimiento guarda lo aplicado en `cantidad` y lo pedido en `solicitada`. El egreso manual y el ingreso de empanadas con "Usar insumos actuales" no cortan: si no alcanza, 409 y no se guarda nada. El ajuste recibe el número contado y el saldo que vio el usuario; si el saldo cambió, 409. Agregar stock a un producto sin receta es 409; las cantidades de empanadas son enteras (400 si no).
 - **Orden de bloqueo:** antes de modificar, se crean las filas de saldo que falten (`INSERT … ON CONFLICT DO NOTHING`) y se bloquean con `PESSIMISTIC_WRITE`, **siempre productos antes que insumos y por id ascendente**, así dos operaciones simultáneas nunca se esperan en cruz.
+- **Pedidos (V17, puerto `StockDePedidos`):** `descontarPedido` saca las empanadas al imprimirse la comanda (origen `PEDIDO`, motivo "Pedido N° 37"). Si un gusto no alcanza, primero registra la producción del faltante (`PRODUCCION_PEDIDO`) que gasta los insumos de la receta como "Usar insumos actuales", pero **sin bloquear**: el insumo baja hasta 0 (`egresarHastaCero`, con lo pedido en `solicitada`) y se devuelve un aviso; sin receta, el faltante entra sin insumos, también con aviso. Solo la toma manual puede pasarse; un canal futuro (el bot) tiene que preguntar antes. `devolverPedido` (cancelación) ingresa lo que se llevó el pedido (`CANCELACION_PEDIDO`); la producción automática no se deshace. Las dos operaciones bloquean en el orden global y son **idempotentes por pedido**: `movimiento_stock.pedido_id` y el índice único parcial `(pedido_id, tipo_item, item_id, origen)`. `saldosDeProductos` es una lectura sin bloqueo para la pantalla de toma (los empleados no tienen `/api/stock`).
 - **API (`/api/stock`, solo `DUENIO`):** `GET /saldos?tipo=&ids=` (con `ids`, exactamente un elemento por id pedido, 0 si nunca se movió; sin `ids`, los ítems con fila), `GET /movimientos?tipo=&itemId=&movimiento=&pagina=&tamanio=` (paginado, más nuevos primero), `POST /insumos/{id}/egresos`, `PUT /insumos/{id}` (ajuste), `POST /productos/{id}/ingresos`, `POST /productos/{id}/egresos`, `PUT /productos/{id}` (ajuste). Los comandos devuelven el saldo resultante.
 
 ### 6.3.4 Idempotencia de los comandos (`Idempotency-Key`)
@@ -256,9 +257,20 @@ Eventos y DTOs como `record`; los eventos como `sealed interface` cuando haya va
 - **Por qué.** "Si una persona aprieta 15 veces el botón de guardar compra igualmente se debería mandar una única compra" (dueño). Un doble clic, un reintento después de un corte de red o una respuesta que no llegó no pueden registrar dos compras ni mover el stock dos veces. Deshabilitar el botón no alcanza: el pedido puede haber llegado aunque la respuesta no.
 - **Cómo.** Mecanismo transversal en `shared/idempotencia`, no repetido por servicio: la anotación `@Idempotente` en el método del controller y un `MethodInterceptor` de Spring AOP (advisor de infraestructura; AspectJ no está en el classpath). El encabezado `Idempotency-Key` (UUID) es **obligatorio**: sin él o con algo que no es un UUID, 400. El interceptor abre la transacción alrededor del controller (los `@Transactional` de los servicios se suman a ella) y **primero** inserta la clave en `idempotencia` (V13: `clave`, `usuario_id`, `operacion` = método + plantilla de ruta, `hash_cuerpo` = SHA-256 de la ruta concreta y el JSON canónico del cuerpo, `estado_http`, `respuesta jsonb`, `creada_en`; clave primaria `(usuario_id, clave)`), con `ON CONFLICT DO NOTHING`. Después corre el comando y guarda la respuesta en la misma transacción.
 - **Qué pasa con una clave repetida.** Si ya existe, no se ejecuta nada y se responde lo guardado (el mismo 201 con el mismo JSON, o el mismo 204). Si la primera todavía está corriendo, la segunda espera en el índice único hasta que termine y responde lo mismo. **Los errores no se guardan:** si el comando falla, la transacción se revierte con la clave y el reintento se ejecuta normalmente (por ejemplo, un 409 por falta de stock que se reintenta después de cargarlo). La misma clave con otro cuerpo, otra compra u otro endpoint es **422** "La clave de idempotencia ya se usó para otro pedido". Para el hash, los decimales se normalizan sin ceros finales ni exponente (`5`, `5.0`, `5.00` y `5E+0` son el mismo envío; `6` y `6.3` no, porque nada se redondea); el cuerpo que recibe el comando y la respuesta guardada no cambian. La clave es de cada usuario: es la identidad del envío, no el cuerpo (dos compras iguales con claves distintas son dos compras).
-- **Endpoints.** `POST /api/compras`, `POST /api/compras/{id}/corregir`, `POST /api/compras/{id}/anular`, `POST /api/insumos`, `POST /api/insumos/{id}/desactivar` y `/reactivar`, `POST /api/productos`, `POST /api/productos/{id}/desactivar` y `/reactivar`, todos los `POST` de `/api/stock` (de un ítem y en lista) y los ajustes `PUT /api/stock/insumos/{id}` y `PUT /api/stock/productos/{id}`: repetir un ajuste respondería un 409 falso ("el stock cambió mientras editabas"). Los `PUT` de nombre y receta y el `DELETE` de receta no la llevan: ya los protege la `version` del registro. El contrato OpenAPI declara el encabezado como requerido en cada operación anotada.
+- **Endpoints.** `POST /api/compras`, `POST /api/compras/{id}/corregir`, `POST /api/compras/{id}/anular`, `POST /api/insumos`, `POST /api/insumos/{id}/desactivar` y `/reactivar`, `POST /api/productos`, `POST /api/productos/{id}/desactivar` y `/reactivar`, todos los `POST` de `/api/stock` (de un ítem y en lista) y los ajustes `PUT /api/stock/insumos/{id}` y `PUT /api/stock/productos/{id}`: repetir un ajuste respondería un 409 falso ("el stock cambió mientras editabas"); en `pedidos`, `POST /api/pedidos`, las transiciones (`/impreso`, `/listo`, `/retirado`, `/cobrar`, `/anular-cobro`, `/cancelar`) y `POST /api/pedidos/cierre`. Los `PUT` de nombre y receta y el `DELETE` de receta no la llevan: ya los protege la `version` del registro. El contrato OpenAPI declara el encabezado como requerido en cada operación anotada.
 - **24 horas.** Una clave vale 24 h; vencida, vale como nueva (se borra al reusarla) y un `@Scheduled` diario (04:00, hora del local) borra las vencidas.
 - **Frontend.** `src/api/idempotencia.ts`, usado por `apiFetch({ idempotente: true })` en cada mutación de esos endpoints: la clave pertenece a un envío (método, ruta y cuerpo), se crea al apretar Guardar, se reusa mientras ese mismo envío se repite sin cambios y sin éxito (doble clic, error de red, sin respuesta) y se olvida después de un éxito; cambiar el formulario cambia el cuerpo y da otra clave.
+
+### 6.3.5 Pedidos del mostrador (comanda, cola de impresión y caja)
+
+- **Flujo.** Tomar (`POST /api/pedidos`: Horno y Frita por gusto, retiro a una hora o Mostrador, nombre y teléfono opcionales) → el pedido nace `TOMADO`, que **es la cola de impresión** (`GET /cola-impresion`: los `TOMADO` de hoy, más viejos primero, cada uno con la grilla entera de la comanda) → la PC del mostrador imprime y marca (`POST /{id}/impreso`) → `EN_PREPARACION`, y en la misma transacción `StockDePedidos.descontarPedido` saca las empanadas (los avisos de stock quedan en el pedido) → `PARA_RETIRAR` (Listo) → `RETIRADO`. El cobro es aparte (`SIN_PAGAR` / `PAGADO` con medio `MERCADO_PAGO` o `EFECTIVO`, y anular cobro). Cancelar devuelve el stock si ya había salido (`devolverPedido`); un pedido cobrado no se cancela. Hoy solo la pantalla manual crea pedidos (`canal = MANUAL`); otros canales entran a la misma cola.
+- **Precio** con `PreciosPedidos` (el combo más barato, o por unidad con "Quitar combo"); nombres, precios por unidad, combos y totales se **congelan** al crear. `POST /cotizacion` da el precio en vivo sin guardar.
+- **Número del día** (día de negocio en `America/Argentina/Buenos_Aires`): `pedido_numero_dia` con `INSERT … ON CONFLICT DO UPDATE … RETURNING`, que bloquea la fila hasta el commit; `UNIQUE (fecha, numero_del_dia)` es la red. Una noche que pasa la medianoche no se maneja todavía.
+- **Horario** (`HorarioJornada`): apertura y cierre en `configuracion` (`pedidos.apertura`, `pedidos.cierre`, `"19:00"`; sin filas, 19:00–23:00), en horas cada 15 minutos. Los horarios de retiro son las marcas de 15 minutos estrictamente después de ahora y hasta el cierre; Mostrador siempre vale.
+- **Concurrencia:** sin `version` en las peticiones; cada transición bloquea la fila del pedido. Una transición no permitida es 409, salvo repetir "impreso", que no hace nada y devuelve los avisos guardados. Todos los `POST` que cambian algo son `@Idempotente` (§6.3.4).
+- **Cierre de caja** (`CierreCajaService`, solo `DUENIO`): lo esperado es la suma de los pedidos cobrados del día por medio; el dueño carga lo contado y se guarda la diferencia (`cierre_caja`, uno por día). Cerrado un día, sus cobros no se mueven (409); se pueden cerrar días anteriores, uno futuro es 400.
+- **Permisos:** `/api/pedidos/**` para empleados y dueño, salvo `/configuracion` y `/cierre` (solo `DUENIO`, en `SecurityConfig`). `GET /toma` les da a los empleados los productos de la comanda, la hora del servidor, los horarios y el stock de cada gusto, porque `/api/productos` y `/api/stock` son del dueño.
+- **Impresión (frontend):** `window.print()` sobre un área que solo existe al imprimir (`@page` de 80 mm, una página por copia). La cola corre en Tomar pedido y en Comandas (cada ~5 s); un pedido no se imprime dos veces en la sesión. **Sin reclamo en el backend:** dos PC con la cola abierta imprimirían lo mismo, así que hay una sola. Con `--kiosk-printing` Chrome imprime sin diálogo; sin él, `window.print()` no sabe si se canceló y el pedido igual se marca.
 
 ### 6.4 Eventos
 
@@ -281,16 +293,19 @@ Eventos y DTOs como `record`; los eventos como `sealed interface` cuando haya va
 
 ## 8. Modelo de datos
 
-Implementado hoy (V1–V15): `event_publication`, `spring_session*`, `usuario`, `canal`, `configuracion`, `insumo`, `compra` y `compra_item` (V5–V8), `producto`, `receta` y `receta_ingrediente` (V9), `saldo_stock` y `movimiento_stock` (V10–V12), la idempotencia de los comandos (V13), `tarifa`, `producto_tarifa`, `combo` y `combo_tarifa` (V14), `costo_fijo` y `costo_fijo_monto` (V15); el resto de las tablas es el diseño previsto. Las claves primarias son `bigint GENERATED BY DEFAULT AS IDENTITY`.
+Implementado hoy (V1–V15): `event_publication`, `spring_session*`, `usuario`, `canal`, `configuracion`, `insumo`, `compra` y `compra_item` (V5–V8), `producto`, `receta` y `receta_ingrediente` (V9), `saldo_stock` y `movimiento_stock` (V10–V12), la idempotencia de los comandos (V13), `tarifa`, `producto_tarifa`, `combo` y `combo_tarifa` (V14), `costo_fijo` y `costo_fijo_monto` (V15), `producto.nombre_corto` y `orden_comanda` (V16), los pedidos en `movimiento_stock` (V17), `pedido_numero_dia`, `pedido`, `pedido_linea` y `pedido_combo` (V18) y `cierre_caja` (V19); el resto de las tablas es el diseño previsto. Las claves primarias son `bigint GENERATED BY DEFAULT AS IDENTITY`.
 
 Convenciones: **dinero en centavos (`bigint` / `long`)**, **costos unitarios de insumos en `numeric(18,6)`** (un gramo de sal no entra en centavos enteros) calculados con `BigDecimal` y redondeados al final, fechas en UTC (`timestamptz`), historial **append-only**, borrado lógico con `activo` o `anulado`.
 
 ```dbml
 Enum rol_usuario { DUENIO EMPLEADO }
 Enum tipo_entrega { RETIRO DELIVERY }
-Enum estado_pedido { POR_REVISAR PENDIENTE EN_PREPARACION LISTO ENTREGADO CANCELADO }
+// estado_pedido, estado_pago_pedido y medio_pago son text + CHECK en V18 (implementados)
+Enum estado_pedido { TOMADO EN_PREPARACION EN_CAMINO PARA_RETIRAR RETIRADO CANCELADO }
+Enum estado_pago_pedido { SIN_PAGAR PAGADO }
+Enum medio_pago { MERCADO_PAGO EFECTIVO }
+// previstos, NO implementados
 Enum tipo_evento_pedido { CREADO CAMBIO_ESTADO EDITADO PAGO_REGISTRADO PAGO_ANULADO NOTA }
-Enum metodo_pago { EFECTIVO TRANSFERENCIA MERCADO_PAGO }
 Enum estado_pago { PENDIENTE CONFIRMADO ANULADO }
 Enum estado_conversacion { ARMANDO_PEDIDO CONFIRMANDO ESPERANDO_PAGO DERIVADA_A_HUMANO CERRADA }
 Enum direccion_mensaje { ENTRANTE SALIENTE }
@@ -330,7 +345,7 @@ Table canal {
 
 Table configuracion {
   clave text [pk]
-  valor jsonb [not null, note: 'horarios, textos del bot, acepta_delivery, etc.; hoy finanzas.dias_abiertos (1 a 7; sin fila = 6)']
+  valor jsonb [not null, note: 'horarios, textos del bot, acepta_delivery, etc.; hoy finanzas.dias_abiertos (1 a 7; sin fila = 6) y pedidos.apertura / pedidos.cierre ("19:00"; sin filas = 19:00–23:00)']
   actualizado_en timestamptz [not null]
 }
 
@@ -341,6 +356,8 @@ Table producto {
   nombre text [not null, note: 'único sin distinguir mayúsculas: índice sobre lower(nombre)']
   activo boolean [not null, default: true]
   receta_actualizada_en timestamptz [note: 'también hace cambiar la fila, así version protege la receta']
+  nombre_corto text [note: 'V16: 1 a 12 caracteres, para la grilla de la comanda; null = el nombre']
+  orden_comanda integer [not null, note: 'V16: posición en la comanda, >= 1; los nuevos van al final']
   version bigint [not null, default: 0]
   creado_en timestamptz [not null]
   actualizado_en timestamptz [not null]
@@ -470,13 +487,14 @@ Table movimiento_stock {
   tipo_item text [not null, note: 'INSUMO o PRODUCTO']
   item_id bigint [not null]
   tipo text [not null, note: 'INGRESO (cantidad > 0) o EGRESO (cantidad <= 0), CHECK en V12; un ajuste es INGRESO o EGRESO con origen AJUSTE (V11)']
-  origen text [not null, note: 'CHECK (V12): COMPRA, ANULACION_COMPRA, CORRECCION_COMPRA, EGRESO_MANUAL, AJUSTE, PRODUCCION, INGRESO_MANUAL, CONSUMO_PRODUCCION']
+  origen text [not null, note: 'CHECK (V12, V17): COMPRA, ANULACION_COMPRA, CORRECCION_COMPRA, EGRESO_MANUAL, AJUSTE, PRODUCCION, INGRESO_MANUAL, CONSUMO_PRODUCCION, PEDIDO, PRODUCCION_PEDIDO, CANCELACION_PEDIDO']
   cantidad numeric(18,4) [not null, note: 'con signo, lo aplicado de verdad']
   solicitada numeric(18,4) [note: 'con signo, lo pedido cuando el piso en cero lo cortó (anular/corregir compra); si no, null']
   saldo numeric(18,4) [not null, note: 'saldo después del movimiento; >= 0']
   compra_id bigint [note: 'sin foreign key']
   compra_codigo text [note: 'CO-12, copia del código']
   lote_id bigint [note: 'egreso de insumo causado por un ingreso de empanadas']
+  pedido_id bigint [note: 'V17, sin foreign key; no nulo exactamente en los orígenes de pedido (CHECK)']
   motivo text
   registrado_por bigint [not null, note: 'usuario, sin foreign key']
   registrado_en timestamptz [not null]
@@ -485,6 +503,7 @@ Table movimiento_stock {
     (tipo_item, item_id, id) [note: 'id DESC']
     (tipo_item, id) [note: 'id DESC']
     (compra_id, item_id, origen) [unique, note: 'parcial: WHERE compra_id IS NOT NULL (V12)']
+    (pedido_id, tipo_item, item_id, origen) [unique, note: 'parcial: WHERE pedido_id IS NOT NULL (V17); un pedido mueve cada ítem una vez por origen']
   }
 }
 
@@ -516,6 +535,86 @@ Table costo_fijo_monto {
 }
 
 // ---------- Operación ----------
+// Módulo pedidos (V18–V19, implementado). Sin foreign keys a tablas de otros módulos (producto,
+// combo, usuario), como V9/V10. Dinero en centavos.
+Table pedido_numero_dia {
+  fecha date [pk, note: 'día de negocio (America/Argentina/Buenos_Aires)']
+  ultimo integer [not null, note: '> 0; se toma con INSERT … ON CONFLICT DO UPDATE … RETURNING (bloquea la fila hasta el commit)']
+}
+
+Table pedido {
+  id bigint [pk, increment]
+  numero_del_dia integer [not null, note: '> 0; el número que ve la gente, vuelve a 1 cada día']
+  fecha date [not null, note: 'día de negocio en que se tomó']
+  canal text [not null, note: 'CHECK: MANUAL (otros canales, después)']
+  retira_a time [note: 'hora de retiro, cada 15 minutos; null = Mostrador']
+  nombre text [note: 'opcional, 1 a 60']
+  telefono text [note: 'opcional, 1 a 30']
+  estado estado_pedido [not null, note: 'text + CHECK']
+  pago estado_pago_pedido [not null, note: 'text + CHECK; aparte del estado']
+  medio_pago medio_pago [note: 'no nulo exactamente cuando está PAGADO (CHECK, junto con cobrado_en)']
+  total_centavos bigint [not null, note: 'congelado, con los combos aplicados']
+  total_por_unidad_centavos bigint [not null, note: '>= total_centavos; el ahorro es la diferencia']
+  usar_combos boolean [not null, note: 'false = "Quitar combo"']
+  avisos_stock "text[]" [not null, default: '{}', note: 'avisos del stock al imprimir; nunca bloquean']
+  impreso_en timestamptz [note: 'no nulo fuera de TOMADO y CANCELADO (CHECK)']
+  cobrado_en timestamptz
+  retirado_en timestamptz [note: 'no nulo exactamente en RETIRADO']
+  cancelado_en timestamptz [note: 'no nulo exactamente en CANCELADO']
+  creado_por bigint [not null, note: 'usuario, sin foreign key']
+  version bigint [not null, default: 0]
+  creado_en timestamptz [not null]
+  actualizado_en timestamptz [not null]
+
+  indexes {
+    (fecha, numero_del_dia) [unique]
+    (fecha, estado)
+    id [note: 'parcial: WHERE estado = TOMADO (la cola de impresión)']
+  }
+}
+
+// Una fila por gusto: cuántas al horno y cuántas fritas, con nombre y precio congelados.
+Table pedido_linea {
+  id bigint [pk, increment]
+  pedido_id bigint [not null, note: 'ON DELETE CASCADE']
+  producto_id bigint [not null, note: 'sin foreign key']
+  nombre text [not null]
+  nombre_corto text [not null]
+  horno integer [not null, note: '>= 0']
+  frita integer [not null, note: '>= 0; horno + frita > 0']
+  precio_unidad_centavos bigint [not null]
+
+  indexes { (pedido_id, producto_id) [unique] }
+}
+
+// Los combos cobrados en el pedido, congelados.
+Table pedido_combo {
+  pedido_id bigint [not null, note: 'ON DELETE CASCADE']
+  combo_id bigint [not null, note: 'sin foreign key']
+  nombre text [not null]
+  cantidad integer [not null]
+  precio_centavos bigint [not null]
+  veces integer [not null, note: '> 0']
+
+  indexes { (pedido_id, combo_id) [pk] }
+}
+
+// Cierre de caja (V19): uno por día de negocio. diferencia = contado - esperado (CHECK).
+Table cierre_caja {
+  id bigint [pk, increment]
+  fecha date [not null, unique]
+  esperado_mp bigint [not null, note: 'suma de los pedidos cobrados con Mercado Pago']
+  esperado_efectivo bigint [not null]
+  contado_mp bigint [not null]
+  contado_efectivo bigint [not null]
+  diferencia_mp bigint [not null]
+  diferencia_efectivo bigint [not null]
+  nota text [note: '1 a 500']
+  cerrado_por bigint [not null, note: 'usuario, sin foreign key']
+  creado_en timestamptz [not null]
+}
+
+// Previsto, NO implementado: clientes por teléfono (R3).
 Table cliente {
   id bigint [pk, increment]
   telefono text [not null, unique]
@@ -524,6 +623,8 @@ Table cliente {
   actualizado_en timestamptz [not null]
 }
 
+// Previsto, NO implementado: la jornada completa (P1). Hoy el día de negocio es la fecha
+// calendario en Argentina y el horario son dos claves de configuracion.
 Table jornada {
   id bigint [pk, increment]
   abierta_en timestamptz [not null]
@@ -532,46 +633,7 @@ Table jornada {
   cerrada_por bigint
 }
 
-Table pedido {
-  id bigint [pk, increment]
-  jornada_id bigint [not null]
-  numero integer [not null, note: 'visible para el equipo, secuencial dentro de la jornada']
-  cliente_id bigint
-  nombre_contacto text
-  telefono_contacto text
-  canal_id bigint [not null]
-  comision_bps_aplicada integer [not null, default: 0, note: 'snapshot de la comisión del canal']
-  tipo_entrega tipo_entrega [not null, default: 'RETIRO']
-  direccion_entrega text
-  horario_retiro timestamptz [note: 'null = lo antes posible']
-  estado estado_pedido [not null]
-  subtotal_centavos bigint [not null]
-  total_centavos bigint [not null]
-  notas text
-  conversacion_id bigint
-  creado_por bigint [note: 'null si lo creó el bot']
-  version integer [not null, default: 0, note: 'optimistic locking']
-  creado_en timestamptz [not null]
-  actualizado_en timestamptz [not null]
-
-  indexes {
-    (jornada_id, numero) [unique]
-    estado
-    creado_en
-  }
-}
-
-Table pedido_item {
-  id bigint [pk, increment]
-  pedido_id bigint [not null]
-  producto_id bigint [not null]
-  nombre_producto text [not null, note: 'snapshot']
-  cantidad integer [not null]
-  precio_unitario_centavos bigint [not null, note: 'snapshot']
-  costo_unitario_centavos bigint [note: 'snapshot del costo de receta, para margen histórico']
-  notas text
-}
-
+// Previsto, NO implementado: historial append-only de estados y cobros del pedido.
 Table pedido_evento {
   id bigint [pk, increment]
   pedido_id bigint [not null]
@@ -583,10 +645,12 @@ Table pedido_evento {
   creado_en timestamptz [not null]
 }
 
+// Previsto, NO implementado: pagos de Mercado Pago (cobro anticipado, R3). Hoy el cobro manual
+// son las columnas pago / medio_pago / cobrado_en del pedido.
 Table pago {
   id bigint [pk, increment]
   pedido_id bigint [not null]
-  metodo metodo_pago [not null]
+  metodo medio_pago [not null]
   monto_centavos bigint [not null]
   estado estado_pago [not null]
   referencia_externa text [unique]
@@ -666,13 +730,10 @@ Ref: movimiento_stock.lote_id > movimiento_stock.id
 Ref: movimiento_stock.(tipo_item, item_id) > saldo_stock.(tipo_item, item_id) // V12: no hay movimiento sin su stock
 Ref: jornada.abierta_por > usuario.id
 Ref: jornada.cerrada_por > usuario.id
-Ref: pedido.jornada_id > jornada.id
-Ref: pedido.cliente_id > cliente.id
-Ref: pedido.canal_id > canal.id
-Ref: pedido.conversacion_id > conversacion.id
-Ref: pedido.creado_por > usuario.id
-Ref: pedido_item.pedido_id > pedido.id
-Ref: pedido_item.producto_id > producto.id
+Ref: pedido_linea.pedido_id > pedido.id [delete: cascade]
+Ref: pedido_combo.pedido_id > pedido.id [delete: cascade]
+// pedido.creado_por, pedido_linea.producto_id, pedido_combo.combo_id, cierre_caja.cerrado_por: referencias lógicas entre módulos, sin FK
+// movimiento_stock.pedido_id -> pedido.id: referencia lógica entre módulos, sin FK (V17)
 Ref: pedido_evento.pedido_id > pedido.id
 Ref: pedido_evento.usuario_id > usuario.id
 Ref: pago.pedido_id > pedido.id
@@ -691,10 +752,10 @@ Podés pegar el bloque en dbdiagram.io para ver el diagrama.
 - **Unidad base:** todo insumo se guarda en gramos, mililitros o unidades. Al comprar se convierte (1 kg = 1.000 g; un paquete de 25 tapas = 25 unidades).
 - **Último costo de compra** (costo de reposición) como costo actual del insumo, con **historial** para promedios. Con inflación, el costo actual es el que importa para fijar precios. "La última" se decide por `compra.fecha` (y por `id` si hay empate), así un ticket viejo cargado tarde no pisa el costo de una compra más nueva; anular una compra recalcula el costo desde el historial. FIFO y promedio ponderado se descartaron porque necesitan un stock exacto; el libro de stock (§6.3.3) depende de lo que se cargue y se cuente, así que no alcanza para costear.
 - **El costo del insumo es una caché:** solo lo escriben los casos de uso de `abastecimiento`, en la misma transacción que la compra, con `SELECT … FOR UPDATE` sobre los insumos afectados; `CostoVigente` (función pura) lo puede reconstruir siempre desde las compras.
-- **Snapshots en el pedido:** precio, nombre, comisión del canal y **costo** del producto. Así el margen histórico no cambia si después cambian precios o costos.
-- **Historial de estados append-only** (`pedido_evento`) y **registro de acciones del asistente** (`asistente_accion`). Deshacer no borra: crea un movimiento inverso.
-- **Jornada:** una noche que cruza la medianoche es una sola; "ventas de hoy" no es `fecha = hoy`.
-- **Número visible por jornada:** asignarlo dentro de la transacción; el índice único es la red de seguridad.
+- **Snapshots en el pedido:** hoy (V18) se congelan el nombre, el nombre corto y el precio por unidad de cada gusto, los combos cobrados y los totales. Previstos: la comisión del canal y el **costo** del producto, para que el margen histórico no cambie si después cambian precios o costos.
+- **Historial de estados append-only** (`pedido_evento`, previsto: hoy el pedido guarda cuándo se imprimió, cobró, retiró o canceló) y **registro de acciones del asistente** (`asistente_accion`). Deshacer no borra: crea un movimiento inverso.
+- **Jornada:** una noche que cruza la medianoche debería ser una sola; "ventas de hoy" no es `fecha = hoy`. **Todavía no:** hoy el día de negocio es la fecha calendario en Argentina (el cierre por defecto es 23:00).
+- **Número visible por día de negocio** (implementado): se asigna dentro de la transacción con `pedido_numero_dia`; el índice único `(fecha, numero_del_dia)` es la red de seguridad.
 - **Zona horaria:** guardar UTC y calcular jornadas y horarios con `ZoneId` de `America/Argentina/Buenos_Aires`.
 - **Teléfonos argentinos:** el "9" de los móviles (`549…` vs `54…`) ha dado diferencias entre el webhook y el envío; normalizá el teléfono en **un único lugar** y probalo temprano.
 - **Datos sensibles:** `costo_fijo` y `costo_fijo_monto` (y una futura ficha de empleado) solo accesibles al `DUENIO`, y **nunca** expuestos por el asistente de WhatsApp.
@@ -709,6 +770,7 @@ Podés pegar el bloque en dbdiagram.io para ver el diagrama.
 - **Equilibrio semanal** (`CalculadoraEquilibrio`, en `finanzas`) = fijos por semana ÷ margen de contribución por empanada (de `MargenesProductos`), redondeado **hacia arriba** a empanadas enteras. Se muestra en docenas por semana (÷ 12) y por día (÷ 12 ÷ días abiertos), las dos desde las empanadas enteras, con 1 decimal. Mientras no hay ventas es un **rango**: el producto que más deja da el mínimo y el que menos el máximo (empate: el primero por nombre). Sin precio o sin costo completo, el producto queda fuera y se nombra; si alguno deja ≤ 0, el máximo es "no se cubre" y se nombra. Sin costos fijos, los dos extremos son 0. Con ventas, se calculará con la mezcla real.
 - **Margen por canal** = precio − costo − comisión del canal.
 - **Calculadora de precios** (`CalculadoraPrecios`, en `catalogo`): todo es una surtida. Fuera de los combos, el precio es Σ `cantidad × precio por unidad` de la tarifa de cada producto (Común si no tiene otra); la docena es × 12 y la media docena × 6, sin precio propio. Un combo cobra su precio fijo si la cantidad coincide y todas las empanadas son de tarifas que admite. Todo en centavos enteros: no hay redondeo.
+- **Precio más barato de un pedido** (`CalculadoraCombos`, en `catalogo`): programación dinámica exacta sobre cuántas empanadas quedan de cada tarifa (todas las de una tarifa cuestan lo mismo). Cualquier cantidad de combos activos, repetidos incluso, cada uno solo con tarifas que admite, y el resto por unidad. Empate: menor total, menos combos, ids menores. Si el pedido supera el límite de trabajo (`LIMITE_OPERACIONES`, `MAX_ESTADOS`), se cobra por unidad y se avisa (`limiteSuperado`).
 - **Margen de contribución** = precio − costo por empanada (sin gastos fijos), por unidad, media docena y docena; sin precio o con costo incompleto no hay número. El de un combo es un **rango**: `precio − cantidad × costo del gusto admitido más caro` a `precio − cantidad × costo del más barato`. El margen real sale de las ventas.
 
 ## 9. Flujos clave
@@ -721,6 +783,13 @@ Podés pegar el bloque en dbdiagram.io para ver el diagrama.
 5. Se **valida** el resultado: productos existentes y disponibles, cantidades razonables, horario válido, sin ambigüedades.
 6. La respuesta al cliente sale de **plantillas del código**, no del modelo.
 7. Al confirmar, se crea el pedido (con precio y costo congelados), se registra el evento y se publica `pedido.creado`; el tablero lo recibe por SSE.
+
+### 9.1b Pedido en el mostrador (R1, implementado)
+1. Tomar pedido (`/pedidos/nuevo`): Horno y Frita por gusto, hora de retiro o Mostrador, nombre y teléfono opcionales. El precio en vivo sale de `POST /api/pedidos/cotizacion` (combo más barato).
+2. "Imprimir comanda" crea el pedido (`TOMADO`, precios congelados, número del día): queda en la **cola de impresión**.
+3. La pantalla imprime las dos copias de 80 mm y marca el pedido impreso: `EN_PREPARACION`, y sus empanadas salen del stock (el faltante se produce sin bloquear, con aviso). La cola imprime sola lo que quede en `TOMADO` (otra pestaña, un fallo, canales futuros).
+4. En Comandas: Listo (`PARA_RETIRAR`) y Retirado (`RETIRADO`). Cobrar (Mercado Pago o efectivo) va aparte, en cualquier momento antes del cierre de caja. Cancelar (sin cobro) devuelve el stock.
+5. Al final de la noche, el dueño hace el cierre de caja: esperado por medio, contado y diferencia.
 
 ### 9.2 Comando del dueño (R2)
 1. Mensaje recibido de un número de la **lista blanca** ("100 tapas 15000 pesos").
@@ -737,15 +806,18 @@ Podés pegar el bloque en dbdiagram.io para ver el diagrama.
 
 ## 10. Máquinas de estado
 
-### Pedido
+### Pedido (implementado, V18)
 ```
-POR_REVISAR ──aprobar──► PENDIENTE ──► EN_PREPARACION ──► LISTO ──► ENTREGADO
-     │                      │                │               │
-     └──rechazar──► CANCELADO ◄─────────cancelar──────────────┘
+TOMADO ──impreso──► EN_PREPARACION ──listo──► PARA_RETIRAR ──retirado──► RETIRADO
+                     EN_PREPARACION ──retirado (sin pasar por Listo)──────► RETIRADO
+TOMADO | EN_PREPARACION | PARA_RETIRAR ──cancelar (sin cobro)──► CANCELADO
+
+Pago, aparte:  SIN_PAGAR ──cobrar (MERCADO_PAGO | EFECTIVO)──► PAGADO ──anular cobro──► SIN_PAGAR
 ```
-- Pedidos manuales nacen `PENDIENTE`; los del bot, `POR_REVISAR` (o `PENDIENTE` con autoaprobación).
-- `ENTREGADO` y `CANCELADO` son terminales. Si se reactiva el delivery, se agrega `EN_CAMINO`.
-- Las transiciones inválidas las rechaza el dominio, no la pantalla.
+- `impreso` saca las empanadas del stock; cancelar después de imprimir las devuelve. Un pedido cobrado no se cancela (primero se anula el cobro) y, cerrada la caja del día, el cobro ya no se mueve.
+- `RETIRADO` y `CANCELADO` son terminales. `EN_CAMINO` existe para un delivery futuro y nada pasa a él todavía.
+- Listo o Retirado antes de imprimir y repetir una transición son 409; repetir "impreso" no hace nada. Las transiciones inválidas las rechaza el dominio (`Pedido`), no la pantalla.
+- Previsto: los pedidos del bot tendrán que confirmarse antes de entrar a la cola ("el bot va a tener que pedir permiso para aceptar la comanda") y preguntar antes de pasarse del stock.
 
 ### Conversación con el cliente
 | Estado | Evento | Acción | Siguiente |
@@ -791,7 +863,7 @@ POR_REVISAR ──aprobar──► PENDIENTE ──► EN_PREPARACION ──► 
 ## 12. Seguridad
 
 - **Webhooks** (Meta y Mercado Pago): rutas públicas con verificación de firma, idempotencia y CSRF desactivado solo en esas rutas.
-- **Panel:** login local con email y contraseña. Sesión en Postgres (Spring Session JDBC) con cookie `SESSION` `httpOnly`, `SameSite=Lax`, 30 días y `Secure` en producción; CSRF con `XSRF-TOKEN` (cookie legible por JS, token en memoria en el SPA); roles `DUENIO` y `EMPLEADO` aplicados por ruta en `SecurityConfig` (`hasRole`); `@PreAuthorize` queda para reglas por método cuando hagan falta.
+- **Panel:** login local con email y contraseña. Sesión en Postgres (Spring Session JDBC) con cookie `SESSION` `httpOnly`, `SameSite=Lax`, 30 días y `Secure` en producción; CSRF con `XSRF-TOKEN` (cookie legible por JS, token en memoria en el SPA); roles `DUENIO` y `EMPLEADO` aplicados por ruta en `SecurityConfig` (`hasRole`); `@PreAuthorize` queda para reglas por método cuando hagan falta. Fuera de la sesión (`/api/auth`, `/api/me`), `EMPLEADO` solo llega a `/api/pedidos/**`, menos `/configuracion` y `/cierre`.
 - **Contraseñas:** hash BCrypt con coste 12. El hash nunca se devuelve por la API ni se escribe en logs.
 - **Primer dueño:** se crea con `BOOTSTRAP_OWNER_EMAIL` / `BOOTSTRAP_OWNER_PASSWORD` solo si la tabla `usuario` está vacía; nunca con un dato en el repositorio.
 - **Datos sensibles** (sueldos y costos fijos): solo `DUENIO`, y fuera del alcance del asistente por WhatsApp.
@@ -850,7 +922,8 @@ Prioridad absoluta: **costeo y precios**, **máquinas de estado** y **permisos**
 - **Un único punto de `fetch`:** `src/api/client.ts` maneja CSRF, cookies, `ProblemDetail` y respuestas 204.
 - **Regla de UI:** las pantallas usan `shared/ui` y tokens de `index.css`; no escriben colores sueltos.
 - **SSE:** al reconectar, refetch del estado; SSE no es la fuente de verdad.
-- **Pantalla de carga rápida** como prioridad de UX: la métrica es cargar un pedido mientras el cliente aún habla por teléfono.
+- **Pantalla de carga rápida** como prioridad de UX: la métrica es cargar un pedido mientras el cliente aún habla por teléfono. Tomar pedido (`features/pedidos/toma`) copia la comanda de papel.
+- **Impresión de la comanda** (`features/pedidos/impresion`): `AreaImpresion` se monta una vez en `AppRoutes`, oculta en pantalla; `@media print` en `index.css` oculta la app y fija la página en 80 mm. `impresora.ts` imprime de a una comanda y marca el pedido impreso; `useColaImpresion` consulta la cola cada ~5 s en Tomar pedido y en Comandas. Ver §6.3.5 para los límites (una sola PC con la cola, `--kiosk-printing`).
 - Moneda con `Intl.NumberFormat('es-AR', { style: 'currency', currency: 'ARS', maximumFractionDigits: 0 })`, en un único lugar.
 - Organización **por feature**, no por tipo de archivo.
 

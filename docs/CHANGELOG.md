@@ -5,6 +5,64 @@ Las entradas más nuevas van arriba.
 
 ---
 
+## 2026-11-21 — Pedidos, comanda impresa, Comandas y cierre de caja
+
+Para el dueño: un grupo nuevo del menú, **Atención**, para el mostrador. **Tomar pedido** es la comanda de papel en pantalla: los gustos en dos columnas con un contador de Horno (con redondel) y uno de Frita por gusto, lo que hay de cada uno, la hora de retiro o Mostrador, nombre y teléfono opcionales, el número del día y el total con el combo más barato ya aplicado. "Imprimir comanda" saca las dos copias de 80 mm (local y cocina) por la impresora térmica; al imprimirse, el pedido pasa a En preparación y sus empanadas salen del stock. **Comandas** muestra los pedidos de la noche, primero los que hay que entregar antes, con Listo, Retirado, Cobrar (Mercado Pago o efectivo), Reimprimir y Cancelar. **Cierre de caja** (solo el dueño) dice cuánto tendría que haber en Mercado Pago y en efectivo; se carga lo contado y queda guardada la diferencia. En Productos, cada gusto tiene su **nombre corto** para la comanda y el botón **Orden en la comanda** elige en qué orden se imprimen.
+
+### Decisiones
+
+Del relevamiento y el prototipo (`odd/tasks/pedidos-comanda.md`, artboards `design/toma-de-pedido/05` y `06`):
+
+- **El sistema imprime la comanda**, para no escribir dos veces: "si quieren seguir usando las comandas escritas implicaria escritura en la pagina y despues escribir a mano la comanda".
+- **La pantalla y la comanda copian la de papel** ("la idea es mantener lo que ya conocen"): dos columnas de gustos con columnas H y F; el mismo gusto puede ir al horno y frito en un pedido ("si piden una de pollo frita y una de pollo al horno"); **el redondel es horno** ("ah no para entonces esta bien el redondel es horno me confundi yo"). Sin "Surtida sugerida" ("no le veo el sentido").
+- **Combos automáticos** ("Automático (Recomendado)"): "si un cliente te compra 2 docenas sin lomo y hay una oferta que lo abarca deberias tomarla". Se puede quitar.
+- **Nombre opcional y número de pedido:** "si llaman o mostrador lo dejamos como opcional pero con un numero de pedido que se genere por si hay problemas". Se paga al retirar.
+- **Gustos configurables:** "deberia ser configurable, si tenes mas productos, hay mas productos en la comanda" (orden y nombre corto).
+- **Horario configurable, a medias:** "el usuario tiene que poder configurar las horas de jornada. Pero dejalo como un pendiente." Se hizo lo mínimo: apertura y cierre, 19:00–23:00 mientras no se cargue nada.
+- **Pantalla validada:** "No importa me parece que mas accesible que esto imposible, avancemos a la implementacion". La hora actual a la vista y solo horas futuras en la lista: "una hora anterior no es ni opcion".
+
+De la implementación (`odd/tasks/pedidos.md`):
+
+- **Stock: descuenta y deja pasarse:** "si avanzaron igual es porque o el stock estaba desactualizado o la hacen en el momento por lo que tecnicamente se aumenta el stock". El faltante se registra como producción que gasta insumos, "pero no es bloqueante"; pasarse "es solo en el modo manual, el bot en el futuro va a tener que preguntar".
+- **Estados:** "Tomado, en preparacion ( el estado natural cuando se imprime la comanda), en camino (todavia no sirve) , para retirar (listo en mostrador) , retirado. Y un estado aparte es pagado, sin pagar." Se cobra con Mercado Pago o efectivo.
+- **Pantalla Comandas:** "todas las comandas de esa noche mostrando primero las mas recientes a retirar. Doble pantalla dudo que haya por ahora."
+- **Impresión desde el navegador, preparada para imprimirse sola:** "con el bot la comanda se armaria en el sistema y se tendria que imprimir directamente, entonces la gente de la cocina sabe que se armo un pedido porque sale la comanda"; "La idea es que si se imprima sola". Por eso es una cola de impresión.
+- **Cierre de caja simple** ("Sí, simple (Recomendado)").
+- **Valores por defecto del agente, a confirmar en la revisión:**
+  - D1: el número de pedido vuelve a 1 cada día de negocio (America/Argentina/Buenos_Aires). Una noche que pasa la medianoche no se maneja todavía.
+  - D2: Cancelado existe para errores (dueño y empleados); cancelar un pedido ya impreso devuelve sus empanadas al stock (la producción automática del faltante no se deshace).
+  - D3: precios, combos y totales se congelan en el pedido al crearlo.
+  - D4: la búsqueda del combo más barato es una función pura de `catalogo`, expuesta por un puerto público; "Quitar combo" guarda el pedido por unidad.
+  - D5: los empleados toman pedidos, usan Comandas y cobran; solo el dueño ve el cierre de caja y cambia el horario.
+  - D6: el nombre corto tiene hasta 12 caracteres (tiene que entrar en la grilla de 80 mm).
+  - Del backend (L6): Retirado se acepta desde En preparación o Para retirar; Listo o Retirado antes de imprimir es 409; repetir una transición es 409, salvo "marcar impreso" (no hace nada y devuelve los avisos guardados); un pedido cobrado no se cancela ("primero anulá el cobro", con el nuevo Anular cobro); cerrada la caja de un día, sus cobros no se mueven (409); se pueden cerrar días anteriores y un día futuro es 400; los pedidos no llevan `version` (cada transición bloquea la fila); las líneas 0/0 se ignoran y el mismo producto repetido se suma; los horarios de retiro son cada 15 minutos, estrictamente después de ahora y hasta el cierre; orden de la noche: activos por hora debida (la de retiro, o la de toma si es Mostrador), después retirados y al final cancelados; la cola de impresión son los pedidos Tomado de hoy con la grilla entera; `GET /api/pedidos/toma` les da a los empleados los productos, la hora del servidor, los horarios y el stock de cada gusto (`/api/productos` y `/api/stock` siguen siendo del dueño).
+
+### Implementado
+
+- **V16 (productos):** `nombre_corto` (1 a 12 caracteres; nulo = la comanda usa el nombre) y `orden_comanda` (desde 1; los existentes quedan por nombre, los activos primero; los nuevos van al final). El alta y la edición aceptan el nombre corto; `GET` / `PUT /api/productos/orden-comanda` (todos los activos una vez, o 400 y no cambia nada). Puerto público nuevo `RecetasProductos.productosDeComanda()` (`ProductoDeComanda`).
+- **Precio más barato (catalogo):** `CalculadoraCombos`, función pura de programación dinámica exacta sobre cuántas empanadas quedan de cada tarifa: cualquier cantidad de combos activos (el mismo puede repetirse), respetando las tarifas que admite cada uno, más el resto por unidad. Desempate: menor total, menos combos, ids menores. Un pedido demasiado grande para la búsqueda se cobra por unidad y lo dice (`limiteSuperado`). Puerto público `PreciosPedidos.precioDe(cantidades, usarCombos)` (`PrecioOptimo`, `ComboAplicado`). `POST /api/catalogo/cotizacion` sin combo elegido ahora aplica el más barato (`combos`, `limiteSuperado`) y la pestaña Cotizar muestra el combo y el ahorro.
+- **V17 (stock de pedidos):** `pedido_id` en `movimiento_stock` y tres orígenes: `PEDIDO` (egreso de las empanadas al imprimir, motivo "Pedido N° 37"), `PRODUCCION_PEDIDO` (ingreso del faltante, que gasta los insumos de la receta como "Usar insumos actuales" pero nunca bloquea: el insumo queda en 0 y se avisa; un gusto sin receta entra sin insumos, también con aviso) y `CANCELACION_PEDIDO` (devuelve lo que se llevó el pedido). Idempotente por pedido: el índice único `(pedido_id, tipo_item, item_id, origen)` impide mover dos veces. Puerto público `StockDePedidos` (`descontarPedido`, `devolverPedido`, `saldosDeProductos`); `stock` deja de ser un módulo del que nadie depende. Movimientos nombra los orígenes "Pedido", "Producción por pedido" y "Cancelación de pedido".
+- **V18 / V19 (módulo `pedidos`):** `pedido_numero_dia` (el número del día, tomado con `INSERT … ON CONFLICT DO UPDATE … RETURNING`: dos pedidos a la vez nunca comparten número), `pedido` (estado, pago y medio, retiro o Mostrador, nombre y teléfono opcionales, totales congelados, avisos de stock), `pedido_linea` (horno y frita por producto, con nombre, nombre corto y precio congelados), `pedido_combo` y `cierre_caja` (esperado, contado y diferencia por medio; un cierre por día). `allowedDependencies = {"shared", "usuarios", "productos", "catalogo", "stock"}`.
+- **Estados:** Tomado → En preparación (al marcarse impreso: sale el stock) → Para retirar → Retirado; Cancelado (devuelve el stock si ya había salido). En camino existe en el modelo pero no se ofrece. El pago va aparte: Sin pagar / Pagado, con Mercado Pago o efectivo, y el cobro se puede anular.
+- **Horario:** apertura y cierre en la tabla `configuracion` (`pedidos.apertura`, `pedidos.cierre`, en horas cada 15 minutos; sin filas, 19:00–23:00).
+- **API `/api/pedidos`:** `GET /toma`, `POST /cotizacion` (no guarda), `POST` (crea en Tomado), `GET` (la noche), `GET /{id}`, `GET /cola-impresion`, `GET /{id}/comanda`, `POST /{id}/impreso`, `/listo`, `/retirado`, `/cobrar`, `/anular-cobro` y `/cancelar`; solo el dueño: `GET` / `PUT /configuracion` y `GET` / `POST /cierre` (`fecha` opcional, hoy por defecto). Los `POST` que cambian algo llevan `Idempotency-Key`.
+- **Tests:** `PedidoTest`, `PedidoHorarioTest` y `CierreCajaTest` (dominio), `PedidosApiTest` y `CierreCajaApiTest` (HTTP, con un reloj de prueba), `CalculadoraCombosTest`, `StockDePedidosTest` y casos nuevos en `ProductosApiTest`, `ProductoTest`, `CatalogoApiTest` y `StockTest`.
+- **Frontend:** grupo **Atención** antes de Gestión, con **Tomar pedido** (`/pedidos/nuevo`, artboard 05: botones de 48–56 px, stock informativo por gusto, "Cantidad empanadas: N", "Hora:" del servidor, Mostrador o la lista de horarios, el combo aplicado con "Quitar combo"; no imprime sin hora o Mostrador ni sin al menos una empanada), **Comandas** (`/pedidos`, tarjetas que se actualizan cada 10 s) y **Cierre de caja** (`/pedidos/cierre`, solo el dueño, con selector de fecha). En Productos, el campo "Nombre corto (comanda)" y el diálogo "Orden en la comanda". `schema.d.ts` regenerado.
+- **Comanda impresa:** dos copias de 80 mm (local y cocina, cada una en su página para que la térmica corte entre ellas) impresas con `window.print()` desde un área que solo existe al imprimir. Con Chrome abierto con `--kiosk-printing` sale directo a la impresora predeterminada, sin diálogo.
+- **Cola de impresión:** mientras Tomar pedido o Comandas están abiertas, cada ~5 s se imprimen solos los pedidos Tomado de hoy y se marcan impresos, de a uno. Un pedido no se imprime dos veces en la misma sesión; si el papel salió pero el servidor no confirmó, se reintenta la marca sin reimprimir.
+
+### Pendiente
+
+- **Dos PC de mostrador con la cola abierta imprimirían la misma comanda:** el backend no tiene un "reclamo" del pedido en cola. Por ahora, una sola PC con Tomar pedido o Comandas abierta.
+- `window.print()` no sabe si el diálogo se canceló: sin `--kiosk-printing`, cancelar la impresión igual marca el pedido como impreso (se reimprime desde Comandas).
+- Una noche que pasa la medianoche (D1): hoy el número y los pedidos de la noche son del día calendario.
+- El bot y los pedidos que lleguen por WhatsApp tendrán que preguntar antes de pasarse del stock (y, al principio, pedir permiso para aceptar la comanda).
+- El diseño completo de la jornada (P1). El horario se configura por API, pero todavía no tiene pantalla.
+- En camino no se usa: queda para cuando haya delivery.
+- De esta entrega: la verificación completa en el navegador (tomar → imprimir → comandas → listo → cobrar → retirado → cierre) y la revisión independiente.
+
+---
+
 ## 2026-11-20 — Costos fijos y punto de equilibrio
 
 Para el dueño: una sección **Costos fijos** en Gestión junta lo que el local paga venda o no venda (luz, gas, alquiler, sueldos…). Cada gasto se carga como viene (semanal, quincenal, mensual, bimestral o anual) y el sistema lo pasa a semana y a mes, con los totales por categoría. Cuando un monto cambia, el anterior queda en el historial con su fecha. La pestaña **Equilibrio** dice cuántas docenas hay que vender por día y por semana para no perder, como un rango del gusto que más deja al que menos, según los días que abre el local.
