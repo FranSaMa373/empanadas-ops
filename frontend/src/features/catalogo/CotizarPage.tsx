@@ -23,9 +23,9 @@ let siguienteClave = 1
 const lineaVacia = (): Linea => ({ clave: siguienteClave++, productoId: '', cantidad: '' })
 
 /**
- * Route /catalogo/cotizar: try prices before orders exist. Without a combo every empanada is
- * charged by unit with its tarifa ("internamente son todas surtidas"); with one, the combo's price
- * if the empanadas fit it. Nothing is stored.
+ * Route /catalogo/cotizar: try prices before orders exist. Without a chosen combo the backend
+ * applies the cheapest mix of active combos and unit prices (S12; by unit when nothing fits); with
+ * one, the combo's price if the empanadas fit it. Nothing is stored.
  */
 export function CotizarPage() {
   const margenes = useMargenes() // active products with their tarifa and price
@@ -66,7 +66,7 @@ export function CotizarPage() {
 
   return (
     <>
-      <PageHeader title="Catálogo" description="Probá cuánto sale un pedido, por unidad o con un combo. No se guarda nada." />
+      <PageHeader title="Catálogo" description="Probá cuánto sale un pedido: los combos que convienen se aplican solos, o elegí uno. No se guarda nada." />
       <PestaniasCatalogo />
 
       {margenes.isPending || combos.isPending ? (
@@ -88,7 +88,7 @@ export function CotizarPage() {
                   Combo
                 </label>
                 <Select id={`${id}-combo`} value={comboId} onChange={(e) => cambiar(() => setComboId(e.target.value))}>
-                  <option value="">Sin combo: por unidad</option>
+                  <option value="">Automático: el precio más barato</option>
                   {activos.map((c) => (
                     <option key={c.id} value={c.id}>
                       {c.nombre} · {c.cantidad} empanadas · {formatPesos(c.precio)}
@@ -168,8 +168,16 @@ export function CotizarPage() {
   )
 }
 
+/** "Docena ×2 + Media docena": the combos charged, as the order screen says them. */
+function combosAplicados(cotizacion: Cotizacion): string | null {
+  const combos = cotizacion.combos ?? []
+  if (combos.length === 0) return null
+  return combos.map((c) => (c.veces > 1 ? `${c.nombre} ×${c.veces}` : c.nombre)).join(' + ')
+}
+
 function Resultado({ cotizacion }: { cotizacion: Cotizacion }) {
   const ahorro = cotizacion.totalSinCombo - cotizacion.total
+  const automaticos = cotizacion.comboId == null ? combosAplicados(cotizacion) : null
   return (
     <section aria-label="Resultado" className="space-y-3">
       <Tabla aria-label="Detalle de la cotización">
@@ -205,10 +213,22 @@ function Resultado({ cotizacion }: { cotizacion: Cotizacion }) {
           <span>{cotizacion.comboNombre ? `Total con ${cotizacion.comboNombre}` : 'Total'}</span>
           <span className="dinero">{formatPesos(cotizacion.total)}</span>
         </p>
+        {automaticos && (
+          <p className="dinero text-base font-semibold">
+            Se aplicó: {automaticos}
+            {ahorro > 0 && ` · ahorra ${formatPesos(ahorro)}`}
+          </p>
+        )}
         {cotizacion.comboId != null && (
           <p className="dinero text-sm text-soft">
             Por unidad saldría {formatPesos(cotizacion.totalSinCombo)}
             {ahorro > 0 ? `: el combo ahorra ${formatPesos(ahorro)}.` : '.'}
+          </p>
+        )}
+        {automaticos && <p className="dinero text-sm text-soft">Por unidad saldría {formatPesos(cotizacion.totalSinCombo)}</p>}
+        {cotizacion.limiteSuperado && (
+          <p className="text-sm text-soft">
+            El pedido es demasiado grande para buscar combos: se calculó por unidad. Elegí un combo si querés probar uno.
           </p>
         )}
       </Card>

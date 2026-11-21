@@ -9,7 +9,11 @@ export type Movimiento = components['schemas']['MovimientoVista']
 export type PaginaMovimientos = components['schemas']['PaginaMovimientoVista']
 export type TipoItem = Movimiento['tipoItem']
 export type TipoMovimiento = Movimiento['tipo']
-export type OrigenMovimiento = Movimiento['origen']
+/**
+ * The order origins (PEDIDO, PRODUCCION_PEDIDO, CANCELACION_PEDIDO) are added by hand until
+ * schema.d.ts is regenerated with the pedidos module; afterwards the union just repeats them.
+ */
+export type OrigenMovimiento = Movimiento['origen'] | 'PEDIDO' | 'PRODUCCION_PEDIDO' | 'CANCELACION_PEDIDO'
 /** "Gasté X": a positive quantity and an optional reason. */
 export type Egreso = components['schemas']['EgresoRequest']
 /** Editing the stock number: what was counted and the balance seen when the edit started. */
@@ -26,7 +30,8 @@ export type LineaProducto = components['schemas']['LineaProductoRequest']
 type ConsultaMovimientos = NonNullable<paths['/api/stock/movimientos']['get']['parameters']['query']>
 
 /** Server-side filters and order of the movements list; absent values are not sent. */
-export type FiltrosMovimientos = Pick<ConsultaMovimientos, 'itemId' | 'movimiento' | 'origen'> & {
+export type FiltrosMovimientos = Pick<ConsultaMovimientos, 'itemId' | 'movimiento'> & {
+  origen?: OrigenMovimiento
   /** "cantidad,desc": see StockController for the fields. */
   orden?: string
 }
