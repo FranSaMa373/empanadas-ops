@@ -21,6 +21,12 @@ import { CambiarMontoDialogo, CostoFijoDetalleDialogo } from '../features/finanz
 import { HomePage } from '../features/inicio/HomePage'
 import { AreaImpresion } from '../features/pedidos/impresion/AreaImpresion'
 import { TomaPedidoPage } from '../features/pedidos/toma/TomaPedidoPage'
+import { CierreCajaPage } from '../features/pedidos/cierre/CierreCajaPage'
+import { ComandasPage } from '../features/pedidos/comandas/ComandasPage'
+import { imprimirComanda } from '../features/pedidos/impresion/impresora'
+import { useColaImpresion } from '../features/pedidos/impresion/useColaImpresion'
+import { getComanda } from '../features/pedidos/pedidosApi'
+import { mensajeDeError } from '../shared/lib/errores'
 import { MovimientosProductosPage, NuevoMovimientoProductosDialogo } from '../features/productos/MovimientosProductosPage'
 import { EditarProductoDialogo, NuevoProductoDialogo } from '../features/productos/ProductoDialogos'
 import { ProductoDetalleDialogo } from '../features/productos/ProductoDetalleDialogo'
@@ -30,9 +36,21 @@ import { EgresarProductoDialogo, IngresarProductoDialogo } from '../features/pro
 import { AppLayout } from './AppLayout'
 import { SoloDuenio } from './SoloDuenio'
 
-/** Placeholder until the Comandas screen (S5) lands; the integration swaps it for ComandasPage. */
-function ComandasPendiente() {
-  return <h1 className="text-xl font-semibold tracking-tight sm:text-2xl">Comandas</h1>
+/**
+ * The Comandas screen (S5) also runs the print queue (S6): the counter PC can stay on this screen and
+ * every new comanda still comes out. "Reimprimir" prints the order's comanda again (no stock change).
+ */
+function ComandasConImpresion() {
+  useColaImpresion()
+  return (
+    <ComandasPage
+      onReimprimir={(id) =>
+        void getComanda(id)
+          .then(imprimirComanda)
+          .catch((error: unknown) => window.alert(`No se pudo reimprimir: ${mensajeDeError(error)}`))
+      }
+    />
+  )
 }
 
 type Props = {
@@ -52,9 +70,10 @@ export function AppRoutes({ usuario, onLogout }: Props) {
 
         {/* Atención: staff and owner (D5). */}
         <Route path="pedidos/nuevo" element={<TomaPedidoPage />} />
-        <Route path="pedidos" element={<ComandasPendiente />} />
+        <Route path="pedidos" element={<ComandasConImpresion />} />
 
         <Route element={<SoloDuenio usuario={usuario} />}>
+          <Route path="pedidos/cierre" element={<CierreCajaPage />} />
           {/* Create/detail/edit are dialogs: these routes render the list with the dialog open on top. */}
           <Route path="insumos" element={<InsumosPage />}>
             <Route path="nuevo" element={<NuevoInsumoDialogo />} />
