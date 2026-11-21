@@ -1,8 +1,14 @@
 import { useQueryClient } from '@tanstack/react-query'
-import { useEffect, useRef } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { clavesPedidos, useColaImpresionQuery } from '../queries'
 import type { Pedido } from '../pedidosApi'
-import { confirmarPendientes, imprimirComanda, puedeImprimirDeLaCola, type ResultadoImpresion } from './impresora'
+import {
+  confirmarPendientes,
+  imprimirComanda,
+  puedeImprimirDeLaCola,
+  suscribirRechazos,
+  type ResultadoImpresion,
+} from './impresora'
 
 /**
  * Auto-print (S6): while a screen with this hook is open, the print queue (today's TOMADO orders)
@@ -11,12 +17,18 @@ import { confirmarPendientes, imprimirComanda, puedeImprimirDeLaCola, type Resul
  * another tab). An order is never printed twice in the session (see impresora.ts); for printing
  * without a dialog see the `--kiosk-printing` note there.
  *
+ * Comandas printed for an order that was no longer printable (409/404 when marking it) come back
+ * in `rechazos`, one notice each, until `descartarRechazos` (show them with <AvisosRechazo />).
+ *
  * @param alImprimir called after each comanda the queue printed, to show its stock warnings
  */
 export function useColaImpresion(alImprimir?: (resultado: ResultadoImpresion) => void, activa = true) {
   const cola = useColaImpresionQuery(activa)
   const queryClient = useQueryClient()
   const aviso = useRef(alImprimir)
+  const [rechazos, setRechazos] = useState<string[]>([])
+  useEffect(() => suscribirRechazos((texto) => setRechazos((previos) => [...previos, texto])), [])
+  const descartarRechazos = useCallback(() => setRechazos([]), [])
   useEffect(() => {
     aviso.current = alImprimir
   })
@@ -44,5 +56,5 @@ export function useColaImpresion(alImprimir?: (resultado: ResultadoImpresion) =>
     })
   }, [activa, cola.data, queryClient])
 
-  return { pendientes: cola.data?.length ?? 0, error: cola.error }
+  return { pendientes: cola.data?.length ?? 0, error: cola.error, rechazos, descartarRechazos }
 }

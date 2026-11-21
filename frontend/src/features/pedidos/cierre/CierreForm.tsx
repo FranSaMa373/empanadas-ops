@@ -8,6 +8,7 @@ import { Card } from '../../../shared/ui/Card'
 import { Field } from '../../../shared/ui/Field'
 import { claseControl } from '../../../shared/ui/controlClases'
 import { useCerrarCaja, type CierreCajaVista } from './cierreApi'
+import { ConfirmarCierreDialogo } from './ConfirmarCierreDialogo'
 import { parseContado, textoDiferencia } from './cierreVista'
 
 /** What the owner counted at the end of the night; the difference shows while typing. */
@@ -18,6 +19,8 @@ export function CierreForm({ vista }: { vista: CierreCajaVista }) {
   const [efectivo, setEfectivo] = useState('')
   const [nota, setNota] = useState('')
   const [intentado, setIntentado] = useState(false)
+  // Closing is final: the submit only opens the confirmation.
+  const [confirmando, setConfirmando] = useState(false)
 
   const contadoMp = parseContado(mp)
   const contadoEfectivo = parseContado(efectivo)
@@ -28,7 +31,16 @@ export function CierreForm({ vista }: { vista: CierreCajaVista }) {
     event.preventDefault()
     setIntentado(true)
     if (contadoMp == null || contadoEfectivo == null) return
-    cerrar.mutate({ fecha: vista.fecha, contadoMp, contadoEfectivo, nota: nota.trim() || null })
+    cerrar.reset()
+    setConfirmando(true)
+  }
+
+  function confirmar() {
+    if (contadoMp == null || contadoEfectivo == null) return
+    cerrar.mutate(
+      { fecha: vista.fecha, contadoMp, contadoEfectivo, nota: nota.trim() || null },
+      { onSuccess: () => setConfirmando(false) },
+    )
   }
 
   return (
@@ -73,7 +85,7 @@ export function CierreForm({ vista }: { vista: CierreCajaVista }) {
             onChange={(e) => setNota(e.target.value)}
           />
         </div>
-        {cerrar.isError && <Alert>{mensajeDeError(cerrar.error)}</Alert>}
+        {cerrar.isError && !confirmando && <Alert>{mensajeDeError(cerrar.error)}</Alert>}
         <div className="flex flex-wrap items-center gap-3">
           <Button type="submit" className="min-h-12 px-5 text-lg sm:min-h-12" disabled={cerrar.isPending}>
             {cerrar.isPending ? 'Cerrando…' : 'Cerrar caja'}
@@ -81,6 +93,17 @@ export function CierreForm({ vista }: { vista: CierreCajaVista }) {
           <p className="text-sm text-soft">Se cierra una sola vez: después no se pueden cobrar ni anular cobros de ese día.</p>
         </div>
       </form>
+      {confirmando && contadoMp != null && contadoEfectivo != null && (
+        <ConfirmarCierreDialogo
+          vista={vista}
+          contadoMp={contadoMp}
+          contadoEfectivo={contadoEfectivo}
+          cerrando={cerrar.isPending}
+          error={cerrar.isError ? cerrar.error : null}
+          onConfirmar={confirmar}
+          onVolver={() => setConfirmando(false)}
+        />
+      )}
     </Card>
   )
 }

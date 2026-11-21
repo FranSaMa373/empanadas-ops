@@ -6,6 +6,7 @@ import { Alert } from '../../../shared/ui/Alert'
 import { ErrorState } from '../../../shared/ui/ErrorState'
 import { Cargando, Esqueleto } from '../../../shared/ui/Skeleton'
 import { dejarALaCola, imprimirComanda, mientrasSeCrea, type ResultadoImpresion } from '../impresion/impresora'
+import { AvisosRechazo } from '../impresion/AvisosRechazo'
 import { useColaImpresion } from '../impresion/useColaImpresion'
 import { getComanda, type ProductoToma } from '../pedidosApi'
 import { clavesPedidos, useCotizacionPedido, useCrearPedido, useDatosToma } from '../queries'
@@ -34,6 +35,8 @@ function avisoDeImpresion(r: ResultadoImpresion, deLaCola: boolean): Aviso {
   const p = r.pedido
   const quien = p.nombre ? ` de ${p.nombre}` : ''
   const base = `Pedido N° ${p.numero}${quien} impreso${deLaCola ? ' (desde la cola)' : ''} (local y cocina).`
+  // The explanation goes in the notice of <AvisosRechazo />.
+  if (r.rechazo) return { tono: 'falta', texto: base }
   if (r.sinConfirmar) return { tono: 'falta', texto: `${base} No se pudo avisar al sistema: se reintenta solo.` }
   if (p.avisosStock.length) return { tono: 'falta', texto: `${base} Stock: ${p.avisosStock.join(' ')}` }
   return { tono: 'ok', texto: base }
@@ -60,7 +63,7 @@ export function TomaPedidoPage() {
     )
 
   // Orders that reach the queue some other way print here too (S6).
-  useColaImpresion((r) => setAviso(avisoDeImpresion(r, true)))
+  const { rechazos, descartarRechazos } = useColaImpresion((r) => setAviso(avisoDeImpresion(r, true)))
 
   const productos = useMemo(() => toma.data?.productos ?? [], [toma.data])
   const horarios = useMemo(() => toma.data?.horarios ?? [], [toma.data])
@@ -190,6 +193,7 @@ export function TomaPedidoPage() {
       ) : (
         <GrillaGustos productos={productos} cantidades={cantidades} denso={denso} onSumar={onSumar} />
       )}
+      <AvisosRechazo rechazos={rechazos} onDescartar={descartarRechazos} />
       {error ? (
         <Alert>{error}</Alert>
       ) : (

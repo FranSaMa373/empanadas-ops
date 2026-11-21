@@ -1,3 +1,4 @@
+import type { CSSProperties } from 'react'
 import { formatPesos } from '../../../shared/lib/dinero'
 import type { Comanda, FilaComanda, Pedido } from '../pedidosApi'
 
@@ -13,6 +14,25 @@ export function ComandaImpresa({ comanda }: { comanda: Comanda }) {
       <CopiaCocina comanda={comanda} />
     </>
   )
+}
+
+/** Short names fit in 12 characters (D6); a longer one is a product without a short name. */
+const LARGO_CORTO = 12
+
+/**
+ * At most two lines inside the cell, cut with "…", so a long name never runs into the H cell; a
+ * name without short name also gets a smaller font. Inline: index.css (`.cmd-*`) is shared.
+ */
+function estiloGusto(nombre: string): CSSProperties {
+  return {
+    display: '-webkit-box',
+    WebkitBoxOrient: 'vertical',
+    WebkitLineClamp: 2,
+    overflow: 'hidden',
+    overflowWrap: 'anywhere',
+    textOverflow: 'ellipsis',
+    fontSize: nombre.length > LARGO_CORTO ? '11px' : undefined,
+  }
 }
 
 function Tabla({ filas }: { filas: FilaComanda[] }) {
@@ -33,7 +53,9 @@ function Tabla({ filas }: { filas: FilaComanda[] }) {
       <tbody>
         {filas.map((f) => (
           <tr key={f.productoId}>
-            <td className="cmd-g">{f.nombreCorto}</td>
+            <td className="cmd-g">
+              <span style={estiloGusto(f.nombreCorto)}>{f.nombreCorto}</span>
+            </td>
             <td className="cmd-c">
               {f.horno > 0 && (
                 <span className="cmd-o" aria-label={`${f.horno} al horno`}>

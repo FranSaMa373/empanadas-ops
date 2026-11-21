@@ -1,4 +1,6 @@
 import { flushSync } from 'react-dom'
+import { ApiError } from '../../../api/client'
+import { mensajeDeError } from '../../../shared/lib/errores'
 import { marcarImpreso, type Comanda, type Pedido } from '../pedidosApi'
 
 /**
@@ -25,8 +27,13 @@ let actual: Comanda | null = null
 const oyentes = new Set<() => void>()
 /** Orders already printed or queued in this session: the queue never prints them again. */
 const vistos = new Set<number>()
-/** Printed on paper but the server did not confirm it: retried by the queue (never reprinted). */
-const sinConfirmar = new Set<number>()
+/**
+ * Printed on paper but the server did not confirm it (network or 5xx): id → order number, retried
+ * by the queue (never reprinted).
+ */
+const sinConfirmar = new Map<number, number>()
+/** Who shows the notices of comandas printed for an order that was no longer printable (409/404). */
+const oyentesRechazo = new Set<(texto: string) => void>()
 /** Prints run one after the other: a second comanda waits for the first dialog to close. */
 let cadena: Promise<unknown> = Promise.resolve()
 /** While an order is being created on this screen the queue holds off, so it is never printed twice. */
@@ -52,6 +59,29 @@ export type ResultadoImpresion = {
   pedido: Pedido
   /** The paper came out but the server could not be told; the queue keeps retrying. */
   sinConfirmar: boolean
+  /** The paper came out but the order was no longer printable (409/404): the notice, not retried. */
+  rechazo: string | null
+}
+
+export function suscribirRechazos(oyente: (texto: string) => void): () => void {
+  oyentesRechazo.add(oyente)
+  return () => oyentesRechazo.delete(oyente)
+}
+
+/** Only a lost connection or a server failure is worth retrying; 409/404 say the order changed. */
+function esReintentable(error: unknown): boolean {
+  return !(error instanceof ApiError) || error.status >= 500
+}
+
+/**
+ * The mark failed for good: drop it from the retries and tell it once. The paper is already out
+ * and the order stays seen, so it is never printed again in this session.
+ */
+function rechazar(id: number, numero: number, error: unknown): string {
+  sinConfirmar.delete(id)
+  const texto = `La comanda N° ${numero} salió impresa, pero el pedido ya no estaba para imprimir: ${mensajeDeError(error)}`
+  oyentesRechazo.forEach((avisar) => avisar(texto))
+  return texto
 }
 
 /**
@@ -65,14 +95,17 @@ export function imprimirComanda(comanda: Comanda): Promise<ResultadoImpresion> {
   const trabajo = cadena.then(async (): Promise<ResultadoImpresion> => {
     mostrar(comanda)
     window.print()
-    if (comanda.pedido.estado !== 'TOMADO') return { pedido: comanda.pedido, sinConfirmar: false }
+    if (comanda.pedido.estado !== 'TOMADO') return { pedido: comanda.pedido, sinConfirmar: false, rechazo: null }
     try {
       const pedido = await marcarImpreso(id)
       sinConfirmar.delete(id)
-      return { pedido, sinConfirmar: false }
-    } catch {
-      sinConfirmar.add(id)
-      return { pedido: comanda.pedido, sinConfirmar: true }
+      return { pedido, sinConfirmar: false, rechazo: null }
+    } catch (error) {
+      if (!esReintentable(error)) {
+        return { pedido: comanda.pedido, sinConfirmar: false, rechazo: rechazar(id, comanda.pedido.numero, error) }
+      }
+      sinConfirmar.set(id, comanda.pedido.numero)
+      return { pedido: comanda.pedido, sinConfirmar: true, rechazo: null }
     }
   })
   cadena = trabajo.catch(() => undefined)
@@ -108,15 +141,20 @@ export function dejarALaCola(id: number): void {
   vistos.delete(id)
 }
 
-/** Retries telling the server about comandas already on paper; returns the orders it confirmed. */
+/**
+ * Retries telling the server about comandas already on paper (network/5xx failures only); returns
+ * the orders it confirmed. A 409/404 ends the retries with one notice (see suscribirRechazos).
+ */
 export async function confirmarPendientes(): Promise<Pedido[]> {
   const confirmados: Pedido[] = []
-  for (const id of [...sinConfirmar]) {
+  for (const [id, numero] of [...sinConfirmar]) {
     try {
       confirmados.push(await marcarImpreso(id))
       sinConfirmar.delete(id)
-    } catch {
-      // Still offline or the order changed (e.g. cancelled): try again on the next tick.
+    } catch (error) {
+      // Still offline or the server failing: try again on the next tick. The order changed
+      // (cancelled, gone): stop and say it once.
+      if (!esReintentable(error)) rechazar(id, numero, error)
     }
   }
   return confirmados

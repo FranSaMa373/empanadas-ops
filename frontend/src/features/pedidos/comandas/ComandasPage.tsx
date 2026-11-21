@@ -3,14 +3,18 @@ import { mensajeDeError } from '../../../shared/lib/errores'
 import { Alert } from '../../../shared/ui/Alert'
 import { EmptyState } from '../../../shared/ui/EmptyState'
 import { ErrorState } from '../../../shared/ui/ErrorState'
+import { Button } from '../../../shared/ui/Button'
 import { PageHeader } from '../../../shared/ui/PageHeader'
 import { Cargando, Esqueleto } from '../../../shared/ui/Skeleton'
+import { HorarioJornadaDialogo } from './HorarioJornadaDialogo'
 import { usePedidosDeLaNoche } from './queries'
 import { TarjetaPedido } from './TarjetaPedido'
 
 type Props = {
   /** Prints the comanda of that order again; without it the "Reimprimir" button is not shown. */
   onReimprimir?: (pedidoId: number) => void
+  /** The owner also gets "Horario de la jornada" (P1); the backend answers 403 to anyone else. */
+  esDuenio?: boolean
 }
 
 const horaCorta = new Intl.DateTimeFormat('es-AR', { hour: '2-digit', minute: '2-digit', second: '2-digit' })
@@ -19,10 +23,11 @@ const horaCorta = new Intl.DateTimeFormat('es-AR', { hour: '2-digit', minute: '2
  * Route /pedidos (S5): tonight's orders on the counter PC, the ones due soonest first (the backend
  * sorts them: active by pickup time, then picked up, then cancelled), refreshed every 10 s.
  */
-export function ComandasPage({ onReimprimir }: Props) {
+export function ComandasPage({ onReimprimir, esDuenio = false }: Props) {
   const pedidos = usePedidosDeLaNoche()
   const idOcultar = useId()
   const [ocultarTerminados, setOcultarTerminados] = useState(true)
+  const [editandoHorario, setEditandoHorario] = useState(false)
 
   const todos = pedidos.data ?? []
   const visibles = ocultarTerminados
@@ -36,18 +41,26 @@ export function ComandasPage({ onReimprimir }: Props) {
         title="Comandas"
         description="Los pedidos de esta noche: primero los que hay que entregar antes. Se actualiza solo."
         actions={
-          <label htmlFor={idOcultar} className="flex min-h-11 cursor-pointer items-center gap-2 text-base font-semibold">
-            <input
-              id={idOcultar}
-              type="checkbox"
-              className="size-5"
-              checked={ocultarTerminados}
-              onChange={(e) => setOcultarTerminados(e.target.checked)}
-            />
-            Ocultar retirados y cancelados
-          </label>
+          <div className="flex flex-wrap items-center gap-3">
+            <label htmlFor={idOcultar} className="flex min-h-11 cursor-pointer items-center gap-2 text-base font-semibold">
+              <input
+                id={idOcultar}
+                type="checkbox"
+                className="size-5"
+                checked={ocultarTerminados}
+                onChange={(e) => setOcultarTerminados(e.target.checked)}
+              />
+              Ocultar retirados y cancelados
+            </label>
+            {esDuenio && (
+              <Button variant="secondary" onClick={() => setEditandoHorario(true)}>
+                Horario de la jornada
+              </Button>
+            )}
+          </div>
         }
       />
+      {editandoHorario && <HorarioJornadaDialogo onCerrar={() => setEditandoHorario(false)} />}
 
       {pedidos.isPending ? (
         <Cargando etiqueta="Cargando comandas…">

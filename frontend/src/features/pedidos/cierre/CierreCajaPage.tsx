@@ -136,7 +136,7 @@ function CierreGuardado({ cierre }: { cierre: CierreRegistrado }) {
       <div>
         <h2 className="text-lg font-semibold">Caja cerrada</h2>
         <p className="text-sm text-soft">
-          La cerró {cierre.cerradoPor} el {formatInstante(cierre.creadoEn)}.
+          La cerró {cierre.cerradoPor} el {conPunto(formatInstante(cierre.creadoEn))}
         </p>
       </div>
       <table className="w-full text-left">
@@ -179,4 +179,9 @@ function CierreGuardado({ cierre }: { cierre: CierreRegistrado }) {
       )}
     </Card>
   )
+}
+
+/** Ends the sentence with one period: es-AR times already end in "a. m." / "p. m.". */
+function conPunto(texto: string): string {
+  return texto.endsWith('.') ? texto : `${texto}.`
 }

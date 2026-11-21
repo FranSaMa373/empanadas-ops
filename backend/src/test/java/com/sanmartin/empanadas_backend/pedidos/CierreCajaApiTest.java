@@ -104,6 +104,28 @@ class CierreCajaApiTest extends PedidosApiSoporte {
         consultar(CIERRE).andExpect(jsonPath("$.esperadoEfectivo").value(2 * UNIDAD));
     }
 
+    /**
+     * Pins the current rule (L6, pending the owner's decision): once the day is closed, an order taken
+     * that day can still be cancelled, but it can no longer be charged.
+     */
+    @Test
+    void despues_del_cierre_un_pedido_del_dia_se_puede_cancelar_pero_no_cobrar() throws Exception {
+        long cancelable = pedidoDe(2, "Se arrepintió");
+        long sinCobrar = pedidoDe(3, "Vino tarde");
+        enviar(post(CIERRE), "{\"contadoMp\":0,\"contadoEfectivo\":0}").andExpect(status().isCreated());
+
+        accion(cancelable, "cancelar")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.estado").value("CANCELADO"));
+        cobrar(duenio, sinCobrar, "MERCADO_PAGO")
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.detail").value("La caja del 20/11/2026 ya está cerrada"));
+        consultar(CIERRE)
+                .andExpect(jsonPath("$.esperadoMp").value(0))
+                .andExpect(jsonPath("$.sinCobrar[*].id", contains((int) sinCobrar)))
+                .andExpect(jsonPath("$.cierre.esperadoMp").value(0));
+    }
+
     @Test
     void montos_negativos_o_faltantes_y_dias_futuros_se_rechazan_sin_guardar() throws Exception {
         enviar(post(CIERRE), "{\"contadoMp\":-1,\"contadoEfectivo\":0}")

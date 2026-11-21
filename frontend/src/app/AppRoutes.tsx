@@ -20,6 +20,7 @@ import { EquilibrioPage } from '../features/finanzas/EquilibrioPage'
 import { CambiarMontoDialogo, CostoFijoDetalleDialogo } from '../features/finanzas/MontoDialogos'
 import { HomePage } from '../features/inicio/HomePage'
 import { AreaImpresion } from '../features/pedidos/impresion/AreaImpresion'
+import { AvisosRechazo } from '../features/pedidos/impresion/AvisosRechazo'
 import { TomaPedidoPage } from '../features/pedidos/toma/TomaPedidoPage'
 import { CierreCajaPage } from '../features/pedidos/cierre/CierreCajaPage'
 import { ComandasPage } from '../features/pedidos/comandas/ComandasPage'
@@ -39,17 +40,22 @@ import { SoloDuenio } from './SoloDuenio'
 /**
  * The Comandas screen (S5) also runs the print queue (S6): the counter PC can stay on this screen and
  * every new comanda still comes out. "Reimprimir" prints the order's comanda again (no stock change).
+ * The owner also sets the opening hours from here ("Horario de la jornada", P1; no route needed).
  */
-function ComandasConImpresion() {
-  useColaImpresion()
+function ComandasConImpresion({ esDuenio }: { esDuenio: boolean }) {
+  const { rechazos, descartarRechazos } = useColaImpresion()
   return (
-    <ComandasPage
-      onReimprimir={(id) =>
-        void getComanda(id)
-          .then(imprimirComanda)
-          .catch((error: unknown) => window.alert(`No se pudo reimprimir: ${mensajeDeError(error)}`))
-      }
-    />
+    <>
+      <AvisosRechazo rechazos={rechazos} onDescartar={descartarRechazos} />
+      <ComandasPage
+        esDuenio={esDuenio}
+        onReimprimir={(id) =>
+          void getComanda(id)
+            .then(imprimirComanda)
+            .catch((error: unknown) => window.alert(`No se pudo reimprimir: ${mensajeDeError(error)}`))
+        }
+      />
+    </>
   )
 }
 
@@ -70,7 +76,7 @@ export function AppRoutes({ usuario, onLogout }: Props) {
 
         {/* Atención: staff and owner (D5). */}
         <Route path="pedidos/nuevo" element={<TomaPedidoPage />} />
-        <Route path="pedidos" element={<ComandasConImpresion />} />
+        <Route path="pedidos" element={<ComandasConImpresion esDuenio={usuario.rol === 'DUENIO'} />} />
 
         <Route element={<SoloDuenio usuario={usuario} />}>
           <Route path="pedidos/cierre" element={<CierreCajaPage />} />

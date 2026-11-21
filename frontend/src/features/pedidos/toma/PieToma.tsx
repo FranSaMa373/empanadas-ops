@@ -79,6 +79,14 @@ function Combo({ cantidad, cotizacion, cotizacionFallo, sinCombo, onSinCombo }: 
   }
   if (!cotizacion) return <Texto l1="Calculando el precio…" l2="" />
   const nombres = cotizacion.combos.map((c) => (c.veces > 1 ? `${c.nombre} ×${c.veces}` : c.nombre)).join(' + ')
+  if (cotizacion.limiteSuperado) {
+    return (
+      <Texto
+        l1="Sin combo: se cobra por unidad"
+        l2="El pedido es demasiado grande para buscar combos: se calculó por unidad."
+      />
+    )
+  }
   if (cotizacion.combos.length === 0) {
     return <Texto l1="Sin combo: se cobra por unidad" l2="Ningún combo sale más barato para este pedido." />
   }

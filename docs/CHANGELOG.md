@@ -51,13 +51,22 @@ De la implementación (`odd/tasks/pedidos.md`):
 - **Comanda impresa:** dos copias de 80 mm (local y cocina, cada una en su página para que la térmica corte entre ellas) impresas con `window.print()` desde un área que solo existe al imprimir. Con Chrome abierto con `--kiosk-printing` sale directo a la impresora predeterminada, sin diálogo.
 - **Cola de impresión:** mientras Tomar pedido o Comandas están abiertas, cada ~5 s se imprimen solos los pedidos Tomado de hoy y se marcan impresos, de a uno. Un pedido no se imprime dos veces en la misma sesión; si el papel salió pero el servidor no confirmó, se reintenta la marca sin reimprimir.
 
+### Correcciones tras la revisión independiente
+
+- **Cola de impresión:** solo se reintenta marcar impreso cuando falla la red o el servidor (5xx). Si el pedido ya no estaba para imprimir (409 o 404, por ejemplo se canceló), se deja de reintentar y aparece un solo aviso: "La comanda N° X salió impresa, pero el pedido ya no estaba para imprimir: …". Nunca se reimprime.
+- **Cierre de caja:** "Cerrar caja" abre una confirmación (el cierre es definitivo) con los pedidos sin cobrar y lo esperado contra lo contado; un test fija la regla actual (cerrada la caja, un pedido del día se puede cancelar pero no cobrar). Sin el punto doble en "La cerró … p. m.".
+- **Horario de la jornada:** diálogo del dueño en Comandas (apertura y cierre cada 15 minutos; los errores del backend se muestran tal cual).
+- **Comanda impresa:** un gusto sin nombre corto ya no se mete en la celda H (dos renglones como máximo, con "…", y letra más chica). Tomar pedido avisa cuando el pedido es demasiado grande para buscar combos.
+- **Archivos de menos de 300 líneas (refactor sin cambios de comportamiento ni de API):** `PedidosService` se parte en `ConsultaPedidos` (lectura), `ColaImpresionService` (cola, comanda y marcar impreso) y `PedidosVistas`; `Pedido` en `ValidacionPedido`; `CatalogoService` en `PreciosCatalogoService` (márgenes, cotización y precio óptimo) y `TarifasDeProductos`; `CalculadoraCombos` en `BusquedaCombos` (la programación dinámica).
+
 ### Pendiente
 
 - **Dos PC de mostrador con la cola abierta imprimirían la misma comanda:** el backend no tiene un "reclamo" del pedido en cola. Por ahora, una sola PC con Tomar pedido o Comandas abierta.
 - `window.print()` no sabe si el diálogo se canceló: sin `--kiosk-printing`, cancelar la impresión igual marca el pedido como impreso (se reimprime desde Comandas).
 - Una noche que pasa la medianoche (D1): hoy el número y los pedidos de la noche son del día calendario.
 - El bot y los pedidos que lleguen por WhatsApp tendrán que preguntar antes de pasarse del stock (y, al principio, pedir permiso para aceptar la comanda).
-- El diseño completo de la jornada (P1). El horario se configura por API, pero todavía no tiene pantalla.
+- El diseño completo de la jornada (P1). Por ahora solo apertura y cierre, desde Comandas → "Horario de la jornada" (dueño).
+- Después del cierre no se pueden cobrar pedidos de ese día: decidir si se permite reabrir la caja o cobrar fuera del cierre
 - En camino no se usa: queda para cuando haya delivery.
 - De esta entrega: la verificación completa en el navegador (tomar → imprimir → comandas → listo → cobrar → retirado → cierre) y la revisión independiente.
 
