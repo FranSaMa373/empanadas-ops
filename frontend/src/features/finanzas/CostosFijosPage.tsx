@@ -13,6 +13,7 @@ import { BotonFiltros, ResumenFiltrado } from '../../shared/ui/Filtros'
 import { PageHeader } from '../../shared/ui/PageHeader'
 import { Cargando, Esqueleto } from '../../shared/ui/Skeleton'
 import { IconoCalendario, IconoMas } from '../../shared/ui/icons'
+import { PestaniasConfiguracion } from '../configuracion/PestaniasConfiguracion'
 import type { Acciones } from './AccionesCosto'
 import {
   CLAVES_FILTRO_COSTOS,
@@ -28,7 +29,6 @@ import {
   type FiltrosCostos,
 } from './costosVista'
 import { FiltrosCostosPanel } from './FiltrosCostosPanel'
-import { PestaniasCostosFijos } from './PestaniasCostosFijos'
 import { useCostosFijos, useDesactivarCostoFijo, useReactivarCostoFijo, useResumen } from './queries'
 import { ResumenCostos } from './ResumenCostos'
 import { ListaCostosMovil, TablaCostos } from './TablaCostos'
@@ -37,7 +37,7 @@ const ESPERA_BUSQUEDA_MS = 300
 const CAMPOS_ORDEN = COLUMNAS_ORDEN_COSTOS.map((c) => c.campo)
 
 /**
- * Route /costos-fijos: what the shop pays whether it sells or not. One shop has a handful of
+ * Route /configuracion/costos-fijos (Configuración > Costos fijos, S9): what the shop pays whether it sells or not. One shop has a handful of
  * fixed costs, so every one (active or not) is fetched once and filtered and sorted here;
  * filters and order live in the URL (?q=&categoria=&frecuencia=&estado=&orden=).
  */
@@ -100,7 +100,7 @@ export function CostosFijosPage() {
     },
   }
   const nuevo = (
-    <ButtonLink to={{ pathname: '/costos-fijos/nuevo', search }} state={estadoModal}>
+    <ButtonLink to={{ pathname: '/configuracion/costos-fijos/nuevo', search }} state={estadoModal}>
       <IconoMas className="size-4.5" />
       Nuevo costo fijo
     </ButtonLink>
@@ -109,8 +109,8 @@ export function CostosFijosPage() {
   return (
     <>
       <PageHeader
-        title="Costos fijos"
-        description="Lo que pagás vendas o no, cada uno con su frecuencia. El sistema lo pasa a semana y a mes."
+        title="Configuración"
+        description="Costos fijos: lo que pagás vendas o no, cada uno con su frecuencia. El sistema lo pasa a semana y a mes."
         actions={
           <>
             <BotonFiltros abierto={abierto} activos={activos} controla={idFiltros} onClick={() => setAbierto((v) => !v)} />
@@ -118,7 +118,7 @@ export function CostosFijosPage() {
           </>
         }
       />
-      <PestaniasCostosFijos />
+      <PestaniasConfiguracion />
       {error && <Alert className="mb-4">{mensajeDeError(error)}</Alert>}
 
       {costos.isPending ? (
@@ -133,7 +133,7 @@ export function CostosFijosPage() {
           title="Todavía no cargaste costos fijos"
           icon={<IconoCalendario className="size-7" />}
           action={
-            <ButtonLink to="/costos-fijos/nuevo" state={estadoModal}>
+            <ButtonLink to="/configuracion/costos-fijos/nuevo" state={estadoModal}>
               Cargar el primero
             </ButtonLink>
           }
@@ -209,7 +209,7 @@ export function CostosFijosPage() {
         </>
       )}
 
-      {/* /costos-fijos/nuevo, /:id, /:id/editar and /:id/monto render their dialog here. */}
+      {/* /configuracion/costos-fijos/nuevo, /:id, /:id/editar and /:id/monto render their dialog here. */}
       <Outlet />
     </>
   )

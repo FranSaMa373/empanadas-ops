@@ -78,6 +78,11 @@ export function getResumen(): Promise<ResumenCostosFijos> {
   return apiFetch<ResumenCostosFijos>(`${BASE}/resumen`)
 }
 
+/** The business settings of finanzas: days open a week. */
+export function getConfiguracionFinanzas(): Promise<ConfiguracionFinanzas> {
+  return apiFetch<ConfiguracionFinanzas>(`${BASE}/configuracion`)
+}
+
 /** Days open a week, 1 to 7. */
 export function actualizarDiasAbiertos(diasAbiertos: number): Promise<ConfiguracionFinanzas> {
   return apiFetch<ConfiguracionFinanzas>(`${BASE}/configuracion`, { method: 'PUT', json: { diasAbiertos } })

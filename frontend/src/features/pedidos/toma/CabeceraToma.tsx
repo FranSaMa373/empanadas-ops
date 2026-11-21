@@ -1,4 +1,4 @@
-import type { Ref } from 'react'
+import type { ReactNode, Ref } from 'react'
 import { cn } from '../../../shared/lib/cn'
 import { MOSTRADOR, plural, type Retiro } from './tomaPedido'
 
@@ -13,6 +13,8 @@ type Props = {
   nombreRef: Ref<HTMLInputElement>
   onNombre: (nombre: string) => void
   onTelefono: (telefono: string) => void
+  /** The dialog's close control, at the right end of the row. */
+  cerrar: ReactNode
 }
 
 const rotulo = 'text-[16px] font-semibold text-soft'
@@ -20,7 +22,8 @@ const campo =
   'w-full rounded-control border border-line-strong bg-panel px-3 text-[20px] text-ink placeholder:text-soft hover:border-soft focus-visible:border-accent'
 
 /** Head of the comanda (S1, S9): number, Retira, the running count, optional name and phone. */
-export function CabeceraToma({ numero, retiro, horno, fritas, nombre, telefono, denso, nombreRef, onNombre, onTelefono }: Props) {
+export function CabeceraToma(props: Props) {
+  const { numero, retiro, horno, fritas, nombre, telefono, denso, nombreRef, onNombre, onTelefono, cerrar } = props
   const cantidad = horno + fritas
   const falta = retiro === null
   return (
@@ -101,6 +104,7 @@ export function CabeceraToma({ numero, retiro, horno, fritas, nombre, telefono, 
           onChange={(e) => onTelefono(e.target.value)}
         />
       </div>
+      {cerrar}
     </div>
   )
 }

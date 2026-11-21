@@ -5,6 +5,7 @@ import {
   agregarMonto,
   crearCostoFijo,
   desactivarCostoFijo,
+  getConfiguracionFinanzas,
   getCostoFijo,
   getEquilibrio,
   getResumen,
@@ -24,6 +25,7 @@ export const clavesFinanzas = {
   costo: (id: number) => [...FINANZAS, 'costo-fijo', id] as const,
   resumen: [...FINANZAS, 'resumen'] as const,
   equilibrio: [...FINANZAS, 'equilibrio'] as const,
+  configuracion: [...FINANZAS, 'configuracion'] as const,
 }
 
 export function useCostosFijos() {
@@ -46,6 +48,10 @@ export function useResumen() {
 export function useEquilibrio() {
   // Margins come from the catalog and recipe costs, which change on other screens: always ask again.
   return useQuery({ queryKey: clavesFinanzas.equilibrio, queryFn: getEquilibrio, staleTime: 0 })
+}
+
+export function useConfiguracionFinanzas() {
+  return useQuery({ queryKey: clavesFinanzas.configuracion, queryFn: getConfiguracionFinanzas })
 }
 
 /** Every mutation refreshes the whole prefix; a 409 (stale version, repeated date) too, so a retry starts fresh. */

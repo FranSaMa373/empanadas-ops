@@ -9,7 +9,7 @@ import {
   IconoSalir,
 } from '../shared/ui/icons'
 import { Logo } from '../shared/ui/Logo'
-import { grupos, migas } from './navegacion'
+import { configuracion, grupos, migas, type Enlace } from './navegacion'
 
 type Props = {
   usuario: Me
@@ -40,6 +40,31 @@ function Producto() {
   )
 }
 
+/** One sidebar link: 44px touch rows in the drawer, 36px in the fixed sidebar. */
+function EnlaceLateral({ enlace, pathname, onIr }: { enlace: Enlace; pathname: string; onIr: () => void }) {
+  const clases = (activo: boolean) =>
+    cn(
+      'relative flex min-h-11 items-center gap-2.5 rounded-control px-2.5 text-base font-medium transition-colors duration-150 lg:min-h-9',
+      activo
+        ? 'bg-rail-active font-semibold text-white before:absolute before:inset-y-1.5 before:left-0 before:w-[3px] before:rounded-full before:bg-pastel'
+        : 'text-rail-soft hover:bg-white/8 hover:text-rail-ink',
+    )
+  const propio = enlace.activa?.(pathname)
+  return (
+    <NavLink
+      to={enlace.to}
+      end={enlace.to === '/'}
+      onClick={onIr}
+      // With its own rule, NavLink's aria-current follows it too.
+      aria-current={propio === undefined ? undefined : propio ? 'page' : false}
+      className={({ isActive }) => clases(propio ?? isActive)}
+    >
+      {enlace.icono}
+      {enlace.label}
+    </NavLink>
+  )
+}
+
 const consultaEscritorio = '(min-width: 1024px)'
 
 function suscribirEscritorio(avisar: () => void) {
@@ -59,8 +84,6 @@ export function AppLayout({ usuario, onLogout }: Props) {
   const rolVisible = usuario.rol === 'DUENIO' ? 'Dueño' : 'Empleado'
   const { pathname } = useLocation()
   const ruta = migas(pathname)
-  // Order screen = the paper comanda at full width (artboard 05): tighter frame, no max width.
-  const pantallaMostrador = pathname.startsWith('/pedidos/nuevo')
   const gruposVisibles = grupos
     .map((g) => ({ ...g, enlaces: g.enlaces.filter((e) => !e.soloDuenio || usuario.rol === 'DUENIO') }))
     .filter((g) => g.enlaces.length > 0)
@@ -207,29 +230,19 @@ export function AppLayout({ usuario, onLogout }: Props) {
               <ul className="space-y-0.5">
                 {grupo.enlaces.map((enlace) => (
                   <li key={enlace.to}>
-                    <NavLink
-                      to={enlace.to}
-                      end={enlace.to === '/' || enlace.exacto}
-                      onClick={() => setAbierto(false)}
-                      className={({ isActive }) =>
-                        cn(
-                          // 44px touch rows in the drawer, 36px in the fixed sidebar.
-                          'relative flex min-h-11 items-center gap-2.5 rounded-control px-2.5 text-base font-medium transition-colors duration-150 lg:min-h-9',
-                          isActive
-                            ? 'bg-rail-active font-semibold text-white before:absolute before:inset-y-1.5 before:left-0 before:w-[3px] before:rounded-full before:bg-pastel'
-                            : 'text-rail-soft hover:bg-white/8 hover:text-rail-ink',
-                        )
-                      }
-                    >
-                      {enlace.icono}
-                      {enlace.label}
-                    </NavLink>
+                    <EnlaceLateral enlace={enlace} pathname={pathname} onIr={() => setAbierto(false)} />
                   </li>
                 ))}
               </ul>
             </div>
           ))}
         </nav>
+
+        {usuario.rol === 'DUENIO' && (
+          <nav aria-label="Configuración" className="border-t border-rail-line px-3 py-2">
+            <EnlaceLateral enlace={configuracion} pathname={pathname} onIr={() => setAbierto(false)} />
+          </nav>
+        )}
 
         <div className="space-y-3 border-t border-rail-line px-4 py-3.5">
           <div className="flex items-center gap-2.5">
@@ -252,7 +265,7 @@ export function AppLayout({ usuario, onLogout }: Props) {
       </aside>
 
       <main id="contenido" tabIndex={-1} className="focus-visible:outline-none lg:pl-60">
-        <div className={pantallaMostrador ? 'p-3 lg:px-3 lg:py-2' : 'mx-auto max-w-[80rem] px-3 py-4 sm:px-6 sm:py-5 lg:px-8 lg:py-6'}>
+        <div className="mx-auto max-w-[80rem] px-3 py-4 sm:px-6 sm:py-5 lg:px-8 lg:py-6">
           <Outlet />
         </div>
       </main>

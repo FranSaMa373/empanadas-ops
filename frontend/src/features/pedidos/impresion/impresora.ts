@@ -13,7 +13,7 @@ import { marcarImpreso, type Comanda, type Pedido } from '../pedidosApi'
  *
  * Printing on its own (no dialog): open the counter PC's Chrome with kiosk printing, with the
  * thermal printer as the system default printer and its paper set to 80 mm, e.g.
- *   google-chrome --kiosk --kiosk-printing http://<server>/pedidos/nuevo
+ *   google-chrome --kiosk --kiosk-printing http://<server>/pedidos
  * `--kiosk-printing` sends window.print() straight to the default printer, so the queue below
  * prints new orders by itself (S6: "La idea es que si se imprima sola"). Without the flag every
  * comanda shows the dialog and the person confirms it.

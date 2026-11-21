@@ -1,33 +1,33 @@
 import { useId, useState } from 'react'
+import { Outlet } from 'react-router'
 import { mensajeDeError } from '../../../shared/lib/errores'
 import { Alert } from '../../../shared/ui/Alert'
 import { EmptyState } from '../../../shared/ui/EmptyState'
 import { ErrorState } from '../../../shared/ui/ErrorState'
-import { Button } from '../../../shared/ui/Button'
+import { ButtonLink } from '../../../shared/ui/Button'
 import { PageHeader } from '../../../shared/ui/PageHeader'
 import { Cargando, Esqueleto } from '../../../shared/ui/Skeleton'
-import { HorarioJornadaDialogo } from './HorarioJornadaDialogo'
+import { estadoModal } from '../../../shared/lib/useCerrarModal'
+import { IconoImprimir } from '../toma/iconos'
 import { usePedidosDeLaNoche } from './queries'
 import { TarjetaPedido } from './TarjetaPedido'
 
 type Props = {
   /** Prints the comanda of that order again; without it the "Reimprimir" button is not shown. */
   onReimprimir?: (pedidoId: number) => void
-  /** The owner also gets "Horario de la jornada" (P1); the backend answers 403 to anyone else. */
-  esDuenio?: boolean
 }
 
 const horaCorta = new Intl.DateTimeFormat('es-AR', { hour: '2-digit', minute: '2-digit', second: '2-digit' })
 
 /**
- * Route /pedidos (S5): tonight's orders on the counter PC, the ones due soonest first (the backend
- * sorts them: active by pickup time, then picked up, then cancelled), refreshed every 10 s.
+ * Route /pedidos, "Pedidos" (S5, S10): tonight's orders on the counter PC, the ones due soonest first
+ * (the backend sorts them: active by pickup time, then picked up, then cancelled), refreshed every
+ * 10 s. "Tomar pedido" opens the order screen as a large dialog on top (/pedidos/nuevo).
  */
-export function ComandasPage({ onReimprimir, esDuenio = false }: Props) {
+export function ComandasPage({ onReimprimir }: Props) {
   const pedidos = usePedidosDeLaNoche()
   const idOcultar = useId()
   const [ocultarTerminados, setOcultarTerminados] = useState(true)
-  const [editandoHorario, setEditandoHorario] = useState(false)
 
   const todos = pedidos.data ?? []
   const visibles = ocultarTerminados
@@ -38,7 +38,7 @@ export function ComandasPage({ onReimprimir, esDuenio = false }: Props) {
   return (
     <>
       <PageHeader
-        title="Comandas"
+        title="Pedidos"
         description="Los pedidos de esta noche: primero los que hay que entregar antes. Se actualiza solo."
         actions={
           <div className="flex flex-wrap items-center gap-3">
@@ -52,25 +52,23 @@ export function ComandasPage({ onReimprimir, esDuenio = false }: Props) {
               />
               Ocultar retirados y cancelados
             </label>
-            {esDuenio && (
-              <Button variant="secondary" onClick={() => setEditandoHorario(true)}>
-                Horario de la jornada
-              </Button>
-            )}
+            <ButtonLink to="/pedidos/nuevo" state={estadoModal} className="min-h-12 px-5 text-lg sm:min-h-12">
+              <IconoImprimir className="size-5.5" />
+              Tomar pedido
+            </ButtonLink>
           </div>
         }
       />
-      {editandoHorario && <HorarioJornadaDialogo onCerrar={() => setEditandoHorario(false)} />}
 
       {pedidos.isPending ? (
-        <Cargando etiqueta="Cargando comandas…">
+        <Cargando etiqueta="Cargando pedidos…">
           <div className="grid gap-3 lg:grid-cols-2 2xl:grid-cols-3">
             <Esqueleto className="h-80 w-full" />
             <Esqueleto className="h-80 w-full" />
           </div>
         </Cargando>
       ) : pedidos.isError ? (
-        <ErrorState error={pedidos.error} title="No se pudieron cargar las comandas" onRetry={() => void pedidos.refetch()} />
+        <ErrorState error={pedidos.error} title="No se pudieron cargar los pedidos" onRetry={() => void pedidos.refetch()} />
       ) : (
         <div className="space-y-3">
           {pedidos.isRefetchError && (
@@ -101,6 +99,9 @@ export function ComandasPage({ onReimprimir, esDuenio = false }: Props) {
           )}
         </div>
       )}
+
+      {/* /pedidos/nuevo renders the "Tomar pedido" dialog here. */}
+      <Outlet />
     </>
   )
 }

@@ -5,6 +5,8 @@ import { cn } from '../../../shared/lib/cn'
 import { Alert } from '../../../shared/ui/Alert'
 import { ErrorState } from '../../../shared/ui/ErrorState'
 import { Cargando, Esqueleto } from '../../../shared/ui/Skeleton'
+import { IconoCerrar } from '../../../shared/ui/icons'
+import { useDialogo } from '../../../shared/ui/useDialogo'
 import { dejarALaCola, imprimirComanda, mientrasSeCrea, type ResultadoImpresion } from '../impresion/impresora'
 import { AvisosRechazo } from '../impresion/AvisosRechazo'
 import { useColaImpresion } from '../impresion/useColaImpresion'
@@ -42,8 +44,13 @@ function avisoDeImpresion(r: ResultadoImpresion, deLaCola: boolean): Aviso {
   return { tono: 'ok', texto: base }
 }
 
-/** Toma de pedido (S1): the paper comanda on screen, artboard 05. Staff and owner. */
-export function TomaPedidoPage() {
+/**
+ * Toma de pedido (S1, S10): the paper comanda on screen, artboard 05, inside the large "Tomar pedido"
+ * dialog over the Pedidos list (no sidebar squeezing it). Staff and owner. After printing it stays
+ * open and empty for the next order; closing with something written asks first.
+ */
+export function TomaPedido() {
+  const dialogo = useDialogo()
   const toma = useDatosToma()
   const crear = useCrearPedido()
   const [cantidades, setCantidades] = useState<Cantidades>({})
@@ -62,8 +69,9 @@ export function TomaPedidoPage() {
       [clavesPedidos.todos, ['stock'], ['productos']].map((queryKey) => queryClient.invalidateQueries({ queryKey })),
     )
 
-  // Orders that reach the queue some other way print here too (S6).
-  const { rechazos, descartarRechazos } = useColaImpresion((r) => setAviso(avisoDeImpresion(r, true)))
+  // The queue itself runs on the Pedidos page underneath (S6); here only its notices of comandas
+  // printed for an order that was no longer printable.
+  const { rechazos, descartarRechazos } = useColaImpresion(undefined, false)
 
   const productos = useMemo(() => toma.data?.productos ?? [], [toma.data])
   const horarios = useMemo(() => toma.data?.horarios ?? [], [toma.data])
@@ -74,8 +82,14 @@ export function TomaPedidoPage() {
   const pedidoACotizar = useDemorado(lineas.length ? { lineas, usarCombos: true } : null, 250)
   const cotizacion = useCotizacionPedido(lineas.length ? pedidoACotizar : null)
   const falta = faltaParaImprimir(cantidad, retiroValido)
-  // Inside the app frame (top bar) there is less height than on artboard 05: tighten from 6 rows per column.
-  const denso = Math.ceil(productos.length / 2) >= 6
+  // As on artboard 05: more than 6 rows per column (16 products) tightens the rows.
+  const denso = Math.ceil(productos.length / 2) > 6
+  // Unsaved = anything written for this order: closing asks before discarding it.
+  const sucio = cantidad > 0 || nombre.trim() !== '' || telefono.trim() !== ''
+  useEffect(() => {
+    if (sucio) dialogo.marcarSucio()
+    else dialogo.marcarLimpio()
+  }, [sucio, dialogo])
 
   function onSumar(p: ProductoToma, columna: Columna, delta: number) {
     const nuevas = sumar(cantidades, p.id, columna, delta)
@@ -130,7 +144,7 @@ export function TomaPedidoPage() {
     }
   }
 
-  // Ctrl+P prints this comanda instead of the page (as on the artboard).
+  // Ctrl+P prints this comanda instead of the page (as on the artboard); only while the dialog is open.
   const imprimirRef = useRef(imprimir)
   useEffect(() => {
     imprimirRef.current = imprimir
@@ -148,31 +162,35 @@ export function TomaPedidoPage() {
 
   if (toma.isPending) {
     return (
-      <Cargando etiqueta="Cargando la comanda…">
-        <div className="space-y-3">
-          <Esqueleto className="h-20 w-full" />
-          <Esqueleto className="h-16 w-full" />
-          <Esqueleto className="h-96 w-full" />
-        </div>
-      </Cargando>
+      <div className="p-4">
+        <Cargando etiqueta="Cargando la comanda…">
+          <div className="space-y-3">
+            <Esqueleto className="h-20 w-full" />
+            <Esqueleto className="h-16 w-full" />
+            <Esqueleto className="h-96 w-full" />
+          </div>
+        </Cargando>
+      </div>
     )
   }
   if (toma.isError) {
-    return <ErrorState error={toma.error} title="No se pudo cargar la comanda" onRetry={() => void toma.refetch()} />
+    return (
+      <div className="space-y-3 p-4">
+        <ErrorState error={toma.error} title="No se pudo cargar la comanda" onRetry={() => void toma.refetch()} />
+        <BotonCerrar onCerrar={dialogo.solicitarCierre} />
+      </div>
+    )
   }
 
   const textoAviso = aviso ?? { tono: 'normal' as const, texto: cantidad ? '' : AYUDA }
   return (
     <section
-      aria-labelledby="h-toma"
+      aria-label="Comanda nueva"
       className={cn(
-        'flex flex-col rounded-panel border border-line-strong bg-panel px-4 py-2.5 text-[18px] leading-[1.35] lg:min-h-[calc(100dvh-4rem)]',
+        'flex min-h-0 flex-1 flex-col overflow-y-auto px-4 py-2.5 text-[18px] leading-[1.35]',
         denso ? 'gap-1' : 'gap-2',
       )}
     >
-      <h1 id="h-toma" className="sr-only">
-        Comanda nueva
-      </h1>
       <CabeceraToma
         numero={toma.data.proximoNumero}
         retiro={retiroValido}
@@ -184,6 +202,7 @@ export function TomaPedidoPage() {
         nombreRef={nombreRef}
         onNombre={setNombre}
         onTelefono={setTelefono}
+        cerrar={<BotonCerrar onCerrar={dialogo.solicitarCierre} />}
       />
       <HoraRetiro ahora={toma.data.ahora} horarios={horarios} retiro={retiroValido} denso={denso} onRetiro={setRetiro} />
       {productos.length === 0 ? (
@@ -222,5 +241,19 @@ export function TomaPedidoPage() {
         onImprimir={() => void imprimir()}
       />
     </section>
+  )
+}
+
+/** Where artboard 05 had its sketch-only box: back to the Pedidos list (asks first if something is written). */
+function BotonCerrar({ onCerrar }: { onCerrar: () => void }) {
+  return (
+    <button
+      type="button"
+      onClick={onCerrar}
+      className="inline-flex min-h-14 flex-none items-center justify-center gap-1.5 self-stretch rounded-control border border-line-strong bg-panel px-4 text-[18px] font-semibold transition-colors duration-150 hover:bg-wash"
+    >
+      <IconoCerrar className="size-5" />
+      Cerrar
+    </button>
   )
 }

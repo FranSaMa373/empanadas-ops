@@ -61,7 +61,7 @@ export function useCotizacionPedido(pedido: CotizarPedido | null) {
   })
 }
 
-/** @param refetchInterval ms; the Comandas screen polls so a second counter sees the changes */
+/** @param refetchInterval ms; the Pedidos screen polls so a second counter sees the changes */
 export function usePedidosDeLaNoche(refetchInterval: number | false = false) {
   return useQuery({ queryKey: clavesPedidos.noche, queryFn: listarPedidosDeLaNoche, refetchInterval, staleTime: 0 })
 }

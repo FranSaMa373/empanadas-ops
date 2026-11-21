@@ -1,19 +1,14 @@
-import { useId } from 'react'
 import { Link } from 'react-router'
 import { formatPesos } from '../../shared/lib/dinero'
-import { mensajeDeError } from '../../shared/lib/errores'
-import { Alert } from '../../shared/ui/Alert'
 import { ButtonLink } from '../../shared/ui/Button'
 import { Card } from '../../shared/ui/Card'
 import { EmptyState } from '../../shared/ui/EmptyState'
 import { ErrorState } from '../../shared/ui/ErrorState'
 import { PageHeader } from '../../shared/ui/PageHeader'
-import { Select } from '../../shared/ui/Select'
 import { Cargando, Esqueleto } from '../../shared/ui/Skeleton'
 import { IconoCalendario } from '../../shared/ui/icons'
 import type { EquilibrioVista, EscenarioEquilibrio } from './finanzasApi'
-import { PestaniasCostosFijos } from './PestaniasCostosFijos'
-import { useActualizarDiasAbiertos, useEquilibrio } from './queries'
+import { useEquilibrio } from './queries'
 
 const docenas = new Intl.NumberFormat('es-AR', { maximumFractionDigits: 1 })
 
@@ -23,17 +18,19 @@ function enumerar(nombres: readonly string[]): string {
   return `${nombres.slice(0, -1).join(', ')} y ${nombres[nombres.length - 1]}`
 }
 
-/** Route /costos-fijos/equilibrio: how many dozens to sell to cover the fixed costs. */
+/**
+ * Route /equilibrio (Gestión > Equilibrio): how many dozens to sell to cover the fixed costs. The
+ * costs and the days open are edited in Configuración (S9); here they are only read.
+ */
 export function EquilibrioPage() {
   const equilibrio = useEquilibrio()
 
   return (
     <>
       <PageHeader
-        title="Costos fijos"
+        title="Equilibrio"
         description="Cuántas docenas tenés que vender para cubrir los costos fijos con el margen de cada empanada."
       />
-      <PestaniasCostosFijos />
 
       {equilibrio.isPending ? (
         <Cargando etiqueta="Calculando el equilibrio…">
@@ -57,7 +54,7 @@ function Equilibrio({ vista }: { vista: EquilibrioVista }) {
         <EmptyState
           title="Sin costos fijos no hay nada que cubrir"
           icon={<IconoCalendario className="size-7" />}
-          action={<ButtonLink to="/costos-fijos">Ir a Costos fijos</ButtonLink>}
+          action={<ButtonLink to="/configuracion/costos-fijos">Ir a Costos fijos</ButtonLink>}
         >
           Cargá el alquiler, la luz, los sueldos y lo demás que pagás vendas o no, y acá vas a ver cuántas docenas por
           día necesitás para no perder.
@@ -147,10 +144,8 @@ function Escenario({ escenario }: { escenario: EscenarioEquilibrio }) {
   )
 }
 
-/** The weekly fixed total and the days open, which the per-day figures divide by. */
+/** The weekly fixed total and the days open (read only: they change in Configuración). */
 function Base({ vista }: { vista: EquilibrioVista }) {
-  const id = useId()
-  const dias = useActualizarDiasAbiertos()
   return (
     <div className="mb-4 grid grid-cols-2 gap-2 sm:mb-5 sm:gap-3 xl:grid-cols-4">
       <div className="min-w-0 rounded-panel border border-line bg-panel p-3 sm:p-4">
@@ -158,29 +153,19 @@ function Base({ vista }: { vista: EquilibrioVista }) {
         <p className="dinero mt-1 text-xl font-semibold tracking-tight break-words sm:mt-1.5 sm:text-3xl">
           {formatPesos(vista.semanalFijos)}
         </p>
+        <Link to="/configuracion/costos-fijos" className="mt-1 inline-block text-sm font-semibold text-accent underline">
+          Ver en Configuración
+        </Link>
       </div>
       <div className="min-w-0 rounded-panel border border-line bg-panel p-3 sm:p-4">
-        <label htmlFor={id} className="text-xs font-semibold tracking-wider text-soft uppercase">
-          Días que abrís por semana
-        </label>
-        <Select
-          id={id}
-          className="mt-1"
-          value={vista.diasAbiertos}
-          disabled={dias.isPending}
-          onChange={(e) => {
-            dias.reset()
-            void dias.mutateAsync(Number(e.target.value)).catch(() => undefined)
-          }}
-        >
-          {[1, 2, 3, 4, 5, 6, 7].map((n) => (
-            <option key={n} value={n}>
-              {n === 1 ? '1 día' : `${n} días`}
-            </option>
-          ))}
-        </Select>
+        <p className="text-xs font-semibold tracking-wider text-soft uppercase">Días que abrís por semana</p>
+        <p className="dinero mt-1 text-xl font-semibold tracking-tight sm:mt-1.5 sm:text-3xl">
+          {vista.diasAbiertos === 1 ? '1 día' : `${vista.diasAbiertos} días`}
+        </p>
+        <Link to="/configuracion" className="mt-1 inline-block text-sm font-semibold text-accent underline">
+          Cambiar en Configuración
+        </Link>
       </div>
-      {dias.isError && <Alert className="col-span-2">{mensajeDeError(dias.error)}</Alert>}
     </div>
   )
 }

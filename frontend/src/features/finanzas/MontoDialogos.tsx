@@ -16,9 +16,9 @@ import { ConCosto } from './CostoFijoDialogos'
 import { etiquetaCategoria, etiquetaFrecuencia, type CostoFijoDetalle } from './finanzasApi'
 import { useAgregarMonto, useCostoFijo } from './queries'
 
-const LISTA = '/costos-fijos'
+const LISTA = '/configuracion/costos-fijos'
 
-/** Route /costos-fijos/:id/monto: a new amount from a date; the previous one stays in the history. */
+/** Route /configuracion/costos-fijos/:id/monto: a new amount from a date; the previous one stays in the history. */
 export function CambiarMontoDialogo() {
   const id = Number(useParams().id)
   const cerrar = useCerrarModal(LISTA)
@@ -96,7 +96,7 @@ function CambiarMontoForm({ costo }: { costo: CostoFijoDetalle }) {
   )
 }
 
-/** Route /costos-fijos/:id: the cost and every amount it had, newest first. */
+/** Route /configuracion/costos-fijos/:id: the cost and every amount it had, newest first. */
 export function CostoFijoDetalleDialogo() {
   const id = Number(useParams().id)
   const cerrar = useCerrarModal(LISTA)
@@ -154,7 +154,7 @@ function Detalle({ costo, onCerrar }: { costo: CostoFijoDetalle; onCerrar: () =>
           </Button>
           {costo.activo && (
             // Pushed (not replaced): closing the amount dialog comes back to this history.
-            <ButtonLink to={{ pathname: `/costos-fijos/${costo.id}/monto`, search }} state={estadoModal}>
+            <ButtonLink to={{ pathname: `/configuracion/costos-fijos/${costo.id}/monto`, search }} state={estadoModal}>
               <IconoMoneda className="size-4" />
               Cambiar monto
             </ButtonLink>

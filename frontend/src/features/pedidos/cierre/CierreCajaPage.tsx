@@ -103,7 +103,7 @@ function Contenido({ vista, esHoy }: { vista: CierreCajaVista; esHoy: boolean })
               ))}
             </ul>
             {!vista.cierre && (
-              <p className="mt-1 text-sm">No entran en lo esperado. Cobralos en Comandas antes de cerrar, o cerrá igual.</p>
+              <p className="mt-1 text-sm">No entran en lo esperado. Cobralos en Pedidos antes de cerrar, o cerrá igual.</p>
             )}
           </div>
         </div>

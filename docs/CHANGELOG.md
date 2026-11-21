@@ -70,6 +70,11 @@ De la implementación (`odd/tasks/pedidos.md`):
 - En camino no se usa: queda para cuando haya delivery.
 - De esta entrega: la verificación completa en el navegador (tomar → imprimir → comandas → listo → cobrar → retirado → cierre) y la revisión independiente.
 
+### Correcciones del dueño (L9, L10)
+
+- **Configuración** al pie del menú lateral (solo el dueño, también en el menú del teléfono), con dos pestañas: **Negocio** (los días que abre por semana, antes en Equilibrio, y el horario de la jornada, antes un diálogo en Comandas, cada uno con su botón Guardar) y **Costos fijos** (la lista entera, ahora en `/configuracion/costos-fijos`). **Equilibrio** queda en Gestión como entrada propia (`/equilibrio`) y muestra los días sin editarlos, con "Cambiar en Configuración". Las direcciones viejas `/costos-fijos…` redirigen a las nuevas.
+- **Pedidos** reemplaza a Comandas (misma pantalla, mismas acciones y cola de impresión) y sale del menú "Tomar pedido": el botón **Tomar pedido** de Pedidos abre la comanda en un diálogo grande, casi a pantalla completa, armada igual que el artboard 05 ("El espacio: el menú lateral la achica"); entra en 1366×768 sin desplazarse con 12 gustos. Después de imprimir queda abierto y vacío para el siguiente; cerrarlo con algo anotado pide confirmación.
+
 ---
 
 ## 2026-11-20 — Costos fijos y punto de equilibrio

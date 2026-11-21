@@ -1,4 +1,4 @@
-import { Navigate, Route, Routes } from 'react-router'
+import { Navigate, Route, Routes, useLocation, useParams } from 'react-router'
 import type { Me } from '../api/client'
 import { ComprasPage } from '../features/abastecimiento/ComprasPage'
 import { DetalleCompraDialogo, EditarCompraDialogo, NuevaCompraDialogo } from '../features/abastecimiento/CompraDialogos'
@@ -18,10 +18,11 @@ import { EditarCostoFijoDialogo, NuevoCostoFijoDialogo } from '../features/finan
 import { CostosFijosPage } from '../features/finanzas/CostosFijosPage'
 import { EquilibrioPage } from '../features/finanzas/EquilibrioPage'
 import { CambiarMontoDialogo, CostoFijoDetalleDialogo } from '../features/finanzas/MontoDialogos'
+import { NegocioPage } from '../features/configuracion/NegocioPage'
 import { HomePage } from '../features/inicio/HomePage'
 import { AreaImpresion } from '../features/pedidos/impresion/AreaImpresion'
 import { AvisosRechazo } from '../features/pedidos/impresion/AvisosRechazo'
-import { TomaPedidoPage } from '../features/pedidos/toma/TomaPedidoPage'
+import { TomaPedidoDialogo } from '../features/pedidos/toma/TomaPedidoDialogo'
 import { CierreCajaPage } from '../features/pedidos/cierre/CierreCajaPage'
 import { ComandasPage } from '../features/pedidos/comandas/ComandasPage'
 import { imprimirComanda } from '../features/pedidos/impresion/impresora'
@@ -38,17 +39,16 @@ import { AppLayout } from './AppLayout'
 import { SoloDuenio } from './SoloDuenio'
 
 /**
- * The Comandas screen (S5) also runs the print queue (S6): the counter PC can stay on this screen and
- * every new comanda still comes out. "Reimprimir" prints the order's comanda again (no stock change).
- * The owner also sets the opening hours from here ("Horario de la jornada", P1; no route needed).
+ * The Pedidos screen (S5, S10) also runs the print queue (S6): the counter PC can stay on this screen,
+ * with or without the "Tomar pedido" dialog open on top, and every new comanda still comes out.
+ * "Reimprimir" prints the order's comanda again (no stock change).
  */
-function ComandasConImpresion({ esDuenio }: { esDuenio: boolean }) {
+function PedidosConImpresion() {
   const { rechazos, descartarRechazos } = useColaImpresion()
   return (
     <>
       <AvisosRechazo rechazos={rechazos} onDescartar={descartarRechazos} />
       <ComandasPage
-        esDuenio={esDuenio}
         onReimprimir={(id) =>
           void getComanda(id)
             .then(imprimirComanda)
@@ -57,6 +57,18 @@ function ComandasConImpresion({ esDuenio }: { esDuenio: boolean }) {
       />
     </>
   )
+}
+
+/** Old URLs of Costos fijos (before Configuración, S9): same sub-path and query under the new home. */
+function RedirigirCostosFijos() {
+  const { search, hash } = useLocation()
+  const resto = useParams()['*']
+  return <Navigate to={{ pathname: `/configuracion/costos-fijos${resto ? `/${resto}` : ''}`, search, hash }} replace />
+}
+
+function RedirigirEquilibrio() {
+  const { search, hash } = useLocation()
+  return <Navigate to={{ pathname: '/equilibrio', search, hash }} replace />
 }
 
 type Props = {
@@ -75,8 +87,9 @@ export function AppRoutes({ usuario, onLogout }: Props) {
         <Route index element={<HomePage usuario={usuario} />} />
 
         {/* Atención: staff and owner (D5). */}
-        <Route path="pedidos/nuevo" element={<TomaPedidoPage />} />
-        <Route path="pedidos" element={<ComandasConImpresion esDuenio={usuario.rol === 'DUENIO'} />} />
+        <Route path="pedidos" element={<PedidosConImpresion />}>
+          <Route path="nuevo" element={<TomaPedidoDialogo />} />
+        </Route>
 
         <Route element={<SoloDuenio usuario={usuario} />}>
           <Route path="pedidos/cierre" element={<CierreCajaPage />} />
@@ -122,14 +135,18 @@ export function AppRoutes({ usuario, onLogout }: Props) {
             <Route path=":id/editar" element={<EditarComboDialogo />} />
           </Route>
           <Route path="catalogo/cotizar" element={<CotizarPage />} />
-          {/* Costos fijos: the list with its dialogs, and the break-even tab (a static segment outranks ":id"). */}
-          <Route path="costos-fijos" element={<CostosFijosPage />}>
+          <Route path="equilibrio" element={<EquilibrioPage />} />
+          {/* Configuración (S9): Negocio, and Costos fijos with its dialogs. */}
+          <Route path="configuracion" element={<NegocioPage />} />
+          <Route path="configuracion/costos-fijos" element={<CostosFijosPage />}>
             <Route path="nuevo" element={<NuevoCostoFijoDialogo />} />
             <Route path=":id" element={<CostoFijoDetalleDialogo />} />
             <Route path=":id/editar" element={<EditarCostoFijoDialogo />} />
             <Route path=":id/monto" element={<CambiarMontoDialogo />} />
           </Route>
-          <Route path="costos-fijos/equilibrio" element={<EquilibrioPage />} />
+          {/* Old URLs (a static segment outranks the splat). */}
+          <Route path="costos-fijos/equilibrio" element={<RedirigirEquilibrio />} />
+          <Route path="costos-fijos/*" element={<RedirigirCostosFijos />} />
         </Route>
 
         <Route path="*" element={<Navigate to="/" replace />} />
