@@ -10,7 +10,17 @@ export type MargenesCatalogo = components['schemas']['MargenesCatalogo']
 export type MargenProducto = components['schemas']['MargenProducto']
 export type MargenCombo = components['schemas']['MargenCombo']
 export type Cotizar = components['schemas']['Cotizar']
-export type Cotizacion = components['schemas']['Cotizacion']
+/** A combo charged in a quote: the chosen one, or one applied automatically `veces` times. */
+// mirrors ComboAplicado.java; replace with generated type at integration
+export type ComboAplicado = { comboId: number; nombre: string; cantidad: number; precio: number; veces: number }
+/**
+ * `combos` and `limiteSuperado` (Cotizacion.java) are added by hand until schema.d.ts is
+ * regenerated; both optional, like the record's nullable fields.
+ */
+export type Cotizacion = components['schemas']['Cotizacion'] & {
+  combos?: ComboAplicado[] | null
+  limiteSuperado?: boolean | null
+}
 export type GuardarTarifa = components['schemas']['TarifaRequest']
 export type GuardarCombo = { nombre: string; cantidad: number; precio: number; tarifaIds: number[] }
 
