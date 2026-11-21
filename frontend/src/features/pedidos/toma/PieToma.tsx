@@ -1,8 +1,8 @@
 import { formatPesos } from '../../../shared/lib/dinero'
 import { cn } from '../../../shared/lib/cn'
 import type { CotizacionPedido } from '../pedidosApi'
-import { IconoImprimir, IconoTilde } from './iconos'
-import { plural } from './tomaPedido'
+import { IconoSiguiente, IconoTilde } from './iconos'
+import { nombresCombos, plural, totalCobrado } from './tomaPedido'
 
 type Props = {
   cantidad: number
@@ -12,23 +12,25 @@ type Props = {
   cotizacionFallo: boolean
   sinCombo: boolean
   onSinCombo: (sinCombo: boolean) => void
-  /** What still blocks printing; '' = ready. */
+  /** What still blocks going on to step 2; '' = ready. */
   falta: string
-  imprimiendo: boolean
   denso: boolean
-  onImprimir: () => void
+  onSiguiente: () => void
 }
 
 const botonChico =
   'inline-flex min-h-12 flex-none items-center justify-center rounded-control border border-line-strong bg-panel px-3 text-[16px] font-semibold transition-colors duration-150 hover:bg-wash'
 
-/** Footer (S1, S12): total, the automatic combo with "Quitar combo", and "Imprimir comanda". */
+/**
+ * Footer of step 1 (S1, S12, L14): total, the automatic combo with "Quitar combo", and "Siguiente"
+ * (blocked until there is at least one empanada). Always visible below the flavour grid (S11).
+ */
 export function PieToma(props: Props) {
-  const { cantidad, horno, fritas, cotizacion, sinCombo, falta, imprimiendo, denso, onImprimir } = props
-  const total = cantidad === 0 || !cotizacion ? 0 : sinCombo ? cotizacion.totalPorUnidad : cotizacion.total
-  const bloqueado = falta !== '' || imprimiendo
+  const { cantidad, horno, fritas, cotizacion, sinCombo, falta, denso, onSiguiente } = props
+  const total = totalCobrado(cantidad, cotizacion, sinCombo)
+  const bloqueado = falta !== ''
   return (
-    <div className={cn('mt-auto flex items-center gap-5 border-t-2 border-ink', denso ? 'pt-1' : 'pt-2')}>
+    <div data-pie-toma className={cn('mt-auto flex items-center gap-5 border-t-2 border-ink', denso ? 'pt-1' : 'pt-2')}>
       <div className="min-w-57">
         <span className="text-[16px] font-semibold text-soft">Total</span>
         <strong aria-live="polite" className={cn('dinero block leading-[1.05] font-extrabold', denso ? 'text-[34px]' : 'text-[40px]')}>
@@ -53,15 +55,14 @@ export function PieToma(props: Props) {
           type="button"
           aria-disabled={bloqueado}
           aria-describedby={falta ? 'toma-falta' : undefined}
-          onClick={() => !bloqueado && onImprimir()}
+          onClick={() => !bloqueado && onSiguiente()}
           className={cn(
-            'inline-flex items-center justify-center gap-1.5 rounded-control bg-bordo px-5.5 text-[22px] font-semibold text-white transition-colors duration-150 hover:bg-bordo-strong aria-disabled:cursor-not-allowed aria-disabled:opacity-50',
+            'inline-flex min-w-56 items-center justify-center gap-2 rounded-control bg-bordo px-5.5 text-[22px] font-semibold text-white transition-colors duration-150 hover:bg-bordo-strong aria-disabled:cursor-not-allowed aria-disabled:opacity-50',
             denso ? 'min-h-14' : 'min-h-17',
           )}
         >
-          <IconoImprimir />
-          {imprimiendo ? 'Imprimiendo…' : 'Imprimir comanda'}
-          <kbd className="rounded border border-current px-1 text-[14px] font-normal">Ctrl+P</kbd>
+          Siguiente
+          <IconoSiguiente />
         </button>
       </div>
     </div>
@@ -78,7 +79,7 @@ function Combo({ cantidad, cotizacion, cotizacionFallo, sinCombo, onSinCombo }: 
     return <Texto l1="No se pudo calcular el precio" l2="Se calcula igual al guardar el pedido." />
   }
   if (!cotizacion) return <Texto l1="Calculando el precio…" l2="" />
-  const nombres = cotizacion.combos.map((c) => (c.veces > 1 ? `${c.nombre} ×${c.veces}` : c.nombre)).join(' + ')
+  const nombres = nombresCombos(cotizacion)
   if (cotizacion.limiteSuperado) {
     return (
       <Texto

@@ -4,7 +4,10 @@ import { MOSTRADOR, type Retiro } from './tomaPedido'
 type Props = {
   /** "HH:mm" from the server's clock. */
   ahora: string | undefined
-  /** 15-minute slots after now up to closing, from the server: a past time is not an option (L13). */
+  /**
+   * 15-minute slots from the server: after now and never before opening (S11), up to closing. A past
+   * time is not an option (L13).
+   */
   horarios: string[]
   retiro: Retiro
   denso: boolean
@@ -41,7 +44,7 @@ export function HoraRetiro({ ahora, horarios, retiro, denso, onRetiro }: Props) 
         Mostrador / ahora
       </button>
       <label htmlFor="toma-hora" className="sr-only">
-        Hora de retiro (cada 15 minutos, desde ahora hasta el cierre)
+        Hora de retiro (cada 15 minutos, desde la apertura o desde ahora, hasta el cierre)
       </label>
       <select
         id="toma-hora"

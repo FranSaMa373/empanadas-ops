@@ -1,4 +1,4 @@
-import type { LineaPedido, ProductoToma } from '../pedidosApi'
+import type { CotizacionPedido, LineaPedido, ProductoToma } from '../pedidosApi'
 
 /** Horno and Frita of one product in the order being taken (S7: the same product may carry both). */
 export type Cuenta = { h: number; f: number }
@@ -55,6 +55,22 @@ export function nivelStock(stock: number, pedidas: number): NivelStock {
   if (queda >= 30) return { tono: 'mucho', texto: `Hay mucho: ${queda}` }
   if (queda >= 10) return { tono: 'hay', texto: `Hay: ${queda}` }
   return { tono: 'pocas', texto: `Quedan pocas: ${queda}` }
+}
+
+/** What still blocks going on to step 2 (L14), or '' when it can. */
+export function faltaParaSeguir(cantidad: number): string {
+  return cantidad === 0 ? 'Anotá al menos una empanada.' : ''
+}
+
+/** The price charged: the combo's or, with "Quitar combo", by unit. 0 while there is nothing to price. */
+export function totalCobrado(cantidad: number, cotizacion: CotizacionPedido | undefined, sinCombo: boolean): number {
+  if (cantidad === 0 || !cotizacion) return 0
+  return sinCombo ? cotizacion.totalPorUnidad : cotizacion.total
+}
+
+/** "Docena ×2 + Media docena": the combos the automatic price applied. */
+export function nombresCombos(cotizacion: CotizacionPedido): string {
+  return cotizacion.combos.map((c) => (c.veces > 1 ? `${c.nombre} ×${c.veces}` : c.nombre)).join(' + ')
 }
 
 /** What still blocks printing (S1), or '' when it can print. */

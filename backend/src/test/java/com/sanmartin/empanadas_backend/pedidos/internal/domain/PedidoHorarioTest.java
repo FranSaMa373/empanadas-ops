@@ -35,6 +35,33 @@ class PedidoHorarioTest {
     }
 
     @Test
+    void antes_de_abrir_los_horarios_empiezan_en_la_apertura() {
+        // S11 (L12): "Si son las 12 aparecen a partir de las 12, en vez de a partir del horario de apertura"
+        assertThat(JORNADA.horariosDisponibles(LocalTime.of(12, 0)))
+                .startsWith(LocalTime.of(19, 0), LocalTime.of(19, 15))
+                .endsWith(LocalTime.of(23, 0))
+                .hasSize(17);
+        assertThat(JORNADA.horariosDisponibles(LocalTime.of(0, 0))).first().isEqualTo(LocalTime.of(19, 0));
+        assertThat(JORNADA.horariosDisponibles(LocalTime.of(18, 45))).first().isEqualTo(LocalTime.of(19, 0));
+        assertThat(JORNADA.horariosDisponibles(LocalTime.of(19, 0)))
+                .as("at opening the opening slot itself already passed").first().isEqualTo(LocalTime.of(19, 15));
+    }
+
+    @Test
+    void antes_de_la_apertura_no_se_puede_retirar() {
+        LocalTime mediodia = LocalTime.of(12, 0);
+        assertThatCode(() -> JORNADA.validarRetiro(LocalTime.of(19, 0), mediodia)).doesNotThrowAnyException();
+        assertThatCode(() -> JORNADA.validarRetiro(null, mediodia)).as("Mostrador").doesNotThrowAnyException();
+
+        assertThatThrownBy(() -> JORNADA.validarRetiro(LocalTime.of(12, 15), mediodia))
+                .isInstanceOf(DatoInvalidoException.class)
+                .hasMessage("La hora de retiro tiene que ser desde la apertura (19:00)");
+        assertThatThrownBy(() -> JORNADA.validarRetiro(LocalTime.of(18, 45), mediodia))
+                .isInstanceOf(DatoInvalidoException.class)
+                .hasMessage("La hora de retiro tiene que ser desde la apertura (19:00)");
+    }
+
+    @Test
     void retiro_valido_estrictamente_despues_de_ahora_y_hasta_el_cierre() {
         LocalTime ahora = LocalTime.of(20, 2);
         assertThatCode(() -> JORNADA.validarRetiro(null, ahora)).as("Mostrador").doesNotThrowAnyException();

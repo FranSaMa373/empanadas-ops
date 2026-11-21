@@ -3,12 +3,9 @@ import { NavLink, Outlet, useLocation } from 'react-router'
 import type { Me } from '../api/client'
 import { cn } from '../shared/lib/cn'
 import { Button } from '../shared/ui/Button'
-import {
-  IconoCerrar,
-  IconoMenu,
-  IconoSalir,
-} from '../shared/ui/icons'
+import { IconoCerrar, IconoEngranaje, IconoMenu, IconoSalir } from '../shared/ui/icons'
 import { Logo } from '../shared/ui/Logo'
+import { Tooltip } from '../shared/ui/Tooltip'
 import { configuracion, grupos, migas, type Enlace } from './navegacion'
 
 type Props = {
@@ -62,6 +59,28 @@ function EnlaceLateral({ enlace, pathname, onIr }: { enlace: Enlace; pathname: s
       {enlace.icono}
       {enlace.label}
     </NavLink>
+  )
+}
+
+const iconoPie =
+  'inline-grid size-11 shrink-0 place-items-center rounded-control text-rail-soft transition-colors duration-150 hover:bg-white/10 hover:text-rail-ink lg:size-9'
+
+/**
+ * The gear at the end of the profile line (S9, S11: "Dueño ……… ⚙"): a universal symbol, so no visible
+ * label — aria-label and tooltip only. Lit like a sidebar link while on Configuración.
+ */
+function EngranajeConfiguracion({ onIr }: { onIr: () => void }) {
+  return (
+    <Tooltip texto={configuracion.label} alinear="fin">
+      <NavLink
+        to={configuracion.to}
+        onClick={onIr}
+        aria-label={configuracion.label}
+        className={({ isActive }) => cn(iconoPie, isActive && 'bg-rail-active text-white')}
+      >
+        <IconoEngranaje className="size-5" />
+      </NavLink>
+    </Tooltip>
   )
 }
 
@@ -156,16 +175,18 @@ export function AppLayout({ usuario, onLogout }: Props) {
         className="sticky top-0 z-20 flex items-center justify-between gap-3 bg-rail px-4 py-2 sm:px-6 lg:hidden"
       >
         <Producto />
+        {/* The universal ☰ alone (S11): its name is the aria-label. */}
         <Button
           ref={botonMenuRef}
           variant="rail"
+          icono
           className="shrink-0"
+          aria-label="Menú"
           aria-expanded={abierto}
           aria-controls="panel-lateral"
           onClick={() => setAbierto(true)}
         >
-          <IconoMenu className="size-4.5" />
-          Menú
+          <IconoMenu className="size-5" />
         </Button>
       </header>
 
@@ -217,9 +238,8 @@ export function AppLayout({ usuario, onLogout }: Props) {
       >
         <div className="flex items-center justify-between gap-2 border-b border-rail-line px-4 py-3.5">
           <Producto />
-          <Button variant="rail" icono className="lg:hidden" onClick={() => setAbierto(false)}>
+          <Button variant="rail" icono className="lg:hidden" aria-label="Cerrar menú" onClick={() => setAbierto(false)}>
             <IconoCerrar className="size-4.5" />
-            <span className="sr-only">Cerrar menú</span>
           </Button>
         </div>
 
@@ -238,29 +258,35 @@ export function AppLayout({ usuario, onLogout }: Props) {
           ))}
         </nav>
 
-        {usuario.rol === 'DUENIO' && (
-          <nav aria-label="Configuración" className="border-t border-rail-line px-3 py-2">
-            <EnlaceLateral enlace={configuracion} pathname={pathname} onIr={() => setAbierto(false)} />
-          </nav>
-        )}
-
-        <div className="space-y-3 border-t border-rail-line px-4 py-3.5">
-          <div className="flex items-center gap-2.5">
-            <span
-              aria-hidden="true"
-              className="grid size-8 shrink-0 place-items-center rounded-control bg-rail-active text-sm font-semibold"
-            >
-              {iniciales(usuario.nombre)}
-            </span>
-            <div className="min-w-0 leading-tight">
-              <p className="truncate text-base font-semibold">{usuario.nombre}</p>
-              {usuario.nombre !== rolVisible && <p className="truncate text-xs text-rail-soft">{rolVisible}</p>}
-            </div>
+        {/*
+          One line (S11, L13): the profile, then the owner's gear and the logout, right-aligned.
+          Universal symbols carry no visible label: aria-label and tooltip only.
+        */}
+        <div data-perfil className="flex items-center gap-1 border-t border-rail-line py-3 pr-2 pl-4">
+          <span
+            aria-hidden="true"
+            className="grid size-8 shrink-0 place-items-center rounded-control bg-rail-active text-sm font-semibold"
+          >
+            {iniciales(usuario.nombre)}
+          </span>
+          <div className="ml-1.5 min-w-0 flex-1 leading-tight">
+            <p className="truncate text-base font-semibold">{usuario.nombre}</p>
+            {usuario.nombre !== rolVisible && <p className="truncate text-xs text-rail-soft">{rolVisible}</p>}
           </div>
-          <Button variant="rail" className="w-full" onClick={handleLogout} disabled={saliendo}>
-            <IconoSalir className="size-4.5" />
-            {saliendo ? 'Saliendo…' : 'Salir'}
-          </Button>
+          {usuario.rol === 'DUENIO' && (
+            <EngranajeConfiguracion onIr={() => setAbierto(false)} />
+          )}
+          <Tooltip texto={saliendo ? 'Saliendo…' : 'Salir'} alinear="fin">
+            <button
+              type="button"
+              className={cn(iconoPie, 'disabled:cursor-not-allowed disabled:opacity-50')}
+              aria-label={saliendo ? 'Saliendo…' : 'Salir'}
+              onClick={handleLogout}
+              disabled={saliendo}
+            >
+              <IconoSalir className="size-5" />
+            </button>
+          </Tooltip>
         </div>
       </aside>
 

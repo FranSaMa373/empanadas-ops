@@ -52,7 +52,10 @@ export const grupos: Grupo[] = [
   },
 ]
 
-/** At the foot of the sidebar, apart from the groups (S9): the shop's basic settings, owner only. */
+/**
+ * The shop's basic settings (S9), owner only: the gear at the end of the profile line in the
+ * sidebar's foot (S11), not a text entry; `label` is its aria-label and tooltip.
+ */
 export const configuracion: Enlace = {
   to: '/configuracion',
   label: 'Configuración',

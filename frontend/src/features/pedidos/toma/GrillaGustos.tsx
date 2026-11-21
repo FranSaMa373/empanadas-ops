@@ -19,19 +19,29 @@ const tonoStock: Record<NivelStock['tono'], string> = {
   pasado: 'text-accent',
 }
 
-/** The products as on the paper comanda (S1, S11): two columns, Horno and Frita on the same row. */
+/**
+ * The products as on the paper comanda (S1): two columns of ceil(n/2) rows, Horno and Frita on the
+ * same row. S11 of pedidos.md: the grid never runs over what is below it. It takes the height left
+ * between the hour row and the footer and scrolls on its own when the rows do not fit, with the
+ * column heads pinned; the total, combo and print stay visible below it at any product count.
+ */
 export function GrillaGustos({ productos, cantidades, denso, onSumar }: Props) {
   const mitad = Math.ceil(productos.length / 2)
   const columnas = [productos.slice(0, mitad), productos.slice(mitad)]
   return (
-    <section aria-labelledby="h-gustos" className="flex min-h-0 flex-1">
+    <section
+      aria-labelledby="h-gustos"
+      data-grilla-gustos
+      // px-2/-mx-2: room for the 8 px side shade of a row with empanadas inside the scroll box.
+      className="-mx-2 min-h-32 flex-1 overflow-y-auto overscroll-contain px-2"
+    >
       <h2 id="h-gustos" className="sr-only">
         Gustos: columna Horno (con redondel) y columna Frita
       </h2>
-      <div className="grid flex-1 grid-cols-2 content-start gap-x-6">
+      <div className="grid grid-cols-2 content-start gap-x-6">
         {columnas.map((lista, i) => (
           <div key={i} className="flex flex-col">
-            <div aria-hidden="true" className={cn(fila, 'border-b-2 border-ink pb-0.5')}>
+            <div aria-hidden="true" className={cn(fila, 'sticky top-0 z-[1] border-b-2 border-ink bg-panel pb-0.5')}>
               <span className="text-[14px] font-semibold tracking-wider text-soft uppercase">Gusto · lo que hay</span>
               <span className="text-center text-[20px] leading-tight font-extrabold">Horno</span>
               <span className="text-center text-[20px] leading-tight font-extrabold">Frita</span>

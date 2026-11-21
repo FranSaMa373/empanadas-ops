@@ -9,7 +9,8 @@ import java.util.List;
 
 /**
  * The shop's opening hours (P1, minimal): they give the 15-minute pickup slots, like the wall with
- * the times every 15 minutes. "una hora anterior no es ni opcion" (L13): a slot must be after now.
+ * the times every 15 minutes. "una hora anterior no es ni opcion" (L13): a slot must be after now,
+ * and never before opening (S11 of pedidos.md: at 12:00 with opening 19:00 the first slot is 19:00).
  * Both ends on a 15-minute mark, the same day (D1: nights past midnight are not handled).
  */
 public record HorarioJornada(LocalTime apertura, LocalTime cierre) {
@@ -31,13 +32,14 @@ public record HorarioJornada(LocalTime apertura, LocalTime cierre) {
     }
 
     /**
-     * The pickup times the screen offers: every 15-minute mark strictly after {@code ahora}, up to the
-     * closing. Before opening they start at the next mark (a call at 18:50 can ask for 19:00).
+     * The pickup times the screen offers: every 15-minute mark strictly after {@code ahora} and not
+     * before the opening, up to the closing. Before opening they start at the opening (S11).
      */
     public List<LocalTime> horariosDisponibles(LocalTime ahora) {
         List<LocalTime> horarios = new ArrayList<>();
         int minutos = ahora.getHour() * 60 + ahora.getMinute();
-        int siguiente = (minutos / MINUTOS_POR_TURNO + 1) * MINUTOS_POR_TURNO;
+        int siguiente = Math.max((minutos / MINUTOS_POR_TURNO + 1) * MINUTOS_POR_TURNO,
+                apertura.getHour() * 60 + apertura.getMinute());
         int hasta = cierre.getHour() * 60 + cierre.getMinute();
         for (int m = siguiente; m <= hasta; m += MINUTOS_POR_TURNO) {
             horarios.add(LocalTime.of(m / 60, m % 60));
@@ -56,6 +58,10 @@ public record HorarioJornada(LocalTime apertura, LocalTime cierre) {
         if (!retiraA.isAfter(ahora)) {
             throw new DatoInvalidoException("La hora de retiro ya pasó: elegí una después de las %s"
                     .formatted(ahora.format(HH_MM)));
+        }
+        if (retiraA.isBefore(apertura)) {
+            throw new DatoInvalidoException("La hora de retiro tiene que ser desde la apertura (%s)"
+                    .formatted(apertura.format(HH_MM)));
         }
         if (retiraA.isAfter(cierre)) {
             throw new DatoInvalidoException("La hora de retiro tiene que ser hasta el cierre (%s)"

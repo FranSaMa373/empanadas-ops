@@ -131,6 +131,35 @@ class PedidosApiTest extends PedidosApiSoporte {
         consultar(PEDIDOS + "/configuracion").andExpect(jsonPath("$.apertura").value("19:30"));
     }
 
+    @Test
+    void antes_de_abrir_los_horarios_empiezan_en_la_apertura_y_antes_no_se_puede_retirar() throws Exception {
+        // S11 (L12): at 20:02 with opening 21:00 the first slot is 21:00, not 20:15
+        preciarComun(PRECIO_UNIDAD);
+        long carne = crearProducto("Carne");
+        enviar(put(PEDIDOS + "/configuracion"), "{\"apertura\":\"21:00\",\"cierre\":\"23:00\"}")
+                .andExpect(status().isOk());
+
+        consultar(empleado, PEDIDOS + "/toma")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.ahora").value("20:02"))
+                .andExpect(jsonPath("$.apertura").value("21:00"))
+                .andExpect(jsonPath("$.horarios", hasSize(9)))
+                .andExpect(jsonPath("$.horarios[0]").value("21:00"))
+                .andExpect(jsonPath("$.horarios[8]").value("23:00"));
+
+        crearPedido(empleado, "20:30", null, null, linea(carne, 1, 0))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.detail").value("La hora de retiro tiene que ser desde la apertura (21:00)"));
+        assertThat(pedidosGuardados()).isZero();
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM pedido_numero_dia", Long.class)).isZero();
+
+        crearPedido(empleado, "21:00", null, null, linea(carne, 1, 0))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.numero").value(1));
+        // Mostrador (now) is still allowed before opening
+        crearPedido(empleado, null, null, null, linea(carne, 1, 0)).andExpect(status().isCreated());
+    }
+
     // ---------- taking an order (S9, S12, D3) ----------
 
     @Test

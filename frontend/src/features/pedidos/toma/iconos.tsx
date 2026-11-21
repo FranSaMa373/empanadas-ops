@@ -48,3 +48,17 @@ export const IconoTilde = (p: P) => (
     <path d="m5 12.5 4.5 4.5L19 7" />
   </Icono>
 )
+
+/** Arrow to the right: "Siguiente" (the word stays, it is not a universal symbol on its own). */
+export const IconoSiguiente = (p: P) => (
+  <Icono strokeWidth={2} {...p}>
+    <path d="M5 12h14M13 6l6 6-6 6" />
+  </Icono>
+)
+
+/** Arrow to the left: "Volver". */
+export const IconoVolver = (p: P) => (
+  <Icono strokeWidth={2} {...p}>
+    <path d="M19 12H5M11 6l-6 6 6 6" />
+  </Icono>
+)

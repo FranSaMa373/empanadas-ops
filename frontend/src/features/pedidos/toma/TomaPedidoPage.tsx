@@ -5,19 +5,20 @@ import { cn } from '../../../shared/lib/cn'
 import { Alert } from '../../../shared/ui/Alert'
 import { ErrorState } from '../../../shared/ui/ErrorState'
 import { Cargando, Esqueleto } from '../../../shared/ui/Skeleton'
-import { IconoCerrar } from '../../../shared/ui/icons'
 import { useDialogo } from '../../../shared/ui/useDialogo'
 import { dejarALaCola, imprimirComanda, mientrasSeCrea, type ResultadoImpresion } from '../impresion/impresora'
 import { AvisosRechazo } from '../impresion/AvisosRechazo'
 import { useColaImpresion } from '../impresion/useColaImpresion'
 import { getComanda, type ProductoToma } from '../pedidosApi'
 import { clavesPedidos, useCotizacionPedido, useCrearPedido, useDatosToma } from '../queries'
-import { CabeceraToma } from './CabeceraToma'
+import { BotonCerrar, CabeceraToma, type Paso } from './CabeceraToma'
 import { GrillaGustos } from './GrillaGustos'
 import { HoraRetiro } from './HoraRetiro'
+import { ClienteToma, PieRetiro, ResumenToma } from './PasoRetiro'
 import { PieToma } from './PieToma'
 import {
   faltaParaImprimir,
+  faltaParaSeguir,
   lineasDe,
   MOSTRADOR,
   pedidasDe,
@@ -45,14 +46,17 @@ function avisoDeImpresion(r: ResultadoImpresion, deLaCola: boolean): Aviso {
 }
 
 /**
- * Toma de pedido (S1, S10): the paper comanda on screen, artboard 05, inside the large "Tomar pedido"
- * dialog over the Pedidos list (no sidebar squeezing it). Staff and owner. After printing it stays
- * open and empty for the next order; closing with something written asks first.
+ * Toma de pedido (S1, S10, L14): the paper comanda on screen inside the large "Tomar pedido" dialog
+ * over the Pedidos list, in two steps so there is less on screen at once — 1 "Gustos" (the grid,
+ * the count and the live total with the combo), 2 "Retiro y cliente" (the pickup time, name, phone,
+ * a summary and "Imprimir comanda"). Staff and owner. After printing it goes back to step 1, empty
+ * for the next order; closing with something written asks first.
  */
 export function TomaPedido() {
   const dialogo = useDialogo()
   const toma = useDatosToma()
   const crear = useCrearPedido()
+  const [paso, setPaso] = useState<Paso>(1)
   const [cantidades, setCantidades] = useState<Cantidades>({})
   const [retiro, setRetiro] = useState<Retiro>(null)
   const [sinCombo, setSinCombo] = useState(false)
@@ -62,6 +66,8 @@ export function TomaPedido() {
   const [error, setError] = useState<string | null>(null)
   const [imprimiendo, setImprimiendo] = useState(false)
   const nombreRef = useRef<HTMLInputElement>(null)
+  const tituloRef = useRef<HTMLHeadingElement>(null)
+  const pasoInicial = useRef(paso)
   const queryClient = useQueryClient()
   // Printing took stock and moved the order: the rows' stock and tonight's list ask again.
   const refrescar = () =>
@@ -82,6 +88,13 @@ export function TomaPedido() {
   const pedidoACotizar = useDemorado(lineas.length ? { lineas, usarCombos: true } : null, 250)
   const cotizacion = useCotizacionPedido(lineas.length ? pedidoACotizar : null)
   const falta = faltaParaImprimir(cantidad, retiroValido)
+  const faltaSeguir = faltaParaSeguir(cantidad)
+  // A new step: focus goes to its heading ("Paso 2 de 2 · Retiro y cliente"), not on first render.
+  useEffect(() => {
+    if (paso === pasoInicial.current) return
+    pasoInicial.current = paso
+    tituloRef.current?.focus()
+  }, [paso])
   // As on artboard 05: more than 6 rows per column (16 products) tightens the rows.
   const denso = Math.ceil(productos.length / 2) > 6
   // Unsaved = anything written for this order: closing asks before discarding it.
@@ -107,7 +120,7 @@ export function TomaPedido() {
   }
 
   async function imprimir() {
-    if (falta || imprimiendo) return
+    if (paso !== 2 || falta || imprimiendo) return
     setImprimiendo(true)
     setError(null)
     let creado: { id: number; numero: number } | null = null
@@ -128,7 +141,7 @@ export function TomaPedido() {
       setSinCombo(false)
       setNombre('')
       setTelefono('')
-      nombreRef.current?.focus()
+      setPaso(1)
       const comanda = await getComanda(pedido.id)
       setAviso(avisoDeImpresion(await imprimirComanda(comanda), false))
       void refrescar()
@@ -144,7 +157,8 @@ export function TomaPedido() {
     }
   }
 
-  // Ctrl+P prints this comanda instead of the page (as on the artboard); only while the dialog is open.
+  // Ctrl+P prints this comanda instead of the page (as on the artboard), only from step 2 and when it
+  // can print; on step 1 it does nothing (never the browser's print of the page) while the dialog is open.
   const imprimirRef = useRef(imprimir)
   useEffect(() => {
     imprimirRef.current = imprimir
@@ -182,78 +196,99 @@ export function TomaPedido() {
     )
   }
 
-  const textoAviso = aviso ?? { tono: 'normal' as const, texto: cantidad ? '' : AYUDA }
+  const textoAviso = aviso ?? { tono: 'normal' as const, texto: cantidad || paso === 2 ? '' : AYUDA }
+  const estado = error ? (
+    <Alert>{error}</Alert>
+  ) : (
+    <p
+      role="status"
+      className={cn(
+        denso && paso === 1 ? 'min-h-6 text-[15px] font-semibold' : 'min-h-7.5 text-[16px] font-semibold',
+        textoAviso.tono === 'falta' && 'text-accent',
+        textoAviso.tono === 'ok' && 'self-start rounded-control bg-ok-wash px-2.5 py-1 text-ok',
+      )}
+    >
+      {textoAviso.texto}
+    </p>
+  )
   return (
     <section
       aria-label="Comanda nueva"
+      data-paso={paso}
       className={cn(
-        'flex min-h-0 flex-1 flex-col overflow-y-auto px-4 py-2.5 text-[18px] leading-[1.35]',
-        denso ? 'gap-1' : 'gap-2',
+        // Only the flavour grid shrinks and scrolls (S11); the rest keeps its height. The section
+        // scrolls as a whole only when even the grid's minimum does not fit (a very short window).
+        'flex min-h-0 flex-1 flex-col overflow-y-auto px-4 py-2.5 text-[18px] leading-[1.35] *:flex-none *:data-grilla-gustos:flex-auto',
+        paso === 2 ? 'gap-4' : denso ? 'gap-1' : 'gap-2',
       )}
     >
       <CabeceraToma
+        paso={paso}
         numero={toma.data.proximoNumero}
         retiro={retiroValido}
         horno={horno}
         fritas={fritas}
-        nombre={nombre}
-        telefono={telefono}
         denso={denso}
-        nombreRef={nombreRef}
-        onNombre={setNombre}
-        onTelefono={setTelefono}
+        tituloRef={tituloRef}
         cerrar={<BotonCerrar onCerrar={dialogo.solicitarCierre} />}
       />
-      <HoraRetiro ahora={toma.data.ahora} horarios={horarios} retiro={retiroValido} denso={denso} onRetiro={setRetiro} />
-      {productos.length === 0 ? (
-        <p className="py-10 text-center text-soft">
-          No hay productos activos para la comanda. El dueño los carga en Productos.
-        </p>
-      ) : (
-        <GrillaGustos productos={productos} cantidades={cantidades} denso={denso} onSumar={onSumar} />
-      )}
-      <AvisosRechazo rechazos={rechazos} onDescartar={descartarRechazos} />
-      {error ? (
-        <Alert>{error}</Alert>
-      ) : (
-        <p
-          role="status"
-          className={cn(
-            denso ? 'min-h-6 text-[15px] font-semibold' : 'min-h-7.5 text-[16px] font-semibold',
-            textoAviso.tono === 'falta' && 'text-accent',
-            textoAviso.tono === 'ok' && 'self-start rounded-control bg-ok-wash px-2.5 py-1 text-ok',
+      {paso === 1 ? (
+        <>
+          {productos.length === 0 ? (
+            <p className="py-10 text-center text-soft">
+              No hay productos activos para la comanda. El dueño los carga en Productos.
+            </p>
+          ) : (
+            <GrillaGustos productos={productos} cantidades={cantidades} denso={denso} onSumar={onSumar} />
           )}
-        >
-          {textoAviso.texto}
-        </p>
+          <AvisosRechazo rechazos={rechazos} onDescartar={descartarRechazos} />
+          {estado}
+          <PieToma
+            cantidad={cantidad}
+            horno={horno}
+            fritas={fritas}
+            cotizacion={cantidad ? cotizacion.data : undefined}
+            cotizacionFallo={cotizacion.isError}
+            sinCombo={sinCombo}
+            onSinCombo={setSinCombo}
+            falta={faltaSeguir}
+            denso={denso}
+            onSiguiente={() => {
+              setAviso(null)
+              setPaso(2)
+            }}
+          />
+        </>
+      ) : (
+        <>
+          <HoraRetiro ahora={toma.data.ahora} horarios={horarios} retiro={retiroValido} denso={false} onRetiro={setRetiro} />
+          <ClienteToma
+            nombre={nombre}
+            telefono={telefono}
+            nombreRef={nombreRef}
+            onNombre={setNombre}
+            onTelefono={setTelefono}
+          />
+          <ResumenToma
+            horno={horno}
+            fritas={fritas}
+            cotizacion={cantidad ? cotizacion.data : undefined}
+            cotizacionFallo={cotizacion.isError}
+            sinCombo={sinCombo}
+          />
+          <AvisosRechazo rechazos={rechazos} onDescartar={descartarRechazos} />
+          {estado}
+          <PieRetiro
+            falta={falta}
+            imprimiendo={imprimiendo}
+            onVolver={() => {
+              setError(null)
+              setPaso(1)
+            }}
+            onImprimir={() => void imprimir()}
+          />
+        </>
       )}
-      <PieToma
-        cantidad={cantidad}
-        horno={horno}
-        fritas={fritas}
-        cotizacion={cantidad ? cotizacion.data : undefined}
-        cotizacionFallo={cotizacion.isError}
-        sinCombo={sinCombo}
-        onSinCombo={setSinCombo}
-        falta={falta}
-        imprimiendo={imprimiendo}
-        denso={denso}
-        onImprimir={() => void imprimir()}
-      />
     </section>
-  )
-}
-
-/** Where artboard 05 had its sketch-only box: back to the Pedidos list (asks first if something is written). */
-function BotonCerrar({ onCerrar }: { onCerrar: () => void }) {
-  return (
-    <button
-      type="button"
-      onClick={onCerrar}
-      className="inline-flex min-h-14 flex-none items-center justify-center gap-1.5 self-stretch rounded-control border border-line-strong bg-panel px-4 text-[18px] font-semibold transition-colors duration-150 hover:bg-wash"
-    >
-      <IconoCerrar className="size-5" />
-      Cerrar
-    </button>
   )
 }

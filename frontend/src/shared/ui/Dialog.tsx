@@ -113,9 +113,16 @@ export function Dialog({ titulo, descripcion, onCerrar, ancho = 'md', cabecera =
                 </p>
               )}
             </div>
-            <Button variant="ghost" icono className="-mt-1 -mr-2 sm:-mt-0.5" onClick={control.solicitarCierre}>
+            {/* The universal X alone (S11 of pedidos.md): no visible label, its name is the aria-label. */}
+            <Button
+              variant="ghost"
+              icono
+              aria-label="Cerrar"
+              title="Cerrar"
+              className="-mt-1 -mr-2 sm:-mt-0.5"
+              onClick={control.solicitarCierre}
+            >
               <IconoCerrar className="size-4.5" />
-              <span className="sr-only">Cerrar</span>
             </Button>
           </header>
         ) : (
