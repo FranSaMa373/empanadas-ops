@@ -9,7 +9,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.util.List;
 
 /**
- * Serves product margins to other modules from {@link CatalogoService#margenes()}, so the tarifa
+ * Serves product margins to other modules from {@link PreciosCatalogoService#margenes()}, so the tarifa
  * of each product is resolved in one place. Package-private: others only see the contract.
  */
 @Service
@@ -17,7 +17,7 @@ import java.util.List;
 @Transactional(readOnly = true)
 class ConsultaMargenesProductos implements MargenesProductos {
 
-    private final CatalogoService catalogo;
+    private final PreciosCatalogoService catalogo;
 
     @Override
     public List<MargenUnidad> margenesPorUnidad() {

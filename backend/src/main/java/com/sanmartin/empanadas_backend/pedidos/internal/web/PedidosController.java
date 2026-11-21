@@ -1,6 +1,8 @@
 package com.sanmartin.empanadas_backend.pedidos.internal.web;
 
 import com.sanmartin.empanadas_backend.pedidos.internal.application.CierreCajaService;
+import com.sanmartin.empanadas_backend.pedidos.internal.application.ColaImpresionService;
+import com.sanmartin.empanadas_backend.pedidos.internal.application.ConsultaPedidos;
 import com.sanmartin.empanadas_backend.pedidos.internal.application.LineaTomada;
 import com.sanmartin.empanadas_backend.pedidos.internal.application.PedidosService;
 import com.sanmartin.empanadas_backend.pedidos.internal.application.query.CierreCajaVista;
@@ -31,6 +33,8 @@ import java.util.List;
 public class PedidosController {
 
     private final PedidosService service;
+    private final ConsultaPedidos consulta;
+    private final ColaImpresionService cola;
     private final CierreCajaService caja;
     private final UsuarioActualProvider usuarioActual;
 
@@ -62,24 +66,24 @@ public class PedidosController {
     /** Tonight's orders: the active ones by when they are due, then picked up, then cancelled. */
     @GetMapping
     public List<PedidoVista> deLaNoche() {
-        return service.deLaNoche();
+        return consulta.deLaNoche();
     }
 
     @GetMapping("/{id}")
     public PedidoVista pedido(@PathVariable Long id) {
-        return service.pedido(id);
+        return consulta.pedido(id);
     }
 
     /** Today's orders to print (TOMADO), oldest first, with the grid of the comanda. */
     @GetMapping("/cola-impresion")
     public List<ComandaImpresion> colaImpresion() {
-        return service.colaImpresion();
+        return cola.colaImpresion();
     }
 
     /** One comanda, to reprint. */
     @GetMapping("/{id}/comanda")
     public ComandaImpresion comanda(@PathVariable Long id) {
-        return service.comanda(id);
+        return cola.comanda(id);
     }
 
     // ---------- states ----------
@@ -88,7 +92,7 @@ public class PedidosController {
     @PostMapping("/{id}/impreso")
     @Idempotente
     public PedidoVista impreso(@PathVariable Long id) {
-        return service.marcarImpreso(id, usuarioId());
+        return cola.marcarImpreso(id, usuarioId());
     }
 
     @PostMapping("/{id}/listo")

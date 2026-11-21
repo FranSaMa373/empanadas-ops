@@ -10,7 +10,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.util.List;
 
 /**
- * Serves order prices to other modules from {@link CatalogoService#precioOptimo}, the same
+ * Serves order prices to other modules from {@link PreciosCatalogoService#precioOptimo}, the same
  * computation as the catalog's quote. Package-private: others only see the contract.
  */
 @Service
@@ -18,7 +18,7 @@ import java.util.List;
 @Transactional(readOnly = true)
 class ConsultaPreciosPedidos implements PreciosPedidos {
 
-    private final CatalogoService catalogo;
+    private final PreciosCatalogoService catalogo;
 
     @Override
     public PrecioOptimo precioDe(List<CantidadProducto> cantidades, boolean usarCombos) {

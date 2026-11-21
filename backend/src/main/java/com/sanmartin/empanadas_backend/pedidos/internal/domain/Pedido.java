@@ -13,9 +13,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.util.ArrayList;
-import java.util.HashSet;
 import java.util.List;
-import java.util.Set;
 
 /**
  * An order taken at the counter (S4, S9). Its prices, combos and totals are frozen when it is taken
@@ -135,10 +133,10 @@ public class Pedido extends Auditable {
         p.numeroDelDia = numeroDelDia;
         p.canal = CanalPedido.MANUAL;
         p.retiraA = retiraA;
-        p.nombre = opcional(nombre, NOMBRE_MAXIMO, "El nombre puede tener hasta %d caracteres");
-        p.telefono = opcional(telefono, TELEFONO_MAXIMO, "El teléfono puede tener hasta %d caracteres");
+        p.nombre = ValidacionPedido.opcional(nombre, NOMBRE_MAXIMO, "El nombre puede tener hasta %d caracteres");
+        p.telefono = ValidacionPedido.opcional(telefono, TELEFONO_MAXIMO, "El teléfono puede tener hasta %d caracteres");
         p.usarCombos = usarCombos;
-        p.lineas.addAll(validarLineas(lineas));
+        p.lineas.addAll(ValidacionPedido.lineas(lineas));
         p.total = total;
         p.totalPorUnidad = totalPorUnidad;
         p.combos.addAll(combos);
@@ -146,38 +144,6 @@ public class Pedido extends Auditable {
         p.pago = EstadoPago.SIN_PAGAR;
         p.creadoPor = creadoPor;
         return p;
-    }
-
-    private static List<PedidoLinea> validarLineas(List<LineaNueva> lineas) {
-        Set<Long> productos = new HashSet<>();
-        List<PedidoLinea> validas = new ArrayList<>();
-        for (LineaNueva l : lineas) {
-            if (l.horno() < 0 || l.frita() < 0) {
-                throw new DatoInvalidoException("Las cantidades no pueden ser negativas");
-            }
-            if (l.horno() + l.frita() == 0) {
-                continue;
-            }
-            if (!productos.add(l.productoId())) {
-                throw new DatoInvalidoException("El producto %s está repetido en el pedido".formatted(l.nombre()));
-            }
-            validas.add(new PedidoLinea(l));
-        }
-        if (validas.isEmpty()) {
-            throw new DatoInvalidoException("El pedido no tiene empanadas");
-        }
-        return validas;
-    }
-
-    private static String opcional(String texto, int maximo, String mensaje) {
-        if (texto == null || texto.isBlank()) {
-            return null;
-        }
-        String limpio = texto.strip();
-        if (limpio.length() > maximo) {
-            throw new DatoInvalidoException(mensaje.formatted(maximo));
-        }
-        return limpio;
     }
 
     // ---------- transitions (S4) ----------
