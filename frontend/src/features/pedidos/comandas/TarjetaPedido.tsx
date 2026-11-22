@@ -1,13 +1,12 @@
 import { useId, useRef } from 'react'
 import { cn } from '../../../shared/lib/cn'
 import { formatPesos } from '../../../shared/lib/dinero'
-import { IconoAlerta } from '../../../shared/ui/icons'
-import { Tooltip } from '../../../shared/ui/Tooltip'
+import { IconoAbajo, IconoAlerta, IconoBolsa, IconoMostrador, IconoMoto, IconoProductos, IconoTelefono } from '../../../shared/ui/icons'
 import { AccionesPedido } from './AccionesPedido'
 import type { PedidoVista } from './comandasApi'
 import { textoCombos } from './comandasVista'
 import { PastillaPago } from './Pastillas'
-import { columnaDe, renglonesCortos, type ColumnaTablero } from './tableroVista'
+import { renglonesCortos } from './tableroVista'
 import { useIniciarArrastre } from './useArrastrePedido'
 
 type Props = {
@@ -16,7 +15,7 @@ type Props = {
   onImprimir?: (pedidoId: number) => void
   abierto: boolean
   onAlternar: () => void
-  /** This card is the one being dragged: its place in the column stays, faded. */
+  /** This card is the one being dragged: its place in the column stays as a dashed gap. */
   arrastrandose?: boolean
   /** The floating copy that follows the pointer: summary only, not interactive. */
   fantasma?: boolean
@@ -24,33 +23,27 @@ type Props = {
   idPista?: string
 }
 
-/** Left edge of the card by column, so a glance tells the stage (the column name says it too). */
-const BORDE: Record<ColumnaTablero, string> = {
-  TOMADO: 'border-l-line-strong',
-  EN_PREPARACION: 'border-l-accent',
-  PARA_RETIRAR: 'border-l-ok',
-  RETIRADO: 'border-l-tan',
-  CANCELADO: 'border-l-line',
-}
-
-function Chevron({ abierto }: { abierto: boolean }) {
-  return (
-    <svg
-      viewBox="0 0 20 20"
-      aria-hidden="true"
-      className={cn('size-5 shrink-0 text-soft motion-safe:transition-transform', abierto && 'rotate-180')}
-    >
-      <path d="M5 8l5 5 5-5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-    </svg>
-  )
+/** How it leaves the shop, as a small icon next to the time: bag (pick-up), motorbike (on its way), counter. */
+function Modo({ pedido }: { pedido: PedidoVista }) {
+  if (pedido.mostrador) return <IconoMostrador className="size-4 text-soft" />
+  if (pedido.estado === 'EN_CAMINO') {
+    return (
+      <span className="inline-flex items-center gap-1 text-xs font-medium whitespace-nowrap text-soft">
+        <IconoMoto className="size-4" />
+        {/* Narrow columns keep only the motorbike; the words stay for screen readers. */}
+        <span className="sr-only @[15rem]:not-sr-only">En camino</span>
+      </span>
+    )
+  }
+  return <IconoBolsa className="size-4 text-soft" />
 }
 
 /**
- * One order on the Pedidos board (S13, L18), collapsible. Closed it shows what the counter scans
- * for: the pickup time or MOSTRADOR big, "#41", the name, how many empanadas, the total and the
- * payment pill. Tapping the header opens it (phone, short lines "3× Carne · horno" with the oven
- * count circled as on the paper comanda, stock warnings, and the actions); tapping again closes it.
- * Dragging the header moves the order to the next column (see TableroPedidos).
+ * One order on the Pedidos board (S13, L18), collapsible (artboard 03). Closed it shows what the
+ * counter scans for: the pickup time big (or MOSTRADOR), how it leaves, "#41", the name, the payment
+ * (icon + words), how many empanadas and the total. Tapping it opens it (phone, the lines with the
+ * oven count circled as on the paper comanda, stock warnings, and the actions); tapping again closes
+ * it. Dragging the summary moves the order to the next column (see TableroPedidos).
  */
 export function TarjetaPedido({ pedido, onImprimir, abierto, onAlternar, arrastrandose, fantasma, idPista }: Props) {
   const idTitulo = useId()
@@ -62,8 +55,9 @@ export function TarjetaPedido({ pedido, onImprimir, abierto, onAlternar, arrastr
   const nombre = pedido.nombre?.trim()
   const telefono = pedido.telefono?.trim()
   const cancelado = pedido.estado === 'CANCELADO'
+  const apagado = cancelado || pedido.estado === 'RETIRADO'
   // Cancelled and delivered orders have no next column, so they do not drag.
-  const arrastrable = !cancelado && pedido.estado !== 'RETIRADO'
+  const arrastrable = !apagado
   const mostrarDetalle = abierto && !fantasma
 
   return (
@@ -74,11 +68,12 @@ export function TarjetaPedido({ pedido, onImprimir, abierto, onAlternar, arrastr
       data-estado={fantasma ? undefined : pedido.estado}
       data-abierto={mostrarDetalle || undefined}
       className={cn(
-        'rounded-panel border border-l-4 border-line bg-panel',
-        BORDE[columnaDe(pedido.estado)],
+        '@container rounded-panel border bg-panel',
+        mostrarDetalle ? 'border-line-strong' : 'border-line',
         cancelado && 'opacity-80',
-        arrastrandose && 'opacity-40',
-        fantasma && 'rotate-1 shadow-xl ring-2 ring-accent',
+        // The card keeps its place as a dashed gap while its copy floats (it stays mounted for the drag).
+        arrastrandose && 'border-dashed border-line-strong bg-transparent [&>*]:invisible',
+        fantasma && 'rotate-[1.5deg] cursor-grabbing border-line-strong shadow-dialog motion-reduce:rotate-0',
       )}
     >
       <button
@@ -96,75 +91,94 @@ export function TarjetaPedido({ pedido, onImprimir, abierto, onAlternar, arrastr
           if (e.nativeEvent instanceof PointerEvent && e.nativeEvent.pointerType !== 'mouse') e.preventDefault()
         }}
         className={cn(
-          'flex w-full flex-col gap-1 rounded-panel p-2.5 text-left select-none [-webkit-touch-callout:none]',
-          'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus',
+          'block w-full rounded-panel px-3.5 py-3.5 text-left @[16rem]:px-4 transition-colors duration-150 select-none [-webkit-touch-callout:none] hover:bg-page',
+          mostrarDetalle && 'rounded-b-none',
           arrastrable && 'cursor-grab active:cursor-grabbing',
         )}
       >
-        <span id={idTitulo} className="flex w-full items-baseline gap-2 leading-none">
-          <span className="min-w-0 flex-1 truncate">
-            <span className="sr-only">Retira </span>
-            {pedido.mostrador ? (
-              <span className="text-base font-bold tracking-wide">MOSTRADOR</span>
-            ) : (
-              <span className="dinero text-2xl font-bold tracking-tight">{pedido.retiraA}</span>
-            )}
+        <span id={idTitulo} className="flex items-center gap-2">
+          <span className="sr-only">Retira </span>
+          {pedido.mostrador ? (
+            <span className="text-base leading-[1.85rem] font-bold tracking-[0.06em] text-soft">MOSTRADOR</span>
+          ) : (
+            <span className={cn('dinero text-3xl font-semibold tracking-[-0.02em]', apagado && 'text-soft')}>
+              {pedido.retiraA}
+            </span>
+          )}
+          <Modo pedido={pedido} />
+          <span className="dinero ml-auto flex shrink-0 items-center gap-1.5 text-sm text-soft">
+            <span>
+              <span className="sr-only">, pedido </span>#{pedido.numero}
+            </span>
+            <IconoAbajo
+              className={cn('size-4 motion-safe:transition-transform motion-safe:duration-150', mostrarDetalle && 'rotate-180')}
+            />
           </span>
-          <span className="dinero shrink-0 text-sm font-semibold text-soft">
-            <span className="sr-only">, pedido </span>#{pedido.numero}
-          </span>
-          <Chevron abierto={mostrarDetalle} />
         </span>
-        {nombre && <span className="block truncate text-sm font-semibold">{nombre}</span>}
-        <span className="flex w-full flex-wrap items-center gap-x-2 gap-y-1">
-          <span className="dinero font-semibold" title={combos ? `Se aplicó: ${combos}` : undefined}>
-            {formatPesos(pedido.total)}
-          </span>
-          <span className="dinero text-sm text-soft">
-            · {pedido.cantidadEmpanadas} {pedido.cantidadEmpanadas === 1 ? 'empanada' : 'empanadas'}
-          </span>
-          <span className="ml-auto">
-            <PastillaPago pago={pedido.pago} medio={pedido.medioPago} />
+        {nombre && <span className="mt-0.5 block truncate font-medium">{nombre}</span>}
+        <span className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
+          <PastillaPago pago={pedido.pago} medio={pedido.medioPago} />
+          {/* Count and total stay together; a narrow column drops them under the payment, right-aligned. */}
+          <span className="dinero ml-auto inline-flex items-center gap-2 whitespace-nowrap">
+            <span className="inline-flex items-center gap-1 text-soft">
+              <IconoProductos className="size-4" />
+              {pedido.cantidadEmpanadas}
+              <span className="sr-only"> {pedido.cantidadEmpanadas === 1 ? 'empanada' : 'empanadas'}</span>
+            </span>
+            <span className="font-semibold" title={combos ? `Se aplicó: ${combos}` : undefined}>
+              {formatPesos(pedido.total)}
+            </span>
           </span>
         </span>
       </button>
 
       {mostrarDetalle && (
-        <div id={idDetalle} className="flex flex-col gap-1.5 border-t border-line px-2.5 pt-1.5 pb-2.5">
-          {telefono && <p className="dinero truncate text-sm text-soft">{telefono}</p>}
+        <div id={idDetalle} className="border-t border-line px-3.5 pb-3.5 @[16rem]:px-4">
+          {telefono ? (
+            <a
+              href={`tel:${telefono.replace(/[^\d+]/g, '')}`}
+              className="dinero inline-flex min-h-11 items-center gap-2 font-medium text-accent underline-offset-[3px] hover:underline"
+            >
+              <IconoTelefono className="size-4.5" />
+              {telefono}
+            </a>
+          ) : (
+            <div className="h-3" />
+          )}
 
-          <ul className="space-y-0.5 text-sm leading-tight" aria-label="Gustos; el número en círculo va al horno">
+          <ul className="mb-2.5 grid gap-2" aria-label="Gustos; el número en círculo va al horno">
             {renglones.map((r) => (
-              <li key={r.clave} className="flex items-center gap-1" title={r.nombre}>
-                {r.horno ? (
-                  <span className="dinero inline-flex size-5.5 shrink-0 items-center justify-center rounded-full border-[1.5px] border-ink text-xs font-bold">
-                    {r.cantidad}
-                  </span>
-                ) : (
-                  <span className="dinero inline-flex w-5.5 shrink-0 justify-center font-bold">{r.cantidad}</span>
-                )}
+              <li key={r.clave} className="grid grid-cols-[1.75rem_minmax(0,1fr)] items-center gap-2" title={r.nombre}>
+                <span
+                  className={cn(
+                    'dinero grid size-6.5 place-items-center text-sm font-semibold',
+                    r.horno && 'rounded-full border-[1.5px] border-ink',
+                  )}
+                >
+                  {r.cantidad}
+                </span>
                 <span className="min-w-0 truncate">
-                  × {r.gusto} <span className="text-soft">· {r.horno ? 'horno' : 'frita'}</span>
+                  {r.gusto} <span className="text-soft">· {r.horno ? 'horno' : 'frita'}</span>
                 </span>
               </li>
             ))}
           </ul>
 
-          {combos && <p className="text-xs text-soft">Combos: {combos}</p>}
+          {combos && <p className="mb-2.5 text-xs text-soft">Combos: {combos}</p>}
 
           {pedido.avisosStock.length > 0 && (
-            <Tooltip texto={pedido.avisosStock.join(' ')} alinear="auto">
-              <span
-                role="img"
-                tabIndex={0}
-                data-avisos-stock
-                aria-label={`Avisos de stock: ${pedido.avisosStock.join(' ')}`}
-                className="inline-flex items-center gap-1 rounded-control text-sm font-semibold text-accent"
-              >
-                <IconoAlerta className="size-4.5" />
-                Avisos de stock
-              </span>
-            </Tooltip>
+            <div
+              role="note"
+              data-avisos-stock
+              className="mb-3 flex items-start gap-2 rounded-control bg-accent-wash px-2.5 py-2 text-sm font-medium text-accent"
+            >
+              <IconoAlerta className="mt-0.5 size-4" />
+              <ul className="min-w-0 space-y-0.5">
+                {pedido.avisosStock.map((texto) => (
+                  <li key={texto}>{texto}</li>
+                ))}
+              </ul>
+            </div>
           )}
 
           <AccionesPedido pedido={pedido} onImprimir={onImprimir} />

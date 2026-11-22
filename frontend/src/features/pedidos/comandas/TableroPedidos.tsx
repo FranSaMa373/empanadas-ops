@@ -3,12 +3,12 @@ import { cn } from '../../../shared/lib/cn'
 import { mensajeDeError } from '../../../shared/lib/errores'
 import { Alert } from '../../../shared/ui/Alert'
 import { Button } from '../../../shared/ui/Button'
-import { IconoCerrar } from '../../../shared/ui/icons'
+import { IconoCerrar, IconoSoltar } from '../../../shared/ui/icons'
 import type { PedidoVista } from './comandasApi'
 import { tituloPedido } from './comandasVista'
 import { Punto } from './Pastillas'
 import { useMoverPedido } from './queries'
-import { COLUMNAS, movimiento, repartir, type ColumnaTablero, type TonoColumna } from './tableroVista'
+import { COLUMNAS, movimiento, repartir, type ColumnaTablero, type Movimiento } from './tableroVista'
 import { TarjetaPedido } from './TarjetaPedido'
 import { ContextoArrastre, useArrastrePedido, type Arrastre } from './useArrastrePedido'
 import { useRuedaHorizontal } from './useRuedaHorizontal'
@@ -25,6 +25,13 @@ const VACIA: Record<ColumnaTablero, string> = {
   PARA_RETIRAR: 'Nada para retirar ni en camino.',
   RETIRADO: 'Todavía no se entregó ninguno.',
   CANCELADO: 'Ningún cancelado.',
+}
+
+/** What the drop hint says the move will do. */
+const AL_SOLTAR: Record<Movimiento, (numero: number) => string> = {
+  imprimir: (n) => `Soltá para imprimir #${n}`,
+  listo: (n) => `Soltá para marcar #${n} como listo`,
+  retirado: (n) => `Soltá para marcar #${n} como entregado`,
 }
 
 const titulos = Object.fromEntries(COLUMNAS.map((c) => [c.id, c.titulo])) as Record<ColumnaTablero, string>
@@ -107,14 +114,13 @@ export function TableroPedidos({ pedidos, conCancelados, onImprimir }: Props) {
         ref={setTablero}
         data-tablero-pedidos
         data-arrastrando={arrastre ? '' : undefined}
-        className="grid grid-cols-1 gap-3 sm:min-h-0 sm:flex-1 sm:auto-cols-[minmax(11.5rem,1fr)] sm:grid-flow-col sm:grid-cols-none sm:overflow-x-auto sm:overscroll-x-contain"
+        className="grid grid-cols-1 gap-4 sm:min-h-0 sm:flex-1 sm:auto-cols-[minmax(13rem,1fr)] sm:grid-flow-col sm:grid-cols-none sm:overflow-x-auto sm:overscroll-x-contain"
       >
         {columnas.map((c) => (
           <Columna
             key={c.id}
             id={c.id}
             titulo={c.titulo}
-            tono={c.tono}
             pedidos={c.pedidos}
             onImprimir={onImprimir}
             abiertos={abiertos}
@@ -144,7 +150,6 @@ export function TableroPedidos({ pedidos, conCancelados, onImprimir }: Props) {
 function Columna(props: {
   id: ColumnaTablero
   titulo: string
-  tono: TonoColumna
   pedidos: readonly PedidoVista[]
   onImprimir?: (pedidoId: number) => void
   abiertos: ReadonlySet<number>
@@ -158,36 +163,40 @@ function Columna(props: {
   const { pedidos, arrastre, acepta } = props
   const esOrigen = arrastre?.origen === props.id
   const encima = arrastre?.sobre === props.id
+  const m = acepta && arrastre ? movimiento(arrastre.origen, props.id) : null
   return (
     <section
       aria-labelledby={idTitulo}
       data-columna={props.id}
       className={cn(
-        'relative flex min-h-0 min-w-0 flex-col rounded-panel border border-line bg-wash motion-safe:transition-[opacity,box-shadow,background-color]',
+        'relative flex min-h-0 min-w-0 flex-col rounded-panel px-1 pb-2 motion-safe:transition-[opacity,box-shadow,background-color] motion-safe:duration-150',
         arrastre && !acepta && !esOrigen && 'opacity-55',
-        acepta && 'border-dashed border-accent',
-        acepta && encima && 'bg-accent-wash ring-2 ring-accent',
+        acepta && encima && 'bg-wash shadow-[inset_0_0_0_2px_var(--color-bordo)]',
       )}
     >
-      <h2 id={idTitulo} className="flex items-center gap-2 px-3 py-2.5 text-sm font-semibold">
-        <Punto tono={props.tono} className="size-2.5" />
-        <span className="min-w-0 flex-1 truncate">{props.titulo}</span>
-        <span
-          data-cuenta
-          aria-hidden="true"
-          className="dinero min-w-6 rounded-full bg-panel px-1.5 text-center text-xs font-semibold text-soft"
-        >
+      <h2 id={idTitulo} className="flex h-11 shrink-0 items-center gap-2 px-1.5 text-base font-semibold">
+        <Punto columna={props.id} />
+        <span className="min-w-0 truncate">{props.titulo}</span>
+        <span data-cuenta aria-hidden="true" className="dinero font-medium text-soft">
           {pedidos.length}
         </span>
         <span className="sr-only">: {pedidos.length === 1 ? '1 pedido' : `${pedidos.length} pedidos`}</span>
       </h2>
-      {acepta && (
-        <p className="mx-2 mb-2 rounded-control border border-dashed border-accent px-2 py-3 text-center text-sm font-semibold text-accent">
-          Soltá acá
+      {m && arrastre && (
+        <p className="mx-1.5 mb-2 flex items-center gap-1.5 text-sm font-semibold text-bordo">
+          <IconoSoltar className="size-4.5" />
+          {AL_SOLTAR[m](arrastre.pedido.numero)}
         </p>
       )}
+      {acepta && (
+        <div
+          aria-hidden="true"
+          data-ranura
+          className="mx-1 mb-2.5 h-14 shrink-0 rounded-panel border-2 border-dashed border-bordo bg-panel sm:h-26"
+        />
+      )}
       {pedidos.length === 0 ? (
-        !acepta && <p className="px-3 pb-3 text-sm text-soft">{VACIA[props.id]}</p>
+        !acepta && <p className="px-1.5 pb-3 text-sm text-soft">{VACIA[props.id]}</p>
       ) : (
         // Focusable so the keyboard can scroll it (arrows, Page Up/Down); Tab into a card also brings it into view.
         // `relative` makes it the containing block of the cards' sr-only text, so text far down a
@@ -196,7 +205,7 @@ function Columna(props: {
           tabIndex={0}
           aria-labelledby={idTitulo}
           data-lista-columna
-          className="relative min-h-0 flex-1 space-y-2 overflow-y-auto overscroll-y-contain px-2 pb-2"
+          className="relative min-h-0 flex-1 space-y-2.5 overflow-y-auto overscroll-y-contain p-0.5"
         >
           {pedidos.map((pedido) => (
             <li key={pedido.id}>

@@ -35,11 +35,11 @@ export const IconoRestar = (p: P) => (
   </Icono>
 )
 
+/** Same drawing as shared/ui/icons IconoImprimir, so the dialog and the board print with one printer. */
 export const IconoImprimir = (p: P) => (
   <Icono {...p}>
-    <path d="M7 9V3h10v6" />
-    <rect x="3" y="9" width="18" height="8" rx="1.5" />
-    <path d="M7 14h10v7H7z" />
+    <path d="M7 8.5V3.5h10v5M7 17.5H4.5v-6a2 2 0 0 1 2-2h11a2 2 0 0 1 2 2v6H17" />
+    <rect x="7" y="14" width="10" height="6.5" rx="0.5" />
   </Icono>
 )
 

@@ -1,11 +1,11 @@
 import { useState, type ReactNode } from 'react'
+import { cn } from '../../../shared/lib/cn'
 import { mensajeDeError } from '../../../shared/lib/errores'
 import { Alert } from '../../../shared/ui/Alert'
 import { Button } from '../../../shared/ui/Button'
 import { CuerpoDialog, Dialog, PieDialog } from '../../../shared/ui/Dialog'
-import { IconoAnular, IconoMoneda, IconoReactivar } from '../../../shared/ui/icons'
+import { IconoCancelar, IconoCobrar, IconoReactivar, IconoReimprimir } from '../../../shared/ui/icons'
 import { Tooltip } from '../../../shared/ui/Tooltip'
-import { IconoImprimir } from '../toma/iconos'
 import type { PedidoVista } from './comandasApi'
 import { tituloPedido } from './comandasVista'
 import { useAccionPedido, type AccionPedido } from './queries'
@@ -16,30 +16,40 @@ type Props = {
 }
 
 // Compact, but every target stays 44px at any width.
-const BOTON = 'min-h-11 px-3 text-base sm:min-h-11'
-const ICONO = 'min-h-11 min-w-11 sm:min-h-11 sm:min-w-11'
+const BOTON = 'min-h-11 px-3 text-base'
+
+/** Cancelar is a quiet borderless danger icon (artboard 03): red ink, a danger wash on hover. */
+const PELIGRO = cn(
+  'inline-flex size-11 shrink-0 items-center justify-center rounded-control text-danger transition-colors duration-150',
+  'hover:bg-danger-wash active:bg-danger-wash disabled:cursor-not-allowed disabled:opacity-50',
+)
 
 /** An icon-only secondary action: its name is the aria-label and the tooltip, never a visible word. */
 function AccionIcono(props: {
   nombre: string
   pista: string
-  variante?: 'secondary' | 'danger-quiet'
+  peligro?: boolean
   disabled: boolean
   onClick: () => void
   children: ReactNode
 }) {
   return (
     <Tooltip texto={props.pista} alinear="fin">
-      <Button
-        variant={props.variante ?? 'secondary'}
-        icono
-        className={ICONO}
-        aria-label={props.nombre}
-        disabled={props.disabled}
-        onClick={props.onClick}
-      >
-        {props.children}
-      </Button>
+      {props.peligro ? (
+        <button
+          type="button"
+          className={PELIGRO}
+          aria-label={props.nombre}
+          disabled={props.disabled}
+          onClick={props.onClick}
+        >
+          {props.children}
+        </button>
+      ) : (
+        <Button variant="secondary" icono aria-label={props.nombre} disabled={props.disabled} onClick={props.onClick}>
+          {props.children}
+        </Button>
+      )}
     </Tooltip>
   )
 }
@@ -82,8 +92,9 @@ export function AccionesPedido({ pedido, onImprimir }: Props) {
   return (
     <div className="space-y-1.5">
       {eligiendoMedio ? (
-        <div role="group" aria-label={`¿Cómo pagó el pedido ${titulo}?`} className="flex flex-wrap gap-1.5">
+        <div role="group" aria-label={`¿Cómo pagó el pedido ${titulo}?`} className="flex flex-wrap gap-1">
           <Button
+            variant="secondary"
             className={BOTON}
             disabled={ocupado}
             onClick={() => hacer({ tipo: 'cobrar', medio: 'MERCADO_PAGO' }, () => setEligiendoMedio(false))}
@@ -91,6 +102,7 @@ export function AccionesPedido({ pedido, onImprimir }: Props) {
             Mercado Pago
           </Button>
           <Button
+            variant="secondary"
             className={BOTON}
             disabled={ocupado}
             onClick={() => hacer({ tipo: 'cobrar', medio: 'EFECTIVO' }, () => setEligiendoMedio(false))}
@@ -103,10 +115,14 @@ export function AccionesPedido({ pedido, onImprimir }: Props) {
         </div>
       ) : (
         // Wraps: a narrow column puts the icons under the primary action, right-aligned.
-        <div className="flex flex-wrap items-center gap-1.5">
+        <div className="flex flex-wrap items-center gap-1">
           {principal && (
-            <Button className={`${BOTON} grow`} data-accion-principal disabled={ocupado} onClick={principal.hacer}>
-              {estado === 'TOMADO' && <IconoImprimir className="size-4.5" />}
+            <Button
+              className={`${BOTON} flex-[1_0_auto] whitespace-nowrap`}
+              data-accion-principal
+              disabled={ocupado}
+              onClick={principal.hacer}
+            >
               {principal.texto}
             </Button>
           )}
@@ -121,7 +137,7 @@ export function AccionesPedido({ pedido, onImprimir }: Props) {
                   setEligiendoMedio(true)
                 }}
               >
-                <IconoMoneda className="size-5" />
+                <IconoCobrar className="size-4.5" />
               </AccionIcono>
             ) : (
               <AccionIcono
@@ -130,7 +146,7 @@ export function AccionesPedido({ pedido, onImprimir }: Props) {
                 disabled={ocupado}
                 onClick={() => hacer({ tipo: 'anular-cobro' })}
               >
-                <IconoReactivar className="size-5" />
+                <IconoReactivar className="size-4.5" />
               </AccionIcono>
             )}
             {onImprimir && estado !== 'TOMADO' && (
@@ -140,21 +156,21 @@ export function AccionesPedido({ pedido, onImprimir }: Props) {
                 disabled={ocupado}
                 onClick={() => onImprimir(pedido.id)}
               >
-                <IconoImprimir className="size-5" />
+                <IconoReimprimir className="size-4.5" />
               </AccionIcono>
             )}
             {puedeCancelar && (
               <AccionIcono
                 nombre={`Cancelar el pedido ${titulo}`}
                 pista="Cancelar"
-                variante="danger-quiet"
+                peligro
                 disabled={ocupado}
                 onClick={() => {
                   accion.reset()
                   setConfirmandoCancelar(true)
                 }}
               >
-                <IconoAnular className="size-5" />
+                <IconoCancelar className="size-4.5" />
               </AccionIcono>
             )}
           </div>
