@@ -30,7 +30,7 @@ export function DatosCompra({ compra }: { compra: CompraDetalle }) {
 function Dato({ etiqueta, children }: { etiqueta: string; children: ReactNode }) {
   return (
     <div className="min-w-0">
-      <dt className="text-xs font-semibold tracking-wider text-soft uppercase">{etiqueta}</dt>
+      <dt className="text-xs font-medium text-soft">{etiqueta}</dt>
       <dd className="mt-0.5 break-words">{children}</dd>
     </div>
   )

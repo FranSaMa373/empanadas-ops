@@ -34,7 +34,7 @@ export function TablaInsumos({ lista, nuevos, acciones, orden, onOrdenar }: Tabl
       </CabeceraTabla>
 
       {lista.map((insumo) => (
-        <GrupoFilas key={insumo.id} className={cn(!insumo.activo && 'bg-page text-soft')}>
+        <GrupoFilas key={insumo.id} className={cn(!insumo.activo && 'text-soft')}>
           <Fila>
             <Celda etiqueta="Insumo" lado="principal" className="font-semibold sm:whitespace-normal">
               <span className="inline-flex flex-wrap items-center gap-x-2 gap-y-1">

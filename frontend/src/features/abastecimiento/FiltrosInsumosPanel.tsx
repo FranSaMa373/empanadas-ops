@@ -1,5 +1,4 @@
 import type { Orden } from '../../shared/lib/orden'
-import { Field } from '../../shared/ui/Field'
 import { OrdenarPor, PanelFiltros } from '../../shared/ui/Filtros'
 import { Select } from '../../shared/ui/Select'
 import { COLUMNAS_ORDEN_INSUMOS, etiquetaUnidadBase, type CampoOrdenInsumos, type FiltrosInsumos } from './insumosVista'
@@ -14,11 +13,10 @@ type Props = {
   onCambiarOrden: (orden: Orden<CampoOrdenInsumos>) => void
 }
 
-/** The "Filtros" panel of Insumos: search, unit, cost, status and the order (for phones, where there are no headers). */
+/** The "Filtros" panel of Insumos: unit, cost and the order (search and status are in the toolbar) (for phones, where there are no headers). */
 export function FiltrosInsumosPanel({ id, filtros, fijar, orden, onCambiarOrden }: Props) {
   return (
     <PanelFiltros id={id}>
-      <Field label="Buscar" placeholder="Nombre del insumo" value={filtros.q} onChange={(e) => fijar('q', e.target.value)} />
       <div className="space-y-1">
         <label htmlFor={`${id}-unidad`} className="block text-sm font-semibold">
           Unidad
@@ -40,16 +38,6 @@ export function FiltrosInsumosPanel({ id, filtros, fijar, orden, onCambiarOrden 
           <option value="">Todos</option>
           <option value="con">Con costo</option>
           <option value="sin">Sin costo</option>
-        </Select>
-      </div>
-      <div className="space-y-1">
-        <label htmlFor={`${id}-estado`} className="block text-sm font-semibold">
-          Estado
-        </label>
-        <Select id={`${id}-estado`} value={filtros.estado} onChange={(e) => fijar('estado', e.target.value)}>
-          <option value="">Activos</option>
-          <option value="inactivos">Inactivos</option>
-          <option value="todos">Todos</option>
         </Select>
       </div>
       <OrdenarPor id={`${id}-orden`} columnas={COLUMNAS_ORDEN_INSUMOS} orden={orden} onCambiar={onCambiarOrden} />

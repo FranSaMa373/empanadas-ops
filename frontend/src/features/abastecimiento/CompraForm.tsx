@@ -151,7 +151,7 @@ export function CompraForm({ insumos, inicial, textoGuardar, guardando, error, o
           {/* From 640px each item is one line: these are the column titles (the real labels stay on each field). */}
           <div aria-hidden="true" className={cn(columnasItem, 'border-b border-line pb-1.5 max-sm:hidden')}>
             {['Insumo', 'Cantidad', 'Unidad', 'Costo del ítem ($)'].map((titulo) => (
-              <span key={titulo} className="text-xs font-semibold tracking-wider text-soft uppercase">
+              <span key={titulo} className="text-xs font-medium text-soft">
                 {titulo}
               </span>
             ))}

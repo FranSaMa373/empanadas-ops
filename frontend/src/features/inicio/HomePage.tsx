@@ -79,8 +79,8 @@ function TableroDuenio() {
         />
       </GrillaKpis>
 
-      <div className="grid gap-3 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
-        <section aria-labelledby="titulo-gasto" className="min-w-0 rounded-panel border border-line bg-panel p-3 sm:p-4">
+      <div className="grid items-start gap-3 sm:gap-4 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+        <section aria-labelledby="titulo-gasto" className="min-w-0 rounded-panel border border-line bg-panel p-4 sm:p-5">
           <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
             <h2 id="titulo-gasto" className="text-lg font-semibold">
               Gasto por mes
@@ -102,7 +102,7 @@ function UltimasCompras() {
   const compras = useCompras({ estado: 'VIGENTES' }, 0, 5)
 
   return (
-    <section aria-labelledby="titulo-ultimas" className="min-w-0 rounded-panel border border-line bg-panel p-3 sm:p-4">
+    <section aria-labelledby="titulo-ultimas" className="min-w-0 rounded-panel border border-line bg-panel p-4 sm:p-5">
       <div className="mb-1 flex items-center justify-between gap-3">
         <h2 id="titulo-ultimas" className="text-lg font-semibold">
           Últimas compras

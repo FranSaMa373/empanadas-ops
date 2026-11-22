@@ -35,28 +35,16 @@ export function LoginPage({ onLogin }: Props) {
   }
 
   return (
-    <main className="grid min-h-dvh grid-rows-[auto_1fr] lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] lg:grid-rows-1">
-      <div data-rail className="bg-rail px-5 py-5 text-rail-ink sm:px-10 sm:py-8 lg:flex lg:flex-col lg:justify-between lg:p-12">
-        <div className="flex items-center gap-2.5">
-          <Logo />
-          <p className="text-sm font-semibold text-rail-soft">Empanadas Ops</p>
+    <main className="grid min-h-dvh place-items-center bg-page px-4 py-10 sm:px-6">
+      <div className="w-full max-w-sm">
+        <div className="mb-6 flex flex-col items-center text-center">
+          <Logo className="size-11" />
+          <h1 className="mt-3 text-xl font-semibold tracking-tight sm:text-2xl">La Casa de las Empanadas</h1>
+          <p className="mt-1 text-sm text-soft">Ingresá con tu cuenta del local.</p>
         </div>
-        <div className="mt-5 lg:mt-0">
-          <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl lg:text-[2rem] lg:leading-tight">
-            La Casa de las Empanadas
-          </h1>
-          <p className="mt-1.5 max-w-sm text-sm text-rail-soft sm:text-base">
-            Gestión del local: compras, insumos y costos, en un solo lugar.
-          </p>
-        </div>
-      </div>
 
-      <div className="grid items-start justify-items-center bg-page px-3 pt-6 pb-8 sm:px-10 sm:pt-12 lg:items-center lg:p-12">
-        <div className="w-full max-w-sm rounded-panel border border-line bg-panel p-5 sm:p-6">
-          <h2 className="text-xl font-semibold tracking-tight">Ingresar</h2>
-          <p className="mt-0.5 text-sm text-soft">Ingresá con tu cuenta del local.</p>
-
-          <form onSubmit={handleSubmit} className="mt-5 space-y-4">
+        <div className="rounded-panel border border-line bg-panel p-5 sm:p-6">
+          <form onSubmit={handleSubmit} aria-label="Ingresar" className="space-y-4">
             <Field
               label="Email"
               type="email"
@@ -85,6 +73,8 @@ export function LoginPage({ onLogin }: Props) {
             </Button>
           </form>
         </div>
+
+        <p className="mt-6 text-center text-xs text-soft">Gestión del local: compras, insumos y costos.</p>
       </div>
     </main>
   )

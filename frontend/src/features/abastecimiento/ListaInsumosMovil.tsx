@@ -8,7 +8,7 @@ export function ListaInsumosMovil({ lista, nuevos, acciones }: ListaProps) {
   return (
     <ListaMovil aria-label="Insumos">
       {lista.map((insumo) => (
-        <ItemMovil key={insumo.id} className={cn(!insumo.activo && 'bg-page text-soft')}>
+        <ItemMovil key={insumo.id} className={cn(!insumo.activo && 'text-soft')}>
           <div className="flex items-start justify-between gap-3">
             <p className="min-w-0 font-semibold break-words">
               {insumo.nombre} {!insumo.activo && <Inactivo />}

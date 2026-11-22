@@ -32,9 +32,16 @@ import { ListaInsumosMovil } from './ListaInsumosMovil'
 import { PestaniasInsumos } from './MovimientosInsumosPage'
 import { useDesactivarInsumo, useInsumos, useReactivarInsumo } from './queries'
 import { TablaInsumos } from './TablaInsumos'
+import { AccionPrincipal, BarraHerramientas, CampoBuscar, Segmentado } from '../stock/Herramientas'
 import { cantidadDe, useSaldos } from '../stock/queries'
 
 const CLAVES_FILTRO = ['q', 'unidad', 'costo', 'estado']
+
+const OPCIONES_ESTADO = [
+  { valor: '', etiqueta: 'Activos' },
+  { valor: 'inactivos', etiqueta: 'Inactivos' },
+  { valor: 'todos', etiqueta: 'Todos' },
+] as const satisfies readonly { valor: FiltrosInsumos['estado']; etiqueta: string }[]
 
 const CAMPOS_ORDEN = COLUMNAS_ORDEN_INSUMOS.map((c) => c.campo)
 const ORDEN_POR_DEFECTO: Orden<CampoOrdenInsumos> = { campo: 'nombre', direccion: 'asc' }
@@ -64,7 +71,9 @@ export function InsumosPage() {
     estado: esEstadoInsumos(estadoUrl) ? estadoUrl : '',
   }
   const activos = (filtros.q ? 1 : 0) + (filtros.unidad ? 1 : 0) + (filtros.costo ? 1 : 0) + (filtros.estado ? 1 : 0)
-  const [abierto, setAbierto] = useState(activos > 0)
+  // Search and status live in the toolbar; the "Filtros" panel keeps unit and cost (and the phone order).
+  const activosPanel = (filtros.unidad ? 1 : 0) + (filtros.costo ? 1 : 0)
+  const [abierto, setAbierto] = useState(activosPanel > 0)
   const limpiarFiltros = () => limpiar(CLAVES_FILTRO)
 
   const todos = insumos.data ?? []
@@ -80,7 +89,7 @@ export function InsumosPage() {
     const ok = window.confirm(
       `¿Desactivar el insumo ${insumo.nombre}?\n` +
         'No se borra: deja de aparecer al cargar compras y sus compras pasadas quedan como están. ' +
-        'Lo podés reactivar desde Filtros, con el estado “Inactivos”.',
+        'Lo podés reactivar desde el filtro “Inactivos”.',
     )
     if (ok) desactivar.mutate(insumo.id)
   }
@@ -106,12 +115,6 @@ export function InsumosPage() {
       <PageHeader
         title="Insumos"
         description="El costo de cada insumo sale de su última compra y se actualiza solo."
-        actions={
-          <>
-            <BotonFiltros abierto={abierto} activos={activos} controla={idFiltros} onClick={() => setAbierto((v) => !v)} />
-            {nuevoInsumo}
-          </>
-        }
       />
       <PestaniasInsumos />
 
@@ -154,6 +157,24 @@ export function InsumosPage() {
             />
           </GrillaKpis>
 
+          <BarraHerramientas>
+            <CampoBuscar
+              etiqueta="Buscar insumo"
+              placeholder="Buscar insumo"
+              value={filtros.q}
+              onChange={(e) => fijar('q', e.target.value)}
+            />
+            <Segmentado
+              leyenda="Estado"
+              nombre={`${idFiltros}-estado`}
+              opciones={OPCIONES_ESTADO}
+              valor={filtros.estado}
+              onCambiar={(valor) => fijar('estado', valor)}
+            />
+            <BotonFiltros abierto={abierto} activos={activosPanel} controla={idFiltros} onClick={() => setAbierto((v) => !v)} />
+            <AccionPrincipal>{nuevoInsumo}</AccionPrincipal>
+          </BarraHerramientas>
+
           {abierto && (
             <FiltrosInsumosPanel id={idFiltros} filtros={filtros} fijar={fijar} orden={orden} onCambiarOrden={fijarOrden} />
           )}
@@ -170,8 +191,8 @@ export function InsumosPage() {
           {lista.length === 0 && activos === 0 ? (
             // Only inactive supplies exist: the default view (active ones) is empty.
             <EmptyState title="No hay insumos activos" icon={<IconoInsumos className="size-7" />} action={nuevoInsumo}>
-              Los insumos desactivados no se ofrecen al cargar compras. Los ves en Filtros, con el estado “Inactivos”,
-              y desde ahí los podés reactivar.
+              Los insumos desactivados no se ofrecen al cargar compras. Los ves con el filtro “Inactivos”, y desde ahí
+              los podés reactivar.
             </EmptyState>
           ) : lista.length === 0 ? (
             <EmptyState

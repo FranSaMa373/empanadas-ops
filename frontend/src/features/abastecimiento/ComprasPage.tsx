@@ -24,6 +24,7 @@ import { KpisDeEjemplo } from './KpisCompras'
 import { ListaComprasMovil } from './ListaComprasMovil'
 import { useAnularCompra, useCompras } from './queries'
 import { TablaCompras } from './TablaCompras'
+import { AccionPrincipal, BarraHerramientas, CampoBuscar, Segmentado } from '../stock/Herramientas'
 
 /** URL query keys: filters and the page (1-based in the URL, 0-based for the API). */
 const CLAVES_FILTRO = ['q', 'desde', 'hasta', 'estado']
@@ -32,6 +33,12 @@ const ESPERA_BUSQUEDA_MS = 300
 
 const CAMPOS_ORDEN = COLUMNAS_ORDEN_COMPRAS.map((c) => c.campo)
 const ORDEN_POR_DEFECTO: Orden<CampoOrdenCompras> = { campo: 'fecha', direccion: 'desc' }
+
+const OPCIONES_ESTADO = [
+  { valor: 'vigentes', etiqueta: 'Vigentes' },
+  { valor: 'anuladas', etiqueta: 'Anuladas' },
+  { valor: 'todas', etiqueta: 'Todas' },
+] as const satisfies readonly { valor: EstadoFiltroCompras; etiqueta: string }[]
 
 const estadoApi: Record<EstadoFiltroCompras, EstadoCompras> = { vigentes: 'VIGENTES', anuladas: 'ANULADAS', todas: 'TODAS' }
 
@@ -61,8 +68,10 @@ export function ComprasPage() {
   const { orden, fijarOrden, ordenarPor } = useOrdenUrl(CAMPOS_ORDEN, ORDEN_POR_DEFECTO, [PAGINA])
 
   const activos = (q ? 1 : 0) + (desde ? 1 : 0) + (hasta ? 1 : 0) + (estado !== 'vigentes' ? 1 : 0)
-  // Open from the start when the URL already carries filters.
-  const [abierto, setAbierto] = useState(activos > 0)
+  // Search and status live in the toolbar; the "Filtros" panel keeps the dates (and the phone order).
+  const activosPanel = (desde ? 1 : 0) + (hasta ? 1 : 0)
+  // Open from the start when the URL already carries dates.
+  const [abierto, setAbierto] = useState(activosPanel > 0)
 
   // What the person types; it reaches the URL (and the API) only after a short pause.
   const [texto, setTexto] = useState(q)
@@ -132,26 +141,36 @@ export function ComprasPage() {
       <PageHeader
         title="Compras"
         description="Cada ticket cargado, con su total y sus ítems."
-        actions={
-          <>
-            <BotonFiltros abierto={abierto} activos={activos} controla={idFiltros} onClick={() => setAbierto((v) => !v)} />
-            {nuevaCompra}
-          </>
-        }
       />
 
       {anular.isError && <Alert className="mb-4">{mensajeDeError(anular.error)}</Alert>}
 
       {!sinCompras && <KpisDeEjemplo />}
 
+      {/* Always shown: with no current purchases, the status filter still reaches the voided ones. */}
+      <BarraHerramientas>
+        <CampoBuscar
+          etiqueta="Buscar compras"
+          placeholder="Proveedor, insumo o CO-12"
+          value={texto}
+          onChange={(e) => setTexto(e.target.value)}
+        />
+        <Segmentado
+          leyenda="Estado"
+          nombre={`${idFiltros}-estado`}
+          opciones={OPCIONES_ESTADO}
+          valor={estado}
+          onCambiar={(valor) => fijarFiltro('estado', valor === 'vigentes' ? '' : valor)}
+        />
+        <BotonFiltros abierto={abierto} activos={activosPanel} controla={idFiltros} onClick={() => setAbierto((v) => !v)} />
+        <AccionPrincipal>{nuevaCompra}</AccionPrincipal>
+      </BarraHerramientas>
+
       {abierto && (
         <FiltrosComprasPanel
           id={idFiltros}
-          texto={texto}
-          onTexto={setTexto}
           desde={desde}
           hasta={hasta}
-          estado={estado}
           fijarFiltro={fijarFiltro}
           orden={orden}
           onCambiarOrden={fijarOrden}
@@ -167,7 +186,7 @@ export function ComprasPage() {
       ) : sinCompras ? (
         <EmptyState title="Todavía no hay compras cargadas" icon={<IconoCompras className="size-7" />} action={nuevaCompra}>
           Copiá el ticket del mayorista, un ítem por insumo. El costo de cada insumo se actualiza solo. Si anulaste
-          alguna, la ves en Filtros, con el estado “Anuladas” o “Todas”.
+          alguna, la ves con el estado “Anuladas” o “Todas”.
         </EmptyState>
       ) : datos.total === 0 ? (
         <EmptyState

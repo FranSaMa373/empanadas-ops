@@ -19,6 +19,7 @@ import { CAMPOS_ORDEN, COLUMNAS_ORDEN, ORDEN_POR_DEFECTO } from './ordenMovimien
 import { useMovimientos } from './queries'
 import { TAMANIO_PAGINA, type FiltrosMovimientos, type TipoItem, type TipoMovimiento } from './stockApi'
 import { esOrigenDe, esTipoMovimiento, filtroOrigen, filtroTipoMovimiento } from './stockVista'
+import { AccionPrincipal, BarraHerramientas, Segmentado } from './Herramientas'
 import { ListaMovimientosMovil, TablaMovimientos } from './TablaMovimientos'
 
 /** URL query keys: filters and the page (1-based in the URL, 0-based for the API). */
@@ -35,6 +36,11 @@ function leerItem(valor: string): number | undefined {
   const numero = Number(valor)
   return valor && Number.isInteger(numero) && numero > 0 ? numero : undefined
 }
+
+const OPCIONES_TIPO: readonly { valor: TipoMovimiento | ''; etiqueta: string }[] = [
+  { valor: '', etiqueta: 'Todos' },
+  ...(Object.keys(filtroTipoMovimiento) as TipoMovimiento[]).map((t) => ({ valor: t, etiqueta: filtroTipoMovimiento[t] })),
+]
 
 export type ItemFiltro = { id: number; nombre: string }
 
@@ -72,7 +78,9 @@ export function MovimientosStock({ tipo, titulo, descripcion, pestanias, items, 
   const origen = esOrigenDe(tipo, origenUrl) ? origenUrl : undefined
   const pagina = leerPagina(leer(PAGINA))
   const activos = (itemId ? 1 : 0) + (movimiento ? 1 : 0) + (origen ? 1 : 0)
-  const [abierto, setAbierto] = useState(activos > 0)
+  // The type lives in the toolbar; the "Filtros" panel keeps the item and the origin (and the phone order).
+  const activosPanel = (itemId ? 1 : 0) + (origen ? 1 : 0)
+  const [abierto, setAbierto] = useState(activosPanel > 0)
 
   const filtros: FiltrosMovimientos = { itemId, movimiento, origen, orden: ordenApi(orden) }
   const movimientos = useMovimientos(tipo, filtros, pagina)
@@ -108,14 +116,20 @@ export function MovimientosStock({ tipo, titulo, descripcion, pestanias, items, 
       <PageHeader
         title={titulo}
         description={descripcion}
-        actions={
-          <>
-            <BotonFiltros abierto={abierto} activos={activos} controla={idFiltros} onClick={() => setAbierto((v) => !v)} />
-            {nuevoMovimiento}
-          </>
-        }
       />
       {pestanias}
+
+      <BarraHerramientas>
+        <Segmentado
+          leyenda="Tipo"
+          nombre={`${idFiltros}-tipo`}
+          opciones={OPCIONES_TIPO}
+          valor={movimiento ?? ''}
+          onCambiar={(valor) => fijar('movimiento', valor, [PAGINA])}
+        />
+        <BotonFiltros abierto={abierto} activos={activosPanel} controla={idFiltros} onClick={() => setAbierto((v) => !v)} />
+        <AccionPrincipal>{nuevoMovimiento}</AccionPrincipal>
+      </BarraHerramientas>
 
       {abierto && (
         <PanelFiltros id={idFiltros}>
@@ -132,23 +146,6 @@ export function MovimientosStock({ tipo, titulo, descripcion, pestanias, items, 
               {opcionesItem.map((item) => (
                 <option key={item.id} value={item.id}>
                   {item.nombre}
-                </option>
-              ))}
-            </Select>
-          </div>
-          <div className="space-y-1">
-            <label htmlFor={`${idFiltros}-movimiento`} className="block text-sm font-semibold">
-              Tipo
-            </label>
-            <Select
-              id={`${idFiltros}-movimiento`}
-              value={movimiento ?? ''}
-              onChange={(e) => fijar('movimiento', e.target.value, [PAGINA])}
-            >
-              <option value="">Todos</option>
-              {(Object.keys(filtroTipoMovimiento) as TipoMovimiento[]).map((t) => (
-                <option key={t} value={t}>
-                  {filtroTipoMovimiento[t]}
                 </option>
               ))}
             </Select>

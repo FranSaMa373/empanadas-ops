@@ -24,7 +24,7 @@ export function CostoInsumo({ insumo, cambio }: { insumo: Insumo; cambio: boolea
       >
         {costo.principal}
       </span>
-      {costo.detalle && <span className="dinero block text-xs text-soft">{costo.detalle}</span>}
+      {costo.detalle && <span className="dinero block text-xs whitespace-nowrap text-soft">{costo.detalle}</span>}
       {cambio && <span className="block text-xs font-semibold">Cambió desde tu última visita</span>}
     </>
   )
