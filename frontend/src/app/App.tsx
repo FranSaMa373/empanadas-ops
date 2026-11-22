@@ -17,9 +17,9 @@ export default function App() {
 
   if (estado.fase === 'cargando') {
     return (
-      <main className="min-h-dvh lg:pl-60">
+      <main className="min-h-dvh lg:pl-48">
         <div className="h-12 bg-rail lg:hidden" aria-hidden="true" />
-        <div className="fixed inset-y-0 left-0 hidden w-60 bg-rail lg:block" aria-hidden="true" />
+        <div className="fixed inset-y-0 left-0 hidden w-48 bg-rail lg:block" aria-hidden="true" />
         <Cargando etiqueta="Cargando…">
           <div className="mx-auto max-w-[80rem] space-y-3 px-3 py-5 sm:px-6 lg:px-8 lg:pt-18">
             <Esqueleto className="h-7 w-48" />

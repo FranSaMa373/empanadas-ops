@@ -28,20 +28,24 @@ function iniciales(nombre: string): string {
  * The shop block on the bordo surfaces (sidebar and phone top bar): initials
  * mark (a placeholder until the logo exists), the shop's name and a subtitle.
  */
-function Producto() {
+function Producto({ plegada = false }: { plegada?: boolean }) {
   return (
-    <div className="flex min-w-0 items-center gap-2.5">
+    <div className={cn('flex min-w-0 items-center gap-2.5', plegada && 'justify-center')}>
       <Logo />
-      <p className="min-w-0 text-base leading-tight font-semibold text-rail-ink">La Casa de las Empanadas</p>
+      <p className={cn('min-w-0 text-base leading-tight font-semibold text-rail-ink', plegada && 'sr-only')}>
+        La Casa de las Empanadas
+      </p>
     </div>
   )
 }
 
 /** One sidebar link: 44px touch rows in the drawer, 36px in the fixed sidebar. */
-function EnlaceLateral({ enlace, pathname, onIr }: { enlace: Enlace; pathname: string; onIr: () => void }) {
+function EnlaceLateral(props: { enlace: Enlace; pathname: string; onIr: () => void; plegada: boolean }) {
+  const { enlace, pathname, onIr, plegada } = props
   const clases = (activo: boolean) =>
     cn(
-      'relative flex min-h-11 items-center gap-2.5 rounded-control px-2.5 text-base font-medium transition-colors duration-150 lg:min-h-9',
+      'relative flex min-h-11 items-center gap-2.5 rounded-control text-base font-medium transition-colors duration-150 lg:min-h-9',
+      plegada ? 'justify-center' : 'px-2.5',
       activo
         ? 'bg-rail-active font-semibold text-white before:absolute before:inset-y-1.5 before:left-0 before:w-[3px] before:rounded-full before:bg-pastel'
         : 'text-rail-soft hover:bg-white/8 hover:text-rail-ink',
@@ -55,9 +59,10 @@ function EnlaceLateral({ enlace, pathname, onIr }: { enlace: Enlace; pathname: s
       // With its own rule, NavLink's aria-current follows it too.
       aria-current={propio === undefined ? undefined : propio ? 'page' : false}
       className={({ isActive }) => clases(propio ?? isActive)}
+      title={plegada ? enlace.label : undefined}
     >
       {enlace.icono}
-      {enlace.label}
+      <span className={cn(plegada && 'sr-only')}>{enlace.label}</span>
     </NavLink>
   )
 }
@@ -94,9 +99,30 @@ function suscribirEscritorio(avisar: () => void) {
 
 const esEscritorioAhora = () => window.matchMedia(consultaEscritorio).matches
 
+/** The desktop sidebar can be folded to its icons; the choice is kept in this browser. */
+const CLAVE_PLEGADA = 'menu-lateral-plegado'
+
+function leerPlegada(): boolean {
+  try {
+    return localStorage.getItem(CLAVE_PLEGADA) === '1'
+  } catch {
+    return false
+  }
+}
+
+function IconoPanel({ className }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden="true" className={className} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <rect x="3" y="4" width="18" height="16" rx="2" />
+      <path d="M9 4v16" />
+    </svg>
+  )
+}
+
 export function AppLayout({ usuario, onLogout }: Props) {
   const [saliendo, setSaliendo] = useState(false)
   const [abierto, setAbierto] = useState(false)
+  const [colapsada, setColapsada] = useState(leerPlegada)
   const escritorio = useSyncExternalStore(suscribirEscritorio, esEscritorioAhora, () => true)
   const panelRef = useRef<HTMLElement>(null)
   const botonMenuRef = useRef<HTMLButtonElement>(null)
@@ -109,6 +135,20 @@ export function AppLayout({ usuario, onLogout }: Props) {
 
   // Below 1024px the sidebar is a drawer: while open it is a modal dialog.
   const modal = !escritorio && abierto
+  // Folding only applies to the fixed desktop sidebar; the phone drawer always shows the labels.
+  const plegada = escritorio && colapsada
+
+  function alternarPlegada() {
+    setColapsada((actual) => {
+      const nueva = !actual
+      try {
+        localStorage.setItem(CLAVE_PLEGADA, nueva ? '1' : '0')
+      } catch {
+        // Private mode: the choice just lasts this visit.
+      }
+      return nueva
+    })
+  }
 
   useEffect(() => {
     if (!modal) return
@@ -191,7 +231,12 @@ export function AppLayout({ usuario, onLogout }: Props) {
       </header>
 
       {/* From 1024px: top bar with the breadcrumb. */}
-      <header className="sticky top-0 z-20 hidden h-12 items-center border-b border-line bg-panel px-8 lg:ml-60 lg:flex">
+      <header
+        className={cn(
+          'sticky top-0 z-20 hidden h-12 items-center border-b border-line bg-panel px-8 motion-safe:transition-[margin] motion-safe:duration-200 lg:flex',
+          plegada ? 'lg:ml-16' : 'lg:ml-48',
+        )}
+      >
         <nav aria-label="Ruta">
           <ol className="flex items-center gap-2 text-sm">
             {ruta.map((miga, i) => {
@@ -232,25 +277,43 @@ export function AppLayout({ usuario, onLogout }: Props) {
         inert={!escritorio && !abierto}
         className={cn(
           'fixed inset-y-0 left-0 z-40 flex w-72 max-w-[85vw] flex-col bg-rail text-rail-ink',
-          'transition-transform duration-200 ease-out lg:w-60 lg:max-w-none lg:translate-x-0',
+          'transition-[transform,width] duration-200 ease-out motion-reduce:transition-none lg:max-w-none lg:translate-x-0',
+          plegada ? 'lg:w-16' : 'lg:w-48',
           abierto ? 'translate-x-0' : '-translate-x-full',
         )}
       >
-        <div className="flex items-center justify-between gap-2 border-b border-rail-line px-4 py-3.5">
-          <Producto />
+        <div
+          className={cn(
+            'flex items-center justify-between gap-2 border-b border-rail-line py-3.5',
+            plegada ? 'justify-center px-2' : 'px-4',
+          )}
+        >
+          <Producto plegada={plegada} />
           <Button variant="rail" icono className="lg:hidden" aria-label="Cerrar menú" onClick={() => setAbierto(false)}>
             <IconoCerrar className="size-4.5" />
           </Button>
         </div>
 
-        <nav aria-label="Principal" className="flex-1 space-y-4 overflow-y-auto px-3 py-4">
-          {gruposVisibles.map((grupo) => (
+        <nav
+          aria-label="Principal"
+          className={cn('flex-1 space-y-4 overflow-x-hidden overflow-y-auto py-4', plegada ? 'px-2' : 'px-3')}
+        >
+          {gruposVisibles.map((grupo, i) => (
             <div key={grupo.etiqueta}>
-              <p className="px-2.5 pb-1 text-xs font-semibold tracking-wider text-rail-soft uppercase">{grupo.etiqueta}</p>
+              {plegada ? (
+                <>
+                  <p className="sr-only">{grupo.etiqueta}</p>
+                  {i > 0 && <hr aria-hidden="true" className="mx-2 mb-2 border-rail-line" />}
+                </>
+              ) : (
+                <p className="px-2.5 pb-1 text-xs font-semibold tracking-wider whitespace-nowrap text-rail-soft uppercase">
+                  {grupo.etiqueta}
+                </p>
+              )}
               <ul className="space-y-0.5">
                 {grupo.enlaces.map((enlace) => (
                   <li key={enlace.to}>
-                    <EnlaceLateral enlace={enlace} pathname={pathname} onIr={() => setAbierto(false)} />
+                    <EnlaceLateral enlace={enlace} pathname={pathname} onIr={() => setAbierto(false)} plegada={plegada} />
                   </li>
                 ))}
               </ul>
@@ -258,18 +321,46 @@ export function AppLayout({ usuario, onLogout }: Props) {
           ))}
         </nav>
 
+        {/* Desktop only: folds the sidebar to its icons and back (the phone drawer has its own X). */}
+        <div className={cn('hidden border-t border-rail-line py-2 lg:block', plegada ? 'px-2' : 'px-3')}>
+          <button
+            type="button"
+            aria-label={plegada ? 'Desplegar menú' : 'Plegar menú'}
+            aria-expanded={!plegada}
+            aria-controls="panel-lateral"
+            title={plegada ? 'Desplegar menú' : undefined}
+            onClick={alternarPlegada}
+            className={cn(
+              'flex min-h-9 w-full items-center gap-2.5 rounded-control text-sm font-medium text-rail-soft transition-colors duration-150 hover:bg-white/8 hover:text-rail-ink',
+              plegada ? 'justify-center' : 'px-2.5',
+            )}
+          >
+            <IconoPanel className={cn('size-4.5 shrink-0', plegada && 'rotate-180')} />
+            <span aria-hidden="true" className={cn(plegada && 'sr-only')}>
+              Plegar menú
+            </span>
+          </button>
+        </div>
+
         {/*
           One line (S11, L13): the profile, then the owner's gear and the logout, right-aligned.
           Universal symbols carry no visible label: aria-label and tooltip only.
         */}
-        <div data-perfil className="flex items-center gap-1 border-t border-rail-line py-3 pr-2 pl-4">
+        <div
+          data-perfil
+          className={cn(
+            'flex gap-1 border-t border-rail-line py-3',
+            plegada ? 'flex-col items-center px-2' : 'items-center pr-2 pl-4',
+          )}
+        >
           <span
             aria-hidden="true"
+            title={plegada ? `${usuario.nombre} · ${rolVisible}` : undefined}
             className="grid size-8 shrink-0 place-items-center rounded-control bg-rail-active text-sm font-semibold"
           >
             {iniciales(usuario.nombre)}
           </span>
-          <div className="ml-1.5 min-w-0 flex-1 leading-tight">
+          <div className={cn('ml-1.5 min-w-0 flex-1 leading-tight', plegada && 'sr-only')}>
             <p className="truncate text-base font-semibold">{usuario.nombre}</p>
             {usuario.nombre !== rolVisible && <p className="truncate text-xs text-rail-soft">{rolVisible}</p>}
           </div>
@@ -290,7 +381,11 @@ export function AppLayout({ usuario, onLogout }: Props) {
         </div>
       </aside>
 
-      <main id="contenido" tabIndex={-1} className="focus-visible:outline-none lg:pl-60">
+      <main id="contenido" tabIndex={-1} className={cn(
+          'focus-visible:outline-none motion-safe:transition-[padding] motion-safe:duration-200',
+          plegada ? 'lg:pl-16' : 'lg:pl-48',
+        )}
+      >
         <div className="mx-auto max-w-[80rem] px-3 py-4 sm:px-6 sm:py-5 lg:px-8 lg:py-6">
           <Outlet />
         </div>
