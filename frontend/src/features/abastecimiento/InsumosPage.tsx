@@ -125,12 +125,52 @@ export function InsumosPage() {
         </div>
       )}
 
+      {/* KPIs only with data; the slot keeps its place so the toolbar below never remounts. */}
+      {insumos.isSuccess && todos.length > 0 && (
+        <GrillaKpis columnas={3}>
+          <Kpi etiqueta="Insumos activos" valor={String(resumen.activos)} icono={<IconoInsumos className="size-4.5" />} />
+          <Kpi
+            etiqueta="Sin costo cargado"
+            valor={String(resumen.sinCosto)}
+            icono={<IconoAlerta className="size-4.5" />}
+            detalle="Todavía no tienen una compra"
+          />
+          <Kpi
+            etiqueta="Costos actualizados"
+            valor={String(resumen.actualizadosSemana)}
+            icono={<IconoReloj className="size-4.5" />}
+            detalle="En los últimos 7 días"
+          />
+        </GrillaKpis>
+      )}
+
+      {/* Always mounted: visible while loading, on error and with no supplies, and it keeps focus across filter changes. */}
+      <BarraHerramientas>
+        <CampoBuscar
+          etiqueta="Buscar insumo"
+          placeholder="Buscar insumo"
+          value={filtros.q}
+          onChange={(e) => fijar('q', e.target.value)}
+        />
+        <Segmentado
+          leyenda="Estado"
+          nombre={`${idFiltros}-estado`}
+          opciones={OPCIONES_ESTADO}
+          valor={filtros.estado}
+          onCambiar={(valor) => fijar('estado', valor)}
+        />
+        <BotonFiltros abierto={abierto} activos={activosPanel} controla={idFiltros} onClick={() => setAbierto((v) => !v)} />
+        <AccionPrincipal>{nuevoInsumo}</AccionPrincipal>
+      </BarraHerramientas>
+
+      {abierto && (
+        <FiltrosInsumosPanel id={idFiltros} filtros={filtros} fijar={fijar} orden={orden} onCambiarOrden={fijarOrden} />
+      )}
+
+      {/* Only the list area changes with the query's state. */}
       {insumos.isPending ? (
         <Cargando etiqueta="Cargando insumos…">
-          <div className="space-y-3">
-            <Esqueleto className="h-20 w-full" />
-            <Esqueleto className="h-64 w-full" />
-          </div>
+          <Esqueleto className="h-64 w-full" />
         </Cargando>
       ) : insumos.isError ? (
         <ErrorState error={insumos.error} title="No se pudieron cargar los insumos" onRetry={() => void insumos.refetch()} />
@@ -141,44 +181,6 @@ export function InsumosPage() {
         </EmptyState>
       ) : (
         <>
-          <GrillaKpis columnas={3}>
-            <Kpi etiqueta="Insumos activos" valor={String(resumen.activos)} icono={<IconoInsumos className="size-4.5" />} />
-            <Kpi
-              etiqueta="Sin costo cargado"
-              valor={String(resumen.sinCosto)}
-              icono={<IconoAlerta className="size-4.5" />}
-              detalle="Todavía no tienen una compra"
-            />
-            <Kpi
-              etiqueta="Costos actualizados"
-              valor={String(resumen.actualizadosSemana)}
-              icono={<IconoReloj className="size-4.5" />}
-              detalle="En los últimos 7 días"
-            />
-          </GrillaKpis>
-
-          <BarraHerramientas>
-            <CampoBuscar
-              etiqueta="Buscar insumo"
-              placeholder="Buscar insumo"
-              value={filtros.q}
-              onChange={(e) => fijar('q', e.target.value)}
-            />
-            <Segmentado
-              leyenda="Estado"
-              nombre={`${idFiltros}-estado`}
-              opciones={OPCIONES_ESTADO}
-              valor={filtros.estado}
-              onCambiar={(valor) => fijar('estado', valor)}
-            />
-            <BotonFiltros abierto={abierto} activos={activosPanel} controla={idFiltros} onClick={() => setAbierto((v) => !v)} />
-            <AccionPrincipal>{nuevoInsumo}</AccionPrincipal>
-          </BarraHerramientas>
-
-          {abierto && (
-            <FiltrosInsumosPanel id={idFiltros} filtros={filtros} fijar={fijar} orden={orden} onCambiarOrden={fijarOrden} />
-          )}
-
           {activos > 0 && lista.length > 0 && (
             <ResumenFiltrado
               mostrando={lista.length}
