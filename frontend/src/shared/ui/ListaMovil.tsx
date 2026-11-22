@@ -11,5 +11,5 @@ export function ListaMovil({ className, ...props }: ComponentProps<'ul'>) {
 }
 
 export function ItemMovil({ className, ...props }: ComponentProps<'li'>) {
-  return <li className={cn('px-3 py-2.5', className)} {...props} />
+  return <li className={cn('px-4 py-3', className)} {...props} />
 }

@@ -2,10 +2,10 @@ import type { ComponentProps } from 'react'
 import { cn } from '../lib/cn'
 
 /**
- * Inline icons, one stroke weight (1.75) and currentColor, so they follow the
- * text color. They are decorative: the visible label next to them says what
- * the control does. The few icon-only controls (Cerrar, Ver detalles) carry
- * their own accessible name.
+ * Inline icons on a 24px grid, one stroke weight (1.75), round caps and joins, and
+ * currentColor, so they follow the text color (direction B: one crisp outline family).
+ * They are decorative: the visible label next to them says what the control does, and
+ * every icon-only control carries its own accessible name (aria-label, plus a <Tooltip>).
  */
 function Icono({ className, children, ...props }: ComponentProps<'svg'>) {
   return (
@@ -32,25 +32,24 @@ type P = ComponentProps<'svg'>
 
 export const IconoInicio = (p: P) => (
   <Icono {...p}>
-    <path d="M3 11.5 12 4l9 7.5" />
-    <path d="M5.5 10v9.5h13V10" />
-    <path d="M10 19.5v-5h4v5" />
+    <path d="M3.5 10.5 12 3.5l8.5 7V20a1 1 0 0 1-1 1H15v-6H9v6H4.5a1 1 0 0 1-1-1z" />
   </Icono>
 )
 
+/** A storage box: the supplies. */
 export const IconoInsumos = (p: P) => (
   <Icono {...p}>
-    <path d="M12 3 3.5 7.5v9L12 21l8.5-4.5v-9L12 3Z" />
-    <path d="M3.5 7.5 12 12l8.5-4.5" />
-    <path d="M12 12v9" />
+    <rect x="3.5" y="4" width="17" height="4.5" rx="1" />
+    <path d="M5 8.5V19a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8.5M10 12.5h4" />
   </Icono>
 )
 
+/** A shopping cart: the purchases. */
 export const IconoCompras = (p: P) => (
   <Icono {...p}>
-    <path d="M6 3h12v18l-3-2-3 2-3-2-3 2V3Z" />
-    <path d="M9 8h6" />
-    <path d="M9 12h6" />
+    <path d="M2.5 3.5h2.8l2.4 11.2a1 1 0 0 0 1 .8h9.2a1 1 0 0 0 1-.8L20.5 7H6" />
+    <circle cx="9.5" cy="19.5" r="1.3" />
+    <circle cx="17.5" cy="19.5" r="1.3" />
   </Icono>
 )
 
@@ -68,9 +67,9 @@ export const IconoCerrar = (p: P) => (
 
 export const IconoSalir = (p: P) => (
   <Icono {...p}>
-    <path d="M10 4H5v16h5" />
-    <path d="m15 8 4 4-4 4" />
-    <path d="M19 12H9" />
+    <path d="M9.5 4H5.5a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h4" />
+    <path d="m15 16 4-4-4-4" />
+    <path d="M19 12H9.5" />
   </Icono>
 )
 
@@ -118,7 +117,7 @@ export const IconoAlerta = (p: P) => (
   <Icono {...p}>
     <path d="M12 3.5 2.5 20h19L12 3.5Z" />
     <path d="M12 10v4.5" />
-    <path d="M12 17.5h.01" />
+    <path d="M12 17.2h.01" />
   </Icono>
 )
 
@@ -188,8 +187,8 @@ export const IconoPersonas = (p: P) => (
 
 export const IconoReloj = (p: P) => (
   <Icono {...p}>
-    <circle cx="12" cy="12" r="9" />
-    <path d="M12 7v5l3.5 2" />
+    <circle cx="12" cy="12" r="8.5" />
+    <path d="M12 7.5V12l3 2" />
   </Icono>
 )
 
@@ -212,8 +211,8 @@ export const IconoOjo = (p: P) => (
 export function IconoProductos(props: P) {
   return (
     <Icono {...props}>
-      <path d="M3 15a9 9 0 0 1 18 0z" />
-      <path d="M6 15v1.5M9 15v1.5M12 15v1.5M15 15v1.5M18 15v1.5" />
+      <path d="M3 16.5h18a9 9 0 0 0-18 0z" />
+      <path d="M6.2 12.6l1.2.9M9.4 10.2l.6 1.3M13.9 10.2l-.6 1.3M17.8 12.6l-1.2.9" />
     </Icono>
   )
 }
@@ -249,5 +248,145 @@ export const IconoBalanza = (p: P) => (
   <Icono {...p}>
     <path d="M12 4v16M8 20h8M5 7h14" />
     <path d="m5 7-3 6.5a3.2 3.2 0 0 0 6 0ZM19 7l-3 6.5a3.2 3.2 0 0 0 6 0Z" />
+  </Icono>
+)
+
+/* Direction B additions (artboards 03 and 04). */
+
+/** A magnifier: search ("Ir a…", list search fields). */
+export const IconoBuscar = (p: P) => (
+  <Icono {...p}>
+    <circle cx="11" cy="11" r="6.5" />
+    <path d="m20 20-4.2-4.2" />
+  </Icono>
+)
+
+/** A price tag: Catálogo. */
+export const IconoCatalogo = (p: P) => (
+  <Icono {...p}>
+    <path d="M3.5 12.2V4.5a1 1 0 0 1 1-1h7.7l8.3 8.3a1 1 0 0 1 0 1.4l-7.3 7.3a1 1 0 0 1-1.4 0z" />
+    <circle cx="8" cy="8" r="1.5" />
+  </Icono>
+)
+
+/** A pair of scales on a stand: Finanzas. */
+export const IconoFinanzas = (p: P) => (
+  <Icono {...p}>
+    <path d="M12 3.5v17M7 20.5h10M5 7h14M5 7l-2.5 6a2.5 2.5 0 0 0 5 0zM19 7l-2.5 6a2.5 2.5 0 0 0 5 0z" />
+  </Icono>
+)
+
+/** A sidebar with an inward chevron: fold the menu (mirror it with -scale-x-100 to unfold). */
+export const IconoPlegar = (p: P) => (
+  <Icono {...p}>
+    <rect x="3.5" y="4" width="17" height="16" rx="2" />
+    <path d="M9 4v16M15.5 9.5 13 12l2.5 2.5" />
+  </Icono>
+)
+
+/** Chevron to the left: previous page, back. */
+export const IconoIzquierda = (p: P) => (
+  <Icono {...p}>
+    <path d="m15 6-6 6 6 6" />
+  </Icono>
+)
+
+export const IconoImprimir = (p: P) => (
+  <Icono {...p}>
+    <path d="M7 8.5V3.5h10v5M7 17.5H4.5v-6a2 2 0 0 1 2-2h11a2 2 0 0 1 2 2v6H17" />
+    <rect x="7" y="14" width="10" height="6.5" rx="0.5" />
+  </Icono>
+)
+
+/** Two arrows in a loop: print the comanda again. */
+export const IconoReimprimir = (p: P) => (
+  <Icono {...p}>
+    <path d="M4.5 12a7.5 7.5 0 0 1 13.1-5L19.5 9M19.5 4v5h-5M19.5 12a7.5 7.5 0 0 1-13.1 5L4.5 15M4.5 20v-5h5" />
+  </Icono>
+)
+
+export const IconoTelefono = (p: P) => (
+  <Icono {...p}>
+    <path d="M5.5 3.5h3l1.8 4.6-2.2 1.4a11 11 0 0 0 6.4 6.4l1.4-2.2 4.6 1.8v3a2 2 0 0 1-2 2A16 16 0 0 1 3.5 5.5a2 2 0 0 1 2-2z" />
+  </Icono>
+)
+
+/** A paper bag: pick-up at the shop. */
+export const IconoBolsa = (p: P) => (
+  <Icono {...p}>
+    <path d="M5 8h14l-1 12H6z" />
+    <path d="M9 10V7a3 3 0 0 1 6 0v3" />
+  </Icono>
+)
+
+/** A delivery motorbike: envío. */
+export const IconoMoto = (p: P) => (
+  <Icono {...p}>
+    <circle cx="5.5" cy="16.5" r="2.5" />
+    <circle cx="18.5" cy="16.5" r="2.5" />
+    <path d="M8 16.5h5l3-6.5h-3M15 6h2.5l1 10.5M8.5 12.5H3.5" />
+  </Icono>
+)
+
+/** A shop front with an awning: counter sale. */
+export const IconoMostrador = (p: P) => (
+  <Icono {...p}>
+    <path d="M4.5 10.5V20h15v-9.5M3.5 4h17l1 4a2.6 2.6 0 0 1-5 .5 2.6 2.6 0 0 1-5 0 2.6 2.6 0 0 1-5 0A2.6 2.6 0 0 1 2.5 8z" />
+    <path d="M10 20v-5h4v5" />
+  </Icono>
+)
+
+/** A check in a circle: paid. */
+export const IconoPagado = (p: P) => (
+  <Icono {...p}>
+    <circle cx="12" cy="12" r="8.5" />
+    <path d="m8.5 12.3 2.4 2.4 4.6-4.9" />
+  </Icono>
+)
+
+/** A banknote: charge an order. */
+export const IconoCobrar = (p: P) => (
+  <Icono {...p}>
+    <rect x="2.5" y="6" width="19" height="12" rx="2" />
+    <circle cx="12" cy="12" r="2.5" />
+    <path d="M6 12h.01M18 12h.01" />
+  </Icono>
+)
+
+/** An x in a circle: cancel an order. */
+export const IconoCancelar = (p: P) => (
+  <Icono {...p}>
+    <circle cx="12" cy="12" r="8.5" />
+    <path d="m15 9-6 6M9 9l6 6" />
+  </Icono>
+)
+
+/** An arrow down onto a line: drop here. */
+export const IconoSoltar = (p: P) => (
+  <Icono {...p}>
+    <path d="M12 4v12M7 11l5 5 5-5M5 20h14" />
+  </Icono>
+)
+
+/** A down arrow beside lines of decreasing length: sort order. */
+export const IconoOrden = (p: P) => (
+  <Icono {...p}>
+    <path d="M7 4.5v15M4 16.5l3 3 3-3M13.5 6.5h6.5M13.5 12h4.5M13.5 17.5h2.5" />
+  </Icono>
+)
+
+/** A text cursor in a field: rename. */
+export const IconoRenombrar = (p: P) => (
+  <Icono {...p}>
+    <path d="M12 7.5H4.5A1.5 1.5 0 0 0 3 9v6a1.5 1.5 0 0 0 1.5 1.5H12M19.5 7.5A1.5 1.5 0 0 1 21 9v6a1.5 1.5 0 0 1-1.5 1.5" />
+    <path d="M16 4.5v15M13.5 4.5h5M13.5 19.5h5M6.5 12h3" />
+  </Icono>
+)
+
+/** A power symbol: activate or deactivate. */
+export const IconoEncendido = (p: P) => (
+  <Icono {...p}>
+    <path d="M12 3.5v8" />
+    <path d="M6.5 6.8a7.5 7.5 0 1 0 11 0" />
   </Icono>
 )

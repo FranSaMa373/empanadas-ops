@@ -12,11 +12,11 @@ type Props = {
 /** A failed load: names the problem (the backend's own message) and offers the way out. */
 export function ErrorState({ error, title = 'No se pudo cargar', onRetry }: Props) {
   return (
-    <Alert className="items-center">
+    <Alert>
       <p className="font-semibold">{title}</p>
-      <p>{mensajeDeError(error)}</p>
-      <Button variant="secondary" className="mt-2" onClick={onRetry}>
-        <IconoReintentar className="size-4" />
+      <p className="mt-0.5">{mensajeDeError(error)}</p>
+      <Button variant="secondary" className="mt-3" onClick={onRetry}>
+        <IconoReintentar className="size-4.5" />
         Reintentar
       </Button>
     </Alert>

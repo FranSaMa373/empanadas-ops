@@ -7,7 +7,8 @@ type Props = { tono: Tono; children: ReactNode }
 
 const tonos: Record<Tono, { pill: string; punto: string }> = {
   ok: { pill: 'bg-ok-wash text-ok', punto: 'bg-ok' },
-  apagada: { pill: 'bg-wash text-soft', punto: 'bg-soft' },
+  // Off: a hollow dot, so the state does not rely on the hue.
+  apagada: { pill: 'bg-wash text-soft', punto: 'shadow-[inset_0_0_0_1.5px_currentColor]' },
   // Something is missing (a cost that cannot be computed yet): Brick on Accent Wash, 5.9:1.
   aviso: { pill: 'bg-accent-wash text-accent', punto: 'bg-accent' },
 }
@@ -21,7 +22,7 @@ export function Insignia({ tono, children }: Props) {
         tonos[tono].pill,
       )}
     >
-      <span aria-hidden="true" className={cn('size-1.5 rounded-full', tonos[tono].punto)} />
+      <span aria-hidden="true" className={cn('size-1.5 shrink-0 rounded-full', tonos[tono].punto)} />
       {children}
     </span>
   )
