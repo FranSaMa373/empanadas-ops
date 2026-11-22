@@ -7,12 +7,26 @@ export type ColumnaTablero = 'TOMADO' | 'EN_PREPARACION' | 'PARA_RETIRAR' | 'RET
 export type TonoColumna = 'quieto' | 'atento' | 'listo' | 'fuera'
 
 export const COLUMNAS: readonly { id: ColumnaTablero; titulo: string; tono: TonoColumna }[] = [
-  { id: 'TOMADO', titulo: 'Tomado', tono: 'quieto' },
+  { id: 'TOMADO', titulo: 'Pendiente', tono: 'quieto' },
   { id: 'EN_PREPARACION', titulo: 'En preparación', tono: 'atento' },
-  { id: 'PARA_RETIRAR', titulo: 'Para retirar', tono: 'listo' },
-  { id: 'RETIRADO', titulo: 'Retirado', tono: 'quieto' },
+  { id: 'PARA_RETIRAR', titulo: 'Para retirar / En camino', tono: 'listo' },
+  { id: 'RETIRADO', titulo: 'Entregado', tono: 'quieto' },
   { id: 'CANCELADO', titulo: 'Cancelado', tono: 'fuera' },
 ]
+
+/**
+ * What dropping a card of `origen` on `destino` does, or null when that move is not allowed. Orders
+ * only move one column forward, as the backend allows: Pendiente → En preparación prints the
+ * comanda, En preparación → Para retirar marks it ready, Para retirar → Entregado hands it over.
+ */
+export type Movimiento = 'imprimir' | 'listo' | 'retirado'
+
+export function movimiento(origen: ColumnaTablero, destino: ColumnaTablero): Movimiento | null {
+  if (origen === 'TOMADO' && destino === 'EN_PREPARACION') return 'imprimir'
+  if (origen === 'EN_PREPARACION' && destino === 'PARA_RETIRAR') return 'listo'
+  if (origen === 'PARA_RETIRAR' && destino === 'RETIRADO') return 'retirado'
+  return null
+}
 
 /** EN_CAMINO exists in the model but nothing moves there yet (S4): it would still be in preparation. */
 export function columnaDe(estado: EstadoPedido): ColumnaTablero {

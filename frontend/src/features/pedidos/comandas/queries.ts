@@ -67,3 +67,32 @@ export function useAccionPedido(id: number) {
     onSettled: () => queryClient.invalidateQueries({ queryKey: PEDIDOS }),
   })
 }
+
+/**
+ * A card dropped on the next column of the board. The card moves at once (optimistic); if the
+ * backend refuses (409, network), the list goes back to what it was and the error is shown.
+ */
+export function useMoverPedido() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: ({ id, tipo }: { id: number; tipo: 'listo' | 'retirado' }) => ejecutar(id, { tipo }),
+    onMutate: async ({ id, tipo }) => {
+      await queryClient.cancelQueries({ queryKey: clavesComandas.noche })
+      const antes = queryClient.getQueryData<PedidoVista[]>(clavesComandas.noche)
+      const estado = tipo === 'listo' ? 'PARA_RETIRAR' : 'RETIRADO'
+      queryClient.setQueryData<PedidoVista[]>(clavesComandas.noche, (lista) =>
+        lista?.map((p) => (p.id === id ? { ...p, estado } : p)),
+      )
+      return { antes }
+    },
+    onError: (_error, _variables, contexto) => {
+      if (contexto?.antes) queryClient.setQueryData(clavesComandas.noche, contexto.antes)
+    },
+    onSuccess: (pedido) => {
+      queryClient.setQueryData<PedidoVista[]>(clavesComandas.noche, (lista) =>
+        lista?.map((p) => (p.id === pedido.id ? pedido : p)),
+      )
+    },
+    onSettled: () => queryClient.invalidateQueries({ queryKey: PEDIDOS }),
+  })
+}

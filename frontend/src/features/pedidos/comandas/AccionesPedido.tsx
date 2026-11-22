@@ -47,8 +47,9 @@ function AccionIcono(props: {
 /**
  * The actions an order allows in its state (mirrors Pedido.java; the backend still answers 409 with
  * its message if the order moved meanwhile, and that message is shown here). ONE primary button
- * moves the card to the next column (L18): "Imprimir" while it waits in Tomado, "Para retirar" in
- * preparation, "Retirado" only from Para retirar (S13 c, L16, L17). Cobrar (or Anular cobro),
+ * moves the card to the next column (L18): "Imprimir" while it waits in Pendiente, "Está listo" in
+ * preparation, "Entregado" only from Para retirar / En camino (S13 c, L16, L17). Dragging the card to
+ * the next column does the same. Cobrar (or Anular cobro),
  * Reimprimir and Cancelar are icon buttons.
  */
 export function AccionesPedido({ pedido, onImprimir }: Props) {
@@ -72,9 +73,9 @@ export function AccionesPedido({ pedido, onImprimir }: Props) {
         ? { texto: 'Imprimir', hacer: () => onImprimir(pedido.id) }
         : null
       : estado === 'EN_PREPARACION' || estado === 'EN_CAMINO'
-        ? { texto: 'Para retirar', hacer: () => hacer({ tipo: 'listo' }) }
+        ? { texto: 'Está listo', hacer: () => hacer({ tipo: 'listo' }) }
         : estado === 'PARA_RETIRAR'
-          ? { texto: 'Retirado', hacer: () => hacer({ tipo: 'retirado' }) }
+          ? { texto: 'Entregado', hacer: () => hacer({ tipo: 'retirado' }) }
           : null
   const puedeCancelar = estado !== 'RETIRADO' && pago === 'SIN_PAGAR'
 
