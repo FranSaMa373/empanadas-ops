@@ -1,11 +1,9 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   actualizarCostoFijo,
-  actualizarDiasAbiertos,
   agregarMonto,
   crearCostoFijo,
   desactivarCostoFijo,
-  getConfiguracionFinanzas,
   getCostoFijo,
   getEquilibrio,
   getResumen,
@@ -25,7 +23,6 @@ export const clavesFinanzas = {
   costo: (id: number) => [...FINANZAS, 'costo-fijo', id] as const,
   resumen: [...FINANZAS, 'resumen'] as const,
   equilibrio: [...FINANZAS, 'equilibrio'] as const,
-  configuracion: [...FINANZAS, 'configuracion'] as const,
 }
 
 export function useCostosFijos() {
@@ -48,10 +45,6 @@ export function useResumen() {
 export function useEquilibrio() {
   // Margins come from the catalog and recipe costs, which change on other screens: always ask again.
   return useQuery({ queryKey: clavesFinanzas.equilibrio, queryFn: getEquilibrio, staleTime: 0 })
-}
-
-export function useConfiguracionFinanzas() {
-  return useQuery({ queryKey: clavesFinanzas.configuracion, queryFn: getConfiguracionFinanzas })
 }
 
 /** Every mutation refreshes the whole prefix; a 409 (stale version, repeated date) too, so a retry starts fresh. */
@@ -87,9 +80,4 @@ export function useDesactivarCostoFijo() {
 export function useReactivarCostoFijo() {
   const invalidar = useInvalidar()
   return useMutation({ mutationFn: reactivarCostoFijo, onSuccess: invalidar, onError: invalidar })
-}
-
-export function useActualizarDiasAbiertos() {
-  const invalidar = useInvalidar()
-  return useMutation({ mutationFn: actualizarDiasAbiertos, onSuccess: invalidar, onError: invalidar })
 }

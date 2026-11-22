@@ -132,22 +132,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/finanzas/configuracion": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["configuracion_1"];
-        put: operations["actualizarConfiguracion_1"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/catalogo/tarifas/{id}": {
         parameters: {
             query?: never;
@@ -1014,17 +998,35 @@ export interface components {
         OrdenComandaRequest: {
             ids: number[];
         };
-        HorarioPedidosRequest: {
-            /** @example 19:00 */
-            apertura: string;
-            /** @example 23:00 */
-            cierre: string;
+        DiaJornadaRequest: {
+            /** @enum {string} */
+            dia?: "LUNES" | "MARTES" | "MIERCOLES" | "JUEVES" | "VIERNES" | "SABADO" | "DOMINGO";
+            intervalos?: components["schemas"]["IntervaloJornadaRequest"][];
         };
-        HorarioPedidos: {
-            /** @example 19:00 */
-            apertura: string;
-            /** @example 23:00 */
-            cierre: string;
+        IntervaloJornadaRequest: {
+            /** @example 12:00 */
+            desde?: string;
+            /** @example 14:00 */
+            hasta?: string;
+        };
+        JornadaRequest: {
+            dias?: components["schemas"]["DiaJornadaRequest"][];
+        };
+        DiaJornadaVista: {
+            /** @enum {string} */
+            dia: "LUNES" | "MARTES" | "MIERCOLES" | "JUEVES" | "VIERNES" | "SABADO" | "DOMINGO";
+            intervalos: components["schemas"]["IntervaloVista"][];
+        };
+        IntervaloVista: {
+            /** @example 12:00 */
+            desde: string;
+            /** @example 14:00 */
+            hasta: string;
+        };
+        JornadaVista: {
+            dias: components["schemas"]["DiaJornadaVista"][];
+            /** Format: int32 */
+            diasQueAbre: number;
         };
         ActualizarInsumoRequest: {
             nombre: string;
@@ -1086,14 +1088,6 @@ export interface components {
             vigenteDesde: string;
             /** Format: date-time */
             creadoEn: string;
-        };
-        ConfiguracionFinanzasRequest: {
-            /** Format: int32 */
-            diasAbiertos: number;
-        };
-        ConfiguracionFinanzas: {
-            /** Format: int32 */
-            diasAbiertos: number;
         };
         ActualizarTarifaRequest: {
             nombre: string;
@@ -1590,10 +1584,7 @@ export interface components {
             fecha: string;
             /** @example 20:02 */
             ahora: string;
-            /** @example 19:00 */
-            apertura: string;
-            /** @example 23:00 */
-            cierre: string;
+            jornada: components["schemas"]["IntervaloVista"][];
             horarios: string[];
             /** Format: int32 */
             proximoNumero: number;
@@ -1650,7 +1641,7 @@ export interface components {
             /** Format: int64 */
             empanadasSemana: number;
             docenasSemana: number;
-            docenasDia: number;
+            docenasDia?: number;
         };
         CostoFijoFila: {
             /** Format: int64 */
@@ -1978,7 +1969,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["HorarioPedidos"];
+                    "*/*": components["schemas"]["JornadaVista"];
                 };
             };
         };
@@ -1992,7 +1983,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["HorarioPedidosRequest"];
+                "application/json": components["schemas"]["JornadaRequest"];
             };
         };
         responses: {
@@ -2002,7 +1993,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["HorarioPedidos"];
+                    "*/*": components["schemas"]["JornadaVista"];
                 };
             };
         };
@@ -2077,50 +2068,6 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["CostoFijoDetalle"];
-                };
-            };
-        };
-    };
-    configuracion_1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["ConfiguracionFinanzas"];
-                };
-            };
-        };
-    };
-    actualizarConfiguracion_1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ConfiguracionFinanzasRequest"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["ConfiguracionFinanzas"];
                 };
             };
         };

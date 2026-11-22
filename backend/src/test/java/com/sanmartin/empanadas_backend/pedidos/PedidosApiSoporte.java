@@ -63,7 +63,7 @@ abstract class PedidosApiSoporte {
         jdbc.update("DELETE FROM cierre_caja");
         jdbc.update("DELETE FROM pedido");
         jdbc.update("DELETE FROM pedido_numero_dia");
-        jdbc.update("DELETE FROM configuracion WHERE clave LIKE 'pedidos.%'");
+        jornadaPorDefecto(jdbc);
         jdbc.update("DELETE FROM movimiento_stock");
         jdbc.update("DELETE FROM saldo_stock");
         jdbc.update("DELETE FROM combo_tarifa");
@@ -80,6 +80,16 @@ abstract class PedidosApiSoporte {
         for (String email : List.of(DUENIO_EMAIL, EMPLEADO_EMAIL)) {
             usuarios.findByEmail(email).ifPresent(usuarios::delete);
         }
+    }
+
+    /** The week V20 seeds on a fresh database: every day 19:00–23:00 (other test classes rely on it). */
+    static void jornadaPorDefecto(JdbcTemplate jdbc) {
+        jdbc.update("DELETE FROM jornada_intervalo");
+        jdbc.update("INSERT INTO jornada_intervalo (dia, desde, hasta) SELECT d, '19:00', '23:00' FROM generate_series(1, 7) d");
+    }
+
+    long intervalosGuardados() {
+        return jdbc.queryForObject("SELECT count(*) FROM jornada_intervalo", Long.class);
     }
 
     private void usuario(String nombre, String email, Rol rol) {

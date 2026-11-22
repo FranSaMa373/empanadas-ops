@@ -5,6 +5,28 @@ Las entradas más nuevas van arriba.
 
 ---
 
+## 2026-11-21 — Horario de la semana con intervalos y sección Finanzas
+
+Para el dueño: en **Configuración > Negocio** el horario ahora se carga **por día y en tramos**, por ejemplo el martes de 12:00 a 14:00 y de 19:00 a 22:00. Cada día muestra sus horarios con un "+" para agregar otro y un tacho para quitarlo; un día sin horarios queda **Cerrado** (solo se toma por Mostrador). Abajo se ve "Abre N días por semana" y un solo **Guardar** guarda la semana entera. En Tomar pedido, la lista de horas de retiro sale de los tramos de hoy. El campo "Días que abre" desaparece: **se calcula solo** con los días que tienen horario, y Equilibrio lo usa. **Cierre de caja** y **Equilibrio** se juntan en una entrada nueva del menú, **Finanzas**, con dos pestañas; las direcciones viejas siguen funcionando.
+
+### Decisiones
+
+- **Horario por día y en intervalos** (S15, L17): "se deberia poder configurar la jornada por dia e incluso en intervalos, martes de 12 a 14 y de 19 a 22 por ejemplo". Reemplaza la apertura y el cierre únicos de P1.
+- **Días que abre derivados** (L17): "Sí, se calculan solos (Recomendado)": los días con al menos un horario.
+- **Finanzas con pestañas** (S14, L17): "equilibrio por otro lado tendria que estar en una pestaña con cierre de caja que sea como finanza o algo asi" → "Entrada Finanzas con pestañas (Recomendado)".
+- **Migración (agente):** el valor viejo `finanzas.dias_abiertos` decía cuántos días pero no cuáles, así que no alcanza para elegirlos. V20 carga **los 7 días** con la apertura y el cierre que había (19:00–23:00 si nunca se cargaron): **el dueño tiene que cerrar los días que no abre**. Hasta entonces Equilibrio divide por 7 (antes, 6 por defecto).
+- **Extremos incluidos (agente):** se puede retirar justo al final de un tramo (14:00 en 12:00–14:00), igual que antes se podía a la hora del cierre. Dos tramos pueden tocarse (12:00–14:00 y 14:00–16:00) pero no superponerse.
+- **Dependencia entre módulos (agente):** `finanzas` lee los días que abre por el puerto público `DiasDeAtencion` de `pedidos`. `pedidos` no depende de `finanzas`, así que no hay ciclo; el horario queda en el módulo que lo usa para los turnos.
+- Toda la semana cerrada: Equilibrio muestra solo la cifra por semana (no hay días por los que dividir).
+
+### Implementado
+
+- **Backend:** V20 crea `jornada_intervalo (dia 1–7, desde, hasta)` con sus CHECK, migra la apertura/cierre y borra de `configuracion` las claves `pedidos.apertura`, `pedidos.cierre` y `finanzas.dias_abiertos`. Dominio `JornadaSemanal` (valida 15 minutos, desde < hasta, superposición, los 7 días una vez cada uno; turnos de hoy después de ahora; chequeo del retiro: "A esa hora no se toman pedidos: hoy se atiende de 12:00 a 14:00 y de 19:00 a 22:00"). `GET/PUT /api/pedidos/configuracion` pasan a `{dias:[{dia, intervalos:[{desde, hasta}]}], diasQueAbre}` (solo el dueño); `GET /api/pedidos/toma` cambia `apertura`/`cierre` por `jornada` (los tramos de hoy). Se quitaron `GET/PUT /api/finanzas/configuracion`; `EscenarioEquilibrio.docenasDia` puede ser `null` (0 días).
+- **Frontend:** editor semanal en Configuración > Negocio; entrada **Finanzas** en Gestión (`/finanzas/cierre`, `/finanzas/equilibrio`; `/finanzas`, `/pedidos/cierre`, `/equilibrio` y `/costos-fijos/equilibrio` redirigen conservando la query); Equilibrio muestra "Días que abre: N (según la jornada)" con el enlace a Configuración > Negocio; la ayuda de la hora de retiro agrupa los tramos. `schema.d.ts` regenerado.
+- **Tests:** dominio `JornadaSemanalTest` (9), API `JornadaApiTest` (7), equilibrio con los días derivados en `FinanzasApiTest` y `CalculadoraEquilibrioTest`; se adaptaron `PedidosApiTest` y `PedidoHorarioTest`.
+
+---
+
 ## 2026-11-21 — Pedidos, comanda impresa, Comandas y cierre de caja
 
 Para el dueño: un grupo nuevo del menú, **Atención**, para el mostrador. **Tomar pedido** es la comanda de papel en pantalla: los gustos en dos columnas con un contador de Horno (con redondel) y uno de Frita por gusto, lo que hay de cada uno, la hora de retiro o Mostrador, nombre y teléfono opcionales, el número del día y el total con el combo más barato ya aplicado. "Imprimir comanda" saca las dos copias de 80 mm (local y cocina) por la impresora térmica; al imprimirse, el pedido pasa a En preparación y sus empanadas salen del stock. **Comandas** muestra los pedidos de la noche, primero los que hay que entregar antes, con Listo, Retirado, Cobrar (Mercado Pago o efectivo), Reimprimir y Cancelar. **Cierre de caja** (solo el dueño) dice cuánto tendría que haber en Mercado Pago y en efectivo; se carga lo contado y queda guardada la diferencia. En Productos, cada gusto tiene su **nombre corto** para la comanda y el botón **Orden en la comanda** elige en qué orden se imprimen.

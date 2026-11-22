@@ -16,7 +16,11 @@ export type PedidoCombo = components['schemas']['PedidoComboVista']
 /** A comanda ready to print: the order plus the full grid (every active product, 0/0 included). */
 export type Comanda = components['schemas']['ComandaImpresion']
 export type FilaComanda = components['schemas']['FilaComanda']
-export type HorarioPedidos = components['schemas']['HorarioPedidos']
+/** The week's opening hours (S15): the 7 days, each with its intervals; none = closed. */
+export type Jornada = components['schemas']['JornadaVista']
+export type DiaJornada = components['schemas']['DiaJornadaVista']
+export type IntervaloJornada = components['schemas']['IntervaloVista']
+export type DiaSemana = DiaJornada['dia']
 export type CierreCaja = components['schemas']['CierreCajaVista']
 export type CierreRegistrado = components['schemas']['CierreRegistrado']
 export type CerrarCaja = components['schemas']['CerrarCajaRequest']
@@ -109,14 +113,15 @@ export function cancelarPedido(id: number): Promise<Pedido> {
   return apiFetch<Pedido>(`${BASE}/${id}/cancelar`, { method: 'POST', idempotente: true })
 }
 
-// ---------- opening hours (owner, P1) ----------
+// ---------- the week's opening hours (owner, S15) ----------
 
-export function getConfiguracionPedidos(): Promise<HorarioPedidos> {
-  return apiFetch<HorarioPedidos>(`${BASE}/configuracion`)
+export function getConfiguracionPedidos(): Promise<Jornada> {
+  return apiFetch<Jornada>(`${BASE}/configuracion`)
 }
 
-export function actualizarConfiguracionPedidos(horario: HorarioPedidos): Promise<HorarioPedidos> {
-  return apiFetch<HorarioPedidos>(`${BASE}/configuracion`, { method: 'PUT', json: horario })
+/** The whole week at once: the 7 days, each with its intervals ("HH:mm"). */
+export function actualizarConfiguracionPedidos(dias: DiaJornada[]): Promise<Jornada> {
+  return apiFetch<Jornada>(`${BASE}/configuracion`, { method: 'PUT', json: { dias } })
 }
 
 // ---------- cash close (owner, S7) ----------

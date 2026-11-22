@@ -71,9 +71,10 @@ function RedirigirCostosFijos() {
   return <Navigate to={{ pathname: `/configuracion/costos-fijos${resto ? `/${resto}` : ''}`, search, hash }} replace />
 }
 
-function RedirigirEquilibrio() {
+/** An old URL (or a section's root) to its new home, keeping the query and the hash (S14). */
+function Redirigir({ a }: { a: string }) {
   const { search, hash } = useLocation()
-  return <Navigate to={{ pathname: '/equilibrio', search, hash }} replace />
+  return <Navigate to={{ pathname: a, search, hash }} replace />
 }
 
 type Props = {
@@ -97,7 +98,6 @@ export function AppRoutes({ usuario, onLogout }: Props) {
         </Route>
 
         <Route element={<SoloDuenio usuario={usuario} />}>
-          <Route path="pedidos/cierre" element={<CierreCajaPage />} />
           {/* Create/detail/edit are dialogs: these routes render the list with the dialog open on top. */}
           <Route path="insumos" element={<InsumosPage />}>
             <Route path="nuevo" element={<NuevoInsumoDialogo />} />
@@ -140,7 +140,10 @@ export function AppRoutes({ usuario, onLogout }: Props) {
             <Route path=":id/editar" element={<EditarComboDialogo />} />
           </Route>
           <Route path="catalogo/cotizar" element={<CotizarPage />} />
-          <Route path="equilibrio" element={<EquilibrioPage />} />
+          {/* Finanzas (S14): Cierre de caja and Equilibrio as sub-tabs. */}
+          <Route path="finanzas" element={<Redirigir a="/finanzas/cierre" />} />
+          <Route path="finanzas/cierre" element={<CierreCajaPage />} />
+          <Route path="finanzas/equilibrio" element={<EquilibrioPage />} />
           {/* Configuración (S9): Negocio, and Costos fijos with its dialogs. */}
           <Route path="configuracion" element={<NegocioPage />} />
           <Route path="configuracion/costos-fijos" element={<CostosFijosPage />}>
@@ -150,7 +153,9 @@ export function AppRoutes({ usuario, onLogout }: Props) {
             <Route path=":id/monto" element={<CambiarMontoDialogo />} />
           </Route>
           {/* Old URLs (a static segment outranks the splat). */}
-          <Route path="costos-fijos/equilibrio" element={<RedirigirEquilibrio />} />
+          <Route path="pedidos/cierre" element={<Redirigir a="/finanzas/cierre" />} />
+          <Route path="equilibrio" element={<Redirigir a="/finanzas/equilibrio" />} />
+          <Route path="costos-fijos/equilibrio" element={<Redirigir a="/finanzas/equilibrio" />} />
           <Route path="costos-fijos/*" element={<RedirigirCostosFijos />} />
         </Route>
 

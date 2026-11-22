@@ -6,18 +6,17 @@ import com.sanmartin.empanadas_backend.catalogo.PrecioOptimo;
 import com.sanmartin.empanadas_backend.catalogo.PreciosPedidos;
 import com.sanmartin.empanadas_backend.pedidos.internal.application.query.CotizacionPedido;
 import com.sanmartin.empanadas_backend.pedidos.internal.application.query.DatosTomaPedido;
-import com.sanmartin.empanadas_backend.pedidos.internal.application.query.HorarioPedidos;
 import com.sanmartin.empanadas_backend.pedidos.internal.application.query.PedidoComboVista;
 import com.sanmartin.empanadas_backend.pedidos.internal.application.query.PedidoVista;
 import com.sanmartin.empanadas_backend.pedidos.internal.application.query.ProductoTomaPedido;
 import com.sanmartin.empanadas_backend.pedidos.internal.domain.ComboDelPedido;
 import com.sanmartin.empanadas_backend.pedidos.internal.domain.DiaDeNegocio;
-import com.sanmartin.empanadas_backend.pedidos.internal.domain.HorarioJornada;
+import com.sanmartin.empanadas_backend.pedidos.internal.domain.DiaSemana;
+import com.sanmartin.empanadas_backend.pedidos.internal.domain.JornadaSemanal;
 import com.sanmartin.empanadas_backend.pedidos.internal.domain.LineaNueva;
 import com.sanmartin.empanadas_backend.pedidos.internal.domain.MedioPago;
 import com.sanmartin.empanadas_backend.pedidos.internal.domain.Pedido;
 import com.sanmartin.empanadas_backend.pedidos.internal.infrastructure.persistence.CierreCajaRepository;
-import com.sanmartin.empanadas_backend.pedidos.internal.infrastructure.persistence.ConfiguracionPedidosRepository;
 import com.sanmartin.empanadas_backend.pedidos.internal.infrastructure.persistence.NumerosDelDiaRepository;
 import com.sanmartin.empanadas_backend.pedidos.internal.infrastructure.persistence.PedidoRepository;
 import com.sanmartin.empanadas_backend.productos.ProductoDeComanda;
@@ -47,7 +46,7 @@ import java.util.stream.Collectors;
 
 /**
  * Orders of the counter (S4, S9, S12, P1, D1–D3). Staff and owner take them, move them and charge
- * them (D5); only the owner changes the opening hours. Reading them is {@link ConsultaPedidos};
+ * them (D5); the week's opening hours are {@link JornadaService}. Reading them is {@link ConsultaPedidos};
  * the print queue and "marcar impreso" (S6) are {@link ColaImpresionService}.
  *
  * <p>Every transition loads the order with its row locked (SELECT … FOR UPDATE) and checks the
@@ -67,7 +66,7 @@ public class PedidosService {
 
     private final PedidoRepository pedidos;
     private final NumerosDelDiaRepository numeros;
-    private final ConfiguracionPedidosRepository configuracion;
+    private final JornadaService jornada;
     private final CierreCajaRepository cierres;
     private final PreciosPedidos precios;
     private final RecetasProductos productos;
@@ -80,9 +79,11 @@ public class PedidosService {
     @Transactional(readOnly = true)
     public DatosTomaPedido datosToma() {
         Instant ahora = clock.instant();
-        HorarioJornada horario = horario();
+        LocalDate fecha = DiaDeNegocio.fecha(ahora);
+        DiaSemana hoy = DiaSemana.de(fecha.getDayOfWeek());
+        JornadaSemanal semana = jornada.semana();
         LocalTime hora = DiaDeNegocio.hora(ahora);
-        List<String> horarios = horario.horariosDisponibles(DiaDeNegocio.horaExacta(ahora)).stream()
+        List<String> horarios = semana.horariosDisponibles(hoy, DiaDeNegocio.horaExacta(ahora)).stream()
                 .map(h -> h.format(HH_MM)).toList();
         List<ProductoDeComanda> deComanda = productos.productosDeComanda();
         Map<Long, BigDecimal> saldos = stock.saldosDeProductos(
@@ -91,8 +92,7 @@ public class PedidosService {
                 .map(p -> new ProductoTomaPedido(p.id(), p.nombre(), p.nombreCorto(), p.orden(),
                         saldos.getOrDefault(p.id(), BigDecimal.ZERO)))
                 .toList();
-        LocalDate fecha = DiaDeNegocio.fecha(ahora);
-        return new DatosTomaPedido(fecha, hora, horario.apertura(), horario.cierre(), horarios,
+        return new DatosTomaPedido(fecha, hora, JornadaService.intervalos(semana.intervalos(hoy)), horarios,
                 numeros.proximo(fecha), filas);
     }
 
@@ -112,21 +112,6 @@ public class PedidosService {
                 horno + fritas, horno, fritas, precio.limiteSuperado());
     }
 
-    // ---------- opening hours (P1) ----------
-
-    @Transactional(readOnly = true)
-    public HorarioPedidos horarioPedidos() {
-        HorarioJornada h = horario();
-        return new HorarioPedidos(h.apertura(), h.cierre());
-    }
-
-    @Transactional
-    public HorarioPedidos actualizarHorario(LocalTime apertura, LocalTime cierre) {
-        HorarioJornada h = new HorarioJornada(apertura, cierre);
-        configuracion.guardar(h.apertura(), h.cierre(), clock.instant());
-        return new HorarioPedidos(h.apertura(), h.cierre());
-    }
-
     // ---------- taking an order ----------
 
     /**
@@ -134,7 +119,7 @@ public class PedidosService {
      * per product and the combos applied automatically unless {@code usarCombos} is false ("Quitar
      * combo"); prices, combos, totals and names are frozen on it (D3).
      *
-     * @param retiraA     null = Mostrador; otherwise a 15-minute slot after now and up to the closing
+     * @param retiraA     null = Mostrador; otherwise a 15-minute slot after now inside today's intervals (S15)
      * @param usarCombos  null = true
      * @param usuarioId   who took it
      */
@@ -146,7 +131,8 @@ public class PedidosService {
             throw new DatoInvalidoException(SIN_EMPANADAS);
         }
         Instant ahora = clock.instant();
-        horario().validarRetiro(retiraA, DiaDeNegocio.horaExacta(ahora));
+        jornada.semana().validarRetiro(DiaSemana.de(DiaDeNegocio.fecha(ahora).getDayOfWeek()), retiraA,
+                DiaDeNegocio.horaExacta(ahora));
         boolean conCombos = usarCombos == null || usarCombos;
         PrecioOptimo precio = precios.precioDe(cantidades(porProducto), conCombos);
 
@@ -219,12 +205,6 @@ public class PedidosService {
     }
 
     // ---------- helpers ----------
-
-    private HorarioJornada horario() {
-        LocalTime apertura = configuracion.apertura().orElse(HorarioJornada.POR_DEFECTO.apertura());
-        LocalTime cierre = configuracion.cierre().orElse(HorarioJornada.POR_DEFECTO.cierre());
-        return new HorarioJornada(apertura, cierre);
-    }
 
     /** Locks the day's cash against its close (see {@link NumerosDelDiaRepository#bloquearCaja}). */
     private void cajaAbierta(LocalDate fecha) {

@@ -1,7 +1,6 @@
 import type { ReactNode } from 'react'
 import {
   IconoBalanza,
-  IconoCheck,
   IconoCompras,
   IconoEngranaje,
   IconoInicio,
@@ -15,7 +14,7 @@ import {
 
 /**
  * `activa`: when the link counts as the current page; by default its path and everything under it
- * ("/pedidos" must light up on its dialog "/pedidos/nuevo" but not on "/pedidos/cierre").
+ * ("/pedidos" must light up on its dialog "/pedidos/nuevo").
  */
 export type Enlace = {
   to: string
@@ -37,7 +36,6 @@ export const grupos: Grupo[] = [
       icono: <IconoReloj className="size-4.5" />,
       activa: (p) => p === '/pedidos' || p.startsWith('/pedidos/nuevo'),
     },
-    { to: '/pedidos/cierre', label: 'Cierre de caja', icono: <IconoCheck className="size-4.5" />, soloDuenio: true },
   ] },
   {
     // Everything behind the counter: what an empanada costs and sells for. WhatsApp will get its own group.
@@ -45,9 +43,10 @@ export const grupos: Grupo[] = [
     enlaces: [
       { to: '/productos', label: 'Productos', icono: <IconoProductos className="size-4.5" />, soloDuenio: true },
       { to: '/catalogo', label: 'Catálogo', icono: <IconoMoneda className="size-4.5" />, soloDuenio: true },
-      { to: '/equilibrio', label: 'Equilibrio', icono: <IconoBalanza className="size-4.5" />, soloDuenio: true },
       { to: '/insumos', label: 'Insumos', icono: <IconoInsumos className="size-4.5" />, soloDuenio: true },
       { to: '/compras', label: 'Compras', icono: <IconoCompras className="size-4.5" />, soloDuenio: true },
+      // S14: the money of the shop (cash close and break-even), as sub-tabs of one entry.
+      { to: '/finanzas', label: 'Finanzas', icono: <IconoBalanza className="size-4.5" />, soloDuenio: true },
     ],
   },
 ]
@@ -66,7 +65,6 @@ export const configuracion: Enlace = {
 /** Breadcrumb of the current screen, from the first URL segment. */
 export function migas(pathname: string): string[] {
   if (pathname.startsWith('/pedidos/nuevo')) return ['Atención', 'Pedidos', 'Tomar pedido']
-  if (pathname.startsWith('/pedidos/cierre')) return ['Atención', 'Cierre de caja']
   if (pathname.startsWith('/pedidos')) return ['Atención', 'Pedidos']
   if (pathname.startsWith('/insumos/movimientos')) return ['Gestión', 'Insumos', 'Movimientos']
   if (pathname.startsWith('/insumos')) return ['Gestión', 'Insumos']
@@ -76,7 +74,8 @@ export function migas(pathname: string): string[] {
   if (pathname.startsWith('/catalogo/combos')) return ['Gestión', 'Catálogo', 'Combos']
   if (pathname.startsWith('/catalogo/cotizar')) return ['Gestión', 'Catálogo', 'Cotizar']
   if (pathname.startsWith('/catalogo')) return ['Gestión', 'Catálogo']
-  if (pathname.startsWith('/equilibrio')) return ['Gestión', 'Equilibrio']
+  if (pathname.startsWith('/finanzas/equilibrio')) return ['Gestión', 'Finanzas', 'Equilibrio']
+  if (pathname.startsWith('/finanzas')) return ['Gestión', 'Finanzas', 'Cierre de caja']
   if (pathname.startsWith('/configuracion/costos-fijos')) return ['Configuración', 'Costos fijos']
   if (pathname.startsWith('/configuracion')) return ['Configuración', 'Negocio']
   if (pathname.startsWith('/productos')) return ['Gestión', 'Productos']

@@ -21,7 +21,8 @@ Este proyecto suma un canal de WhatsApp y una capa de gestión **sin reemplazar 
 - Toma de pedidos en el mostrador (teléfono y mostrador) con una pantalla igual a la comanda de papel: Horno y Frita por gusto, hora de retiro cada 15 minutos o Mostrador, número del día y el combo más barato aplicado solo.
 - Comanda impresa de 80 mm (copia local y de cocina) desde el navegador, con cola de impresión que imprime sola; al imprimirse, las empanadas salen del stock.
 - Pantalla Comandas con los pedidos de la noche: estados (Tomado, En preparación, Para retirar, Retirado, Cancelado) y cobro aparte (Mercado Pago o efectivo).
-- Cierre de caja por día: esperado por medio de pago, lo contado y la diferencia.
+- Horario de la semana en Configuración > Negocio: cada día con cero o más horarios (por ejemplo martes de 12 a 14 y de 19 a 22); los horarios de retiro de Tomar pedido salen de los de hoy, y los días que abre se calculan solos.
+- Finanzas (solo el dueño), con dos pestañas: Cierre de caja por día (esperado por medio de pago, lo contado y la diferencia) y Equilibrio.
 - Tablero en tiempo real para la cocina, con alerta sonora, pensado para tablet (pendiente).
 - Cobro anticipado por Mercado Pago (pendiente).
 - Canales externos (por ejemplo, plataformas de delivery) registrados con comisión configurable y resumen diario.
@@ -31,7 +32,7 @@ Este proyecto suma un canal de WhatsApp y una capa de gestión **sin reemplazar 
 - Recetas con merma y rendimiento: costo por empanada y por docena.
 - Catálogo con precios: tarifas (Común por defecto) con precio por unidad, combos del dueño, margen de contribución por empanada y por combo, y cotizador.
 - Stock de insumos y empanadas como libro de movimientos: las compras suman solas, egresos, ajustes por conteo y consumo de la receta al cargar empanadas.
-- Costos fijos con su frecuencia (semanal a anual) e historial de montos, totales por semana y por mes, y punto de equilibrio en docenas por día y por semana (rango del gusto que más deja al que menos, con los días que abre el local).
+- Costos fijos con su frecuencia (semanal a anual) e historial de montos, totales por semana y por mes, y punto de equilibrio en docenas por día y por semana (rango del gusto que más deja al que menos, con los días que abre según el horario de la semana).
 - Margen por canal.
 - Alerta cuando la suba de un insumo reduce el margen de un producto.
 

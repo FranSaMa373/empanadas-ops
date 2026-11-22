@@ -6,6 +6,7 @@ import java.math.BigDecimal;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class CalculadoraEquilibrioTest {
 
@@ -39,6 +40,20 @@ class CalculadoraEquilibrioTest {
 
         assertThat(punto.minimo().docenasDia()).isEqualTo(d("3.5")); // 212 / 60 = 3,53
         assertThat(punto.maximo().docenasDia()).isEqualTo(d("4.7")); // 283 / 60 = 4,72
+    }
+
+    @Test
+    void cerrado_toda_la_semana_no_hay_cifra_por_dia() {
+        // pedidos S15: "Días que abre" is derived from the week's hours and can be 0
+        PuntoEquilibrio punto = CalculadoraEquilibrio.calcular(SEMANAL, 0, List.of(CARNE, LOMO));
+
+        assertThat(punto.minimo()).isEqualTo(new EscenarioEquilibrio("Lomo", 198_300L, 212L, d("17.7"), null));
+        assertThat(punto.maximo().docenasDia()).isNull();
+        assertThatThrownBy(() -> CalculadoraEquilibrio.calcular(SEMANAL, 8, List.of(CARNE)))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("Los días abiertos tienen que ser entre 0 y 7");
+        assertThatThrownBy(() -> CalculadoraEquilibrio.calcular(SEMANAL, -1, List.of(CARNE)))
+                .isInstanceOf(IllegalArgumentException.class);
     }
 
     @Test

@@ -4,13 +4,16 @@ import com.sanmartin.empanadas_backend.pedidos.internal.application.CierreCajaSe
 import com.sanmartin.empanadas_backend.pedidos.internal.application.ColaImpresionService;
 import com.sanmartin.empanadas_backend.pedidos.internal.application.ConsultaPedidos;
 import com.sanmartin.empanadas_backend.pedidos.internal.application.LineaTomada;
+import com.sanmartin.empanadas_backend.pedidos.internal.application.JornadaService;
 import com.sanmartin.empanadas_backend.pedidos.internal.application.PedidosService;
 import com.sanmartin.empanadas_backend.pedidos.internal.application.query.CierreCajaVista;
 import com.sanmartin.empanadas_backend.pedidos.internal.application.query.ComandaImpresion;
 import com.sanmartin.empanadas_backend.pedidos.internal.application.query.CotizacionPedido;
 import com.sanmartin.empanadas_backend.pedidos.internal.application.query.DatosTomaPedido;
-import com.sanmartin.empanadas_backend.pedidos.internal.application.query.HorarioPedidos;
+import com.sanmartin.empanadas_backend.pedidos.internal.application.query.JornadaVista;
 import com.sanmartin.empanadas_backend.pedidos.internal.application.query.PedidoVista;
+import com.sanmartin.empanadas_backend.pedidos.internal.domain.DiaJornada;
+import com.sanmartin.empanadas_backend.pedidos.internal.domain.IntervaloJornada;
 import com.sanmartin.empanadas_backend.shared.idempotencia.Idempotente;
 import com.sanmartin.empanadas_backend.usuarios.UsuarioActualProvider;
 import lombok.RequiredArgsConstructor;
@@ -23,7 +26,7 @@ import java.time.LocalDate;
 import java.util.List;
 
 /**
- * Orders of the counter. Staff and owner (D5) take, print, move and charge them; the opening hours
+ * Orders of the counter. Staff and owner (D5) take, print, move and charge them; the week's opening hours
  * ({@code /configuracion}) and the cash close ({@code /cierre}) are owner only (SecurityConfig).
  * Bodies are validated by the services, so their messages reach the screen.
  */
@@ -36,6 +39,7 @@ public class PedidosController {
     private final ConsultaPedidos consulta;
     private final ColaImpresionService cola;
     private final CierreCajaService caja;
+    private final JornadaService jornada;
     private final UsuarioActualProvider usuarioActual;
 
     // ---------- order screen ----------
@@ -125,16 +129,23 @@ public class PedidosController {
         return service.cancelar(id, usuarioId());
     }
 
-    // ---------- opening hours (owner) ----------
+    // ---------- the week's opening hours (owner, S15) ----------
 
+    /** The 7 days with their intervals and the days open they give. */
     @GetMapping("/configuracion")
-    public HorarioPedidos configuracion() {
-        return service.horarioPedidos();
+    public JornadaVista configuracion() {
+        return jornada.vista();
     }
 
+    /** Replaces the whole week; the 7 days must come once each. */
     @PutMapping("/configuracion")
-    public HorarioPedidos actualizarConfiguracion(@RequestBody HorarioPedidosRequest request) {
-        return service.actualizarHorario(request.apertura(), request.cierre());
+    public JornadaVista actualizarConfiguracion(@RequestBody JornadaRequest request) {
+        return jornada.reemplazar(request.dias() == null ? null : request.dias().stream()
+                .map(d -> d == null ? null : new DiaJornada(d.dia(), d.intervalos() == null ? null
+                        : d.intervalos().stream()
+                        .map(i -> i == null ? null : new IntervaloJornada(i.desde(), i.hasta()))
+                        .toList()))
+                .toList());
     }
 
     // ---------- cash close (owner) ----------

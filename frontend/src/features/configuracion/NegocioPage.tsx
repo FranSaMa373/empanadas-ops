@@ -1,12 +1,10 @@
-import { DiasAbiertosForm } from '../finanzas/DiasAbiertosForm'
 import { HorarioJornadaForm } from '../pedidos/HorarioJornadaForm'
 import { PageHeader } from '../../shared/ui/PageHeader'
 import { PestaniasConfiguracion } from './PestaniasConfiguracion'
 
 /**
- * Route /configuracion, tab "Negocio" (S9): the basic settings of the shop in one place. Each
- * setting belongs to its module (finanzas, pedidos) and keeps its own form and save button;
- * Configuración only gathers them.
+ * Route /configuracion, tab "Negocio" (S9, S15): the shop's week of opening hours. "Días que abre"
+ * is no longer a setting: it is derived from the days with hours (Equilibrio reads it).
  */
 export function NegocioPage() {
   return (
@@ -16,8 +14,7 @@ export function NegocioPage() {
         description="Lo básico del negocio: cuándo abre y lo que pagás vendas o no."
       />
       <PestaniasConfiguracion />
-      <div className="grid gap-4 lg:grid-cols-2">
-        <DiasAbiertosForm />
+      <div className="max-w-4xl">
         <HorarioJornadaForm />
       </div>
     </>

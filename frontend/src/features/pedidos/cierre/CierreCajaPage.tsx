@@ -6,6 +6,7 @@ import { ErrorState } from '../../../shared/ui/ErrorState'
 import { Input } from '../../../shared/ui/Input'
 import { GrillaKpis, Kpi } from '../../../shared/ui/Kpi'
 import { PageHeader } from '../../../shared/ui/PageHeader'
+import { PestaniasFinanzas } from '../../finanzas/PestaniasFinanzas'
 import { Cargando, Esqueleto } from '../../../shared/ui/Skeleton'
 import { IconoAlerta, IconoMoneda } from '../../../shared/ui/icons'
 import { etiquetaEstado, tituloPedido } from '../comandas/comandasVista'
@@ -14,7 +15,7 @@ import { CierreForm } from './CierreForm'
 import { textoDiferencia } from './cierreVista'
 
 /**
- * Route /pedidos/cierre (S7, owner only): how much there should be in Mercado Pago and in cash
+ * Route /finanzas/cierre (S7, S14: Finanzas > Cierre de caja, owner only): how much there should be in Mercado Pago and in cash
  * (paid orders by method), what was counted, and the stored difference. Today by default; an
  * earlier day can be looked at or closed late.
  */
@@ -27,8 +28,8 @@ export function CierreCajaPage() {
   return (
     <>
       <PageHeader
-        title="Cierre de caja"
-        description="Cuánto tendría que haber en Mercado Pago y en efectivo según los pedidos cobrados, y cuánto contaste."
+        title="Finanzas"
+        description="Cierre de caja: cuánto tendría que haber en Mercado Pago y en efectivo según los pedidos cobrados, y cuánto contaste."
         actions={
           <div className="flex items-center gap-2">
             <label htmlFor={idFecha} className="text-sm font-semibold">
@@ -45,6 +46,7 @@ export function CierreCajaPage() {
           </div>
         }
       />
+      <PestaniasFinanzas />
 
       {cierre.isPending ? (
         <Cargando etiqueta="Cargando la caja…">

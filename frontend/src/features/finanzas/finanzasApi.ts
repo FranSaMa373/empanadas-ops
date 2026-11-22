@@ -11,7 +11,6 @@ export type ResumenCostosFijos = components['schemas']['ResumenCostosFijos']
 export type TotalCategoria = components['schemas']['TotalCategoria']
 export type EquilibrioVista = components['schemas']['EquilibrioVista']
 export type EscenarioEquilibrio = components['schemas']['EscenarioEquilibrio']
-export type ConfiguracionFinanzas = components['schemas']['ConfiguracionFinanzas']
 export type Categoria = CostoFijoFila['categoria']
 export type Frecuencia = CostoFijoFila['frecuencia']
 export type CrearCostoFijo = components['schemas']['CrearCostoFijoRequest']
@@ -76,16 +75,6 @@ export function reactivarCostoFijo(id: number): Promise<void> {
 /** Active costs per week and per month, in total and per category. */
 export function getResumen(): Promise<ResumenCostosFijos> {
   return apiFetch<ResumenCostosFijos>(`${BASE}/resumen`)
-}
-
-/** The business settings of finanzas: days open a week. */
-export function getConfiguracionFinanzas(): Promise<ConfiguracionFinanzas> {
-  return apiFetch<ConfiguracionFinanzas>(`${BASE}/configuracion`)
-}
-
-/** Days open a week, 1 to 7. */
-export function actualizarDiasAbiertos(diasAbiertos: number): Promise<ConfiguracionFinanzas> {
-  return apiFetch<ConfiguracionFinanzas>(`${BASE}/configuracion`, { method: 'PUT', json: { diasAbiertos } })
 }
 
 /** Dozens to sell to cover the fixed costs, from the product that leaves the most to the least. */

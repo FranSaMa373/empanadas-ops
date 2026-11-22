@@ -1,6 +1,20 @@
 import { cn } from '../../../shared/lib/cn'
 import { MOSTRADOR, type Retiro } from './tomaPedido'
 
+const minutos = (h: string) => Number(h.slice(0, 2)) * 60 + Number(h.slice(3, 5))
+
+/** "13:30 a 14:00 y de 19:00 a 22:00": the slots grouped in runs of 15 minutes (S15: a day may have several intervals). */
+function tramos(horarios: readonly string[]): string {
+  const runs: [string, string][] = []
+  for (const h of horarios) {
+    const ultimo = runs[runs.length - 1]
+    if (ultimo && minutos(h) - minutos(ultimo[1]) === 15) ultimo[1] = h
+    else runs.push([h, h])
+  }
+  const textos = runs.map(([a, b]) => (a === b ? a : `${a} a ${b}`))
+  return textos.length === 1 ? textos[0] : `${textos.slice(0, -1).join(', de ')} y de ${textos[textos.length - 1]}`
+}
+
 type Props = {
   /** "HH:mm" from the server's clock. */
   ahora: string | undefined
@@ -44,7 +58,7 @@ export function HoraRetiro({ ahora, horarios, retiro, denso, onRetiro }: Props) 
         Mostrador / ahora
       </button>
       <label htmlFor="toma-hora" className="sr-only">
-        Hora de retiro (cada 15 minutos, desde la apertura o desde ahora, hasta el cierre)
+        Hora de retiro (cada 15 minutos, dentro del horario de hoy)
       </label>
       <select
         id="toma-hora"
@@ -67,7 +81,7 @@ export function HoraRetiro({ ahora, horarios, retiro, denso, onRetiro }: Props) 
       </select>
       <p className="flex-1 text-[16px] text-soft">
         {horarios.length
-          ? `Desde ${horarios[0]} hasta ${horarios[horarios.length - 1]}, cada 15 min`
+          ? `De ${tramos(horarios)}, cada 15 min`
           : 'Ya no quedan horarios hoy: solo Mostrador'}
       </p>
     </section>

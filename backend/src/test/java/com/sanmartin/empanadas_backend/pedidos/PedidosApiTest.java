@@ -26,7 +26,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-/** Orders: S3, S4, S6, S9, S12, P1, D1–D3, D5. The clock stands at 20:02 of 20/11/2026 (Buenos Aires). */
+/** Orders: S3, S4, S6, S9, S12, D1–D3, D5 (the week's opening hours, S15, are in JornadaApiTest). The clock stands at 20:02 of 20/11/2026 (Buenos Aires). */
 class PedidosApiTest extends PedidosApiSoporte {
 
     // ---------- security (D5) ----------
@@ -57,13 +57,12 @@ class PedidosApiTest extends PedidosApiSoporte {
         consultar(empleado, PEDIDOS + "/cola-impresion").andExpect(status().isOk());
 
         consultar(empleado, PEDIDOS + "/configuracion").andExpect(status().isForbidden());
-        enviar(empleado, put(PEDIDOS + "/configuracion"), "{\"apertura\":\"18:00\",\"cierre\":\"23:00\"}")
+        enviar(empleado, put(PEDIDOS + "/configuracion"), "{\"dias\":[]}")
                 .andExpect(status().isForbidden());
         consultar(empleado, PEDIDOS + "/cierre").andExpect(status().isForbidden());
         enviar(empleado, post(PEDIDOS + "/cierre"), "{\"contadoMp\":0,\"contadoEfectivo\":0}")
                 .andExpect(status().isForbidden());
-        assertThat(jdbc.queryForObject("SELECT count(*) FROM configuracion WHERE clave LIKE 'pedidos.%'", Long.class))
-                .isZero();
+        assertThat(intervalosGuardados()).as("the week V20 seeds, untouched").isEqualTo(7);
         assertThat(jdbc.queryForObject("SELECT count(*) FROM cierre_caja", Long.class)).isZero();
     }
 
@@ -78,8 +77,8 @@ class PedidosApiTest extends PedidosApiSoporte {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.fecha").value("2026-11-20"))
                 .andExpect(jsonPath("$.ahora").value("20:02"))
-                .andExpect(jsonPath("$.apertura").value("19:00"))
-                .andExpect(jsonPath("$.cierre").value("23:00"))
+                .andExpect(jsonPath("$.jornada[0].desde").value("19:00"))
+                .andExpect(jsonPath("$.jornada[0].hasta").value("23:00"))
                 .andExpect(jsonPath("$.horarios", hasSize(12)))
                 .andExpect(jsonPath("$.horarios[0]").value("20:15"))
                 .andExpect(jsonPath("$.horarios[11]").value("23:00"))
@@ -102,62 +101,6 @@ class PedidosApiTest extends PedidosApiSoporte {
                 .andExpect(jsonPath("$.productos[*].id", contains((int) carne, (int) pollo)))
                 .andExpect(jsonPath("$.productos[0].stock").value(24.0))
                 .andExpect(jsonPath("$.productos[1].stock").value(0));
-    }
-
-    @Test
-    void el_duenio_configura_apertura_y_cierre_y_cambian_los_horarios() throws Exception {
-        consultar(PEDIDOS + "/configuracion").andExpect(status().isOk())
-                .andExpect(jsonPath("$.apertura").value("19:00"))
-                .andExpect(jsonPath("$.cierre").value("23:00"));
-
-        enviar(put(PEDIDOS + "/configuracion"), "{\"apertura\":\"19:30\",\"cierre\":\"21:00\"}")
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.apertura").value("19:30"))
-                .andExpect(jsonPath("$.cierre").value("21:00"));
-        consultar(PEDIDOS + "/configuracion").andExpect(jsonPath("$.cierre").value("21:00"));
-        consultar(empleado, PEDIDOS + "/toma")
-                .andExpect(jsonPath("$.cierre").value("21:00"))
-                .andExpect(jsonPath("$.horarios", hasSize(4)))
-                .andExpect(jsonPath("$.horarios[3]").value("21:00"));
-
-        enviar(put(PEDIDOS + "/configuracion"), "{\"apertura\":\"22:00\",\"cierre\":\"21:00\"}")
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.detail").value("La apertura tiene que ser antes del cierre"));
-        enviar(put(PEDIDOS + "/configuracion"), "{\"apertura\":\"19:10\",\"cierre\":\"23:00\"}")
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.detail").value("La apertura y el cierre tienen que ser en horas cada 15 minutos"));
-        enviar(put(PEDIDOS + "/configuracion"), "{\"apertura\":null,\"cierre\":\"23:00\"}")
-                .andExpect(status().isBadRequest());
-        consultar(PEDIDOS + "/configuracion").andExpect(jsonPath("$.apertura").value("19:30"));
-    }
-
-    @Test
-    void antes_de_abrir_los_horarios_empiezan_en_la_apertura_y_antes_no_se_puede_retirar() throws Exception {
-        // S11 (L12): at 20:02 with opening 21:00 the first slot is 21:00, not 20:15
-        preciarComun(PRECIO_UNIDAD);
-        long carne = crearProducto("Carne");
-        enviar(put(PEDIDOS + "/configuracion"), "{\"apertura\":\"21:00\",\"cierre\":\"23:00\"}")
-                .andExpect(status().isOk());
-
-        consultar(empleado, PEDIDOS + "/toma")
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.ahora").value("20:02"))
-                .andExpect(jsonPath("$.apertura").value("21:00"))
-                .andExpect(jsonPath("$.horarios", hasSize(9)))
-                .andExpect(jsonPath("$.horarios[0]").value("21:00"))
-                .andExpect(jsonPath("$.horarios[8]").value("23:00"));
-
-        crearPedido(empleado, "20:30", null, null, linea(carne, 1, 0))
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.detail").value("La hora de retiro tiene que ser desde la apertura (21:00)"));
-        assertThat(pedidosGuardados()).isZero();
-        assertThat(jdbc.queryForObject("SELECT count(*) FROM pedido_numero_dia", Long.class)).isZero();
-
-        crearPedido(empleado, "21:00", null, null, linea(carne, 1, 0))
-                .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.numero").value(1));
-        // Mostrador (now) is still allowed before opening
-        crearPedido(empleado, null, null, null, linea(carne, 1, 0)).andExpect(status().isCreated());
     }
 
     // ---------- taking an order (S9, S12, D3) ----------
@@ -279,7 +222,7 @@ class PedidosApiTest extends PedidosApiSoporte {
                 .andExpect(jsonPath("$.detail").value("La hora de retiro ya pasó: elegí una después de las 20:02"));
         crearPedido(duenio, "23:15", null, null, linea(carne, 1, 0))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.detail").value("La hora de retiro tiene que ser hasta el cierre (23:00)"));
+                .andExpect(jsonPath("$.detail").value("A esa hora no se toman pedidos: hoy se atiende de 19:00 a 23:00"));
         crearPedido(duenio, "20:20", null, null, linea(carne, 1, 0))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.detail").value("La hora de retiro tiene que ser cada 15 minutos (por ejemplo 20:15)"));

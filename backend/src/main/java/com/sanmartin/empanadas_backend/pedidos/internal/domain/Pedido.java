@@ -117,7 +117,7 @@ public class Pedido extends Auditable {
     /**
      * A new order in TOMADO, waiting in the print queue.
      *
-     * @param retiraA        null = Mostrador; the slot is validated by {@link HorarioJornada}
+     * @param retiraA        null = Mostrador; the slot is validated by {@link JornadaSemanal}
      * @param nombre         optional; blank = none
      * @param telefono       optional; blank = none
      * @param lineas         one per product, at least one empanada

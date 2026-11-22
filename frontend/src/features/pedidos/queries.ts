@@ -20,7 +20,7 @@ import {
   type CerrarCaja,
   type CotizarPedido,
   type CrearPedido,
-  type HorarioPedidos,
+  type DiaJornada,
   type MedioPago,
 } from './pedidosApi'
 
@@ -151,9 +151,14 @@ export function useCancelarPedido() {
 
 export function useActualizarConfiguracionPedidos() {
   const invalidar = useInvalidar()
+  const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: (horario: HorarioPedidos) => actualizarConfiguracionPedidos(horario),
-    onSuccess: invalidar,
+    mutationFn: (dias: DiaJornada[]) => actualizarConfiguracionPedidos(dias),
+    onSuccess: () => {
+      void invalidar()
+      // Equilibrio divides by the days open, which now come from this week (S15).
+      void queryClient.invalidateQueries({ queryKey: ['finanzas'] })
+    },
     onError: invalidar,
   })
 }
