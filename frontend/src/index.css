@@ -134,9 +134,16 @@
     outline-offset: 2px;
   }
 
-  /* On the dark rail the ring turns light so it stays visible. */
+  /* The app's sidebar is light (panel ground), so it keeps the brick ring above. Only the dark
+     bordo surfaces still marked data-rail (the login brand panel) turn the ring light. */
   [data-rail] :focus-visible {
     outline-color: var(--color-rail-ink);
+  }
+
+  /* Light sidebar: the ring sits just inside each 44px row so the scrolling nav never clips it
+     and folded icons keep a tight, centered outline. */
+  [data-lateral] nav :focus-visible {
+    outline-offset: -2px;
   }
 
   input,

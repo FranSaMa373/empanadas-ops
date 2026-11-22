@@ -4,6 +4,7 @@ import { Button } from '../shared/ui/Button'
 import { Cargando, Esqueleto } from '../shared/ui/Skeleton'
 import { IconoAlerta, IconoReintentar } from '../shared/ui/icons'
 import { AppRoutes } from './AppRoutes'
+import { leerPlegada } from './menuLateral'
 import { queryClient } from './queryClient'
 
 export default function App() {
@@ -16,12 +17,18 @@ export default function App() {
   }
 
   if (estado.fase === 'cargando') {
+    // The shell's outline (light sidebar at its remembered width, phone bar, 48px top bar) while the session loads.
+    const plegada = leerPlegada()
     return (
-      <main className="min-h-dvh lg:pl-48">
-        <div className="h-12 bg-rail lg:hidden" aria-hidden="true" />
-        <div className="fixed inset-y-0 left-0 hidden w-48 bg-rail lg:block" aria-hidden="true" />
+      <main className={plegada ? 'min-h-dvh lg:pl-16' : 'min-h-dvh lg:pl-48'}>
+        <div className="h-[53px] border-b border-line bg-panel lg:hidden" aria-hidden="true" />
+        <div
+          className={`fixed inset-y-0 left-0 hidden border-r border-line bg-panel lg:block ${plegada ? 'w-16' : 'w-48'}`}
+          aria-hidden="true"
+        />
+        <div className="hidden h-12 border-b border-line lg:block" aria-hidden="true" />
         <Cargando etiqueta="Cargando…">
-          <div className="mx-auto max-w-[80rem] space-y-3 px-3 py-5 sm:px-6 lg:px-8 lg:pt-18">
+          <div className="mx-auto max-w-[80rem] space-y-3 px-3 py-5 sm:px-6 lg:px-8 lg:pt-6">
             <Esqueleto className="h-7 w-48" />
             <Esqueleto className="h-4 w-full max-w-md" />
             <Esqueleto className="h-24 w-full" />
