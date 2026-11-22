@@ -4,11 +4,12 @@ import { formatFecha, formatInstante, hoyIso } from '../../../shared/lib/fechas'
 import { Card } from '../../../shared/ui/Card'
 import { ErrorState } from '../../../shared/ui/ErrorState'
 import { Input } from '../../../shared/ui/Input'
+import { Insignia } from '../../../shared/ui/Insignia'
 import { GrillaKpis, Kpi } from '../../../shared/ui/Kpi'
 import { PageHeader } from '../../../shared/ui/PageHeader'
 import { PestaniasFinanzas } from '../../finanzas/PestaniasFinanzas'
 import { Cargando, Esqueleto } from '../../../shared/ui/Skeleton'
-import { IconoAlerta, IconoMoneda } from '../../../shared/ui/icons'
+import { IconoAlerta, IconoCobrar, IconoMoneda, IconoPagado } from '../../../shared/ui/icons'
 import { etiquetaEstado, tituloPedido } from '../comandas/comandasVista'
 import { useCierreCaja, type CierreCajaVista, type CierreRegistrado } from './cierreApi'
 import { CierreForm } from './CierreForm'
@@ -66,31 +67,32 @@ function Contenido({ vista, esHoy }: { vista: CierreCajaVista; esHoy: boolean })
   return (
     <div className="space-y-4">
       <GrillaKpis columnas={3}>
-        <Kpi etiqueta="Esperado Mercado Pago" valor={formatPesos(vista.esperadoMp)} icono={<IconoMoneda className="size-5" />} />
-        <Kpi etiqueta="Esperado efectivo" valor={formatPesos(vista.esperadoEfectivo)} icono={<IconoMoneda className="size-5" />} />
+        <Kpi etiqueta="Esperado Mercado Pago" valor={formatPesos(vista.esperadoMp)} icono={<IconoPagado className="size-4.5" />} />
+        <Kpi etiqueta="Esperado efectivo" valor={formatPesos(vista.esperadoEfectivo)} icono={<IconoCobrar className="size-4.5" />} />
         <Kpi
           etiqueta="Total esperado"
           valor={formatPesos(vista.esperadoTotal)}
-          icono={<IconoMoneda className="size-5" />}
+          icono={<IconoMoneda className="size-4.5" />}
           detalle={`${vista.cantidadPedidos} ${vista.cantidadPedidos === 1 ? 'pedido' : 'pedidos'} ${dia}, sin contar cancelados`}
         />
       </GrillaKpis>
 
       <Card>
-        <h2 className="mb-2 text-lg font-semibold">Pedidos por estado</h2>
-        <ul className="flex flex-wrap gap-x-6 gap-y-1">
+        <h2 className="mb-3 text-sm font-medium text-soft">Pedidos por estado</h2>
+        <ul className="flex flex-wrap gap-2">
           {vista.porEstado
             .filter((e) => e.estado !== 'EN_CAMINO' || e.cantidad > 0)
             .map((e) => (
-              <li key={e.estado}>
-                {etiquetaEstado[e.estado]}: <span className="dinero font-semibold">{e.cantidad}</span>
+              <li key={e.estado} className="inline-flex items-center gap-2 rounded-full bg-page px-3 py-1 text-base">
+                {etiquetaEstado[e.estado]}
+                <span className="dinero font-semibold">{e.cantidad}</span>
               </li>
             ))}
         </ul>
       </Card>
 
       {vista.sinCobrar.length > 0 && (
-        <div className="flex items-start gap-2.5 rounded-control border border-accent bg-accent-wash px-3 py-2.5 text-accent">
+        <div className="flex items-start gap-2.5 rounded-panel border border-accent/30 bg-accent-wash px-3.5 py-3 text-accent">
           <IconoAlerta className="mt-0.5 size-4.5 shrink-0" />
           <div className="min-w-0">
             <p className="font-semibold">
@@ -134,40 +136,43 @@ function CierreGuardado({ cierre }: { cierre: CierreRegistrado }) {
     },
   ]
   return (
-    <Card className="space-y-3">
-      <div>
-        <h2 className="text-lg font-semibold">Caja cerrada</h2>
-        <p className="text-sm text-soft">
-          La cerró {cierre.cerradoPor} el {conPunto(formatInstante(cierre.creadoEn))}
-        </p>
+    <Card className="space-y-4">
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <div>
+          <h2 className="text-lg font-semibold">Caja cerrada</h2>
+          <p className="text-sm text-soft">
+            La cerró {cierre.cerradoPor} el {conPunto(formatInstante(cierre.creadoEn))}
+          </p>
+        </div>
+        <Insignia tono="ok">Cerrada</Insignia>
       </div>
       <table className="w-full text-left">
         <caption className="sr-only">Esperado, contado y diferencia por medio de pago</caption>
         <thead>
-          <tr className="text-xs font-semibold tracking-wider text-soft uppercase">
-            <th scope="col" className="py-1 font-semibold">
+          <tr className="border-b border-line text-xs font-semibold text-soft">
+            <th scope="col" className="py-2.5 font-semibold">
               Medio
             </th>
-            <th scope="col" className="py-1 text-right font-semibold">
+            <th scope="col" className="py-2 text-right font-semibold">
               Esperado
             </th>
-            <th scope="col" className="py-1 text-right font-semibold">
+            <th scope="col" className="py-2 text-right font-semibold">
               Contado
             </th>
-            <th scope="col" className="py-1 text-right font-semibold">
+            <th scope="col" className="py-2 text-right font-semibold">
               Diferencia
             </th>
           </tr>
         </thead>
         <tbody>
           {filas.map((f) => (
-            <tr key={f.medio} className={f.medio === 'Total' ? 'border-t-2 border-line-strong font-semibold' : 'border-t border-line'}>
-              <th scope="row" className="py-2 font-semibold">
+            <tr key={f.medio} className={f.medio === 'Total' ? 'border-t border-line-strong font-semibold' : 'border-t border-line first:border-t-0'}>
+              <th scope="row" className="py-2.5 font-semibold">
                 {f.medio}
               </th>
-              <td className="dinero py-2 text-right">{formatPesos(f.esperado)}</td>
-              <td className="dinero py-2 text-right">{formatPesos(f.contado)}</td>
-              <td className={f.diferencia < 0 ? 'dinero py-2 text-right font-semibold text-danger' : 'dinero py-2 text-right'}>
+              <td className="dinero py-2.5 text-right">{formatPesos(f.esperado)}</td>
+              <td className="dinero py-2.5 text-right">{formatPesos(f.contado)}</td>
+              <td className={f.diferencia < 0 ? 'dinero py-2.5 text-right font-semibold text-danger' : 'dinero py-2.5 text-right'}>
                 {textoDiferencia(f.diferencia)}
               </td>
             </tr>

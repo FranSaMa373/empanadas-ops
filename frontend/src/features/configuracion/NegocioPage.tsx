@@ -14,7 +14,7 @@ export function NegocioPage() {
         description="Lo básico del negocio: cuándo abre y lo que pagás vendas o no."
       />
       <PestaniasConfiguracion />
-      <div className="max-w-4xl">
+      <div className="max-w-5xl">
         <HorarioJornadaForm />
       </div>
     </>

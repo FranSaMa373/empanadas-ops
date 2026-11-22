@@ -6,7 +6,8 @@ import { EmptyState } from '../../shared/ui/EmptyState'
 import { ErrorState } from '../../shared/ui/ErrorState'
 import { PageHeader } from '../../shared/ui/PageHeader'
 import { Cargando, Esqueleto } from '../../shared/ui/Skeleton'
-import { IconoCalendario } from '../../shared/ui/icons'
+import { GrillaKpis, Kpi } from '../../shared/ui/Kpi'
+import { IconoCalendario, IconoMoneda, IconoReloj } from '../../shared/ui/icons'
 import type { EquilibrioVista, EscenarioEquilibrio } from './finanzasApi'
 import { PestaniasFinanzas } from './PestaniasFinanzas'
 import { useEquilibrio } from './queries'
@@ -56,7 +57,7 @@ function Equilibrio({ vista }: { vista: EquilibrioVista }) {
         <Base vista={vista} />
         <EmptyState
           title="Sin costos fijos no hay nada que cubrir"
-          icon={<IconoCalendario className="size-7" />}
+          icon={<IconoCalendario className="size-5" />}
           action={<ButtonLink to="/configuracion/costos-fijos">Ir a Costos fijos</ButtonLink>}
         >
           Cargá el alquiler, la luz, los sueldos y lo demás que pagás vendas o no, y acá vas a ver cuántas docenas por
@@ -69,6 +70,7 @@ function Equilibrio({ vista }: { vista: EquilibrioVista }) {
     <>
       <Base vista={vista} />
       <Card className="space-y-3">
+        <h2 className="text-sm font-medium text-soft">Para cubrir los costos fijos</h2>
         {vista.minimo ? (
           <Rango minimo={vista.minimo} maximo={vista.maximo} porDia={vista.diasAbiertos > 0} />
         ) : (
@@ -130,7 +132,7 @@ function Rango({ minimo, maximo, porDia }: PropsRango) {
           </>
         )}
       </p>
-      <ul className="space-y-1 text-base">
+      <ul className="divide-y divide-line border-y border-line text-base">
         <Escenario escenario={minimo} />
         {maximo && !unico && <Escenario escenario={maximo} />}
       </ul>
@@ -140,7 +142,7 @@ function Rango({ minimo, maximo, porDia }: PropsRango) {
 
 function Escenario({ escenario }: { escenario: EscenarioEquilibrio }) {
   return (
-    <li>
+    <li className="py-2">
       <span className="dinero font-semibold">{docenas.format(escenario.docenasDia ?? 0)}</span> por día si todo fuera{' '}
       <strong>{escenario.producto}</strong>
       {escenario.margenUnidad != null && (
@@ -180,26 +182,30 @@ function RangoSemanal({ minimo, maximo }: { minimo: EscenarioEquilibrio; maximo?
 /** The weekly fixed total and the days open (read only: costs in Configuración, days from the week's hours). */
 function Base({ vista }: { vista: EquilibrioVista }) {
   return (
-    <div className="mb-4 grid grid-cols-2 gap-2 sm:mb-5 sm:gap-3 xl:grid-cols-4">
-      <div className="min-w-0 rounded-panel border border-line bg-panel p-3 sm:p-4">
-        <p className="text-xs font-semibold tracking-wider text-soft uppercase">Fijos por semana</p>
-        <p className="dinero mt-1 text-xl font-semibold tracking-tight break-words sm:mt-1.5 sm:text-3xl">
-          {formatPesos(vista.semanalFijos)}
-        </p>
-        <Link to="/configuracion/costos-fijos" className="mt-1 inline-block text-sm font-semibold text-accent underline">
-          Ver en Configuración
-        </Link>
-      </div>
-      <div className="min-w-0 rounded-panel border border-line bg-panel p-3 sm:p-4">
-        <p className="text-xs font-semibold tracking-wider text-soft uppercase">Días por semana</p>
-        <p className="mt-1 text-base font-semibold sm:mt-1.5">
-          Días que abre: <span className="dinero text-xl tracking-tight sm:text-3xl">{vista.diasAbiertos}</span>{' '}
-          <span className="font-normal text-soft">(según la jornada)</span>
-        </p>
-        <Link to="/configuracion" className="mt-1 inline-block text-sm font-semibold text-accent underline">
-          Cambiar en Configuración › Negocio
-        </Link>
-      </div>
-    </div>
+    <GrillaKpis>
+      <Kpi
+        etiqueta="Fijos por semana"
+        valor={formatPesos(vista.semanalFijos)}
+        icono={<IconoMoneda className="size-4.5" />}
+        detalle={
+          <Link to="/configuracion/costos-fijos" className="font-semibold text-accent underline">
+            Ver en Configuración
+          </Link>
+        }
+      />
+      <Kpi
+        etiqueta="Días que abre por semana"
+        valor={String(vista.diasAbiertos)}
+        icono={<IconoReloj className="size-4.5" />}
+        detalle={
+          <>
+            Según la jornada ·{' '}
+            <Link to="/configuracion" className="font-semibold text-accent underline">
+              Cambiar en Configuración › Negocio
+            </Link>
+          </>
+        }
+      />
+    </GrillaKpis>
   )
 }

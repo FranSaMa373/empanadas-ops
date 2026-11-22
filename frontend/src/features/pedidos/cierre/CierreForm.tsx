@@ -7,6 +7,7 @@ import { Button } from '../../../shared/ui/Button'
 import { Card } from '../../../shared/ui/Card'
 import { Field } from '../../../shared/ui/Field'
 import { claseControl } from '../../../shared/ui/controlClases'
+import { IconoCheck } from '../../../shared/ui/icons'
 import { useCerrarCaja, type CierreCajaVista } from './cierreApi'
 import { ConfirmarCierreDialogo } from './ConfirmarCierreDialogo'
 import { parseContado, textoDiferencia } from './cierreVista'
@@ -73,7 +74,7 @@ export function CierreForm({ vista }: { vista: CierreCajaVista }) {
             <Diferencia contado={contadoEfectivo} esperado={vista.esperadoEfectivo} />
           </div>
         </div>
-        <div className="space-y-1">
+        <div className="space-y-1.5">
           <label htmlFor={`${id}-nota`} className="block text-sm font-semibold">
             Nota (opcional)
           </label>
@@ -86,11 +87,12 @@ export function CierreForm({ vista }: { vista: CierreCajaVista }) {
           />
         </div>
         {cerrar.isError && !confirmando && <Alert>{mensajeDeError(cerrar.error)}</Alert>}
-        <div className="flex flex-wrap items-center gap-3">
-          <Button type="submit" className="min-h-12 px-5 text-lg sm:min-h-12" disabled={cerrar.isPending}>
+        <div className="flex flex-col gap-3 border-t border-line pt-4 sm:flex-row sm:items-center sm:justify-between">
+          <p className="text-sm text-soft">Se cierra una sola vez: después no se pueden cobrar ni anular cobros de ese día.</p>
+          <Button type="submit" className="shrink-0" disabled={cerrar.isPending}>
+            <IconoCheck className="size-4.5" />
             {cerrar.isPending ? 'Cerrando…' : 'Cerrar caja'}
           </Button>
-          <p className="text-sm text-soft">Se cierra una sola vez: después no se pueden cobrar ni anular cobros de ese día.</p>
         </div>
       </form>
       {confirmando && contadoMp != null && contadoEfectivo != null && (

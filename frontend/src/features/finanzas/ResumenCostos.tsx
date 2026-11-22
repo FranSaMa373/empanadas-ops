@@ -11,7 +11,7 @@ function costos(n: number): string {
 /** Active fixed costs per week and per month, then the same split by category. */
 export function ResumenCostos({ resumen }: { resumen: ResumenCostosFijos }) {
   return (
-    <div className="mb-4 grid grid-cols-2 gap-2 sm:mb-5 sm:gap-3 xl:grid-cols-4">
+    <div className="mb-5 grid grid-cols-2 gap-2.5 sm:mb-6 sm:gap-4 xl:grid-cols-4">
       <Kpi
         etiqueta="Por semana"
         valor={formatPesos(resumen.semanal)}
@@ -24,8 +24,8 @@ export function ResumenCostos({ resumen }: { resumen: ResumenCostosFijos }) {
         icono={<IconoMoneda className="size-4.5" />}
         detalle="Un mes son 4,33 semanas"
       />
-      <Card className="col-span-2">
-        <h2 className="text-xs font-semibold tracking-wider text-soft uppercase">Por categoría</h2>
+      <Card className="col-span-2 p-3.5 sm:p-5">
+        <h2 className="text-sm font-medium text-soft">Por categoría</h2>
         <ul className="mt-1 divide-y divide-line" aria-label="Costos fijos por categoría">
           {resumen.porCategoria.map((c) => (
             <li key={c.categoria} className="flex flex-wrap items-baseline justify-between gap-x-3 py-1.5">

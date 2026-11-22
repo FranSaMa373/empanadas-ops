@@ -11,7 +11,7 @@ import { PageHeader } from '../../shared/ui/PageHeader'
 import { Cargando, Esqueleto } from '../../shared/ui/Skeleton'
 import { Cabecera, CabeceraTabla, Celda, Fila, GrupoFilas, Tabla } from '../../shared/ui/Tabla'
 import { Tooltip } from '../../shared/ui/Tooltip'
-import { IconoAnular, IconoEditar, IconoMas, IconoReactivar } from '../../shared/ui/icons'
+import { IconoAnular, IconoEditar, IconoMas, IconoOjo, IconoReactivar } from '../../shared/ui/icons'
 import type { TarifaVista } from './catalogoApi'
 import { Inactiva, Precio } from './CeldasCatalogo'
 import { PestaniasCatalogo } from './PestaniasCatalogo'
@@ -64,13 +64,21 @@ export function TarifasPage() {
         <ErrorState error={tarifas.error} title="No se pudieron cargar las tarifas" onRetry={() => void tarifas.refetch()} />
       ) : (
         <>
+          <div className="mb-3 flex min-h-11 flex-wrap items-center justify-between gap-x-3 gap-y-2">
+            <p className="text-sm text-soft">
+              <span className="dinero font-semibold text-ink">{lista.length}</span>{' '}
+              {lista.length === 1 ? 'tarifa' : 'tarifas'}
+              {todas ? '' : lista.length === 1 ? ' activa' : ' activas'}
+            </p>
+            {(inactivas > 0 || todas) && (
+              <Button variant="ghost" onClick={() => fijar('estado', todas ? '' : 'todas', [])}>
+                <IconoOjo className="size-4.5" />
+                {todas ? 'Ocultar inactivas' : `Ver inactivas (${inactivas})`}
+              </Button>
+            )}
+          </div>
           <TablaTarifas lista={lista} acciones={acciones} />
           <ListaTarifasMovil lista={lista} acciones={acciones} />
-          {(inactivas > 0 || todas) && (
-            <Button variant="ghost" className="mt-3" onClick={() => fijar('estado', todas ? '' : 'todas', [])}>
-              {todas ? 'Ocultar inactivas' : `Ver inactivas (${inactivas})`}
-            </Button>
-          )}
         </>
       )}
 
@@ -149,7 +157,7 @@ function TablaTarifas({ lista, acciones }: ListaProps) {
         </Fila>
       </CabeceraTabla>
       {lista.map((tarifa) => (
-        <GrupoFilas key={tarifa.id} className={cn(!tarifa.activo && 'bg-page text-soft')}>
+        <GrupoFilas key={tarifa.id} className={cn(!tarifa.activo && 'text-soft')}>
           <Fila>
             <Celda etiqueta="Tarifa" lado="principal" className="font-semibold">
               <Nombre tarifa={tarifa} />
@@ -177,7 +185,7 @@ function ListaTarifasMovil({ lista, acciones }: ListaProps) {
   return (
     <ListaMovil aria-label="Tarifas">
       {lista.map((tarifa) => (
-        <ItemMovil key={tarifa.id} className={cn(!tarifa.activo && 'bg-page text-soft')}>
+        <ItemMovil key={tarifa.id} className={cn(!tarifa.activo && 'text-soft')}>
           <div className="flex items-start justify-between gap-3">
             <p className="min-w-0 font-semibold break-words">
               <Nombre tarifa={tarifa} />

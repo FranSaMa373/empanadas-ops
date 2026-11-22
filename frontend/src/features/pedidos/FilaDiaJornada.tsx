@@ -1,5 +1,6 @@
 import { Button } from '../../shared/ui/Button'
 import { Input } from '../../shared/ui/Input'
+import { Insignia } from '../../shared/ui/Insignia'
 import { Tooltip } from '../../shared/ui/Tooltip'
 import { IconoMas, IconoQuitar } from '../../shared/ui/icons'
 import { intervaloNuevo, NOMBRE_DIA } from './jornadaVista'
@@ -26,32 +27,32 @@ export function FilaDiaJornada({ dia, intervalos, onCambiar }: Props) {
   }
 
   return (
-    <li className="flex flex-col gap-2 border-b border-line py-2.5 last:border-b-0 sm:flex-row sm:items-start">
+    <li className="flex flex-col gap-2 border-b border-line py-3 last:border-b-0 sm:flex-row sm:items-start">
       <span className="w-28 shrink-0 pt-2 text-base font-semibold" id={`jornada-${dia}`}>
         {nombre}
       </span>
-      <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-4 gap-y-2" aria-labelledby={`jornada-${dia}`} role="group">
-        {intervalos.length === 0 && <span className="pt-0.5 text-base text-soft">Cerrado</span>}
+      <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-2" aria-labelledby={`jornada-${dia}`} role="group">
+        {intervalos.length === 0 && <Insignia tono="apagada">Cerrado</Insignia>}
         {intervalos.map((intervalo, k) => (
-          <span key={k} className="flex items-center gap-1.5">
+          <span key={k} className="flex w-full min-w-0 items-center gap-1.5 sm:w-auto">
             <Input
               type="time"
               step={QUINCE_MINUTOS}
-              className="w-30"
+              className="min-w-0 flex-1 max-sm:px-2 sm:w-36 sm:flex-none"
               aria-label={`${nombre}, horario ${k + 1}: desde`}
               value={intervalo.desde}
               onChange={(e) => cambiar(k, 'desde', e.target.value)}
             />
-            <span aria-hidden="true">–</span>
+            <span aria-hidden="true" className="text-soft">–</span>
             <Input
               type="time"
               step={QUINCE_MINUTOS}
-              className="w-30"
+              className="min-w-0 flex-1 max-sm:px-2 sm:w-36 sm:flex-none"
               aria-label={`${nombre}, horario ${k + 1}: hasta`}
               value={intervalo.hasta}
               onChange={(e) => cambiar(k, 'hasta', e.target.value)}
             />
-            <Tooltip texto="Quitar horario">
+            <Tooltip texto="Quitar horario" alinear="fin">
               <Button
                 variant="ghost"
                 icono
@@ -65,7 +66,7 @@ export function FilaDiaJornada({ dia, intervalos, onCambiar }: Props) {
         ))}
         <Tooltip texto="Agregar horario">
           <Button
-            variant="secondary"
+            variant="ghost"
             icono
             aria-label={`Agregar un horario al ${nombre.toLowerCase()}`}
             onClick={() => onCambiar([...intervalos, intervaloNuevo(intervalos)])}

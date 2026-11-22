@@ -13,7 +13,7 @@ import { PageHeader } from '../../shared/ui/PageHeader'
 import { Cargando, Esqueleto } from '../../shared/ui/Skeleton'
 import { Cabecera, CabeceraTabla, Celda, Fila, GrupoFilas, Tabla } from '../../shared/ui/Tabla'
 import { Tooltip } from '../../shared/ui/Tooltip'
-import { IconoAnular, IconoEditar, IconoMas, IconoMoneda, IconoReactivar } from '../../shared/ui/icons'
+import { IconoAnular, IconoEditar, IconoMas, IconoMoneda, IconoOjo, IconoReactivar } from '../../shared/ui/icons'
 import type { ComboVista, MargenCombo } from './catalogoApi'
 import { Inactiva, RangoCombo } from './CeldasCatalogo'
 import { PestaniasCatalogo } from './PestaniasCatalogo'
@@ -73,22 +73,30 @@ export function CombosPage() {
       ) : combos.isError ? (
         <ErrorState error={combos.error} title="No se pudieron cargar los combos" onRetry={() => void combos.refetch()} />
       ) : combos.data.length === 0 ? (
-        <EmptyState title="Todavía no hay combos" icon={<IconoMoneda className="size-7" />} action={nuevo}>
+        <EmptyState title="Todavía no hay combos" icon={<IconoMoneda className="size-5" />} action={nuevo}>
           Fuera de los combos todo se cobra por unidad. Armá uno para cada oferta: por ejemplo, 2 docenas y media con
           lomo a un precio y otro sin lomo más barato.
         </EmptyState>
       ) : (
         <>
+          <div className="mb-3 flex min-h-11 flex-wrap items-center justify-between gap-x-3 gap-y-2">
+            <p className="text-sm text-soft">
+              <span className="dinero font-semibold text-ink">{lista.length}</span>{' '}
+              {lista.length === 1 ? 'combo' : 'combos'}
+              {todos ? '' : lista.length === 1 ? ' activo' : ' activos'}
+            </p>
+            {(inactivos > 0 || todos) && (
+              <Button variant="ghost" onClick={() => fijar('estado', todos ? '' : 'todos', [])}>
+                <IconoOjo className="size-4.5" />
+                {todos ? 'Ocultar inactivos' : `Ver inactivos (${inactivos})`}
+              </Button>
+            )}
+          </div>
           {lista.length > 0 && (
             <>
               <TablaCombos lista={lista} acciones={acciones} />
               <ListaCombosMovil lista={lista} acciones={acciones} />
             </>
-          )}
-          {(inactivos > 0 || todos) && (
-            <Button variant="ghost" className="mt-3" onClick={() => fijar('estado', todos ? '' : 'todos', [])}>
-              {todos ? 'Ocultar inactivos' : `Ver inactivos (${inactivos})`}
-            </Button>
           )}
         </>
       )}
@@ -156,7 +164,7 @@ function TablaCombos({ lista, acciones }: ListaProps) {
         </Fila>
       </CabeceraTabla>
       {lista.map((combo) => (
-        <GrupoFilas key={combo.id} className={cn(!combo.activo && 'bg-page text-soft')}>
+        <GrupoFilas key={combo.id} className={cn(!combo.activo && 'text-soft')}>
           <Fila>
             <Celda etiqueta="Combo" lado="principal" className="font-semibold">
               <Nombre combo={combo} />
@@ -183,7 +191,7 @@ function ListaCombosMovil({ lista, acciones }: ListaProps) {
   return (
     <ListaMovil aria-label="Combos">
       {lista.map((combo) => (
-        <ItemMovil key={combo.id} className={cn(!combo.activo && 'bg-page text-soft')}>
+        <ItemMovil key={combo.id} className={cn(!combo.activo && 'text-soft')}>
           <div className="flex items-start justify-between gap-3">
             <p className="min-w-0 font-semibold break-words">
               <Nombre combo={combo} />
