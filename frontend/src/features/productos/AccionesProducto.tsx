@@ -4,7 +4,7 @@ import { Tooltip } from '../../shared/ui/Tooltip'
 import { IconoAnular, IconoEditar, IconoEgresar, IconoIngresar, IconoOjo, IconoReactivar } from '../../shared/ui/icons'
 import type { ProductoResumen } from './productosApi'
 
-/** What deactivating or reactivating needs: a list row or the detail panel's product. */
+/** What deactivating or reactivating needs from a product. */
 export type ProductoAccionable = Pick<ProductoResumen, 'id' | 'nombre'>
 
 /** What a row needs from the page: the URL search to keep, the pending action and the balances. */
@@ -25,34 +25,23 @@ export type ListaProps = { lista: ProductoResumen[]; acciones: Acciones }
  * ingresar stock, egresar, desactivar/reactivar. Without a recipe nothing can add stock (the
  * backend refuses), so "Ingresar stock" is disabled and its tooltip says why.
  */
-export function AccionesProducto({
-  producto,
-  acciones,
-  conVerDetalles = true,
-}: {
-  producto: ProductoResumen
-  acciones: Acciones
-  /** False in the table, where the product's name already opens its details. */
-  conVerDetalles?: boolean
-}) {
+export function AccionesProducto({ producto, acciones }: { producto: ProductoResumen; acciones: Acciones }) {
   const ocupado = acciones.ocupadoId === producto.id
   const sinReceta = producto.estadoCosto === 'SIN_RECETA'
   const sinStock = acciones.stockDe(producto) === 0
   return (
     <div className="flex gap-2 sm:justify-end sm:gap-1.5">
-      {conVerDetalles && (
-        <Tooltip texto="Ver detalles">
-          <ButtonLink
-            to={{ pathname: `/productos/${producto.id}`, search: acciones.search }}
-            state={estadoModal}
-            variant="secondary"
-            icono
-            aria-label={`Ver detalles de ${producto.nombre}`}
-          >
-            <IconoOjo className="size-4.5" />
-          </ButtonLink>
-        </Tooltip>
-      )}
+      <Tooltip texto="Ver detalles">
+        <ButtonLink
+          to={{ pathname: `/productos/${producto.id}`, search: acciones.search }}
+          state={estadoModal}
+          variant="secondary"
+          icono
+          aria-label={`Ver detalles de ${producto.nombre}`}
+        >
+          <IconoOjo className="size-4.5" />
+        </ButtonLink>
+      </Tooltip>
       <Tooltip texto="Editar">
         <ButtonLink
           to={{ pathname: `/productos/${producto.id}/editar`, search: acciones.search }}
