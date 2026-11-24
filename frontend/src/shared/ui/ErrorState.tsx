@@ -9,16 +9,22 @@ type Props = {
   onRetry: () => void
 }
 
-/** A failed load: names the problem (the backend's own message) and offers the way out. */
+/**
+ * A failed load, as a quiet inline strip: names the problem (the backend's own message) and
+ * offers the way out on the same line when it fits.
+ */
 export function ErrorState({ error, title = 'No se pudo cargar', onRetry }: Props) {
   return (
-    <Alert>
-      <p className="font-semibold">{title}</p>
-      <p className="mt-0.5">{mensajeDeError(error)}</p>
-      <Button variant="secondary" className="mt-3" onClick={onRetry}>
-        <IconoReintentar className="size-4.5" />
-        Reintentar
-      </Button>
+    <Alert className="items-center">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+        <p className="min-w-0">
+          <span className="font-semibold">{title}.</span> {mensajeDeError(error)}
+        </p>
+        <Button variant="ghost" className="-my-1" onClick={onRetry}>
+          <IconoReintentar className="size-4" />
+          Reintentar
+        </Button>
+      </div>
     </Alert>
   )
 }

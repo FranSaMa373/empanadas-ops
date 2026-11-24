@@ -99,12 +99,12 @@ export function Dialog({ titulo, descripcion, onCerrar, ancho = 'md', cabecera =
         {cabecera ? (
           <header
             className={cn(
-              'flex items-start justify-between gap-3 border-b border-line px-4 sm:px-6',
-              ancho === 'xl' ? 'py-1.5' : 'py-3.5 sm:py-4',
+              'flex items-start justify-between gap-3 border-b border-line px-4 sm:px-5',
+              ancho === 'xl' ? 'py-1.5' : 'py-2.5',
             )}
           >
             <div className="min-w-0">
-              <h2 id={idTitulo} className={cn('font-semibold tracking-tight', ancho === 'xl' ? 'text-lg' : 'text-xl', 'pt-2.5')}>
+              <h2 id={idTitulo} className={cn('text-lg font-semibold tracking-tight', 'pt-1.5 pointer-coarse:pt-2.5')}>
                 {titulo}
               </h2>
               {descripcion && (
@@ -122,7 +122,7 @@ export function Dialog({ titulo, descripcion, onCerrar, ancho = 'md', cabecera =
               className="-mr-2 shrink-0"
               onClick={control.solicitarCierre}
             >
-              <IconoCerrar className="size-4.5" />
+              <IconoCerrar className="size-4" />
             </Button>
           </header>
         ) : (
@@ -139,7 +139,7 @@ export function Dialog({ titulo, descripcion, onCerrar, ancho = 'md', cabecera =
 
 /** Scrollable middle of a dialog. */
 export function CuerpoDialog({ className, children }: { className?: string; children: ReactNode }) {
-  return <div className={cn('min-h-0 flex-1 overflow-y-auto px-4 py-4 sm:px-6 sm:py-5', className)}>{children}</div>
+  return <div className={cn('min-h-0 flex-1 overflow-y-auto px-4 py-3.5 sm:px-5 sm:py-4', className)}>{children}</div>
 }
 
 /**
@@ -148,7 +148,7 @@ export function CuerpoDialog({ className, children }: { className?: string; chil
  */
 export function PieDialog({ children }: { children: ReactNode }) {
   return (
-    <footer className="flex flex-col gap-2.5 border-t border-line bg-panel px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-6">
+    <footer className="flex flex-col gap-2 border-t border-line bg-panel px-4 py-2.5 sm:flex-row sm:items-center sm:justify-between sm:px-5">
       {children}
     </footer>
   )
