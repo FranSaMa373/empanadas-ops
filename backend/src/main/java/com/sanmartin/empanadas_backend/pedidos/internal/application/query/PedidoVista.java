@@ -24,7 +24,7 @@ import java.util.List;
  * @param ahorro            totalPorUnidad − total ("ahorra $ X")
  * @param horno             empanadas to the oven, all products
  * @param fritas            fried empanadas, all products
- * @param avisosStock       what the stock warned when it was printed (S3); empty when nothing
+ * @param avisosStock       what the stock warned when the order was taken (S3); empty when nothing
  */
 public record PedidoVista(@NotNull Long id,
                           @NotNull Integer numero,

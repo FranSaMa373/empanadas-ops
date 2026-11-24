@@ -6,8 +6,9 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * Public port for the orders module (S3, D2): an order's empanadas leave stock when it is printed
- * and come back when it is cancelled. Only the manual order screen may go over the stock; a future
+ * Public port for the orders module (S3, D2): an order's empanadas leave stock when it is taken
+ * (printing never moves stock; it only discounts, once, an order taken before that rule) and come
+ * back when it is cancelled. Only the manual order screen may go over the stock; a future
  * channel (the bot) must ask before calling {@link #descontarPedido}.
  *
  * <p>Both operations run in the caller's transaction (or their own), take the stock locks in the
@@ -19,9 +20,11 @@ public interface StockDePedidos {
     /**
      * Takes the order's empanadas out of stock. For each product whose stock does not cover it, the
      * shortfall is first recorded as a production ingress (origin PRODUCCION_PEDIDO) that spends
-     * the recipe's supplies like "Usar insumos actuales", but never blocks: a short supply goes
-     * down only to 0 (the movement keeps what was needed) and is reported in the result; a product
-     * without recipe gets the shortfall as an ingress without supplies, also reported. Then the
+     * the recipe's supplies like "Usar insumos actuales", but never blocks: a short supply first
+     * gets an automatic ingress of exactly what it lacks (origin AGREGADO_PEDIDO, valued at its
+     * last price; no purchase) and then the full share is spent, so it ends at 0. Each one is
+     * reported in the result; one never bought (no price) is also a warning. A product without
+     * recipe gets the shortfall as an ingress without supplies, also a warning. Then the
      * EGRESO of the ordered quantity (origin PEDIDO, motivo "Pedido N° 37").
      *
      * <p>Calling it again for the same order changes nothing and answers
@@ -36,7 +39,7 @@ public interface StockDePedidos {
                                          Long usuarioId);
 
     /**
-     * Cancellation of a taken order: what {@link #descontarPedido} took leaves an INGRESO back
+     * Cancellation of an order, printed or not: what {@link #descontarPedido} took leaves an INGRESO back
      * (origin CANCELACION_PEDIDO). The automatic production is NOT undone (D2): those empanadas
      * were made and the supplies spent. An order that never took stock returns nothing; calling it
      * twice returns once.

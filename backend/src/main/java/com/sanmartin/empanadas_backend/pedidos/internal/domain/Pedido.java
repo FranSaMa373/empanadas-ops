@@ -152,7 +152,7 @@ public class Pedido extends Auditable {
      * The comanda came out of the printer (S6): TOMADO → EN_PREPARACION. Printing again (a reprint,
      * or two counters printing the same queue) changes nothing.
      *
-     * @return true only the first time: that is when its empanadas must leave stock
+     * @return true only the first time (an order taken before stock moved at creation discounts then)
      */
     public boolean marcarImpreso(Instant ahora) {
         noCancelado();
@@ -164,7 +164,7 @@ public class Pedido extends Auditable {
         return true;
     }
 
-    /** What the stock said when its empanadas left (S3): never blocking, kept to show. */
+    /** What the stock said when its empanadas left (S3, at creation): never blocking, kept to show. */
     public void registrarAvisosStock(List<String> avisos) {
         this.avisosStock = avisos.toArray(String[]::new);
     }
@@ -219,11 +219,10 @@ public class Pedido extends Auditable {
 
     /**
      * A mistake (D2): any state before RETIRADO. A paid order is not cancelled: its payment is
-     * annulled first, so the cash close never counts money of a cancelled order.
-     *
-     * @return true when its empanadas had left stock (it was printed) and must come back
+     * annulled first, so the cash close never counts money of a cancelled order. Whatever stock
+     * it took comes back (the service asks the stock port, which knows what it took).
      */
-    public boolean cancelar(Instant ahora) {
+    public void cancelar(Instant ahora) {
         noCancelado();
         noRetirado();
         if (pago == EstadoPago.PAGADO) {
@@ -231,7 +230,6 @@ public class Pedido extends Auditable {
         }
         estado = EstadoPedido.CANCELADO;
         canceladoEn = ahora;
-        return impresoEn != null;
     }
 
     private void noCancelado() {

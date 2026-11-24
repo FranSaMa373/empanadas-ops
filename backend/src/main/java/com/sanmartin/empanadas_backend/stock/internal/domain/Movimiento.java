@@ -73,6 +73,10 @@ public class Movimiento {
 
     private String motivo;
 
+    /** What an AGREGADO_PEDIDO was valued at: centavos per base unit; null otherwise or when never bought. */
+    @Column(name = "costo_unitario", precision = 18, scale = 6)
+    private BigDecimal costoUnitario;
+
     /** Usuario id; no foreign key, users belong to another module. */
     @Column(name = "registrado_por", nullable = false)
     private Long registradoPor;
@@ -86,6 +90,12 @@ public class Movimiento {
      * @param solicitada signed amount asked when the zero floor cut it, else null
      */
     Movimiento(Stock despues, BigDecimal cantidad, BigDecimal solicitada, ContextoMovimiento contexto) {
+        this(despues, cantidad, solicitada, contexto, null);
+    }
+
+    /** @param costoUnitario only for an AGREGADO_PEDIDO (the database checks it, V21) */
+    Movimiento(Stock despues, BigDecimal cantidad, BigDecimal solicitada, ContextoMovimiento contexto,
+               BigDecimal costoUnitario) {
         if (cantidad.signum() == 0 && solicitada == null) {
             throw new IllegalArgumentException("A movement without quantity only makes sense when the floor cut it");
         }
@@ -98,6 +108,7 @@ public class Movimiento {
         this.motivo = contexto.motivo();
         this.registradoPor = contexto.usuarioId();
         this.registradoEn = contexto.instante();
+        this.costoUnitario = costoUnitario;
         switch (contexto.referencia()) {
             case Referencia.DeCompra compra -> {
                 this.compraId = compra.compraId();

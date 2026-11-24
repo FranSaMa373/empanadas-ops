@@ -144,12 +144,14 @@ class PedidosApiTest extends PedidosApiSoporte {
                 .andExpect(jsonPath("$.cantidadEmpanadas").value(24))
                 .andExpect(jsonPath("$.horno").value(10))
                 .andExpect(jsonPath("$.fritas").value(14))
-                .andExpect(jsonPath("$.avisosStock", empty()))
+                .andExpect(jsonPath("$.avisosStock", contains(
+                        "Carne no tiene receta: se sumaron 14 para el pedido sin descontar insumos",
+                        "Pollo no tiene receta: se sumaron 10 para el pedido sin descontar insumos")))
                 .andExpect(jsonPath("$.impresoEn").value(nullValue())), "$.id");
 
         consultar(empleado, PEDIDOS + "/cola-impresion")
                 .andExpect(jsonPath("$[*].pedido.id", contains((int) id)));
-        assertThat(movimientos()).as("taking an order does not touch the stock").isZero();
+        assertThat(movimientos()).as("taking an order takes its stock: produced and taken, per product").isEqualTo(4);
     }
 
     @Test
@@ -335,7 +337,36 @@ class PedidosApiTest extends PedidosApiSoporte {
     }
 
     @Test
-    void imprimir_descuenta_el_stock_una_vez_y_avisa_lo_que_faltaba_sin_bloquear() throws Exception {
+    void tomar_con_stock_descuenta_al_tomarlo_e_imprimir_no_mueve_nada() throws Exception {
+        preciarComun(PRECIO_UNIDAD);
+        long tapas = crearInsumo("Tapas", "UNIDAD");
+        long carne = crearProducto("Carne");
+        definirReceta(carne, ing(tapas, "1"));
+        cargarStock("productos", carne, "10");
+        long antes = movimientos();
+
+        long id = leer(crearPedido(empleado, null, null, null, linea(carne, 3, 1))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.estado").value("TOMADO"))
+                .andExpect(jsonPath("$.avisosStock", empty())), "$.id");
+        saldoProducto(carne).andExpect(jsonPath("$[0].cantidad").value(6.0));
+        assertThat(movimientos()).as("only the PEDIDO egress").isEqualTo(antes + 1);
+        assertThat(jdbc.queryForObject("SELECT origen FROM movimiento_stock WHERE pedido_id = ?", String.class, id))
+                .isEqualTo("PEDIDO");
+        long tomado = movimientos();
+
+        accion(empleado, id, "impreso").andExpect(status().isOk())
+                .andExpect(jsonPath("$.estado").value("EN_PREPARACION"))
+                .andExpect(jsonPath("$.avisosStock", empty()));
+        accion(empleado, id, "impreso").andExpect(status().isOk());
+        accion(empleado, id, "listo").andExpect(status().isOk());
+        accion(empleado, id, "retirado").andExpect(status().isOk());
+        assertThat(movimientos()).as("printing, reprinting and moving states move nothing").isEqualTo(tomado);
+        saldoProducto(carne).andExpect(jsonPath("$[0].cantidad").value(6.0));
+    }
+
+    @Test
+    void tomar_produce_el_faltante_al_tomarlo_y_imprimir_o_reimprimir_no_mueve_mas() throws Exception {
         preciarComun(PRECIO_UNIDAD);
         long queso = crearInsumo("Queso", "GRAMO");
         long tapas = crearInsumo("Tapas", "UNIDAD");
@@ -343,34 +374,64 @@ class PedidosApiTest extends PedidosApiSoporte {
         long carne = crearProducto("Carne");
         definirReceta(carne, ing(queso, "100"), ing(tapas, "1"));
         cargarStock("productos", carne, "2");
-        long id = pedido("20:30", "María", linea(carne, 3, 2));
         long antes = movimientos();
+
+        long id = leer(crearPedido(duenio, "20:30", "María", null, linea(carne, 3, 2))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.estado").value("TOMADO"))
+                .andExpect(jsonPath("$.impresoEn").value(nullValue()))
+                .andExpect(jsonPath("$.avisosStock", contains(
+                        "Carne: se produjeron 3 para el pedido y se agregaron insumos sin precio (nunca se compraron): "
+                                + "Queso 200 g; Tapas 3 u"))), "$.id");
+        saldoProducto(carne).andExpect(jsonPath("$[0].cantidad").value(0.0));
+        // PRODUCCION_PEDIDO + PEDIDO on Carne; per supply AGREGADO_PEDIDO + CONSUMO_PRODUCCION.
+        assertThat(movimientos()).isEqualTo(antes + 6);
+        assertThat(jdbc.queryForList("SELECT saldo FROM movimiento_stock WHERE origen = 'CONSUMO_PRODUCCION'",
+                java.math.BigDecimal.class)).allSatisfy(s -> assertThat(s).isEqualByComparingTo("0"));
+        long despues = movimientos();
 
         accion(empleado, id, "impreso")
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.estado").value("EN_PREPARACION"))
                 .andExpect(jsonPath("$.impresoEn").value(not(nullValue())))
-                .andExpect(jsonPath("$.avisosStock", hasSize(1)))
-                .andExpect(jsonPath("$.avisosStock[0]").value(org.hamcrest.Matchers.startsWith(
-                        "Carne: se produjeron 3 para el pedido y no alcanzaron los insumos")));
-        saldoProducto(carne).andExpect(jsonPath("$[0].cantidad").value(0.0));
-        long despues = movimientos();
-        assertThat(despues).isGreaterThan(antes);
-
+                .andExpect(jsonPath("$.avisosStock", hasSize(1)));
         accion(empleado, id, "impreso")
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.estado").value("EN_PREPARACION"))
                 .andExpect(jsonPath("$.avisosStock", hasSize(1)));
-        assertThat(movimientos()).as("printing again moves nothing").isEqualTo(despues);
+        assertThat(movimientos()).as("printing and reprinting move nothing").isEqualTo(despues);
         saldoProducto(carne).andExpect(jsonPath("$[0].cantidad").value(0.0));
         consultar(PEDIDOS + "/cola-impresion").andExpect(jsonPath("$", empty()));
         consultar(PEDIDOS + "/{id}", id).andExpect(jsonPath("$.avisosStock", hasSize(1)));
     }
 
     @Test
-    void cancelar_un_pedido_impreso_devuelve_sus_empanadas_y_uno_sin_imprimir_no_mueve_stock() throws Exception {
+    void un_pedido_tomado_antes_del_cambio_descuenta_una_vez_al_imprimirlo() throws Exception {
         preciarComun(PRECIO_UNIDAD);
         long tapas = crearInsumo("Tapas", "UNIDAD");
+        long carne = crearProducto("Carne");
+        definirReceta(carne, ing(tapas, "1"));
+        long id = pedido(null, null, linea(carne, 4, 0));
+        // As if it had been taken before stock moved at creation: no movement points to it.
+        jdbc.update("DELETE FROM movimiento_stock");
+        jdbc.update("DELETE FROM saldo_stock");
+        cargarStock("productos", carne, "10");
+        long antes = movimientos();
+
+        accion(id, "impreso").andExpect(status().isOk()).andExpect(jsonPath("$.avisosStock", empty()));
+        saldoProducto(carne).andExpect(jsonPath("$[0].cantidad").value(6.0));
+        assertThat(movimientos()).isEqualTo(antes + 1);
+
+        accion(id, "impreso").andExpect(status().isOk());
+        assertThat(movimientos()).as("a reprint does not discount again").isEqualTo(antes + 1);
+        saldoProducto(carne).andExpect(jsonPath("$[0].cantidad").value(6.0));
+    }
+
+    @Test
+    void cancelar_devuelve_una_vez_las_empanadas_impreso_o_no_y_la_produccion_queda() throws Exception {
+        preciarComun(PRECIO_UNIDAD);
+        long tapas = crearInsumo("Tapas", "UNIDAD");
+        cargarStock("insumos", tapas, "100");
         long carne = crearProducto("Carne");
         definirReceta(carne, ing(tapas, "1"));
         cargarStock("productos", carne, "10");
@@ -384,13 +445,26 @@ class PedidosApiTest extends PedidosApiSoporte {
                 .andExpect(jsonPath("$.canceladoEn").value(not(nullValue())));
         saldoProducto(carne).andExpect(jsonPath("$[0].cantidad").value(10.0));
 
+        // Not printed, but discounted when taken: cancelling gives it back, once.
         long tomado = pedido(null, null, linea(carne, 2, 0));
+        saldoProducto(carne).andExpect(jsonPath("$[0].cantidad").value(8.0));
         long antes = movimientos();
         accion(tomado, "cancelar").andExpect(status().isOk()).andExpect(jsonPath("$.estado").value("CANCELADO"));
-        assertThat(movimientos()).isEqualTo(antes);
+        saldoProducto(carne).andExpect(jsonPath("$[0].cantidad").value(10.0));
+        assertThat(movimientos()).as("one CANCELACION_PEDIDO").isEqualTo(antes + 1);
+        accion(tomado, "cancelar").andExpect(status().isConflict());
         accion(tomado, "impreso").andExpect(status().isConflict())
                 .andExpect(jsonPath("$.detail").value("El pedido N° 2 está cancelado"));
-        assertThat(movimientos()).isEqualTo(antes);
+        assertThat(movimientos()).isEqualTo(antes + 1);
+        saldoProducto(carne).andExpect(jsonPath("$[0].cantidad").value(10.0));
+
+        // A shortfall produced when taking stays after cancelling: only what the order took comes back.
+        long grande = pedido(null, null, linea(carne, 12, 0));
+        saldoProducto(carne).andExpect(jsonPath("$[0].cantidad").value(0.0));
+        accion(grande, "cancelar").andExpect(status().isOk());
+        saldoProducto(carne).andExpect(jsonPath("$[0].cantidad").value(12.0));
+        assertThat(jdbc.queryForObject("SELECT cantidad FROM saldo_stock WHERE tipo_item = 'INSUMO' AND item_id = ?",
+                java.math.BigDecimal.class, tapas)).isEqualByComparingTo("98");
     }
 
     // ---------- states and payment (S4) ----------

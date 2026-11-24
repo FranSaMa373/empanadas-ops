@@ -1507,7 +1507,7 @@ export interface components {
             /** @enum {string} */
             tipo: "INGRESO" | "EGRESO";
             /** @enum {string} */
-            origen: "COMPRA" | "ANULACION_COMPRA" | "CORRECCION_COMPRA" | "EGRESO_MANUAL" | "AJUSTE" | "PRODUCCION" | "INGRESO_MANUAL" | "CONSUMO_PRODUCCION" | "PEDIDO" | "PRODUCCION_PEDIDO" | "CANCELACION_PEDIDO";
+            origen: "COMPRA" | "ANULACION_COMPRA" | "CORRECCION_COMPRA" | "EGRESO_MANUAL" | "AJUSTE" | "PRODUCCION" | "INGRESO_MANUAL" | "CONSUMO_PRODUCCION" | "PEDIDO" | "PRODUCCION_PEDIDO" | "CANCELACION_PEDIDO" | "AGREGADO_PEDIDO";
             cantidad: number;
             solicitada?: number;
             saldo: number;
@@ -1518,6 +1518,7 @@ export interface components {
             loteId?: number;
             motivo?: string;
             usuario: string;
+            costoUnitario?: number;
         };
         PaginaMovimientoVista: {
             contenido: components["schemas"]["MovimientoVista"][];
@@ -3289,7 +3290,7 @@ export interface operations {
                 itemId?: number;
                 /** @description INGRESO or EGRESO */
                 movimiento?: "INGRESO" | "EGRESO";
-                origen?: "COMPRA" | "ANULACION_COMPRA" | "CORRECCION_COMPRA" | "EGRESO_MANUAL" | "AJUSTE" | "PRODUCCION" | "INGRESO_MANUAL" | "CONSUMO_PRODUCCION" | "PEDIDO" | "PRODUCCION_PEDIDO" | "CANCELACION_PEDIDO";
+                origen?: "COMPRA" | "ANULACION_COMPRA" | "CORRECCION_COMPRA" | "EGRESO_MANUAL" | "AJUSTE" | "PRODUCCION" | "INGRESO_MANUAL" | "CONSUMO_PRODUCCION" | "PEDIDO" | "PRODUCCION_PEDIDO" | "CANCELACION_PEDIDO" | "AGREGADO_PEDIDO";
                 /**
                  * @description <campo>,<asc|desc>; campo: fecha, tipo, origen, cantidad, saldo
                  * @example fecha,desc

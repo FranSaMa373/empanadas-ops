@@ -194,15 +194,17 @@ class PedidoTest {
     }
 
     @Test
-    void cancelar_informa_si_habia_tomado_stock_y_un_pedido_cobrado_no_se_cancela() {
+    void cancelar_vale_impreso_o_no_y_un_pedido_cobrado_no_se_cancela() {
+        // Whether stock comes back is the stock port's call (what the order took), not the print.
         Pedido sinImprimir = pedido();
-        assertThat(sinImprimir.cancelar(AHORA)).isFalse();
+        sinImprimir.cancelar(AHORA);
+        assertThat(sinImprimir.getEstado()).isEqualTo(EstadoPedido.CANCELADO);
         assertThat(sinImprimir.getCanceladoEn()).isEqualTo(AHORA);
 
         Pedido impreso = pedido();
         impreso.marcarImpreso(AHORA);
         impreso.listo();
-        assertThat(impreso.cancelar(AHORA)).as("its empanadas must come back").isTrue();
+        impreso.cancelar(AHORA);
         assertThat(impreso.getEstado()).isEqualTo(EstadoPedido.CANCELADO);
 
         Pedido cobrado = pedido();

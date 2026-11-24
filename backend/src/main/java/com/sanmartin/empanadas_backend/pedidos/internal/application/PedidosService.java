@@ -24,6 +24,8 @@ import com.sanmartin.empanadas_backend.productos.RecetasProductos;
 import com.sanmartin.empanadas_backend.shared.exception.ConflictoException;
 import com.sanmartin.empanadas_backend.shared.exception.DatoInvalidoException;
 import com.sanmartin.empanadas_backend.shared.exception.NoEncontradoException;
+import com.sanmartin.empanadas_backend.stock.CantidadProductoPedido;
+import com.sanmartin.empanadas_backend.stock.ResultadoPedidoStock;
 import com.sanmartin.empanadas_backend.stock.StockDePedidos;
 import jakarta.validation.constraints.NotNull;
 import lombok.RequiredArgsConstructor;
@@ -52,8 +54,9 @@ import java.util.stream.Collectors;
  * <p>Every transition loads the order with its row locked (SELECT … FOR UPDATE) and checks the
  * current state there, so no optimistic version is needed in the requests: two counters pressing
  * at once run one after the other and the second gets the 409 of the state the first left. The
- * stock of an order is taken (print) and given back (cancel) under that same lock, as the stock
- * port asks.
+ * stock of an order is taken when it is created (in the same transaction, before anyone else can
+ * see it) and given back on cancel under the order's lock, as the stock port asks. Printing and
+ * moving between states never move stock.
  */
 @Service
 @Validated
@@ -117,7 +120,9 @@ public class PedidosService {
     /**
      * A new order in TOMADO: it waits in the print queue (S6). Priced now with the summed quantity
      * per product and the combos applied automatically unless {@code usarCombos} is false ("Quitar
-     * combo"); prices, combos, totals and names are frozen on it (D3).
+     * combo"); prices, combos, totals and names are frozen on it (D3). Its empanadas leave stock now
+     * ("Al tomar el pedido"), producing the shortfall without ever blocking (S3); the warnings are
+     * stored on it.
      *
      * @param retiraA     null = Mostrador; otherwise a 15-minute slot after now inside today's intervals (S15)
      * @param usarCombos  null = true
@@ -155,8 +160,10 @@ public class PedidosService {
         LocalDate fecha = DiaDeNegocio.fecha(ahora);
         // Last: the day's number stays locked only while the order is saved.
         int numero = numeros.tomarSiguiente(fecha);
-        Pedido pedido = Pedido.tomar(fecha, numero, retiraA, nombre, telefono, conCombos, nuevas, precio.total(),
-                precio.totalPorUnidad(), combos, usuarioId);
+        Pedido pedido = pedidos.saveAndFlush(Pedido.tomar(fecha, numero, retiraA, nombre, telefono, conCombos, nuevas,
+                precio.total(), precio.totalPorUnidad(), combos, usuarioId));
+        ResultadoPedidoStock r = stock.descontarPedido(pedido.getId(), numero, cantidadesStock(pedido), usuarioId);
+        pedido.registrarAvisosStock(r.avisos());
         return PedidosVistas.vista(pedidos.saveAndFlush(pedido));
     }
 
@@ -194,13 +201,15 @@ public class PedidosService {
         return PedidosVistas.vista(pedidos.saveAndFlush(p));
     }
 
-    /** A mistake (D2): a printed order gives its empanadas back (the automatic production stays). */
+    /**
+     * A mistake (D2): the order gives back whatever empanadas it took, printed or not (the automatic
+     * production stays). One taken before stock moved at creation and never printed took nothing.
+     */
     @Transactional
     public PedidoVista cancelar(@NotNull Long id, @NotNull Long usuarioId) {
         Pedido p = bloquear(id);
-        if (p.cancelar(clock.instant())) {
-            stock.devolverPedido(p.getId(), p.getNumeroDelDia(), usuarioId);
-        }
+        p.cancelar(clock.instant());
+        stock.devolverPedido(p.getId(), p.getNumeroDelDia(), usuarioId);
         return PedidosVistas.vista(pedidos.saveAndFlush(p));
     }
 
@@ -242,6 +251,10 @@ public class PedidosService {
             suma[1] = Math.addExact(suma[1], frita);
         }
         return porProducto;
+    }
+
+    static List<CantidadProductoPedido> cantidadesStock(Pedido p) {
+        return p.getLineas().stream().map(l -> new CantidadProductoPedido(l.getProductoId(), l.cantidad())).toList();
     }
 
     private static List<CantidadProducto> cantidades(Map<Long, int[]> porProducto) {

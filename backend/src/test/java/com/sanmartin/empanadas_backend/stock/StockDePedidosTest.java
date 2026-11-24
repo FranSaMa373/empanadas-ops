@@ -163,6 +163,19 @@ class StockDePedidosTest {
         return "{\"insumoId\":%d,\"cantidad\":%s}".formatted(insumoId, cantidad);
     }
 
+    private void comprar(long insumoId, String cantidad, String unidad, long costoCentavos) throws Exception {
+        json(post("/api/compras"), """
+                {"fecha":"%s","proveedor":"Mayorista","items":[
+                  {"insumoId":%d,"cantidad":%s,"unidad":"%s","costoCentavos":%d}]}
+                """.formatted(java.time.LocalDate.now(java.time.ZoneId.of("America/Argentina/Buenos_Aires")),
+                insumoId, cantidad, unidad, costoCentavos))
+                .andExpect(status().isCreated());
+    }
+
+    private long compras() {
+        return jdbc.queryForObject("SELECT count(*) FROM compra", Long.class);
+    }
+
     private ResultActions saldoDe(String tipo, long itemId) throws Exception {
         return mvc.perform(get("/api/stock/saldos").param("tipo", tipo).param("ids", String.valueOf(itemId)).with(duenio))
                 .andExpect(status().isOk());
@@ -291,43 +304,111 @@ class StockDePedidosTest {
     }
 
     @Test
-    void un_insumo_que_no_alcanza_no_bloquea_queda_en_cero_y_avisa() throws Exception {
-        Escenario e = carne("0", "100", "0");
+    void un_insumo_que_no_alcanza_se_agrega_al_ultimo_precio_y_se_consume_entero_sin_compra() throws Exception {
+        long queso = crearInsumo("Queso", "GRAMO");
+        long tapas = crearInsumo("Tapas", "UNIDAD");
+        comprar(queso, "100", "GRAMO", 50_000);  // 500 centavos per gram
+        comprar(tapas, "1", "UNIDAD", 10_000);   // 10000 centavos per tapa
+        long carne = crearProducto("Carne");
+        definirReceta(carne, 1, ing(queso, "100"), ing(tapas, "1"));
+        long compras = compras();
 
-        ResultadoPedidoStock r = stock.descontarPedido(PEDIDO, 41, lineas(e.carne(), 3), usuarioId);
+        ResultadoPedidoStock r = stock.descontarPedido(PEDIDO, 41, lineas(carne, 3), usuarioId);
 
         StockProductoPedido p = r.productos().getFirst();
         assertThat(p.producidas()).isEqualByComparingTo("3");
         assertThat(p.egresadas()).isEqualByComparingTo("3");
         assertThat(p.insumosFaltantes()).hasSize(2);
-        InsumoFaltantePedido queso = p.insumosFaltantes().get(0);
-        assertThat(queso.insumoId()).isEqualTo(e.queso());
-        assertThat(queso.insumo()).isEqualTo("Queso");
-        assertThat(queso.unidad()).isEqualTo("g");
-        assertThat(queso.necesario()).isEqualByComparingTo("300");
-        assertThat(queso.descontado()).isEqualByComparingTo("100");
-        InsumoFaltantePedido tapas = p.insumosFaltantes().get(1);
-        assertThat(tapas.insumo()).isEqualTo("Tapas");
-        assertThat(tapas.unidad()).isEqualTo("u");
-        assertThat(tapas.necesario()).isEqualByComparingTo("3");
-        assertThat(tapas.descontado()).isEqualByComparingTo("0");
+        InsumoFaltantePedido q = p.insumosFaltantes().get(0);
+        assertThat(q.insumoId()).isEqualTo(queso);
+        assertThat(q.insumo()).isEqualTo("Queso");
+        assertThat(q.unidad()).isEqualTo("g");
+        assertThat(q.necesario()).isEqualByComparingTo("300");
+        assertThat(q.agregado()).isEqualByComparingTo("200");
+        assertThat(q.costoUnitario()).isEqualByComparingTo("500");
+        InsumoFaltantePedido t = p.insumosFaltantes().get(1);
+        assertThat(t.insumo()).isEqualTo("Tapas");
+        assertThat(t.necesario()).isEqualByComparingTo("3");
+        assertThat(t.agregado()).isEqualByComparingTo("2");
+        assertThat(t.costoUnitario()).isEqualByComparingTo("10000");
+        assertThat(r.avisos()).as("a supply with a last price is added silently").isEmpty();
+
+        long lote = leerLong(movimientosDe("PRODUCTO", carne)
+                .andExpect(jsonPath("$.contenido[1].origen").value("PRODUCCION_PEDIDO")), "$.contenido[1].id");
+        saldoDe("INSUMO", queso).andExpect(jsonPath("$[0].cantidad").value(0.0));
+        movimientosDe("INSUMO", queso)
+                .andExpect(jsonPath("$.total").value(3))
+                .andExpect(jsonPath("$.contenido[*].origen", contains("CONSUMO_PRODUCCION", "AGREGADO_PEDIDO", "COMPRA")))
+                .andExpect(jsonPath("$.contenido[0].cantidad").value(-300.0))
+                .andExpect(jsonPath("$.contenido[0].solicitada").value(nullValue()))
+                .andExpect(jsonPath("$.contenido[0].saldo").value(0.0))
+                .andExpect(jsonPath("$.contenido[0].loteId").value(lote))
+                .andExpect(jsonPath("$.contenido[0].costoUnitario").value(nullValue()))
+                .andExpect(jsonPath("$.contenido[1].tipo").value("INGRESO"))
+                .andExpect(jsonPath("$.contenido[1].cantidad").value(200.0))
+                .andExpect(jsonPath("$.contenido[1].saldo").value(300.0))
+                .andExpect(jsonPath("$.contenido[1].costoUnitario").value(500.0))
+                .andExpect(jsonPath("$.contenido[1].loteId").value(lote))
+                .andExpect(jsonPath("$.contenido[1].compraId").value(nullValue()))
+                .andExpect(jsonPath("$.contenido[1].motivo").value("3 × Carne"))
+                .andExpect(jsonPath("$.contenido[1].usuario").value("Dueño"));
+        saldoDe("INSUMO", tapas).andExpect(jsonPath("$[0].cantidad").value(0.0));
+        movimientosDe("INSUMO", tapas)
+                .andExpect(jsonPath("$.contenido[*].origen", contains("CONSUMO_PRODUCCION", "AGREGADO_PEDIDO", "COMPRA")))
+                .andExpect(jsonPath("$.contenido[*].cantidad", contains(-3.0, 2.0, 1.0)))
+                .andExpect(jsonPath("$.contenido[1].costoUnitario").value(10000.0));
+        assertThat(compras()).as("no purchase is recorded").isEqualTo(compras);
+    }
+
+    @Test
+    void un_insumo_sin_precio_se_agrega_igual_y_avisa() throws Exception {
+        Escenario e = carne("0", "100", "0");
+
+        ResultadoPedidoStock r = stock.descontarPedido(PEDIDO, 41, lineas(e.carne(), 3), usuarioId);
+
+        StockProductoPedido p = r.productos().getFirst();
+        assertThat(p.insumosFaltantes()).extracting(InsumoFaltantePedido::agregado)
+                .usingElementComparator(java.math.BigDecimal::compareTo)
+                .containsExactly(new java.math.BigDecimal("200"), new java.math.BigDecimal("3"));
+        assertThat(p.insumosFaltantes()).extracting(InsumoFaltantePedido::costoUnitario).containsOnlyNulls();
         assertThat(r.avisos()).containsExactly(
-                "Carne: se produjeron 3 para el pedido y no alcanzaron los insumos: "
-                        + "Queso (se necesitaban 300 g, se descontaron 100 g); Tapas (se necesitaban 3 u, se descontaron 0 u)");
+                "Carne: se produjeron 3 para el pedido y se agregaron insumos sin precio (nunca se compraron): "
+                        + "Queso 200 g; Tapas 3 u");
 
         saldoDe("PRODUCTO", e.carne()).andExpect(jsonPath("$[0].cantidad").value(0.0));
         saldoDe("INSUMO", e.queso()).andExpect(jsonPath("$[0].cantidad").value(0.0));
         movimientosDe("INSUMO", e.queso())
-                .andExpect(jsonPath("$.contenido[0].origen").value("CONSUMO_PRODUCCION"))
-                .andExpect(jsonPath("$.contenido[0].cantidad").value(-100.0))
-                .andExpect(jsonPath("$.contenido[0].solicitada").value(-300.0))
-                .andExpect(jsonPath("$.contenido[0].saldo").value(0.0));
+                .andExpect(jsonPath("$.contenido[*].origen", contains("CONSUMO_PRODUCCION", "AGREGADO_PEDIDO", "AJUSTE")))
+                .andExpect(jsonPath("$.contenido[*].cantidad", contains(-300.0, 200.0, 100.0)))
+                .andExpect(jsonPath("$.contenido[1].costoUnitario").value(nullValue()));
         saldoDe("INSUMO", e.tapas()).andExpect(jsonPath("$[0].cantidad").value(0.0));
         movimientosDe("INSUMO", e.tapas())
-                .andExpect(jsonPath("$.total").value(1))
-                .andExpect(jsonPath("$.contenido[0].tipo").value("EGRESO"))
-                .andExpect(jsonPath("$.contenido[0].cantidad").value(0.0))
-                .andExpect(jsonPath("$.contenido[0].solicitada").value(-3.0));
+                .andExpect(jsonPath("$.contenido[*].origen", contains("CONSUMO_PRODUCCION", "AGREGADO_PEDIDO")))
+                .andExpect(jsonPath("$.contenido[*].cantidad", contains(-3.0, 3.0)));
+
+        // The movements screen filters the new origin and words it first ("Agregado por pedido").
+        mvc.perform(get("/api/stock/movimientos").param("tipo", "INSUMO").param("origen", "AGREGADO_PEDIDO").with(duenio))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.total").value(2));
+        mvc.perform(get("/api/stock/movimientos").param("tipo", "INSUMO").param("itemId", String.valueOf(e.queso()))
+                        .param("orden", "origen,asc").with(duenio))
+                .andExpect(jsonPath("$.contenido[*].origen", contains("AGREGADO_PEDIDO", "AJUSTE", "CONSUMO_PRODUCCION")));
+    }
+
+    @Test
+    void dos_productos_que_comparten_un_insumo_faltante_lo_agregan_cada_uno() throws Exception {
+        Escenario e = carne("0", "50", "10");
+        long jyq = crearProducto("Jamón y queso");
+        definirReceta(jyq, 1, ing(e.queso(), "50"));
+
+        stock.descontarPedido(PEDIDO, 7, lineas(e.carne(), 1, jyq, 2), usuarioId);
+
+        // Carne first (lower id): 100 g needed, 50 there → +50; then Jamón y queso: 100 g needed, 0 there → +100.
+        saldoDe("INSUMO", e.queso()).andExpect(jsonPath("$[0].cantidad").value(0.0));
+        movimientosDe("INSUMO", e.queso())
+                .andExpect(jsonPath("$.contenido[*].origen", contains("CONSUMO_PRODUCCION", "AGREGADO_PEDIDO",
+                        "CONSUMO_PRODUCCION", "AGREGADO_PEDIDO", "AJUSTE")))
+                .andExpect(jsonPath("$.contenido[*].cantidad", contains(-100.0, 100.0, -100.0, 50.0, 50.0)));
     }
 
     @Test

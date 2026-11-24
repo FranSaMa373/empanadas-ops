@@ -1,5 +1,5 @@
 import type { UnidadBase } from '../abastecimiento/abastecimientoApi'
-import { formatCantidad } from '../abastecimiento/unidades'
+import { formatCantidad, formatCostoUnitario } from '../abastecimiento/unidades'
 import type { Movimiento, Operacion, OrigenMovimiento, TipoItem, TipoMovimiento } from './stockApi'
 
 /**
@@ -58,6 +58,7 @@ const textoOrigen: Record<OrigenMovimiento, string> = {
   PEDIDO: 'Pedido',
   PRODUCCION_PEDIDO: 'Producción por pedido',
   CANCELACION_PEDIDO: 'Cancelación de pedido',
+  AGREGADO_PEDIDO: 'Agregado por pedido',
 }
 
 /**
@@ -70,6 +71,7 @@ export const filtroOrigen: Record<TipoItem, Partial<Record<OrigenMovimiento, str
     ANULACION_COMPRA: 'Anulaciones de compra',
     CORRECCION_COMPRA: 'Correcciones de compra',
     CONSUMO_PRODUCCION: 'Producción',
+    AGREGADO_PEDIDO: 'Agregados por pedido',
     AJUSTE: 'Ajustes',
     INGRESO_MANUAL: 'Manuales (ingresos)',
     EGRESO_MANUAL: 'Manuales (egresos)',
@@ -103,12 +105,18 @@ export function origenDe(movimiento: Movimiento): { texto: string; compra: { id:
 }
 
 /**
- * When the zero floor cut a movement, it keeps what was asked (without sign, like the quantity):
- * - a purchase's undo: "se pidió 5 kg; el resto ya se había consumido";
- * - the supplies of an order's production (S3, never blocking): "se necesitaban 300 g; no había más".
- * Null when nothing was cut.
+ * The second line under a movement's quantity, or null:
+ * - a supply an order's production lacked, added automatically: "al último precio, $ 5.000 / kg",
+ *   or "sin precio: nunca se compró";
+ * - when the zero floor cut a movement, what was asked (without sign, like the quantity):
+ *   a purchase's undo "se pidió 5 kg; el resto ya se había consumido"; the supplies of an order's
+ *   production before supplies were added automatically, "se necesitaban 300 g; no había más".
  */
 export function trazaSolicitada(movimiento: Movimiento): string | null {
+  if (movimiento.origen === 'AGREGADO_PEDIDO') {
+    if (movimiento.costoUnitario == null) return 'sin precio: nunca se compró'
+    return `al último precio, ${formatCostoUnitario(movimiento.costoUnitario, movimiento.unidadBase ?? 'UNIDAD').principal}`
+  }
   if (movimiento.solicitada == null) return null
   const pedida = formatCantidadMovimiento(movimiento.solicitada, movimiento.unidadBase)
   if (movimiento.origen === 'CONSUMO_PRODUCCION') return `se necesitaban ${pedida}; no había más`
