@@ -36,9 +36,10 @@ export function PieToma(props: Props) {
       <div className="flex min-w-0 flex-1 items-center gap-1 text-sm">
         <Combo {...props} />
       </div>
-      <div className="flex items-center gap-3 max-sm:basis-full">
+      {/* S14 of ajustes-pedidos: why it is blocked shows on phones too, one short line above the button. */}
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 max-sm:basis-full">
         {falta && (
-          <p id="toma-falta" className="text-sm text-soft max-sm:hidden">
+          <p id="toma-falta" className="min-w-0 truncate text-sm text-soft max-sm:basis-full">
             {falta}
           </p>
         )}

@@ -42,7 +42,13 @@ export function NuevoMovimientoDialogo({ tipo, lista, items, error, onReintentar
   const saldos = useSaldos(tipo)
 
   return (
-    <Dialog titulo="Nuevo movimiento" ancho="lg" onCerrar={cerrar}>
+    <Dialog
+      titulo="Nuevo movimiento"
+      // S14 of ajustes-pedidos: one request, all lines or none.
+      descripcion={tipo === 'INSUMO' ? 'Se guardan todos o ninguno.' : 'Se guardan todas o ninguna.'}
+      ancho="lg"
+      onCerrar={cerrar}
+    >
       {error != null ? (
         <SoloCerrar onCerrar={cerrar}>
           <ErrorState

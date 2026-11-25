@@ -11,12 +11,12 @@ type Props = {
   onSumar: (producto: ProductoToma, columna: Columna, delta: number) => void
 }
 
+// S11 of ajustes-pedidos: plain soft text, orange under a dozen, red when the order goes over it.
 const tonoStock: Record<NivelStock['tono'], string> = {
-  mucho: 'text-ok',
   hay: 'text-soft',
   pocas: 'text-accent',
-  apagado: 'text-soft',
-  pasado: 'text-accent',
+  sin: 'text-soft',
+  pasado: 'text-danger',
 }
 
 /**
@@ -104,7 +104,9 @@ function Fila({
           </b>
           {largo && <small className="min-w-0 truncate text-xs text-soft">{producto.nombre}</small>}
         </p>
-        <p className={cn('dinero text-xs font-semibold whitespace-nowrap', tonoStock[nivel.tono])}>{nivel.texto}</p>
+        <p data-stock className={cn('dinero text-xs font-semibold whitespace-nowrap', tonoStock[nivel.tono])}>
+          {nivel.texto}
+        </p>
       </div>
       <Contador producto={producto} columna="h" valor={cantidades[producto.id]?.h ?? 0} onSumar={onSumar} />
       <Contador producto={producto} columna="f" valor={cantidades[producto.id]?.f ?? 0} onSumar={onSumar} />
@@ -128,14 +130,13 @@ function Contador({
   onSumar: Props['onSumar']
 }) {
   const horno = columna === 'h'
-  const tipo = horno ? 'al horno' : 'fritas'
-  const una = horno ? 'al horno' : 'frita'
+  const tipo = horno ? 'horno' : 'frita'
   return (
     <div role="group" aria-label={`${producto.nombre} ${tipo}`} className="flex items-center justify-center gap-1">
       <button
         type="button"
         className={botonContador}
-        aria-label={`Quitar una de ${producto.nombre} ${una}`}
+        aria-label={`Quitar una de ${producto.nombre} ${tipo}`}
         aria-disabled={valor === 0}
         onClick={() => valor > 0 && onSumar(producto, columna, -1)}
       >
@@ -155,7 +156,7 @@ function Contador({
       <button
         type="button"
         className={botonContador}
-        aria-label={`Sumar una de ${producto.nombre} ${una}, van ${valor}`}
+        aria-label={`Sumar una de ${producto.nombre} ${tipo}, van ${valor}`}
         onClick={() => onSumar(producto, columna, 1)}
       >
         <IconoSumar className="size-5" />

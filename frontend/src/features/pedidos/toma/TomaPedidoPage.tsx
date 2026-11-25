@@ -20,6 +20,7 @@ import { PieToma } from './PieToma'
 import {
   faltaParaImprimir,
   faltaParaSeguir,
+  horariosCada5,
   lineasDe,
   MOSTRADOR,
   pedidasDe,
@@ -69,7 +70,11 @@ export function TomaPedido() {
   const { rechazos, descartarRechazos } = useColaImpresion(undefined, false)
 
   const productos = useMemo(() => toma.data?.productos ?? [], [toma.data])
-  const horarios = useMemo(() => toma.data?.horarios ?? [], [toma.data])
+  // Every 5 minutes (S13 of ajustes-pedidos), from today's intervals and the server's clock.
+  const horarios = useMemo(
+    () => horariosCada5(toma.data?.jornada ?? [], toma.data?.ahora, toma.data?.horarios ?? []),
+    [toma.data],
+  )
   // A chosen slot that has already passed (the screen stayed open) is no longer valid.
   const retiroValido: Retiro = retiro === null || retiro === MOSTRADOR || horarios.includes(retiro) ? retiro : null
   const { horno, fritas, total: cantidad } = totales(cantidades)
@@ -99,10 +104,10 @@ export function TomaPedido() {
     setError(null)
     const c = nuevas[p.id] ?? { h: 0, f: 0 }
     const pedidas = pedidasDe(nuevas, p.id)
-    const hecho = `${p.nombre}: ${c.h} al horno, ${c.f} frita${c.f === 1 ? '' : 's'}.`
+    const hecho = `${p.nombre}: ${c.h} horno, ${c.f} frita${c.f === 1 ? '' : 's'}.`
     // S3: the manual screen may go over the stock; it warns, it does not block.
     if (delta > 0 && pedidas > p.stock) {
-      setAviso({ tono: 'falta', texto: `${hecho} Hoy hay ${p.stock}: el resto se hace en el momento.` })
+      setAviso({ tono: 'falta', texto: `${hecho} Stock: ${p.stock - pedidas}, el resto se hace en el momento.` })
     } else {
       setAviso({ tono: 'normal', texto: hecho })
     }

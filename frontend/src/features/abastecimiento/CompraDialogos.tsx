@@ -185,7 +185,13 @@ export function EditarCompraDialogo() {
   const ofrecidos = insumos.data?.filter((i) => i.activo || enLaCompra.has(i.id)) ?? []
 
   return (
-    <Dialog titulo={titulo} ancho="lg" onCerrar={cerrar}>
+    <Dialog
+      titulo={titulo}
+      // S14 of ajustes-pedidos: saving does not add a purchase, it replaces this one.
+      descripcion={original && !original.anulada ? 'Reemplaza a la compra actual.' : undefined}
+      ancho="lg"
+      onCerrar={cerrar}
+    >
       {noExiste(id, compra.error) ? (
         <CompraInexistente onCerrar={cerrar} />
       ) : compra.isPending || insumos.isPending ? (

@@ -8,8 +8,8 @@ type Props = {
   /** "HH:mm" from the server's clock. */
   ahora: string | undefined
   /**
-   * 15-minute slots from the server: after now and never before opening (S11), up to closing. A past
-   * time is not an option (L13).
+   * 5-minute slots (S13 of ajustes-pedidos): after now and never before opening (S11), up to
+   * closing. A past time is not an option (L13).
    */
   horarios: string[]
   retiro: Retiro

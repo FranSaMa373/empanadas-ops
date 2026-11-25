@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useId, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { useParams } from 'react-router'
 import { mensajeDeError } from '../../shared/lib/errores'
@@ -74,6 +74,7 @@ function filasIniciales(producto: ProductoDetalle): FilaReceta[] {
 
 function RecetaForm({ producto, insumos }: { producto: ProductoDetalle; insumos: Insumo[] }) {
   const { marcarSucio, estaSucio, solicitarCierre, cerrar } = useDialogo()
+  const idPorTanda = useId()
   const definir = useDefinirReceta(producto.id)
   const [rinde, setRinde] = useState(String(producto.receta?.rinde ?? 1))
   const [filas, setFilas] = useState<FilaReceta[]>(() => filasIniciales(producto))
@@ -149,7 +150,11 @@ function RecetaForm({ producto, insumos }: { producto: ProductoDetalle; insumos:
         </div>
 
         <fieldset className="space-y-2">
-          <legend className="mb-1.5 text-sm font-semibold">Ingredientes</legend>
+          <legend className="text-sm font-semibold">Ingredientes</legend>
+          {/* S14 of ajustes-pedidos: each quantity is for the whole batch, not per empanada. */}
+          <p id={idPorTanda} className="mb-1.5 text-sm text-soft">
+            Cantidad por tanda.
+          </p>
           {filas.map((fila, indice) => {
             const insumo = porId.get(fila.insumoId)
             const error = intentado ? errores[indice] : null
@@ -183,7 +188,8 @@ function RecetaForm({ producto, insumos }: { producto: ProductoDetalle; insumos:
                   <Input
                     id={`cantidad-${fila.clave}`}
                     inputMode="decimal"
-                    placeholder="Cantidad"
+                    placeholder="Por tanda"
+                    aria-describedby={idPorTanda}
                     value={fila.cantidad}
                     onChange={(e) => cambiarFila(fila.clave, { cantidad: e.target.value })}
                     className="pr-9"

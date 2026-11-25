@@ -39,22 +39,21 @@ export function CabeceraToma(props: Props) {
         <strong className="dinero text-2xl leading-tight font-semibold tracking-tight">{numero ?? '—'}</strong>
       </div>
       {paso === 1 ? (
-        // What she answers when the customer asks "¿cuántas voy?" (L11, L13 of pedidos-comanda).
-        <div role="status" className="flex items-center gap-3 rounded-panel bg-wash px-3 py-1">
-          <p className="flex flex-col">
-            <span className={rotulo}>Empanadas</span>
-            <span className="dinero text-sm text-soft">
-              {horno} horno · {plural(fritas, 'frita')}
-            </span>
-          </p>
+        // What is answered when the customer asks "¿cuántas voy?" (L11, L13 of pedidos-comanda), in
+        // few words (S11 of ajustes-pedidos): "Empanadas: 12", then "9 horno · 3 fritas".
+        <div role="status" className="flex flex-col rounded-panel bg-wash px-3 py-1">
           <strong
+            data-cuenta-empanadas
             className={cn(
-              'dinero text-[2rem] leading-none font-bold tracking-tight',
+              'dinero text-2xl leading-tight font-bold tracking-tight',
               cantidad === 0 && 'font-semibold text-soft',
             )}
           >
-            {cantidad}
+            Empanadas: {cantidad}
           </strong>
+          <span className="dinero text-sm text-soft">
+            {horno} horno · {plural(fritas, 'frita')}
+          </span>
         </div>
       ) : (
         <div className={cn('flex items-center gap-3 rounded-panel px-3 py-1', falta ? 'bg-accent-wash' : 'bg-wash')}>

@@ -1,4 +1,5 @@
 import type { Ref } from 'react'
+import { cn } from '../../../shared/lib/cn'
 import { formatPesos } from '../../../shared/lib/dinero'
 import { Button } from '../../../shared/ui/Button'
 import { Field } from '../../../shared/ui/Field'
@@ -6,7 +7,7 @@ import type { CotizacionPedido } from '../pedidosApi'
 import { IconoImprimir, IconoVolver } from './iconos'
 import { nombresCombos, plural, totalCobrado } from './tomaPedido'
 
-/** Step 2 (L14, S9): the customer's name and phone, both optional. */
+/** Step 2 (L14, S9): the customer's name and phone, both marked "Opcional" (S14 of ajustes-pedidos). */
 export function ClienteToma({
   nombre,
   telefono,
@@ -26,6 +27,7 @@ export function ClienteToma({
         ref={nombreRef}
         id="toma-nombre"
         label="Nombre"
+        hint="Opcional"
         autoComplete="off"
         maxLength={60}
         value={nombre}
@@ -34,6 +36,7 @@ export function ClienteToma({
       <Field
         id="toma-telefono"
         label="Teléfono"
+        hint="Opcional"
         inputMode="tel"
         autoComplete="off"
         maxLength={30}
@@ -104,23 +107,22 @@ export function PieRetiro({
         <IconoVolver className="size-4.5" />
         Volver
       </Button>
-      <div className="ml-auto flex items-center gap-3 max-sm:flex-1">
-        {falta && (
-          <p id="toma-falta" className="text-sm text-accent max-sm:hidden">
-            {falta}
-          </p>
-        )}
-        <Button
-          aria-disabled={bloqueado}
-          aria-describedby={falta ? 'toma-falta' : undefined}
-          onClick={() => !bloqueado && onImprimir()}
-          className="px-4 max-sm:flex-1"
-        >
-          <IconoImprimir className="size-4.5" />
-          {imprimiendo ? 'Imprimiendo…' : 'Imprimir comanda'}
-          <kbd className="rounded-sm border border-current/50 px-1 text-xs font-normal pointer-coarse:hidden">Ctrl+P</kbd>
-        </Button>
-      </div>
+      {/* S14 of ajustes-pedidos: why it is blocked shows on phones too, one short line above the buttons. */}
+      {falta && (
+        <p id="toma-falta" className="min-w-0 truncate text-sm text-accent max-sm:order-first max-sm:basis-full sm:ml-auto">
+          {falta}
+        </p>
+      )}
+      <Button
+        aria-disabled={bloqueado}
+        aria-describedby={falta ? 'toma-falta' : undefined}
+        onClick={() => !bloqueado && onImprimir()}
+        className={cn('px-4 max-sm:flex-1', !falta && 'sm:ml-auto')}
+      >
+        <IconoImprimir className="size-4.5" />
+        {imprimiendo ? 'Imprimiendo…' : 'Imprimir comanda'}
+        <kbd className="rounded-sm border border-current/50 px-1 text-xs font-normal pointer-coarse:hidden">Ctrl+P</kbd>
+      </Button>
     </div>
   )
 }
