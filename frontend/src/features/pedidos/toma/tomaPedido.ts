@@ -76,7 +76,7 @@ export function nombresCombos(cotizacion: CotizacionPedido): string {
 /** What still blocks printing (S1), or '' when it can print. */
 export function faltaParaImprimir(cantidad: number, retiro: Retiro): string {
   if (cantidad === 0) return 'Anotá al menos una empanada.'
-  if (retiro === null) return 'Falta la hora: elegila en la lista, o Mostrador.'
+  if (retiro === null) return 'Elegí la hora o Mostrador.'
   return ''
 }
 

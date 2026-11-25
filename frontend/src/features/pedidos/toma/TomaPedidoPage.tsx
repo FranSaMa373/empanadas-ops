@@ -33,8 +33,6 @@ import { useDemorado } from './useDemorado'
 
 type Aviso = { texto: string; tono: 'normal' | 'falta' }
 
-const AYUDA = 'Cada gusto en su columna: Horno o Frita.'
-
 /**
  * Toma de pedido (S1, S10, L14): the paper comanda on screen inside the large "Tomar pedido" dialog
  * over the Pedidos list, in two steps so there is less on screen at once — 1 "Gustos" (the grid,
@@ -104,7 +102,7 @@ export function TomaPedido() {
     const hecho = `${p.nombre}: ${c.h} al horno, ${c.f} frita${c.f === 1 ? '' : 's'}.`
     // S3: the manual screen may go over the stock; it warns, it does not block.
     if (delta > 0 && pedidas > p.stock) {
-      setAviso({ tono: 'falta', texto: `${hecho} Anotaste ${pedidas} y hoy hay ${p.stock}: se puede igual, se hacen en el momento.` })
+      setAviso({ tono: 'falta', texto: `${hecho} Hoy hay ${p.stock}: el resto se hace en el momento.` })
     } else {
       setAviso({ tono: 'normal', texto: hecho })
     }
@@ -192,18 +190,12 @@ export function TomaPedido() {
     )
   }
 
-  const textoAviso = aviso ?? { tono: 'normal' as const, texto: cantidad || paso === 2 ? '' : AYUDA }
+  // Each tap is announced; only the over-stock warning (S3) shows, the grid already shows the rest.
   const estado = error ? (
     <Alert>{error}</Alert>
   ) : (
-    <p
-      role="status"
-      className={cn(
-        denso && paso === 1 ? 'min-h-6 text-[15px] font-semibold' : 'min-h-7.5 text-[16px] font-semibold',
-        textoAviso.tono === 'falta' && 'text-accent',
-      )}
-    >
-      {textoAviso.texto}
+    <p role="status" className={aviso?.tono === 'falta' ? 'text-sm font-semibold text-accent' : 'sr-only'}>
+      {aviso?.texto ?? ''}
     </p>
   )
   return (
@@ -213,8 +205,8 @@ export function TomaPedido() {
       className={cn(
         // Only the flavour grid shrinks and scrolls (S11); the rest keeps its height. The section
         // scrolls as a whole only when even the grid's minimum does not fit (a very short window).
-        'flex min-h-0 flex-1 flex-col overflow-y-auto px-4 py-2.5 text-[18px] leading-[1.35] *:flex-none *:data-grilla-gustos:flex-auto',
-        paso === 2 ? 'gap-4' : denso ? 'gap-1' : 'gap-2',
+        'flex min-h-0 flex-1 flex-col overflow-y-auto px-4 py-3 *:flex-none *:data-grilla-gustos:flex-auto sm:px-5',
+        paso === 2 ? 'gap-4' : 'gap-2',
       )}
     >
       <CabeceraToma
@@ -223,7 +215,6 @@ export function TomaPedido() {
         retiro={retiroValido}
         horno={horno}
         fritas={fritas}
-        denso={denso}
         tituloRef={tituloRef}
         cerrar={<BotonCerrar onCerrar={dialogo.solicitarCierre} />}
       />
@@ -231,7 +222,7 @@ export function TomaPedido() {
         <>
           {productos.length === 0 ? (
             <p className="py-10 text-center text-soft">
-              No hay productos activos para la comanda. El dueño los carga en Productos.
+              No hay productos activos. Se cargan en Productos.
             </p>
           ) : (
             <GrillaGustos productos={productos} cantidades={cantidades} denso={denso} onSumar={onSumar} />
@@ -240,14 +231,11 @@ export function TomaPedido() {
           {estado}
           <PieToma
             cantidad={cantidad}
-            horno={horno}
-            fritas={fritas}
             cotizacion={cantidad ? cotizacion.data : undefined}
             cotizacionFallo={cotizacion.isError}
             sinCombo={sinCombo}
             onSinCombo={setSinCombo}
             falta={faltaSeguir}
-            denso={denso}
             onSiguiente={() => {
               setAviso(null)
               setPaso(2)
@@ -256,7 +244,7 @@ export function TomaPedido() {
         </>
       ) : (
         <>
-          <HoraRetiro ahora={toma.data.ahora} horarios={horarios} retiro={retiroValido} denso={false} onRetiro={setRetiro} />
+          <HoraRetiro ahora={toma.data.ahora} horarios={horarios} retiro={retiroValido} onRetiro={setRetiro} />
           <ClienteToma
             nombre={nombre}
             telefono={telefono}
