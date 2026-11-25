@@ -2,7 +2,6 @@ import { Link } from 'react-router'
 import { formatDiaDeInstante, formatInstante } from '../../shared/lib/fechas'
 import { direccionDe, type Orden } from '../../shared/lib/orden'
 import { estadoModal } from '../../shared/lib/useCerrarModal'
-import { Insignia } from '../../shared/ui/Insignia'
 import { ItemMovil, ListaMovil } from '../../shared/ui/ListaMovil'
 import { Tooltip } from '../../shared/ui/Tooltip'
 import { Cabecera, CabeceraOrdenable, CabeceraTabla, Celda, Fila, GrupoFilas, Tabla } from '../../shared/ui/Tabla'
@@ -13,10 +12,30 @@ import { etiquetaTipoMovimiento, formatCantidadMovimiento, formatStock, origenDe
 // One page of the ledger as the desktop table (TablaMovimientos) and the phone list
 // (ListaMovimientosMovil); MovimientosStock renders both and CSS shows one.
 
-const tonoTipo = { INGRESO: 'ok', EGRESO: 'apagada' } as const
+/**
+ * The type tints the whole row (S9): an Ingreso light green, an Egreso light red; hover takes the
+ * full wash of the same hue so it stays visible. An Ajuste is stored as an Ingreso or an Egreso,
+ * so it takes the color of its direction. The pill keeps the word and a dot: never color alone.
+ * Ok on ok-wash 5.5:1, danger on danger-wash 4.8:1.
+ */
+const tonoTipo: Record<TipoMovimiento, { fila: string; pill: string; punto: string }> = {
+  INGRESO: { fila: 'bg-ok-wash/50 sm:hover:bg-ok-wash', pill: 'bg-ok-wash text-ok ring-1 ring-ok/20', punto: 'bg-ok' },
+  EGRESO: {
+    fila: 'bg-danger-wash/50 sm:hover:bg-danger-wash',
+    pill: 'bg-danger-wash text-danger ring-1 ring-danger/20',
+    punto: 'bg-danger',
+  },
+}
 
 function TipoMovimientoInsignia({ tipo }: { tipo: TipoMovimiento }) {
-  return <Insignia tono={tonoTipo[tipo]}>{etiquetaTipoMovimiento[tipo]}</Insignia>
+  return (
+    <span
+      className={`inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-xs font-semibold whitespace-nowrap ${tonoTipo[tipo].pill}`}
+    >
+      <span aria-hidden="true" className={`size-1.5 shrink-0 rounded-full ${tonoTipo[tipo].punto}`} />
+      {etiquetaTipoMovimiento[tipo]}
+    </span>
+  )
 }
 
 /** The quantity without sign (the type says the direction) and, when the zero floor cut it, what had been asked. */
@@ -85,7 +104,7 @@ export function TablaMovimientos({ lista, nombreItem, orden, onOrdenar }: TablaP
 
       {lista.map((movimiento) => (
         <GrupoFilas key={movimiento.id}>
-          <Fila>
+          <Fila className={`transition-colors duration-150 ${tonoTipo[movimiento.tipo].fila}`}>
             <Celda etiqueta={nombreItem === 'insumo' ? 'Insumo' : 'Producto'} lado="principal" className="font-semibold sm:whitespace-normal">
               {movimiento.item}
             </Celda>
@@ -125,7 +144,10 @@ export function ListaMovimientosMovil({ lista }: { lista: Movimiento[] }) {
   return (
     <ListaMovil aria-label="Movimientos de stock">
       {lista.map((movimiento) => (
-        <ItemMovil key={movimiento.id}>
+        <ItemMovil
+          key={movimiento.id}
+          className={`first:rounded-t-panel last:rounded-b-panel ${tonoTipo[movimiento.tipo].fila}`}
+        >
           <div className="flex items-start justify-between gap-3">
             <p className="min-w-0 font-semibold break-words">{movimiento.item}</p>
             <div className="shrink-0 text-right">
