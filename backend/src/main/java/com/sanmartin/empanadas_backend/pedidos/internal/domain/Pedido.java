@@ -149,14 +149,15 @@ public class Pedido extends Auditable {
     // ---------- transitions (S4) ----------
 
     /**
-     * The comanda came out of the printer (S6): TOMADO → EN_PREPARACION. Printing again (a reprint,
-     * or two counters printing the same queue) changes nothing.
+     * The comanda came out of the printer (S6): TOMADO → EN_PREPARACION, the first time only.
+     * Printing again (a reprint, two counters printing the same queue, or an order that went back
+     * to TOMADO with {@link #volver()}) changes nothing: a reprint never moves the state (S2).
      *
      * @return true only the first time (an order taken before stock moved at creation discounts then)
      */
     public boolean marcarImpreso(Instant ahora) {
         noCancelado();
-        if (estado != EstadoPedido.TOMADO) {
+        if (estado != EstadoPedido.TOMADO || impresoEn != null) {
             return false;
         }
         estado = EstadoPedido.EN_PREPARACION;
@@ -190,6 +191,41 @@ public class Pedido extends Auditable {
         }
         estado = EstadoPedido.RETIRADO;
         retiradoEn = ahora;
+    }
+
+    /**
+     * One column back on the kanban (S2): PARA_RETIRAR or EN_CAMINO → EN_PREPARACION → TOMADO. It
+     * stays printed ({@link #getImpresoEn()} is kept), so it does not go back to the print queue and
+     * {@link #preparar()} moves it forward again without printing. Never from RETIRADO or CANCELADO.
+     */
+    public void volver() {
+        noCancelado();
+        noRetirado();
+        estado = switch (estado) {
+            case PARA_RETIRAR, EN_CAMINO -> EstadoPedido.EN_PREPARACION;
+            case EN_PREPARACION -> EstadoPedido.TOMADO;
+            default -> throw conflicto("ya está pendiente");
+        };
+    }
+
+    /**
+     * TOMADO → EN_PREPARACION without printing (S2): only for an order already printed that went
+     * back. The first time it moves by printing ({@link #marcarImpreso}).
+     */
+    public void preparar() {
+        noCancelado();
+        noRetirado();
+        switch (estado) {
+            case EN_PREPARACION -> throw conflicto("ya está en preparación");
+            case PARA_RETIRAR -> throw conflicto("ya está para retirar");
+            case EN_CAMINO -> throw conflicto("ya está en camino");
+            default -> {
+            }
+        }
+        if (impresoEn == null) {
+            throw conflicto("todavía no se imprimió: imprimilo para prepararlo");
+        }
+        estado = EstadoPedido.EN_PREPARACION;
     }
 
     /** Paid (S4), at any point of the preparation. */
@@ -246,7 +282,8 @@ public class Pedido extends Auditable {
 
     private void impreso() {
         if (estado == EstadoPedido.TOMADO) {
-            throw conflicto("todavía no se imprimió");
+            throw conflicto(impresoEn == null ? "todavía no se imprimió"
+                    : "está pendiente: primero pasalo a En preparación");
         }
     }
 

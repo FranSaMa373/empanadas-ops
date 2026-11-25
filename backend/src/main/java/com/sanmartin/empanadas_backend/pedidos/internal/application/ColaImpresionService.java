@@ -35,14 +35,15 @@ public class ColaImpresionService {
     private final Clock clock;
 
     /**
-     * Today's orders in TOMADO, oldest first, with the full grid. The counter app prints them and
-     * calls {@link #marcarImpreso}. Orders of earlier days are left out: they are never printed by
-     * surprise the next night.
+     * Today's orders in TOMADO never printed, oldest first, with the full grid. The counter app prints
+     * them and calls {@link #marcarImpreso}. Orders of earlier days are left out: they are never printed
+     * by surprise the next night; one that went back to TOMADO (S2) was printed and is not printed again
+     * by itself (reprinting is {@link #comanda}).
      */
     @Transactional(readOnly = true)
     public List<ComandaImpresion> colaImpresion() {
         List<ProductoDeComanda> comanda = productos.productosDeComanda();
-        return pedidos.findDelDiaEnEstado(DiaDeNegocio.fecha(clock.instant()), EstadoPedido.TOMADO).stream()
+        return pedidos.findDelDiaSinImprimirEnEstado(DiaDeNegocio.fecha(clock.instant()), EstadoPedido.TOMADO).stream()
                 .map(p -> new ComandaImpresion(PedidosVistas.vista(p), PedidosVistas.grilla(p, comanda)))
                 .toList();
     }
@@ -58,7 +59,8 @@ public class ColaImpresionService {
      * The comanda came out (S6): TOMADO → EN_PREPARACION. Its stock already left when it was taken;
      * only on the first print of an order taken before that rule (no PEDIDO movement yet) the
      * idempotent discount runs here, with the order row locked, and its warnings are stored.
-     * Reprinting never moves stock and answers the stored warnings. 409 when cancelled.
+     * Reprinting, also of an order that went back to TOMADO, never moves stock nor the state and
+     * answers the stored warnings. 409 when cancelled.
      */
     @Transactional
     public PedidoVista marcarImpreso(@NotNull Long id, @NotNull Long usuarioId) {

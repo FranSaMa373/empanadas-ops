@@ -1,5 +1,6 @@
 package com.sanmartin.empanadas_backend.pedidos;
 
+import com.jayway.jsonpath.JsonPath;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.ResultActions;
@@ -7,6 +8,7 @@ import org.springframework.test.web.servlet.ResultActions;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.UUID;
 import java.util.concurrent.Callable;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
@@ -534,6 +536,141 @@ class PedidosApiTest extends PedidosApiSoporte {
         accion(empleado, id, "listo").andExpect(status().isOk());
         accion(empleado, id, "retirado").andExpect(status().isOk())
                 .andExpect(jsonPath("$.estado").value("RETIRADO"));
+    }
+
+    // ---------- backward moves and the no-print forward move (S2) ----------
+
+    @Test
+    void empleado_vuelve_un_paso_atras_hasta_pendiente_sin_mover_stock_ni_reimprimir_solo() throws Exception {
+        preciarComun(PRECIO_UNIDAD);
+        long tapas = crearInsumo("Tapas", "UNIDAD");
+        long carne = crearProducto("Carne");
+        definirReceta(carne, ing(tapas, "1"));
+        cargarStock("productos", carne, "10");
+        long id = pedido(null, null, linea(carne, 3, 0));
+        String impresoEn = texto(accion(empleado, id, "impreso").andExpect(status().isOk()), "$.impresoEn");
+        accion(empleado, id, "listo").andExpect(status().isOk());
+        long antes = movimientos();
+
+        accion(empleado, id, "volver")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(id))
+                .andExpect(jsonPath("$.estado").value("EN_PREPARACION"))
+                .andExpect(jsonPath("$.impresoEn").value(impresoEn));
+        accion(empleado, id, "volver")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.estado").value("TOMADO"))
+                .andExpect(jsonPath("$.impresoEn").value(impresoEn));
+        accion(empleado, id, "volver").andExpect(status().isConflict())
+                .andExpect(jsonPath("$.detail").value("El pedido N° 1 ya está pendiente"));
+        consultar(PEDIDOS + "/{id}", id).andExpect(jsonPath("$.estado").value("TOMADO"));
+
+        consultar(empleado, PEDIDOS + "/cola-impresion")
+                .andExpect(jsonPath("$", empty()));
+        assertThat(movimientos()).as("going back moves no stock").isEqualTo(antes);
+        saldoProducto(carne).andExpect(jsonPath("$[0].cantidad").value(7.0));
+    }
+
+    @Test
+    void preparar_sin_imprimir_solo_si_ya_se_imprimio_y_reimprimir_no_mueve_nada() throws Exception {
+        preciarComun(PRECIO_UNIDAD);
+        long tapas = crearInsumo("Tapas", "UNIDAD");
+        long carne = crearProducto("Carne");
+        definirReceta(carne, ing(tapas, "1"));
+        cargarStock("productos", carne, "10");
+        long id = pedido(null, null, linea(carne, 3, 0));
+        long antes = movimientos();
+
+        accion(empleado, id, "preparar").andExpect(status().isConflict())
+                .andExpect(jsonPath("$.detail").value("El pedido N° 1 todavía no se imprimió: imprimilo para prepararlo"));
+        consultar(PEDIDOS + "/{id}", id)
+                .andExpect(jsonPath("$.estado").value("TOMADO"))
+                .andExpect(jsonPath("$.impresoEn").value(nullValue()));
+
+        String impresoEn = texto(accion(empleado, id, "impreso").andExpect(status().isOk()), "$.impresoEn");
+        accion(empleado, id, "preparar").andExpect(status().isConflict())
+                .andExpect(jsonPath("$.detail").value("El pedido N° 1 ya está en preparación"));
+        accion(empleado, id, "volver").andExpect(status().isOk());
+
+        // A reprint from Pendiente never moves it nor the stock.
+        accion(empleado, id, "impreso")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.estado").value("TOMADO"))
+                .andExpect(jsonPath("$.impresoEn").value(impresoEn));
+        accion(empleado, id, "listo").andExpect(status().isConflict())
+                .andExpect(jsonPath("$.detail").value("El pedido N° 1 está pendiente: primero pasalo a En preparación"));
+
+        accion(empleado, id, "preparar")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(id))
+                .andExpect(jsonPath("$.estado").value("EN_PREPARACION"))
+                .andExpect(jsonPath("$.impresoEn").value(impresoEn));
+        accion(empleado, id, "listo").andExpect(status().isOk()).andExpect(jsonPath("$.estado").value("PARA_RETIRAR"));
+        assertThat(movimientos()).as("preparar, volver and reprinting move no stock").isEqualTo(antes);
+        saldoProducto(carne).andExpect(jsonPath("$[0].cantidad").value(7.0));
+    }
+
+    @Test
+    void volver_o_preparar_desde_entregado_o_cancelado_da_409_y_no_cambia_nada() throws Exception {
+        preciarComun(PRECIO_UNIDAD);
+        long carne = crearProducto("Carne");
+        long retirado = pedido(null, null, linea(carne, 1, 0));
+        accion(retirado, "impreso").andExpect(status().isOk());
+        accion(retirado, "listo").andExpect(status().isOk());
+        accion(retirado, "retirado").andExpect(status().isOk());
+        long cancelado = pedido(null, null, linea(carne, 1, 0));
+        accion(cancelado, "impreso").andExpect(status().isOk());
+        accion(cancelado, "cancelar").andExpect(status().isOk());
+        long antes = movimientos();
+
+        for (String accion : List.of("volver", "preparar")) {
+            accion(empleado, retirado, accion).andExpect(status().isConflict())
+                    .andExpect(jsonPath("$.detail").value("El pedido N° 1 ya fue retirado"));
+            accion(empleado, cancelado, accion).andExpect(status().isConflict())
+                    .andExpect(jsonPath("$.detail").value("El pedido N° 2 está cancelado"));
+        }
+        consultar(PEDIDOS + "/{id}", retirado).andExpect(jsonPath("$.estado").value("RETIRADO"));
+        consultar(PEDIDOS + "/{id}", cancelado).andExpect(jsonPath("$.estado").value("CANCELADO"));
+        assertThat(movimientos()).isEqualTo(antes);
+        accion(999_999L, "volver").andExpect(status().isNotFound());
+        accion(999_999L, "preparar").andExpect(status().isNotFound());
+    }
+
+    @Test
+    void volver_y_preparar_repetidos_con_la_misma_clave_se_aplican_una_vez() throws Exception {
+        preciarComun(PRECIO_UNIDAD);
+        long carne = crearProducto("Carne");
+        long id = pedido(null, null, linea(carne, 1, 0));
+        accion(id, "impreso").andExpect(status().isOk());
+        accion(id, "listo").andExpect(status().isOk());
+
+        UUID volver = UUID.randomUUID();
+        accionConClave(id, "volver", volver).andExpect(status().isOk())
+                .andExpect(jsonPath("$.estado").value("EN_PREPARACION"));
+        accionConClave(id, "volver", volver).andExpect(status().isOk())
+                .andExpect(jsonPath("$.estado").value("EN_PREPARACION"));
+        consultar(PEDIDOS + "/{id}", id).andExpect(jsonPath("$.estado").value("EN_PREPARACION"));
+
+        accion(id, "volver").andExpect(status().isOk()).andExpect(jsonPath("$.estado").value("TOMADO"));
+        UUID preparar = UUID.randomUUID();
+        accionConClave(id, "preparar", preparar).andExpect(status().isOk())
+                .andExpect(jsonPath("$.estado").value("EN_PREPARACION"));
+        accionConClave(id, "preparar", preparar).andExpect(status().isOk())
+                .andExpect(jsonPath("$.estado").value("EN_PREPARACION"));
+        consultar(PEDIDOS + "/{id}", id).andExpect(jsonPath("$.estado").value("EN_PREPARACION"));
+
+        mvc.perform(post(PEDIDOS + "/{id}/volver", id).with(empleado).with(csrf()))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.detail").value("Falta el encabezado Idempotency-Key"));
+    }
+
+    private ResultActions accionConClave(long pedidoId, String accion, UUID clave) throws Exception {
+        return mvc.perform(post(PEDIDOS + "/{id}/" + accion, pedidoId).with(empleado).with(csrf())
+                .header("Idempotency-Key", clave.toString()).contentType(MediaType.APPLICATION_JSON).content(""));
+    }
+
+    private static String texto(ResultActions result, String path) throws Exception {
+        return JsonPath.read(result.andReturn().getResponse().getContentAsString(), path);
     }
 
     // ---------- tonight's orders (S5) ----------

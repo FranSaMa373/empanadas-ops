@@ -176,6 +176,22 @@ public class PedidosService {
         return PedidosVistas.vista(pedidos.saveAndFlush(p));
     }
 
+    /** One column back (S2); never from RETIRADO or CANCELADO. Stock and printing untouched. */
+    @Transactional
+    public PedidoVista volver(@NotNull Long id) {
+        Pedido p = bloquear(id);
+        p.volver();
+        return PedidosVistas.vista(pedidos.saveAndFlush(p));
+    }
+
+    /** TOMADO → EN_PREPARACION without printing, for an order already printed (S2). No stock. */
+    @Transactional
+    public PedidoVista preparar(@NotNull Long id) {
+        Pedido p = bloquear(id);
+        p.preparar();
+        return PedidosVistas.vista(pedidos.saveAndFlush(p));
+    }
+
     @Transactional
     public PedidoVista retirado(@NotNull Long id) {
         Pedido p = bloquear(id);

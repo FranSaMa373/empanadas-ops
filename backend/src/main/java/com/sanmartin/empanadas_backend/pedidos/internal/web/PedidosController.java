@@ -92,7 +92,10 @@ public class PedidosController {
 
     // ---------- states ----------
 
-    /** Printed: → EN_PREPARACION and its empanadas leave stock (once); returns the stock warnings. */
+    /**
+     * Printed: the first time → EN_PREPARACION (an order taken before stock moved at creation discounts
+     * then, once). A reprint, also of an order that went back to TOMADO, changes nothing (S2).
+     */
     @PostMapping("/{id}/impreso")
     @Idempotente
     public PedidoVista impreso(@PathVariable Long id) {
@@ -103,6 +106,20 @@ public class PedidosController {
     @Idempotente
     public PedidoVista listo(@PathVariable Long id) {
         return service.listo(id);
+    }
+
+    /** One column back (S2): Para retirar/En camino → En preparación → Pendiente; 409 from Retirado or Cancelado. */
+    @PostMapping("/{id}/volver")
+    @Idempotente
+    public PedidoVista volver(@PathVariable Long id) {
+        return service.volver(id);
+    }
+
+    /** Pendiente → En preparación without printing, only for an order already printed (S2); 409 otherwise. */
+    @PostMapping("/{id}/preparar")
+    @Idempotente
+    public PedidoVista preparar(@PathVariable Long id) {
+        return service.preparar(id);
     }
 
     @PostMapping("/{id}/retirado")
