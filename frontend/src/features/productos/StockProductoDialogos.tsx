@@ -5,7 +5,7 @@ import { mensajeDeError } from '../../shared/lib/errores'
 import { useCerrarModal } from '../../shared/lib/useCerrarModal'
 import { Alert } from '../../shared/ui/Alert'
 import { Button } from '../../shared/ui/Button'
-import { CuerpoDialog, Dialog, PieDialog } from '../../shared/ui/Dialog'
+import { AccionesDialog, CuerpoDialog, Dialog, PieDialog, SoloCerrar } from '../../shared/ui/Dialog'
 import { EmptyState } from '../../shared/ui/EmptyState'
 import { ErrorState } from '../../shared/ui/ErrorState'
 import { Field } from '../../shared/ui/Field'
@@ -20,20 +20,6 @@ import { useProducto } from './queries'
 
 const LISTA = '/productos'
 const MOTIVO_MAXIMO = 200
-
-function SoloCerrar({ onCerrar, children }: { onCerrar: () => void; children: ReactNode }) {
-  return (
-    <>
-      <CuerpoDialog>{children}</CuerpoDialog>
-      <PieDialog>
-        <span />
-        <Button variant="secondary" onClick={onCerrar}>
-          Cerrar
-        </Button>
-      </PieDialog>
-    </>
-  )
-}
 
 /** The product and its balance, loaded together; renders the form only when both are here. */
 function useProductoConStock(id: number) {
@@ -105,7 +91,7 @@ export function IngresarProductoDialogo() {
             // The list disables the action; this covers a typed URL or a recipe removed meanwhile.
             <SoloCerrar onCerrar={cerrar}>
               <EmptyState title="Sin receta" icon={<IconoProductos className="size-7" />}>
-                Cargale la receta para ingresar stock.
+                Cargale la receta primero.
               </EmptyState>
             </SoloCerrar>
           )
@@ -161,8 +147,8 @@ function EgresarForm({ producto, stock }: { producto: ProductoDetalle; stock: nu
   return (
     <form onSubmit={handleSubmit} className="flex min-h-0 flex-1 flex-col">
       <CuerpoDialog className="space-y-4">
-        <p className="text-base">
-          Hay <span className="dinero font-semibold">{formatStock(stock, null)}</span>.
+        <p className="text-sm text-soft">
+          Hay <span className="dinero font-semibold text-ink">{formatStock(stock, null)}</span>
         </p>
         <Field
           label="Cantidad (empanadas)"
@@ -194,14 +180,14 @@ function EgresarForm({ producto, stock }: { producto: ProductoDetalle; stock: nu
 
       <PieDialog>
         <span />
-        <div className="flex flex-col-reverse gap-2 sm:flex-row">
+        <AccionesDialog>
           <Button variant="secondary" onClick={solicitarCierre}>
             Cancelar
           </Button>
           <Button type="submit" disabled={egresar.isPending}>
             {egresar.isPending ? 'Egresando…' : 'Egresar'}
           </Button>
-        </div>
+        </AccionesDialog>
       </PieDialog>
     </form>
   )

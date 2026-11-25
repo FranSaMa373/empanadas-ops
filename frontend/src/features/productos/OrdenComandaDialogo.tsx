@@ -4,7 +4,7 @@ import { mensajeDeError } from '../../shared/lib/errores'
 import { Alert } from '../../shared/ui/Alert'
 import { AccionFila } from '../../shared/ui/AccionFila'
 import { Button } from '../../shared/ui/Button'
-import { CuerpoDialog, Dialog, PieDialog } from '../../shared/ui/Dialog'
+import { AccionesDialog, CuerpoDialog, Dialog, PieDialog, SoloCerrar } from '../../shared/ui/Dialog'
 import { ErrorState } from '../../shared/ui/ErrorState'
 import { Cargando, Esqueleto } from '../../shared/ui/Skeleton'
 import { IconoBaja, IconoSube } from '../../shared/ui/icons'
@@ -20,7 +20,7 @@ export function OrdenComandaDialogo({ onCerrar }: { onCerrar: () => void }) {
   return (
     <Dialog
       titulo="Orden en la comanda"
-      descripcion="De arriba hacia abajo; los nuevos van al final."
+      descripcion="Los productos nuevos van al final."
       onCerrar={onCerrar}
     >
       <Contenido />
@@ -34,21 +34,9 @@ function Contenido() {
 
   if (comanda.isError) {
     return (
-      <>
-        <CuerpoDialog>
-          <ErrorState
-            error={comanda.error}
-            title="No se pudo cargar el orden de la comanda"
-            onRetry={() => void comanda.refetch()}
-          />
-        </CuerpoDialog>
-        <PieDialog>
-          <span />
-          <Button variant="secondary" onClick={cerrar}>
-            Cerrar
-          </Button>
-        </PieDialog>
-      </>
+      <SoloCerrar onCerrar={cerrar}>
+        <ErrorState error={comanda.error} title="No se pudo cargar el orden" onRetry={() => void comanda.refetch()} />
+      </SoloCerrar>
     )
   }
   if (!comanda.data) {
@@ -98,15 +86,18 @@ function OrdenComandaForm({ productos }: { productos: readonly ProductoDeComanda
         {lista.length === 0 ? (
           <p className="text-sm text-soft">Todavía no hay productos activos.</p>
         ) : (
-          <ol className="divide-y divide-line rounded-control border border-line">
+          <ol className="divide-y divide-line border-y border-line">
             {lista.map((producto, indice) => (
               // Keyed by id: the focused button moves along with its product.
-              <li key={producto.id} className="flex items-center gap-3 px-3 py-2">
+              <li key={producto.id} className="flex items-center gap-3 py-1">
                 <span className="w-6 text-right font-semibold tabular-nums text-soft">{indice + 1}</span>
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate font-semibold">{producto.nombre}</span>
+                <span className="flex min-w-0 flex-1 items-baseline gap-2">
+                  <span className="truncate font-medium">{producto.nombre}</span>
                   {producto.nombreCorto !== producto.nombre && (
-                    <span className="block truncate text-sm text-soft">En la comanda: {producto.nombreCorto}</span>
+                    <span className="shrink-0 text-sm text-soft">
+                      <span className="sr-only">en la comanda: </span>
+                      {producto.nombreCorto}
+                    </span>
                   )}
                 </span>
                 <AccionFila
@@ -131,20 +122,20 @@ function OrdenComandaForm({ productos }: { productos: readonly ProductoDeComanda
         )}
         {ordenar.isError && (
           <Alert>
-            {mensajeDeError(ordenar.error)} Cerrá y volvé a abrir el orden para ver los productos actuales.
+            {mensajeDeError(ordenar.error)} Cerrá y volvé a abrir para ver los productos actuales.
           </Alert>
         )}
       </CuerpoDialog>
       <PieDialog>
         <span />
-        <div className="flex flex-col-reverse gap-2 sm:flex-row">
+        <AccionesDialog>
           <Button variant="secondary" onClick={solicitarCierre}>
             Cancelar
           </Button>
           <Button type="submit" disabled={ordenar.isPending}>
-            {ordenar.isPending ? 'Guardando…' : 'Guardar orden'}
+            {ordenar.isPending ? 'Guardando…' : 'Guardar'}
           </Button>
-        </div>
+        </AccionesDialog>
       </PieDialog>
     </form>
   )

@@ -1,11 +1,11 @@
 import { useId, useRef, useState } from 'react'
-import type { FormEvent, ReactNode } from 'react'
+import type { FormEvent } from 'react'
 import { ApiError } from '../../api/client'
 import { mensajeDeError } from '../../shared/lib/errores'
 import { useCerrarModal } from '../../shared/lib/useCerrarModal'
 import { Alert } from '../../shared/ui/Alert'
 import { Button } from '../../shared/ui/Button'
-import { CuerpoDialog, Dialog, PieDialog } from '../../shared/ui/Dialog'
+import { AccionesDialog, CuerpoDialog, Dialog, PieDialog, SoloCerrar } from '../../shared/ui/Dialog'
 import { EmptyState } from '../../shared/ui/EmptyState'
 import { ErrorState } from '../../shared/ui/ErrorState'
 import { Select } from '../../shared/ui/Select'
@@ -42,12 +42,7 @@ export function NuevoMovimientoDialogo({ tipo, lista, items, error, onReintentar
   const saldos = useSaldos(tipo)
 
   return (
-    <Dialog
-      titulo="Nuevo movimiento"
-      descripcion={tipo === 'INSUMO' ? 'Se guardan todos o ninguno.' : 'Se guardan todas o ninguna.'}
-      ancho="lg"
-      onCerrar={cerrar}
-    >
+    <Dialog titulo="Nuevo movimiento" ancho="lg" onCerrar={cerrar}>
       {error != null ? (
         <SoloCerrar onCerrar={cerrar}>
           <ErrorState
@@ -69,7 +64,7 @@ export function NuevoMovimientoDialogo({ tipo, lista, items, error, onReintentar
       ) : items.length === 0 ? (
         <SoloCerrar onCerrar={cerrar}>
           <EmptyState title={tipo === 'INSUMO' ? 'No hay insumos activos' : 'No hay productos activos'}>
-            {tipo === 'INSUMO' ? 'Creá un insumo en la pestaña Insumos.' : 'Creá un producto en la pestaña Productos.'}
+            {tipo === 'INSUMO' ? 'Crealos en Insumos.' : 'Crealos en Productos.'}
           </EmptyState>
         </SoloCerrar>
       ) : (
@@ -81,20 +76,6 @@ export function NuevoMovimientoDialogo({ tipo, lista, items, error, onReintentar
         />
       )}
     </Dialog>
-  )
-}
-
-function SoloCerrar({ onCerrar, children }: { onCerrar: () => void; children: ReactNode }) {
-  return (
-    <>
-      <CuerpoDialog>{children}</CuerpoDialog>
-      <PieDialog>
-        <span />
-        <Button variant="secondary" onClick={onCerrar}>
-          Cerrar
-        </Button>
-      </PieDialog>
-    </>
   )
 }
 
@@ -209,7 +190,7 @@ function NuevoMovimientoForm({ tipo, items, saldos, refrescarSaldos }: FormProps
             id={idOperacion}
             data-autofocus
             value={operacion}
-            aria-describedby={`${idOperacion}-ayuda`}
+            aria-describedby={operacion === 'EGRESO' ? undefined : `${idOperacion}-ayuda`}
             onChange={(e) => {
               marcarSucio()
               setOperacion(e.target.value as Operacion)
@@ -221,35 +202,35 @@ function NuevoMovimientoForm({ tipo, items, saldos, refrescarSaldos }: FormProps
               </option>
             ))}
           </Select>
-          <p id={`${idOperacion}-ayuda`} className="text-sm text-soft">
-            {ajuste
-              ? 'Escribí lo que contaste: la diferencia queda como ajuste.'
-              : operacion === 'INGRESO'
-                ? 'Lo que entra sin una compra.'
-                : 'Lo que se usó, se tiró o se perdió.'}
-          </p>
+          {operacion !== 'EGRESO' && (
+            <p id={`${idOperacion}-ayuda`} className="text-sm text-soft">
+              {ajuste ? 'Escribí el stock contado: la diferencia queda como ajuste.' : 'Lo que entra sin una compra.'}
+            </p>
+          )}
         </div>
 
-        <fieldset className="space-y-3">
-          <legend className="mb-2 text-sm font-semibold">{empanadas ? 'Productos' : 'Insumos'}</legend>
-          {filas.map((fila, indice) => (
-            <LineaMovimiento
-              key={fila.clave}
-              fila={fila}
-              indice={indice}
-              items={items}
-              elegidos={elegidos}
-              operacion={operacion}
-              empanadas={empanadas}
-              error={intentado ? errores[indice] : null}
-              puedeQuitar={filas.length > 1}
-              onCambiar={(cambios) => cambiarFila(fila.clave, cambios)}
-              onElegirItem={(itemId) => elegirItem(fila.clave, itemId)}
-              onQuitar={() => quitarFila(fila.clave)}
-            />
-          ))}
+        <fieldset>
+          <legend className="mb-1 text-sm font-semibold">{empanadas ? 'Productos' : 'Insumos'}</legend>
+          <div className="divide-y divide-line border-y border-line">
+            {filas.map((fila, indice) => (
+              <LineaMovimiento
+                key={fila.clave}
+                fila={fila}
+                indice={indice}
+                items={items}
+                elegidos={elegidos}
+                operacion={operacion}
+                empanadas={empanadas}
+                error={intentado ? errores[indice] : null}
+                puedeQuitar={filas.length > 1}
+                onCambiar={(cambios) => cambiarFila(fila.clave, cambios)}
+                onElegirItem={(itemId) => elegirItem(fila.clave, itemId)}
+                onQuitar={() => quitarFila(fila.clave)}
+              />
+            ))}
+          </div>
 
-          <div className="flex flex-wrap items-center gap-3">
+          <div className="mt-3 flex flex-wrap items-center gap-3">
             <Button variant="secondary" onClick={agregarFila} disabled={!puedeAgregar}>
               <IconoMas className="size-4" />
               Agregar {nombreItem}
@@ -258,14 +239,12 @@ function NuevoMovimientoForm({ tipo, items, saldos, refrescarSaldos }: FormProps
               <span className="text-sm text-soft">
                 {filas.length >= LINEAS_MAXIMAS
                   ? `Hasta ${LINEAS_MAXIMAS} líneas por movimiento.`
-                  : `Ya están todos los ${empanadas ? 'productos' : 'insumos'} que se pueden elegir.`}
+                  : `Ya están todos los ${empanadas ? 'productos' : 'insumos'}.`}
               </span>
             )}
           </div>
           {algunoSinReceta && (
-            <p className="text-sm text-soft">
-              Los productos sin receta no se pueden ingresar.
-            </p>
+            <p className="mt-2 text-sm text-soft">Los productos sin receta no se pueden ingresar.</p>
           )}
         </fieldset>
 
@@ -274,14 +253,14 @@ function NuevoMovimientoForm({ tipo, items, saldos, refrescarSaldos }: FormProps
 
       <PieDialog>
         <span />
-        <div className="flex flex-col-reverse gap-2 sm:flex-row">
+        <AccionesDialog>
           <Button variant="secondary" onClick={solicitarCierre}>
             Cancelar
           </Button>
           <Button type="submit" disabled={registrar.isPending}>
-            {registrar.isPending ? 'Guardando…' : 'Guardar movimiento'}
+            {registrar.isPending ? 'Guardando…' : 'Guardar'}
           </Button>
-        </div>
+        </AccionesDialog>
       </PieDialog>
     </form>
   )

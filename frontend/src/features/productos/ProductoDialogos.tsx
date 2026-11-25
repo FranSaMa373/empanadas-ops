@@ -1,11 +1,11 @@
 import { useState } from 'react'
-import type { FormEvent, ReactNode } from 'react'
+import type { FormEvent } from 'react'
 import { useLocation, useNavigate, useParams } from 'react-router'
 import { mensajeDeError } from '../../shared/lib/errores'
 import { estadoModal, useCerrarModal } from '../../shared/lib/useCerrarModal'
 import { Alert } from '../../shared/ui/Alert'
 import { Button } from '../../shared/ui/Button'
-import { CuerpoDialog, Dialog, PieDialog } from '../../shared/ui/Dialog'
+import { AccionesDialog, CuerpoDialog, Dialog, PieDialog, SoloCerrar } from '../../shared/ui/Dialog'
 import { ErrorState } from '../../shared/ui/ErrorState'
 import { Field } from '../../shared/ui/Field'
 import { Cargando, Esqueleto } from '../../shared/ui/Skeleton'
@@ -106,14 +106,13 @@ function NuevoProductoForm() {
           <SelectorTarifa
             tarifas={tarifas.data}
             value={tarifaId ?? comun?.id ?? 0}
-            hint="Otra solo si vale distinto, como las de lomo."
             onChange={(id) => {
               marcarSucio()
               setTarifaId(id)
             }}
           />
         ) : tarifas.isError ? (
-          <p className="text-sm text-soft">No se pudieron cargar las tarifas: se crea con Común y la cambiás después.</p>
+          <p className="text-sm text-soft">No se pudieron cargar las tarifas: se crea con Común.</p>
         ) : null}
         {crear.isError && <Alert>{mensajeDeError(crear.error)}</Alert>}
         {asignar.isError && (
@@ -125,30 +124,16 @@ function NuevoProductoForm() {
       </CuerpoDialog>
       <PieDialog>
         <span />
-        <div className="flex flex-col-reverse gap-2 sm:flex-row">
+        <AccionesDialog>
           <Button variant="secondary" onClick={solicitarCierre}>
             Cancelar
           </Button>
           <Button type="submit" disabled={crear.isPending || asignar.isPending}>
-            {crear.isPending || asignar.isPending ? 'Guardando…' : creadoId != null ? 'Asignar tarifa' : 'Crear producto'}
+            {crear.isPending || asignar.isPending ? 'Guardando…' : creadoId != null ? 'Asignar tarifa' : 'Crear'}
           </Button>
-        </div>
+        </AccionesDialog>
       </PieDialog>
     </form>
-  )
-}
-
-function SoloCerrar({ onCerrar, children }: { onCerrar: () => void; children: ReactNode }) {
-  return (
-    <>
-      <CuerpoDialog>{children}</CuerpoDialog>
-      <PieDialog>
-        <span />
-        <Button variant="secondary" onClick={onCerrar}>
-          Cerrar
-        </Button>
-      </PieDialog>
-    </>
   )
 }
 

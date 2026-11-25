@@ -7,7 +7,7 @@ import { hoyIso } from '../../shared/lib/fechas'
 import { mensajeDeError } from '../../shared/lib/errores'
 import { Alert } from '../../shared/ui/Alert'
 import { Button } from '../../shared/ui/Button'
-import { CuerpoDialog, PieDialog } from '../../shared/ui/Dialog'
+import { AccionesDialog, CuerpoDialog, PieDialog, TituloSeccion, TotalDialog } from '../../shared/ui/Dialog'
 import { Field } from '../../shared/ui/Field'
 import { useDialogo } from '../../shared/ui/useDialogo'
 import { IconoMas } from '../../shared/ui/icons'
@@ -118,10 +118,10 @@ export function CompraForm({ insumos, inicial, textoGuardar, guardando, error, o
 
   return (
     <form onSubmit={handleSubmit} className="flex min-h-0 flex-1 flex-col">
-      <CuerpoDialog className="space-y-5">
+      <CuerpoDialog className="space-y-4">
         <div className="grid gap-3 sm:grid-cols-2">
           <Field
-            label="Fecha de la compra"
+            label="Fecha"
             type="date"
             required
             max={hoyIso()}
@@ -144,9 +144,7 @@ export function CompraForm({ insumos, inicial, textoGuardar, guardando, error, o
         </div>
 
         <section aria-labelledby="titulo-items" className="space-y-2">
-          <h3 id="titulo-items" className="text-base font-semibold">
-            Ítems de la compra
-          </h3>
+          <TituloSeccion id="titulo-items">Ítems</TituloSeccion>
 
           {/* From 640px each item is one line: these are the column titles (the real labels stay on each field). */}
           <div aria-hidden="true" className={cn(columnasItem, 'border-b border-line pb-1.5 max-sm:hidden')}>
@@ -184,7 +182,7 @@ export function CompraForm({ insumos, inicial, textoGuardar, guardando, error, o
             ))}
           </div>
 
-          <div className="flex flex-col items-start gap-2 pt-1 sm:flex-row sm:items-center sm:gap-3">
+          <div className="flex flex-col items-start gap-2 sm:flex-row sm:items-center sm:gap-3">
             <Button
               variant="secondary"
               disabled={sinInsumosLibres}
@@ -199,7 +197,7 @@ export function CompraForm({ insumos, inicial, textoGuardar, guardando, error, o
             </Button>
             {sinInsumosLibres && (
               <p id={`${idAyuda}-agregar`} className="text-sm text-soft">
-                Ya usaste todos los insumos cargados.{' '}
+                Ya están todos los insumos.{' '}
                 <Link
                   to="/insumos/nuevo"
                   replace
@@ -208,7 +206,7 @@ export function CompraForm({ insumos, inicial, textoGuardar, guardando, error, o
                     if (!puedeSalir()) event.preventDefault()
                   }}
                 >
-                  Creá uno nuevo en Insumos.
+                  Crear insumo
                 </Link>
               </p>
             )}
@@ -219,18 +217,15 @@ export function CompraForm({ insumos, inicial, textoGuardar, guardando, error, o
       </CuerpoDialog>
 
       <PieDialog>
-        <p className="flex items-baseline gap-3 text-sm font-semibold">
-          Total
-          <span className="dinero text-3xl font-semibold tracking-tight">{formatPesos(total)}</span>
-        </p>
-        <div className="flex flex-col-reverse gap-2 sm:flex-row">
+        <TotalDialog etiqueta="Total">{formatPesos(total)}</TotalDialog>
+        <AccionesDialog>
           <Button variant="secondary" onClick={solicitarCierre}>
             Cancelar
           </Button>
           <Button type="submit" disabled={guardando}>
             {guardando ? 'Guardando…' : textoGuardar}
           </Button>
-        </div>
+        </AccionesDialog>
       </PieDialog>
     </form>
   )

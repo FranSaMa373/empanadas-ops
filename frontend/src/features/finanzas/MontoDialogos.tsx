@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import type { FormEvent, ReactNode } from 'react'
+import type { FormEvent } from 'react'
 import { useLocation, useParams } from 'react-router'
 import { formatPesos, parsePesos } from '../../shared/lib/dinero'
 import { mensajeDeError } from '../../shared/lib/errores'
@@ -7,7 +7,7 @@ import { formatFecha, hoyIso } from '../../shared/lib/fechas'
 import { estadoModal, useCerrarModal } from '../../shared/lib/useCerrarModal'
 import { Alert } from '../../shared/ui/Alert'
 import { Button, ButtonLink } from '../../shared/ui/Button'
-import { CuerpoDialog, Dialog, PieDialog } from '../../shared/ui/Dialog'
+import { AccionesDialog, CuerpoDialog, Dato, Datos, Dialog, PieDialog, TituloSeccion } from '../../shared/ui/Dialog'
 import { Insignia } from '../../shared/ui/Insignia'
 import { useDialogo } from '../../shared/ui/useDialogo'
 import { IconoMoneda } from '../../shared/ui/icons'
@@ -24,11 +24,7 @@ export function CambiarMontoDialogo() {
   const cerrar = useCerrarModal(LISTA)
   const costo = useCostoFijo(id)
   return (
-    <Dialog
-      titulo={costo.data ? `Cambiar el monto de ${costo.data.concepto}` : 'Cambiar monto'}
-      descripcion="El anterior queda en el historial."
-      onCerrar={cerrar}
-    >
+    <Dialog titulo={costo.data ? `Cambiar monto de ${costo.data.concepto}` : 'Cambiar monto'} onCerrar={cerrar}>
       <ConCosto id={id} costo={costo} onCerrar={cerrar}>
         {(c) => <CambiarMontoForm costo={c} />}
       </ConCosto>
@@ -62,10 +58,10 @@ function CambiarMontoForm({ costo }: { costo: CostoFijoDetalle }) {
 
   return (
     <form onSubmit={handleSubmit} className="flex min-h-0 flex-1 flex-col">
-      <CuerpoFormulario enviando={agregar.isPending} accion="Guardar monto">
-        <p className="text-base">
-          Ahora: <span className="dinero font-semibold">{formatPesos(costo.montoActual)}</span> {frecuencia}, desde{' '}
-          <span className="dinero">{formatFecha(costo.vigenteDesde)}</span>.
+      <CuerpoFormulario enviando={agregar.isPending} accion="Guardar">
+        <p className="text-sm text-soft">
+          Ahora <span className="dinero font-semibold text-ink">{formatPesos(costo.montoActual)}</span> {frecuencia}, desde{' '}
+          <span className="dinero">{formatFecha(costo.vigenteDesde)}</span>
         </p>
         <CampoMonto
           label={`Nuevo monto (${frecuencia})`}
@@ -73,7 +69,7 @@ function CambiarMontoForm({ costo }: { costo: CostoFijoDetalle }) {
           centavos={monto}
           frecuencia={costo.frecuencia}
           error={errorMonto}
-          ayuda="Lo que pagás cada vez."
+          ayuda=""
           autofocus
           onChange={(texto) => {
             marcarSucio()
@@ -118,7 +114,7 @@ function Detalle({ costo, onCerrar }: { costo: CostoFijoDetalle; onCerrar: () =>
   return (
     <>
       <CuerpoDialog className="space-y-4">
-        <dl className="grid grid-cols-2 gap-x-4 gap-y-3.5 rounded-panel bg-page p-4 sm:gap-x-6">
+        <Datos>
           <Dato etiqueta="Categoría">{etiquetaCategoria[costo.categoria]}</Dato>
           <Dato etiqueta="Frecuencia">{etiquetaFrecuencia[costo.frecuencia]}</Dato>
           <Dato etiqueta="Por semana">
@@ -130,10 +126,10 @@ function Detalle({ costo, onCerrar }: { costo: CostoFijoDetalle; onCerrar: () =>
           <Dato etiqueta="Estado">
             {costo.activo ? <Insignia tono="ok">Activo</Insignia> : <Insignia tono="apagada">Inactivo</Insignia>}
           </Dato>
-        </dl>
-        <section>
-          <h3 className="text-base font-semibold">Historial de montos</h3>
-          <ol className="mt-1.5 divide-y divide-line border-y border-line" aria-label="Historial de montos, el más nuevo primero">
+        </Datos>
+        <section aria-labelledby="titulo-montos">
+          <TituloSeccion id="titulo-montos">Montos</TituloSeccion>
+          <ol className="divide-y divide-line border-y border-line" aria-label="Montos, el más nuevo primero">
             {costo.historial.map((m) => (
               <li key={m.id} className="flex items-center justify-between gap-3 py-2">
                 <span className="dinero text-soft">desde {formatFecha(m.vigenteDesde)}</span>
@@ -148,7 +144,7 @@ function Detalle({ costo, onCerrar }: { costo: CostoFijoDetalle; onCerrar: () =>
       </CuerpoDialog>
       <PieDialog>
         <span />
-        <div className="flex flex-col-reverse gap-2 sm:flex-row">
+        <AccionesDialog>
           <Button variant="secondary" onClick={onCerrar} data-autofocus>
             Cerrar
           </Button>
@@ -159,17 +155,8 @@ function Detalle({ costo, onCerrar }: { costo: CostoFijoDetalle; onCerrar: () =>
               Cambiar monto
             </ButtonLink>
           )}
-        </div>
+        </AccionesDialog>
       </PieDialog>
     </>
-  )
-}
-
-function Dato({ etiqueta, children }: { etiqueta: string; children: ReactNode }) {
-  return (
-    <div className="min-w-0">
-      <dt className="text-sm text-soft">{etiqueta}</dt>
-      <dd className="mt-0.5 break-words">{children}</dd>
-    </div>
   )
 }

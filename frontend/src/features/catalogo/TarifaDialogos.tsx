@@ -6,7 +6,7 @@ import { mensajeDeError } from '../../shared/lib/errores'
 import { useCerrarModal } from '../../shared/lib/useCerrarModal'
 import { Alert } from '../../shared/ui/Alert'
 import { Button } from '../../shared/ui/Button'
-import { CuerpoDialog, Dialog, PieDialog } from '../../shared/ui/Dialog'
+import { AccionesDialog, CuerpoDialog, Dialog, PieCerrar, PieDialog } from '../../shared/ui/Dialog'
 import { ErrorState } from '../../shared/ui/ErrorState'
 import { Field } from '../../shared/ui/Field'
 import { Cargando, Esqueleto } from '../../shared/ui/Skeleton'
@@ -20,7 +20,7 @@ const LISTA = '/catalogo/tarifas'
 export function NuevaTarifaDialogo() {
   const cerrar = useCerrarModal(LISTA)
   return (
-    <Dialog titulo="Nueva tarifa" descripcion="Para las que valen distinto, como las de lomo." onCerrar={cerrar}>
+    <Dialog titulo="Nueva tarifa" onCerrar={cerrar}>
       <TarifaForm />
     </Dialog>
   )
@@ -40,12 +40,7 @@ export function EditarTarifaDialogo() {
           <CuerpoDialog>
             <ErrorState error={tarifas.error ?? new Error('No existe esa tarifa')} title="No se pudo cargar la tarifa" onRetry={() => void tarifas.refetch()} />
           </CuerpoDialog>
-          <PieDialog>
-            <span />
-            <Button variant="secondary" onClick={cerrar}>
-              Cerrar
-            </Button>
-          </PieDialog>
+          <PieCerrar onCerrar={cerrar} />
         </>
       ) : !tarifa ? (
         <CuerpoDialog>
@@ -116,11 +111,7 @@ function TarifaForm({ tarifa }: { tarifa?: TarifaVista }) {
           data-autofocus={tarifa ? true : undefined}
           value={precioTexto}
           error={errorPrecio ?? undefined}
-          hint={
-            precio == null
-              ? 'Docena ×12, media ×6.'
-              : `Media docena ${formatPesos(precio * 6)} · docena ${formatPesos(precio * 12)}.`
-          }
+          hint={precio == null ? undefined : `Media docena ${formatPesos(precio * 6)} · docena ${formatPesos(precio * 12)}`}
           onChange={(e) => {
             marcarSucio()
             setErrorPrecio(null)
@@ -131,14 +122,14 @@ function TarifaForm({ tarifa }: { tarifa?: TarifaVista }) {
       </CuerpoDialog>
       <PieDialog>
         <span />
-        <div className="flex flex-col-reverse gap-2 sm:flex-row">
+        <AccionesDialog>
           <Button variant="secondary" onClick={solicitarCierre}>
             Cancelar
           </Button>
           <Button type="submit" disabled={mutacion.isPending}>
-            {mutacion.isPending ? 'Guardando…' : tarifa ? 'Guardar cambios' : 'Crear tarifa'}
+            {mutacion.isPending ? 'Guardando…' : tarifa ? 'Guardar cambios' : 'Crear'}
           </Button>
-        </div>
+        </AccionesDialog>
       </PieDialog>
     </form>
   )

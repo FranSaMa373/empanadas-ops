@@ -1,11 +1,9 @@
 import { useLocation, useParams } from 'react-router'
 import { ApiError } from '../../api/client'
-import { cn } from '../../shared/lib/cn'
 import { formatPesos } from '../../shared/lib/dinero'
-import { formatFecha } from '../../shared/lib/fechas'
 import { useCerrarModal } from '../../shared/lib/useCerrarModal'
 import { Button, ButtonLink } from '../../shared/ui/Button'
-import { CuerpoDialog, Dialog, PieDialog } from '../../shared/ui/Dialog'
+import { AccionesDialog, CuerpoDialog, Dialog, PieCerrar, PieDialog, TotalDialog } from '../../shared/ui/Dialog'
 import { EmptyState } from '../../shared/ui/EmptyState'
 import { ErrorState } from '../../shared/ui/ErrorState'
 import { Cargando, Esqueleto } from '../../shared/ui/Skeleton'
@@ -31,18 +29,6 @@ function Cargandose() {
   )
 }
 
-/** Shown inside the dialog when there is nothing to edit or fill in. */
-function SoloCerrar({ onCerrar }: { onCerrar: () => void }) {
-  return (
-    <PieDialog>
-      <span />
-      <Button variant="secondary" onClick={onCerrar}>
-        Cerrar
-      </Button>
-    </PieDialog>
-  )
-}
-
 /** Route /compras/nueva: the purchases list with this dialog open on top. */
 export function NuevaCompraDialogo() {
   const cerrar = useCerrarModal(LISTA)
@@ -50,12 +36,7 @@ export function NuevaCompraDialogo() {
   const registrar = useRegistrarCompra()
 
   return (
-    <Dialog
-      titulo="Nueva compra"
-      descripcion="Un ítem por insumo, con su total."
-      ancho="lg"
-      onCerrar={cerrar}
-    >
+    <Dialog titulo="Nueva compra" ancho="lg" onCerrar={cerrar}>
       {insumos.isPending ? (
         <Cargandose />
       ) : insumos.isError ? (
@@ -63,27 +44,27 @@ export function NuevaCompraDialogo() {
           <CuerpoDialog>
             <ErrorState error={insumos.error} title="No se pudieron cargar los insumos" onRetry={() => void insumos.refetch()} />
           </CuerpoDialog>
-          <SoloCerrar onCerrar={cerrar} />
+          <PieCerrar onCerrar={cerrar} />
         </>
       ) : insumos.data.length === 0 ? (
         <>
           <CuerpoDialog>
             <EmptyState
-              title="Primero hace falta al menos un insumo"
+              title="Todavía no hay insumos"
               icon={<IconoInsumos className="size-7" />}
               action={
                 <ButtonLink to="/insumos/nuevo" replace>
-                  Crear un insumo
+                  Crear insumo
                 </ButtonLink>
               }
             />
           </CuerpoDialog>
-          <SoloCerrar onCerrar={cerrar} />
+          <PieCerrar onCerrar={cerrar} />
         </>
       ) : (
         <CompraForm
           insumos={insumos.data}
-          textoGuardar="Guardar compra"
+          textoGuardar="Guardar"
           guardando={registrar.isPending}
           error={registrar.error}
           onGuardar={registrar.mutateAsync}
@@ -126,7 +107,7 @@ function CompraInexistente({ onCerrar }: { onCerrar: () => void }) {
       <CuerpoDialog>
         <EmptyState title="Esa compra no existe" />
       </CuerpoDialog>
-      <SoloCerrar onCerrar={onCerrar} />
+      <PieCerrar onCerrar={onCerrar} />
     </>
   )
 }
@@ -140,12 +121,7 @@ export function DetalleCompraDialogo() {
   const detalle = compra.data
 
   return (
-    <Dialog
-      titulo={detalle ? `Compra ${detalle.codigoVisible}` : 'Detalle de la compra'}
-      descripcion={detalle ? `Del ${formatFecha(detalle.fecha)}${detalle.proveedor ? `, ${detalle.proveedor}` : ''}.` : undefined}
-      ancho="lg"
-      onCerrar={cerrar}
-    >
+    <Dialog titulo={detalle ? `Compra ${detalle.codigoVisible}` : 'Compra'} ancho="lg" onCerrar={cerrar}>
       {noExiste(id, compra.error) ? (
         <CompraInexistente onCerrar={cerrar} />
       ) : compra.isPending ? (
@@ -155,22 +131,23 @@ export function DetalleCompraDialogo() {
           <CuerpoDialog>
             <ErrorState error={compra.error} title="No se pudo cargar la compra" onRetry={() => void compra.refetch()} />
           </CuerpoDialog>
-          <SoloCerrar onCerrar={cerrar} />
+          <PieCerrar onCerrar={cerrar} />
         </>
       ) : (
         <>
-          <CuerpoDialog className="space-y-5">
+          <CuerpoDialog className="space-y-4">
             <DatosCompra compra={compra.data} />
             <ItemsCompra compra={compra.data} />
           </CuerpoDialog>
           <PieDialog>
-            <p className="flex items-baseline gap-3 text-sm font-semibold">
-              Total
-              <span className={cn('dinero text-3xl font-semibold tracking-tight', compra.data.anulada && 'text-soft line-through')}>
-                {formatPesos(compra.data.totalCentavos)}
-              </span>
-            </p>
-            <div className="flex flex-col-reverse gap-2 sm:flex-row">
+            <TotalDialog etiqueta="Total">
+              {compra.data.anulada ? (
+                <s className="text-soft">{formatPesos(compra.data.totalCentavos)}</s>
+              ) : (
+                formatPesos(compra.data.totalCentavos)
+              )}
+            </TotalDialog>
+            <AccionesDialog>
               <Button variant="secondary" onClick={cerrar} data-autofocus>
                 Cerrar
               </Button>
@@ -185,7 +162,7 @@ export function DetalleCompraDialogo() {
                   Editar
                 </ButtonLink>
               )}
-            </div>
+            </AccionesDialog>
           </PieDialog>
         </>
       )}
@@ -208,12 +185,7 @@ export function EditarCompraDialogo() {
   const ofrecidos = insumos.data?.filter((i) => i.activo || enLaCompra.has(i.id)) ?? []
 
   return (
-    <Dialog
-      titulo={titulo}
-      descripcion={original ? `Del ${formatFecha(original.fecha)}. Reemplaza a la compra actual.` : undefined}
-      ancho="lg"
-      onCerrar={cerrar}
-    >
+    <Dialog titulo={titulo} ancho="lg" onCerrar={cerrar}>
       {noExiste(id, compra.error) ? (
         <CompraInexistente onCerrar={cerrar} />
       ) : compra.isPending || insumos.isPending ? (
@@ -229,14 +201,14 @@ export function EditarCompraDialogo() {
               }}
             />
           </CuerpoDialog>
-          <SoloCerrar onCerrar={cerrar} />
+          <PieCerrar onCerrar={cerrar} />
         </>
       ) : compra.data.anulada ? (
         <>
           <CuerpoDialog>
-            <EmptyState title="Anulada: no se puede editar." />
+            <EmptyState title="Anulada: no se puede editar" />
           </CuerpoDialog>
-          <SoloCerrar onCerrar={cerrar} />
+          <PieCerrar onCerrar={cerrar} />
         </>
       ) : (
         <CompraForm

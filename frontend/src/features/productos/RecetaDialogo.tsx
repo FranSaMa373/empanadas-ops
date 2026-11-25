@@ -5,7 +5,7 @@ import { mensajeDeError } from '../../shared/lib/errores'
 import { useCerrarModal } from '../../shared/lib/useCerrarModal'
 import { Alert } from '../../shared/ui/Alert'
 import { Button } from '../../shared/ui/Button'
-import { CuerpoDialog, Dialog, PieDialog } from '../../shared/ui/Dialog'
+import { AccionesDialog, CuerpoDialog, Dialog, PieCerrar, PieDialog } from '../../shared/ui/Dialog'
 import { ErrorState } from '../../shared/ui/ErrorState'
 import { Field } from '../../shared/ui/Field'
 import { Input } from '../../shared/ui/Input'
@@ -35,18 +35,20 @@ export function RecetaDialogo() {
   return (
     <Dialog
       titulo={producto.data ? `${tieneReceta ? 'Editar' : 'Agregar'} receta de ${producto.data.nombre}` : 'Receta'}
-      descripcion="En la unidad de cada insumo."
       onCerrar={cerrar}
       ancho="lg"
     >
       {producto.isError || insumos.isError ? (
-        <CuerpoDialog>
-          <ErrorState
-            error={producto.error ?? insumos.error}
-            title="No se pudo cargar la receta"
-            onRetry={() => void Promise.all([producto.refetch(), insumos.refetch()])}
-          />
-        </CuerpoDialog>
+        <>
+          <CuerpoDialog>
+            <ErrorState
+              error={producto.error ?? insumos.error}
+              title="No se pudo cargar la receta"
+              onRetry={() => void Promise.all([producto.refetch(), insumos.refetch()])}
+            />
+          </CuerpoDialog>
+          <PieCerrar onCerrar={cerrar} />
+        </>
       ) : !producto.data || !insumos.data ? (
         <CuerpoDialog>
           <Cargando etiqueta="Cargando…">
@@ -137,7 +139,7 @@ function RecetaForm({ producto, insumos }: { producto: ProductoDetalle; insumos:
             inputMode="numeric"
             required
             value={rinde}
-            hint="1 por empanada, o cuántas salen de la tanda."
+            hint="Cuántas salen de esta receta."
             error={intentado && rindeValido == null ? 'Un número entero, 1 o más' : undefined}
             onChange={(e) => {
               marcarSucio()
@@ -146,8 +148,8 @@ function RecetaForm({ producto, insumos }: { producto: ProductoDetalle; insumos:
           />
         </div>
 
-        <fieldset className="space-y-3">
-          <legend className="mb-2 text-sm font-semibold">Ingredientes</legend>
+        <fieldset className="space-y-2">
+          <legend className="mb-1.5 text-sm font-semibold">Ingredientes</legend>
           {filas.map((fila, indice) => {
             const insumo = porId.get(fila.insumoId)
             const error = intentado ? errores[indice] : null
@@ -208,7 +210,7 @@ function RecetaForm({ producto, insumos }: { producto: ProductoDetalle; insumos:
               Agregar ingrediente
             </Button>
             {sinInsumosLibres && (
-              <span className="text-sm text-soft">Ya están todos los insumos activos. Creá uno nuevo en Insumos.</span>
+              <span className="text-sm text-soft">No quedan insumos activos por agregar.</span>
             )}
           </div>
         </fieldset>
@@ -218,14 +220,14 @@ function RecetaForm({ producto, insumos }: { producto: ProductoDetalle; insumos:
 
       <PieDialog>
         <span />
-        <div className="flex flex-col-reverse gap-2 sm:flex-row">
+        <AccionesDialog>
           <Button variant="secondary" onClick={solicitarCierre}>
             Cancelar
           </Button>
           <Button type="submit" disabled={definir.isPending}>
-            {definir.isPending ? 'Guardando…' : 'Guardar receta'}
+            {definir.isPending ? 'Guardando…' : 'Guardar'}
           </Button>
-        </div>
+        </AccionesDialog>
       </PieDialog>
     </form>
   )

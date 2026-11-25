@@ -3,7 +3,7 @@ import { cn } from '../../../shared/lib/cn'
 import { mensajeDeError } from '../../../shared/lib/errores'
 import { Alert } from '../../../shared/ui/Alert'
 import { Button } from '../../../shared/ui/Button'
-import { CuerpoDialog, Dialog, PieDialog } from '../../../shared/ui/Dialog'
+import { AccionesDialog, CuerpoDialog, Dialog, PieDialog } from '../../../shared/ui/Dialog'
 import { IconoCancelar, IconoCobrar, IconoIzquierda, IconoReactivar, IconoReimprimir } from '../../../shared/ui/icons'
 import { Tooltip } from '../../../shared/ui/Tooltip'
 import type { PedidoVista } from './comandasApi'
@@ -205,21 +205,24 @@ export function AccionesPedido({ pedido, onImprimir }: Props) {
           titulo={`¿Cancelar el pedido ${titulo}?`}
           onCerrar={() => setConfirmandoCancelar(false)}
         >
-          <CuerpoDialog className="space-y-2">
-            <p>Sus {pedido.cantidadEmpanadas} empanadas vuelven al stock y el pedido queda cancelado, sin cobrar.</p>
+          <CuerpoDialog className="space-y-4">
+            <p className="text-sm">Sus {pedido.cantidadEmpanadas} empanadas vuelven al stock. No se cobra.</p>
             {accion.isError && <Alert>{mensajeDeError(accion.error)}</Alert>}
           </CuerpoDialog>
           <PieDialog>
-            <Button variant="secondary" data-autofocus disabled={ocupado} onClick={() => setConfirmandoCancelar(false)}>
-              Volver
-            </Button>
-            <Button
-              variant="danger"
-              disabled={ocupado}
-              onClick={() => hacer({ tipo: 'cancelar' }, () => setConfirmandoCancelar(false))}
-            >
-              {ocupado ? 'Cancelando…' : 'Cancelar pedido'}
-            </Button>
+            <span />
+            <AccionesDialog>
+              <Button variant="secondary" data-autofocus disabled={ocupado} onClick={() => setConfirmandoCancelar(false)}>
+                Volver
+              </Button>
+              <Button
+                variant="danger"
+                disabled={ocupado}
+                onClick={() => hacer({ tipo: 'cancelar' }, () => setConfirmandoCancelar(false))}
+              >
+                {ocupado ? 'Cancelando…' : 'Cancelar pedido'}
+              </Button>
+            </AccionesDialog>
           </PieDialog>
         </Dialog>
       )}
