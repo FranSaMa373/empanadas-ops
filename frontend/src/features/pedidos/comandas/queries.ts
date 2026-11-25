@@ -1,4 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { mensajeDeError } from '../../../shared/lib/errores'
+import { imprimirComanda } from '../impresion/impresora'
+import { getComanda } from '../pedidosApi'
 import {
   anularCobro,
   cancelarPedido,
@@ -12,7 +15,7 @@ import {
   type MedioPago,
   type PedidoVista,
 } from './comandasApi'
-import { estadoAnterior } from './tableroVista'
+import type { ColumnaTablero, Movimiento } from './tableroVista'
 
 // Every pedidos key shares this prefix, so a change here also refreshes the other order screens.
 const PEDIDOS = ['pedidos'] as const
@@ -78,44 +81,80 @@ export function useAccionPedido(id: number) {
   })
 }
 
-/** A board move done by the backend (printing goes through the print queue instead). */
-export type TipoMovimiento = 'listo' | 'retirado' | 'volver' | 'preparar'
+/**
+ * A chain of moves stopped at one step: the message is that step's (the backend's), `alcanzado` is
+ * the order as the last step that went through left it (none when the first step failed).
+ */
+export class MovimientoCortado extends Error {
+  readonly alcanzado: PedidoVista | undefined
 
-/** The state a move leaves the order in, for the optimistic update; null when it would not move. */
-function estadoTras(tipo: TipoMovimiento, estado: EstadoPedido): EstadoPedido | null {
-  switch (tipo) {
-    case 'listo':
-      return 'PARA_RETIRAR'
-    case 'retirado':
-      return 'RETIRADO'
-    case 'preparar':
-      return 'EN_PREPARACION'
-    case 'volver':
-      return estadoAnterior(estado)
+  constructor(causa: unknown, alcanzado: PedidoVista | undefined) {
+    super(mensajeDeError(causa))
+    this.name = 'MovimientoCortado'
+    this.alcanzado = alcanzado
   }
 }
 
 /**
- * A card dropped on the next or previous column of the board. The card moves at once (optimistic); if the
- * backend refuses (409, network), the list goes back to what it was and the error is shown.
+ * The 'imprimir' step of a longer move: the same path as the card's "Imprimir" (fetch the comanda,
+ * print it, mark it printed), awaited. The chain goes on only once the server has the order in
+ * preparation; otherwise it stops here and says why.
+ */
+async function imprimirYPreparar(id: number): Promise<PedidoVista> {
+  const resultado = await imprimirComanda(await getComanda(id))
+  if (resultado.rechazo) throw new Error(resultado.rechazo)
+  const pedido = resultado.pedido as PedidoVista
+  if (resultado.sinConfirmar || pedido.estado !== 'EN_PREPARACION') {
+    throw new Error(
+      `La comanda N° ${pedido.numero} salió impresa, pero el pedido todavía no pasó a En preparación; no se movió más.`,
+    )
+  }
+  return pedido
+}
+
+function dar(id: number, paso: Movimiento): Promise<PedidoVista> {
+  return paso === 'imprimir' ? imprimirYPreparar(id) : ejecutar(id, { tipo: paso })
+}
+
+/**
+ * A card dropped on another column of the board (S8, L8): the existing one-step calls, one after the
+ * other, each awaited. The card shows in `destino` at once (optimistic). If a step fails (409, network,
+ * printing), the chain stops, the card shows where the last step that went through left it, the
+ * error is shown and the list is refetched, so it ends where the server says.
  */
 export function useMoverPedido() {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: ({ id, tipo }: { id: number; tipo: TipoMovimiento }) => ejecutar(id, { tipo }),
-    onMutate: async ({ id, tipo }) => {
+    mutationFn: async ({ id, pasos }: { id: number; pasos: readonly Movimiento[]; destino: ColumnaTablero }) => {
+      let alcanzado: PedidoVista | undefined
+      for (const paso of pasos) {
+        try {
+          alcanzado = await dar(id, paso)
+        } catch (error) {
+          throw new MovimientoCortado(error, alcanzado)
+        }
+      }
+      if (!alcanzado) throw new Error('No hay nada que mover.')
+      return alcanzado
+    },
+    onMutate: async ({ id, destino }) => {
       await queryClient.cancelQueries({ queryKey: clavesComandas.noche })
       const antes = queryClient.getQueryData<PedidoVista[]>(clavesComandas.noche)
+      const estado: EstadoPedido = destino
       queryClient.setQueryData<PedidoVista[]>(clavesComandas.noche, (lista) =>
-        lista?.map((p) => {
-          const estado = p.id === id ? estadoTras(tipo, p.estado) : null
-          return estado ? { ...p, estado } : p
-        }),
+        lista?.map((p) => (p.id === id ? { ...p, estado } : p)),
       )
       return { antes }
     },
-    onError: (_error, _variables, contexto) => {
-      if (contexto?.antes) queryClient.setQueryData(clavesComandas.noche, contexto.antes)
+    onError: (error, _variables, contexto) => {
+      const alcanzado = error instanceof MovimientoCortado ? error.alcanzado : undefined
+      if (alcanzado) {
+        queryClient.setQueryData<PedidoVista[]>(clavesComandas.noche, (lista) =>
+          lista?.map((p) => (p.id === alcanzado.id ? alcanzado : p)),
+        )
+      } else if (contexto?.antes) {
+        queryClient.setQueryData(clavesComandas.noche, contexto.antes)
+      }
     },
     onSuccess: (pedido) => {
       queryClient.setQueryData<PedidoVista[]>(clavesComandas.noche, (lista) =>

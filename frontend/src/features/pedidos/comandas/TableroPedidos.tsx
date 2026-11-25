@@ -8,7 +8,7 @@ import type { PedidoVista } from './comandasApi'
 import { tituloPedido } from './comandasVista'
 import { Punto } from './Pastillas'
 import { useMoverPedido } from './queries'
-import { COLUMNAS, movimiento, repartir, type ColumnaTablero, type Movimiento } from './tableroVista'
+import { COLUMNAS, planMovimiento, repartir, type ColumnaTablero, type Movimiento } from './tableroVista'
 import { TarjetaPedido } from './TarjetaPedido'
 import { ContextoArrastre, useArrastrePedido, type Arrastre } from './useArrastrePedido'
 import { useRuedaHorizontal } from './useRuedaHorizontal'
@@ -37,20 +37,28 @@ const AL_SOLTAR: Record<Exclude<Movimiento, 'volver'>, (numero: number) => strin
   retirado: (n) => `Soltá para marcar #${n} como entregado`,
 }
 
-/** The hint of a move: going back names the column it returns to. */
-function alSoltar(m: Movimiento, numero: number, destino: ColumnaTablero): string {
-  return m === 'volver' ? `Soltá para volver #${numero} a ${titulos[destino]}` : AL_SOLTAR[m](numero)
+/**
+ * The hint of a move: going back names the column it returns to; a move of several columns names
+ * where it ends (and that it prints first, when it does).
+ */
+function alSoltar(pasos: readonly Movimiento[], numero: number, destino: ColumnaTablero): string {
+  const [primero] = pasos
+  if (primero === 'volver') return `Soltá para volver #${numero} a ${titulos[destino]}`
+  if (pasos.length === 1) return AL_SOLTAR[primero](numero)
+  return primero === 'imprimir'
+    ? `Soltá para imprimir #${numero} y pasarlo a ${titulos[destino]}`
+    : `Soltá para pasar #${numero} a ${titulos[destino]}`
 }
 
 /**
  * The Pedidos board (S13, L18), a kanban pipeline that takes most of the page: Pendiente (waiting
  * for the printer) → En preparación → Para retirar / En camino → Entregado (and Cancelado when asked
  * for). Cards are collapsed by default; tapping one opens it, tapping again closes it. Dragging a
- * card to the NEXT column moves it (prints it from Pendiente the first time, marks it ready, hands it
- * over); dragging it to the PREVIOUS one takes it back a step, except from Entregado (S2). Other
- * columns do not accept it, as the backend only allows those moves. The buttons inside an open card
- * do the same for the keyboard. Each column scrolls on its own; a narrow screen scrolls the board
- * sideways; on phones the columns stack.
+ * card to any other column forward or back moves it there (S8, L8) by chaining the one-step moves
+ * (prints it from Pendiente the first time, marks it ready, hands it over, or takes it back), never
+ * out of Entregado or Cancelado (S2) and never onto Cancelado (that keeps its confirmation button).
+ * The buttons inside an open card move it one step, for the keyboard. Each column scrolls on its
+ * own; a narrow screen scrolls the board sideways; on phones the columns stack.
  */
 export function TableroPedidos({ pedidos, conCancelados, onImprimir }: Props) {
   const [tablero, setTablero] = useState<HTMLElement | null>(null)
@@ -61,28 +69,29 @@ export function TableroPedidos({ pedidos, conCancelados, onImprimir }: Props) {
   useRuedaHorizontal(tablero)
 
   const destinoValido = (a: Arrastre, destino: ColumnaTablero) => {
-    const m = movimiento(a.origen, destino, Boolean(a.pedido.impresoEn))
-    return m !== null && (m !== 'imprimir' || onImprimir !== undefined)
+    const pasos = planMovimiento(a.origen, destino, Boolean(a.pedido.impresoEn))
+    return pasos !== null && (!pasos.includes('imprimir') || onImprimir !== undefined)
   }
 
   const { arrastre, iniciar, fantasma } = useArrastrePedido(tablero, (pedido, origen, destino) => {
-    const m = movimiento(origen, destino, Boolean(pedido.impresoEn))
-    if (!m) {
+    const pasos = planMovimiento(origen, destino, Boolean(pedido.impresoEn))
+    if (!pasos) {
       setRechazo(
         origen === 'RETIRADO' || origen === 'CANCELADO'
           ? `El pedido ${tituloPedido(pedido)} ya está en ${titulos[origen]} y no se mueve.`
-          : `El pedido ${tituloPedido(pedido)} solo pasa a la columna de al lado.`,
+          : `Para cancelar el pedido ${tituloPedido(pedido)}, abrilo y tocá Cancelar.`,
       )
       return
     }
-    if (m === 'imprimir' && !onImprimir) {
+    if (pasos.includes('imprimir') && !onImprimir) {
       setRechazo('La impresión no está disponible en esta pantalla.')
       return
     }
     setRechazo(null)
     mover.reset()
-    if (m === 'imprimir') onImprimir?.(pedido.id)
-    else mover.mutate({ id: pedido.id, tipo: m })
+    // Printing alone stays the card's "Imprimir"; longer moves await the print before going on.
+    if (pasos.length === 1 && pasos[0] === 'imprimir') onImprimir?.(pedido.id)
+    else mover.mutate({ id: pedido.id, pasos, destino })
   })
 
   function alternar(id: number) {
@@ -100,7 +109,7 @@ export function TableroPedidos({ pedidos, conCancelados, onImprimir }: Props) {
   return (
     <ContextoArrastre.Provider value={iniciar}>
       <p id={idPista} className="sr-only">
-        Tocá para ver el detalle y las acciones; arrastrá para pasarlo a la columna de al lado.
+        Tocá para ver el detalle y las acciones; arrastrá para pasarlo a otra columna.
       </p>
       {error && (
         <Alert className="mb-3 flex items-start gap-2">
@@ -172,7 +181,7 @@ function Columna(props: {
   const { pedidos, arrastre, acepta } = props
   const esOrigen = arrastre?.origen === props.id
   const encima = arrastre?.sobre === props.id
-  const m = acepta && arrastre ? movimiento(arrastre.origen, props.id, Boolean(arrastre.pedido.impresoEn)) : null
+  const pasos = acepta && arrastre ? planMovimiento(arrastre.origen, props.id, Boolean(arrastre.pedido.impresoEn)) : null
   return (
     <section
       aria-labelledby={idTitulo}
@@ -191,10 +200,10 @@ function Columna(props: {
         </span>
         <span className="sr-only">: {pedidos.length === 1 ? '1 pedido' : `${pedidos.length} pedidos`}</span>
       </h2>
-      {m && arrastre && (
+      {pasos && arrastre && (
         <p className="mx-1.5 mb-2 flex items-center gap-1.5 text-sm font-semibold text-bordo">
           <IconoSoltar className="size-4.5" />
-          {alSoltar(m, arrastre.pedido.numero, props.id)}
+          {alSoltar(pasos, arrastre.pedido.numero, props.id)}
         </p>
       )}
       {acepta && (
