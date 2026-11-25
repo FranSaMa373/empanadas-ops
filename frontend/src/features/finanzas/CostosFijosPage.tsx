@@ -115,36 +115,50 @@ export function CostosFijosPage() {
     </ButtonLink>
   )
 
-  // Same toolbar as Insumos: search and status in sight, category, frequency and order in "Filtros".
-  const barra = (
-    <BarraHerramientas>
-      <CampoBuscar
-        etiqueta="Buscar costo fijo"
-        placeholder="Buscar concepto"
-        value={texto}
-        onChange={(e) => setTexto(e.target.value)}
-      />
-      <Segmentado
-        leyenda="Estado"
-        nombre={`${idFiltros}-estado`}
-        opciones={OPCIONES_ESTADO}
-        valor={filtros.estado}
-        onCambiar={(valor) => fijar('estado', valor)}
-      />
-      <BotonFiltros abierto={abierto} activos={activosPanel} controla={idFiltros} onClick={() => setAbierto((v) => !v)} />
-      <AccionPrincipal>{nuevo}</AccionPrincipal>
-    </BarraHerramientas>
-  )
-
   return (
     <>
       <PageHeader title="Configuración" />
       <PestaniasConfiguracion />
       {error && <Alert className="mb-4">{mensajeDeError(error)}</Alert>}
 
+      {/* The cards are always the totals of every active cost, whatever the filters show; only with data. */}
+      {costos.isSuccess &&
+        cantidadActivos > 0 &&
+        (resumen.isError ? (
+          <Alert className="mb-4">{mensajeDeError(resumen.error, 'No se pudieron calcular los totales.')}</Alert>
+        ) : resumen.data ? (
+          <ResumenCostos resumen={resumen.data} />
+        ) : (
+          <Esqueleto className="mb-4 h-24 w-full" />
+        ))}
+
+      {/* Same toolbar as Insumos, always mounted: visible while loading, on error and with no costs,
+          and it keeps focus across filter changes. Category, frequency and order live in "Filtros". */}
+      <BarraHerramientas>
+        <CampoBuscar
+          etiqueta="Buscar costo fijo"
+          placeholder="Buscar concepto"
+          value={texto}
+          onChange={(e) => setTexto(e.target.value)}
+        />
+        <Segmentado
+          leyenda="Estado"
+          nombre={`${idFiltros}-estado`}
+          opciones={OPCIONES_ESTADO}
+          valor={filtros.estado}
+          onCambiar={(valor) => fijar('estado', valor)}
+        />
+        <BotonFiltros abierto={abierto} activos={activosPanel} controla={idFiltros} onClick={() => setAbierto((v) => !v)} />
+        <AccionPrincipal>{nuevo}</AccionPrincipal>
+      </BarraHerramientas>
+
+      {abierto && (
+        <FiltrosCostosPanel id={idFiltros} filtros={filtros} fijar={fijar} orden={orden} onCambiarOrden={fijarOrden} />
+      )}
+
+      {/* Only the list area changes with the query's state. */}
       {costos.isPending ? (
         <Cargando etiqueta="Cargando costos fijos…">
-          <Esqueleto className="mb-4 h-24 w-full" />
           <Esqueleto className="h-40 w-full" />
         </Cargando>
       ) : costos.isError ? (
@@ -163,28 +177,6 @@ export function CostosFijosPage() {
         </EmptyState>
       ) : (
         <>
-          {/* The cards are always the totals of every active cost, whatever the filters show. */}
-          {cantidadActivos > 0 &&
-            (resumen.isError ? (
-              <Alert className="mb-4">{mensajeDeError(resumen.error, 'No se pudieron calcular los totales.')}</Alert>
-            ) : resumen.data ? (
-              <ResumenCostos resumen={resumen.data} />
-            ) : (
-              <Esqueleto className="mb-4 h-24 w-full" />
-            ))}
-
-          {barra}
-
-          {abierto && (
-            <FiltrosCostosPanel
-              id={idFiltros}
-              filtros={filtros}
-              fijar={fijar}
-              orden={orden}
-              onCambiarOrden={fijarOrden}
-            />
-          )}
-
           {activos > 0 && lista.length > 0 && (
             <>
               <ResumenFiltrado

@@ -1,7 +1,6 @@
-import { Button } from '../../shared/ui/Button'
+import { AccionFila } from '../../shared/ui/AccionFila'
 import { Input } from '../../shared/ui/Input'
 import { Insignia } from '../../shared/ui/Insignia'
-import { Tooltip } from '../../shared/ui/Tooltip'
 import { IconoMas, IconoQuitar } from '../../shared/ui/icons'
 import { intervaloNuevo, NOMBRE_DIA } from './jornadaVista'
 import type { DiaSemana, IntervaloJornada } from './pedidosApi'
@@ -52,28 +51,22 @@ export function FilaDiaJornada({ dia, intervalos, onCambiar }: Props) {
               value={intervalo.hasta}
               onChange={(e) => cambiar(k, 'hasta', e.target.value)}
             />
-            <Tooltip texto="Quitar horario" alinear="fin">
-              <Button
-                variant="ghost"
-                icono
-                aria-label={`Quitar el horario ${k + 1} del ${nombre.toLowerCase()}`}
-                onClick={() => onCambiar(intervalos.filter((_, j) => j !== k))}
-              >
-                <IconoQuitar className="size-4.5" />
-              </Button>
-            </Tooltip>
+            <AccionFila
+              peligro
+              alinear="fin"
+              pista="Quitar horario"
+              nombre={`Quitar el horario ${k + 1} del ${nombre.toLowerCase()}`}
+              icono={<IconoQuitar className="size-4.5" />}
+              onClick={() => onCambiar(intervalos.filter((_, j) => j !== k))}
+            />
           </span>
         ))}
-        <Tooltip texto="Agregar horario">
-          <Button
-            variant="ghost"
-            icono
-            aria-label={`Agregar un horario al ${nombre.toLowerCase()}`}
-            onClick={() => onCambiar([...intervalos, intervaloNuevo(intervalos)])}
-          >
-            <IconoMas className="size-4.5" />
-          </Button>
-        </Tooltip>
+        <AccionFila
+          pista="Agregar horario"
+          nombre={`Agregar un horario al ${nombre.toLowerCase()}`}
+          icono={<IconoMas className="size-4.5" />}
+          onClick={() => onCambiar([...intervalos, intervaloNuevo(intervalos)])}
+        />
       </div>
     </li>
   )

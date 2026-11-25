@@ -1,7 +1,6 @@
-import { Button } from '../../shared/ui/Button'
+import { AccionFila } from '../../shared/ui/AccionFila'
 import { Input } from '../../shared/ui/Input'
 import { Select } from '../../shared/ui/Select'
-import { Tooltip } from '../../shared/ui/Tooltip'
 import { IconoQuitar } from '../../shared/ui/icons'
 import type { UnidadBase } from '../abastecimiento/abastecimientoApi'
 import { nombreUnidad } from '../abastecimiento/unidades'
@@ -121,17 +120,15 @@ export function LineaMovimiento({
             {unidad}
           </span>
         </div>
-        <Tooltip texto={puedeQuitar ? 'Quitar' : 'Hace falta al menos una línea'}>
-          <Button
-            variant="danger-quiet"
-            icono
-            aria-label={`Quitar ${nombreFila}`}
-            disabled={!puedeQuitar}
-            onClick={onQuitar}
-          >
-            <IconoQuitar className="size-4.5" />
-          </Button>
-        </Tooltip>
+        <AccionFila
+          peligro
+          alinear="fin"
+          pista={puedeQuitar ? 'Quitar' : 'Hace falta al menos una línea'}
+          nombre={`Quitar ${nombreFila}`}
+          icono={<IconoQuitar className="size-4.5" />}
+          disabled={!puedeQuitar}
+          onClick={onQuitar}
+        />
       </div>
 
       {!ajuste && (
