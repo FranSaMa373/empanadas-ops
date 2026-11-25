@@ -1,13 +1,12 @@
 import { useId, useState } from 'react'
 import { cn } from '../../../shared/lib/cn'
-import { mensajeDeError } from '../../../shared/lib/errores'
 import { Alert } from '../../../shared/ui/Alert'
 import { Button } from '../../../shared/ui/Button'
 import { IconoCerrar, IconoSoltar } from '../../../shared/ui/icons'
 import type { PedidoVista } from './comandasApi'
 import { tituloPedido } from './comandasVista'
 import { Punto } from './Pastillas'
-import { useMoverPedido } from './queries'
+import { avisoDeMovimiento, useMoverPedido } from './queries'
 import { COLUMNAS, planMovimiento, repartir, type ColumnaTablero, type Movimiento } from './tableroVista'
 import { TarjetaPedido } from './TarjetaPedido'
 import { ContextoArrastre, useArrastrePedido, type Arrastre } from './useArrastrePedido'
@@ -104,7 +103,7 @@ export function TableroPedidos({ pedidos, conCancelados, onImprimir }: Props) {
   }
 
   const columnas = repartir(pedidos, conCancelados)
-  const error = rechazo ?? (mover.isError ? mensajeDeError(mover.error) : null)
+  const error = rechazo ?? (mover.isError ? avisoDeMovimiento(mover.error) : null)
 
   return (
     <ContextoArrastre.Provider value={iniciar}>

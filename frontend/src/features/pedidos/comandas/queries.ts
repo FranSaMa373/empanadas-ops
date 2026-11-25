@@ -84,15 +84,32 @@ export function useAccionPedido(id: number) {
 /**
  * A chain of moves stopped at one step: the message is that step's (the backend's), `alcanzado` is
  * the order as the last step that went through left it (none when the first step failed).
+ * `yaAvisado`: the printer already showed the rejection (AvisosRechazo), so the board says nothing.
  */
 export class MovimientoCortado extends Error {
   readonly alcanzado: PedidoVista | undefined
+  readonly yaAvisado: boolean
 
   constructor(causa: unknown, alcanzado: PedidoVista | undefined) {
     super(mensajeDeError(causa))
     this.name = 'MovimientoCortado'
     this.alcanzado = alcanzado
+    this.yaAvisado = causa instanceof ImpresionRechazada
   }
+}
+
+/** The server rejected the print; impresora.ts has already shown why. */
+class ImpresionRechazada extends Error {
+  constructor(mensaje: string) {
+    super(mensaje)
+    this.name = 'ImpresionRechazada'
+  }
+}
+
+/** The message the board shows for a failed move, or null when someone else already showed it. */
+export function avisoDeMovimiento(error: unknown): string | null {
+  if (error instanceof MovimientoCortado && error.yaAvisado) return null
+  return mensajeDeError(error)
 }
 
 /**
@@ -102,7 +119,7 @@ export class MovimientoCortado extends Error {
  */
 async function imprimirYPreparar(id: number): Promise<PedidoVista> {
   const resultado = await imprimirComanda(await getComanda(id))
-  if (resultado.rechazo) throw new Error(resultado.rechazo)
+  if (resultado.rechazo) throw new ImpresionRechazada(resultado.rechazo)
   const pedido = resultado.pedido as PedidoVista
   if (resultado.sinConfirmar || pedido.estado !== 'EN_PREPARACION') {
     throw new Error(
@@ -161,6 +178,16 @@ export function useMoverPedido() {
         lista?.map((p) => (p.id === pedido.id ? pedido : p)),
       )
     },
-    onSettled: () => queryClient.invalidateQueries({ queryKey: PEDIDOS }),
+    // Printing moves stock, so a chain that printed also refreshes the stock and product screens.
+    onSettled: (_data, _error, { pasos }) =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: PEDIDOS }),
+        ...(pasos.includes('imprimir')
+          ? [
+              queryClient.invalidateQueries({ queryKey: ['stock'] }),
+              queryClient.invalidateQueries({ queryKey: ['productos'] }),
+            ]
+          : []),
+      ]),
   })
 }
