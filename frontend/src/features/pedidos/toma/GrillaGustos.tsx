@@ -57,7 +57,7 @@ export function GrillaGustos({ productos, cantidades, denso, onSumar }: Props) {
 
 // Phones: the name on its own line, Horno and Frita share the row below it.
 const fila = 'grid grid-cols-2 items-center gap-x-2 sm:grid-cols-[minmax(0,1fr)_156px_156px]'
-const cabeza = 'text-xs font-semibold tracking-wider uppercase'
+const cabeza = 'text-xs font-semibold'
 
 function Encabezado({ className }: { className: string }) {
   return (

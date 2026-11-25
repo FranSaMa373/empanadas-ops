@@ -21,7 +21,7 @@ type Props = {
   cerrar: ReactNode
 }
 
-const rotulo = 'block text-xs font-semibold tracking-wider text-soft uppercase'
+const rotulo = 'block text-xs font-semibold text-soft'
 
 /**
  * Head of the comanda (S1, S9, L14, S10 of ajustes-pedidos): the order number, then what this step is

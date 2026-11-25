@@ -28,7 +28,7 @@ export function PieToma(props: Props) {
   return (
     <div data-pie-toma className="mt-auto flex flex-wrap items-center gap-x-5 gap-y-2 border-t border-line pt-2.5">
       <div>
-        <span className="block text-xs font-semibold tracking-wider text-soft uppercase">Total</span>
+        <span className="block text-xs font-semibold text-soft">Total</span>
         <strong aria-live="polite" className="dinero block text-3xl leading-tight font-bold tracking-tight">
           {formatPesos(total)}
         </strong>
