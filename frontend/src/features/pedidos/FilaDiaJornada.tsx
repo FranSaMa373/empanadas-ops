@@ -5,8 +5,8 @@ import { IconoMas, IconoQuitar } from '../../shared/ui/icons'
 import { intervaloNuevo, NOMBRE_DIA } from './jornadaVista'
 import type { DiaSemana, IntervaloJornada } from './pedidosApi'
 
-/** 15 minutes, in seconds: the step of the time inputs (the pickup slots are every 15 minutes). */
-const QUINCE_MINUTOS = 900
+/** 5 minutes, in seconds: the step of the time inputs (pickup slots and interval ends go every 5 minutes). */
+const CINCO_MINUTOS = 300
 
 type Props = {
   dia: DiaSemana
@@ -36,7 +36,7 @@ export function FilaDiaJornada({ dia, intervalos, onCambiar }: Props) {
           <span key={k} className="flex w-full min-w-0 items-center gap-1.5 sm:w-auto">
             <Input
               type="time"
-              step={QUINCE_MINUTOS}
+              step={CINCO_MINUTOS}
               className="min-w-0 flex-1 max-sm:px-2 sm:w-36 sm:flex-none"
               aria-label={`${nombre}, horario ${k + 1}: desde`}
               value={intervalo.desde}
@@ -45,7 +45,7 @@ export function FilaDiaJornada({ dia, intervalos, onCambiar }: Props) {
             <span aria-hidden="true" className="text-soft">–</span>
             <Input
               type="time"
-              step={QUINCE_MINUTOS}
+              step={CINCO_MINUTOS}
               className="min-w-0 flex-1 max-sm:px-2 sm:w-36 sm:flex-none"
               aria-label={`${nombre}, horario ${k + 1}: hasta`}
               value={intervalo.hasta}

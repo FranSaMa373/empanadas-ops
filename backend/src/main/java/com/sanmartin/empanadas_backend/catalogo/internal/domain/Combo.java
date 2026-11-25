@@ -60,8 +60,11 @@ public class Combo extends Auditable {
     @Version
     private long version;
 
-    /** Whether the tarifas exist and are active is checked by the service. */
-    /** @param dias null or empty = every day */
+    /**
+     * Whether the tarifas exist and are active is checked by the service.
+     *
+     * @param dias null or empty = every day
+     */
     public Combo(String nombre, Integer cantidad, Long precio, Collection<Long> tarifaIds, List<DayOfWeek> dias) {
         update(nombre, cantidad, precio, tarifaIds, dias);
     }
