@@ -18,7 +18,7 @@ Este proyecto suma un canal de WhatsApp y una capa de gestión **sin reemplazar 
 ## Funcionalidades
 
 **Operación**
-- Toma de pedidos en el mostrador (teléfono y mostrador) con una pantalla igual a la comanda de papel: Horno y Frita por gusto, hora de retiro cada 15 minutos o Mostrador, número del día y el combo más barato aplicado solo.
+- Toma de pedidos en el mostrador (teléfono y mostrador) con una pantalla igual a la comanda de papel: Horno y Frita por gusto, hora de retiro cada 5 minutos o Mostrador, número del día y el combo más barato del día aplicado solo (cada combo puede limitarse a algunos días de la semana).
 - Comanda impresa de 80 mm (copia local y de cocina) desde el navegador, con cola de impresión que imprime sola; al imprimirse, las empanadas salen del stock.
 - Pantalla Comandas con los pedidos de la noche: estados (Tomado, En preparación, Para retirar, Retirado, Cancelado) y cobro aparte (Mercado Pago o efectivo).
 - Horario de la semana en Configuración > Negocio: cada día con cero o más horarios (por ejemplo martes de 12 a 14 y de 19 a 22); los horarios de retiro de Tomar pedido salen de los de hoy, y los días que abre se calculan solos.

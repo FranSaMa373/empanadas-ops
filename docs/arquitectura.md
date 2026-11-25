@@ -266,7 +266,7 @@ Eventos y DTOs como `record`; los eventos como `sealed interface` cuando haya va
 - **Flujo.** Tomar (`POST /api/pedidos`: Horno y Frita por gusto, retiro a una hora o Mostrador, nombre y teléfono opcionales) → el pedido nace `TOMADO`, que **es la cola de impresión** (`GET /cola-impresion`: los `TOMADO` de hoy, más viejos primero, cada uno con la grilla entera de la comanda) → la PC del mostrador imprime y marca (`POST /{id}/impreso`) → `EN_PREPARACION`, y en la misma transacción `StockDePedidos.descontarPedido` saca las empanadas (los avisos de stock quedan en el pedido) → `PARA_RETIRAR` (botón "Para retirar", transición `/listo`) → `RETIRADO` (solo desde `PARA_RETIRAR`). El cobro es aparte (`SIN_PAGAR` / `PAGADO` con medio `MERCADO_PAGO` o `EFECTIVO`, y anular cobro). Cancelar devuelve el stock si ya había salido (`devolverPedido`); un pedido cobrado no se cancela. Hoy solo la pantalla manual crea pedidos (`canal = MANUAL`); otros canales entran a la misma cola.
 - **Precio** con `PreciosPedidos` (el combo más barato, o por unidad con "Quitar combo"); nombres, precios por unidad, combos y totales se **congelan** al crear. `POST /cotizacion` da el precio en vivo sin guardar.
 - **Número del día** (día de negocio en `America/Argentina/Buenos_Aires`): `pedido_numero_dia` con `INSERT … ON CONFLICT DO UPDATE … RETURNING`, que bloquea la fila hasta el commit; `UNIQUE (fecha, numero_del_dia)` es la red. Una noche que pasa la medianoche no se maneja todavía.
-- **Horario de la semana** (`JornadaSemanal`, S15; reemplaza la apertura/cierre única de P1): tabla `jornada_intervalo (dia 1–7, desde, hasta)` (V20), cero o más intervalos por día en marcas de 15 minutos, `desde < hasta`, sin superponerse (pueden tocarse), dentro del mismo día (D1). Un día sin filas está cerrado. `GET/PUT /api/pedidos/configuracion` (solo `DUENIO`) lee y reemplaza la semana entera: `{dias:[{dia:"MARTES", intervalos:[{desde:"12:00",hasta:"14:00"}, …]}, …], diasQueAbre}`; el `PUT` exige los 7 días una vez cada uno y responde 400 en castellano ("Martes: los horarios de 12:00 a 14:00 y de 13:00 a 15:00 se superponen", "… tienen que ser cada 15 minutos (12:10 no lo es)", "… tiene que empezar antes de terminar", "Falta el jueves: mandá los 7 días de la semana", "El lunes está repetido"). El reemplazo toma un `LOCK TABLE` para que dos guardados a la vez no se mezclen. Los horarios de retiro (`GET /api/pedidos/toma`, que también trae `jornada`, los intervalos de hoy) son las marcas de 15 minutos dentro de los intervalos de hoy, **ambos extremos incluidos** (como el "≤ cierre" de antes), estrictamente después de ahora. Un retiro fuera de ellos da 400 ("A esa hora no se toman pedidos: hoy se atiende de 12:00 a 14:00 y de 19:00 a 22:00"; día cerrado: "… hoy no se atiende (solo Mostrador)"). Mostrador siempre vale. **Días que abre** = días con al menos un intervalo (0–7), expuesto por el puerto `DiasDeAtencion`; `finanzas` lo usa en el equilibrio (con 0 días no hay cifra por día: `docenasDia` es `null`). `GET/PUT /api/finanzas/configuracion` ya no existen.
+- **Horario de la semana** (`JornadaSemanal`, S15; reemplaza la apertura/cierre única de P1): tabla `jornada_intervalo (dia 1–7, desde, hasta)` (V20), cero o más intervalos por día en marcas de 5 minutos (V23; antes 15), `desde < hasta`, sin superponerse (pueden tocarse), dentro del mismo día (D1). Un día sin filas está cerrado. `GET/PUT /api/pedidos/configuracion` (solo `DUENIO`) lee y reemplaza la semana entera: `{dias:[{dia:"MARTES", intervalos:[{desde:"12:00",hasta:"14:00"}, …]}, …], diasQueAbre}`; el `PUT` exige los 7 días una vez cada uno y responde 400 en castellano ("Martes: los horarios de 12:00 a 14:00 y de 13:00 a 15:00 se superponen", "… tienen que ser cada 5 minutos (12:07 no lo es)", "… tiene que empezar antes de terminar", "Falta el jueves: mandá los 7 días de la semana", "El lunes está repetido"). El reemplazo toma un `LOCK TABLE` para que dos guardados a la vez no se mezclen. Los horarios de retiro (`GET /api/pedidos/toma`, que también trae `jornada`, los intervalos de hoy) son las marcas de 5 minutos dentro de los intervalos de hoy, **ambos extremos incluidos** (como el "≤ cierre" de antes), estrictamente después de ahora. Un retiro fuera de ellos da 400 ("A esa hora no se toman pedidos: hoy se atiende de 12:00 a 14:00 y de 19:00 a 22:00"; día cerrado: "… hoy no se atiende (solo Mostrador)"). Mostrador siempre vale. **Días que abre** = días con al menos un intervalo (0–7), expuesto por el puerto `DiasDeAtencion`; `finanzas` lo usa en el equilibrio (con 0 días no hay cifra por día: `docenasDia` es `null`). `GET/PUT /api/finanzas/configuracion` ya no existen.
 - **Concurrencia:** sin `version` en las peticiones; cada transición bloquea la fila del pedido. Una transición no permitida es 409, salvo repetir "impreso", que no hace nada y devuelve los avisos guardados. Todos los `POST` que cambian algo son `@Idempotente` (§6.3.4).
 - **Cierre de caja** (`CierreCajaService`, solo `DUENIO`): lo esperado es la suma de los pedidos cobrados del día por medio; el dueño carga lo contado y se guarda la diferencia (`cierre_caja`, uno por día). Cerrado un día, sus cobros no se mueven (409); se pueden cerrar días anteriores, uno futuro es 400.
 - **Permisos:** `/api/pedidos/**` para empleados y dueño, salvo `/configuracion` y `/cierre` (solo `DUENIO`, en `SecurityConfig`). `GET /toma` les da a los empleados los productos de la comanda, la hora del servidor, los horarios y el stock de cada gusto, porque `/api/productos` y `/api/stock` son del dueño.
@@ -293,7 +293,7 @@ Eventos y DTOs como `record`; los eventos como `sealed interface` cuando haya va
 
 ## 8. Modelo de datos
 
-Implementado hoy (V1–V20): `event_publication`, `spring_session*`, `usuario`, `canal`, `configuracion`, `insumo`, `compra` y `compra_item` (V5–V8), `producto`, `receta` y `receta_ingrediente` (V9), `saldo_stock` y `movimiento_stock` (V10–V12), la idempotencia de los comandos (V13), `tarifa`, `producto_tarifa`, `combo` y `combo_tarifa` (V14), `costo_fijo` y `costo_fijo_monto` (V15), `producto.nombre_corto` y `orden_comanda` (V16), los pedidos en `movimiento_stock` (V17), `pedido_numero_dia`, `pedido`, `pedido_linea` y `pedido_combo` (V18), `cierre_caja` (V19) y `jornada_intervalo` (V20); el resto de las tablas es el diseño previsto. Las claves primarias son `bigint GENERATED BY DEFAULT AS IDENTITY`.
+Implementado hoy (V1–V23): `event_publication`, `spring_session*`, `usuario`, `canal`, `configuracion`, `insumo`, `compra` y `compra_item` (V5–V8), `producto`, `receta` y `receta_ingrediente` (V9), `saldo_stock` y `movimiento_stock` (V10–V12), la idempotencia de los comandos (V13), `tarifa`, `producto_tarifa`, `combo` y `combo_tarifa` (V14), `costo_fijo` y `costo_fijo_monto` (V15), `producto.nombre_corto` y `orden_comanda` (V16), los pedidos en `movimiento_stock` (V17), `pedido_numero_dia`, `pedido`, `pedido_linea` y `pedido_combo` (V18), `cierre_caja` (V19) `jornada_intervalo` (V20; marcas de 5 minutos desde V23), `movimiento_stock.costo_unitario` y el origen `AGREGADO_PEDIDO` (V21) y `combo_dia` (V22); el resto de las tablas es el diseño previsto. Las claves primarias son `bigint GENERATED BY DEFAULT AS IDENTITY`.
 
 Convenciones: **dinero en centavos (`bigint` / `long`)**, **costos unitarios de insumos en `numeric(18,6)`** (un gramo de sal no entra en centavos enteros) calculados con `BigDecimal` y redondeados al final, fechas en UTC (`timestamptz`), historial **append-only**, borrado lógico con `activo` o `anulado`.
 
@@ -411,6 +411,13 @@ Table combo_tarifa {
   tarifa_id bigint [not null, note: 'tarifas que admite ("con lomo" = Común + Lomo)']
 
   indexes { (combo_id, tarifa_id) [pk] }
+}
+
+Table combo_dia {
+  combo_id bigint [not null]
+  dia smallint [not null, note: 'día de la semana en que el precio automático puede usarlo, 1 = lunes … 7 = domingo; sin filas = todos los días (V22)']
+
+  indexes { (combo_id, dia) [pk] }
 }
 
 Table insumo {
@@ -547,7 +554,7 @@ Table pedido {
   numero_del_dia integer [not null, note: '> 0; el número que ve la gente, vuelve a 1 cada día']
   fecha date [not null, note: 'día de negocio en que se tomó']
   canal text [not null, note: 'CHECK: MANUAL (otros canales, después)']
-  retira_a time [note: 'hora de retiro, cada 15 minutos; null = Mostrador']
+  retira_a time [note: 'hora de retiro, cada 5 minutos; null = Mostrador']
   nombre text [note: 'opcional, 1 a 60']
   telefono text [note: 'opcional, 1 a 30']
   estado estado_pedido [not null, note: 'text + CHECK']
@@ -618,7 +625,7 @@ Table cierre_caja {
 // Sin superposición (lo valida JornadaSemanal); "días que abre" = días con al menos una fila.
 Table jornada_intervalo {
   dia smallint [not null, note: '1 = lunes … 7 = domingo']
-  desde time [not null, note: 'marca de 15 minutos; desde < hasta (CHECK)']
+  desde time [not null, note: 'marca de 5 minutos; desde < hasta (CHECK)']
   hasta time [not null]
   indexes { (dia, desde) [pk] }
 }
@@ -726,6 +733,7 @@ Ref: producto_tarifa.tarifa_id > tarifa.id
 // producto_tarifa.producto_id -> producto.id: referencia lógica entre módulos, sin FK (se valida con RecetasProductos)
 Ref: combo_tarifa.combo_id > combo.id [delete: cascade]
 Ref: combo_tarifa.tarifa_id > tarifa.id
+Ref: combo_dia.combo_id > combo.id [delete: cascade]
 Ref: receta.producto_id - producto.id
 Ref: receta_ingrediente.producto_id > receta.producto_id
 // receta_ingrediente.insumo_id -> insumo.id: referencia lógica entre módulos, sin FK (se valida con CostosInsumos)
