@@ -9,7 +9,7 @@ import java.util.List;
 /**
  * A new order from the order screen. Validated by the service, with its messages.
  *
- * @param retiraA    "HH:mm", a 15-minute slot after now and up to the closing; null = Mostrador
+ * @param retiraA    "HH:mm", a 5-minute slot after now and up to the closing; null = Mostrador
  * @param nombre     optional (up to 60)
  * @param telefono   optional (up to 30)
  * @param usarCombos false = "Quitar combo" (everything by unit); null = true

@@ -125,7 +125,7 @@ public class PedidosService {
      * ("Al tomar el pedido"), producing the shortfall without ever blocking (S3); the warnings are
      * stored on it.
      *
-     * @param retiraA     null = Mostrador; otherwise a 15-minute slot after now inside today's intervals (S15)
+     * @param retiraA     null = Mostrador; otherwise a 5-minute slot after now inside today's intervals (S15)
      * @param usarCombos  null = true
      * @param usuarioId   who took it
      */

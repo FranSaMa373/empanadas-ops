@@ -81,13 +81,46 @@ class PedidosApiTest extends PedidosApiSoporte {
                 .andExpect(jsonPath("$.ahora").value("20:02"))
                 .andExpect(jsonPath("$.jornada[0].desde").value("19:00"))
                 .andExpect(jsonPath("$.jornada[0].hasta").value("23:00"))
-                .andExpect(jsonPath("$.horarios", hasSize(12)))
-                .andExpect(jsonPath("$.horarios[0]").value("20:15"))
-                .andExpect(jsonPath("$.horarios[11]").value("23:00"))
+                .andExpect(jsonPath("$.horarios", hasSize(36)))
+                .andExpect(jsonPath("$.horarios[0]").value("20:05"))
+                .andExpect(jsonPath("$.horarios[35]").value("23:00"))
                 .andExpect(jsonPath("$.proximoNumero").value(1))
                 .andExpect(jsonPath("$.productos[*].id", contains((int) carne, (int) pollo)))
                 .andExpect(jsonPath("$.productos[0].nombreCorto").value("Carne"))
                 .andExpect(jsonPath("$.productos[1].orden").value(2));
+    }
+
+    @Test
+    void los_horarios_de_la_toma_van_cada_5_minutos_despues_de_ahora_hasta_el_cierre() throws Exception {
+        consultar(empleado, PEDIDOS + "/toma")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.ahora").value("20:02"))
+                .andExpect(jsonPath("$.horarios", hasSize(36)))
+                .andExpect(jsonPath("$.horarios[0]").value("20:05"))
+                .andExpect(jsonPath("$.horarios[1]").value("20:10"))
+                .andExpect(jsonPath("$.horarios[2]").value("20:15"))
+                .andExpect(jsonPath("$.horarios[34]").value("22:55"))
+                .andExpect(jsonPath("$.horarios[35]").value("23:00"));
+    }
+
+    @Test
+    void retirar_a_las_20_05_se_toma_y_a_las_20_07_da_400_sin_guardar_nada() throws Exception {
+        preciarComun(PRECIO_UNIDAD);
+        long carne = crearProducto("Carne");
+
+        crearPedido(empleado, "20:07", null, null, linea(carne, 1, 0))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.detail").value("La hora de retiro tiene que ser cada 5 minutos (por ejemplo 20:05)"));
+        assertThat(pedidosGuardados()).isZero();
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM pedido_numero_dia", Long.class)).isZero();
+
+        crearPedido(empleado, "20:05", null, null, linea(carne, 1, 0))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.numero").value(1))
+                .andExpect(jsonPath("$.retiraA").value("20:05"));
+        consultar(empleado, PEDIDOS)
+                .andExpect(jsonPath("$", hasSize(1)))
+                .andExpect(jsonPath("$[0].retiraA").value("20:05"));
     }
 
     @Test
@@ -268,9 +301,9 @@ class PedidosApiTest extends PedidosApiSoporte {
         crearPedido(duenio, "23:15", null, null, linea(carne, 1, 0))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.detail").value("A esa hora no se toman pedidos: hoy se atiende de 19:00 a 23:00"));
-        crearPedido(duenio, "20:20", null, null, linea(carne, 1, 0))
+        crearPedido(duenio, "20:22", null, null, linea(carne, 1, 0))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.detail").value("La hora de retiro tiene que ser cada 15 minutos (por ejemplo 20:15)"));
+                .andExpect(jsonPath("$.detail").value("La hora de retiro tiene que ser cada 5 minutos (por ejemplo 20:05)"));
         crearPedido(duenio, null, null, null)
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.detail").value("El pedido no tiene empanadas"));

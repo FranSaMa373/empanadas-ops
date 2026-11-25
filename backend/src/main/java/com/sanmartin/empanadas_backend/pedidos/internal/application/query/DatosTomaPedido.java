@@ -14,7 +14,7 @@ import java.util.List;
  *
  * @param ahora          "HH:mm" in Argentina ("Hora: 20:02")
  * @param jornada        today's opening intervals (S15); empty = closed today, only Mostrador
- * @param horarios       the pickup times offered: every 15-minute mark inside today's intervals after now ("HH:mm")
+ * @param horarios       the pickup times offered: every 5-minute mark inside today's intervals after now ("HH:mm")
  * @param proximoNumero  the number the next order would get; a hint, not reserved (two counters at
  *                       once may see the same one; the order gets its real number when taken)
  */
@@ -22,6 +22,6 @@ public record DatosTomaPedido(@NotNull LocalDate fecha,
                               @NotNull @JsonFormat(pattern = "HH:mm") @Schema(type = "string", example = "20:02")
                               LocalTime ahora,
                               @NotNull List<IntervaloVista> jornada,
-                              @NotNull @ArraySchema(schema = @Schema(example = "20:15")) List<String> horarios,
+                              @NotNull @ArraySchema(schema = @Schema(example = "20:05")) List<String> horarios,
                               @NotNull Integer proximoNumero,
                               @NotNull List<ProductoTomaPedido> productos) { }

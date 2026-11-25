@@ -13,13 +13,14 @@ import java.util.TreeSet;
 
 /**
  * The shop's opening hours for the week (S15, replaces P1's single opening/closing): each weekday
- * has zero or more intervals on 15-minute marks, non-overlapping (they may touch), within the same
- * day (D1: nights past midnight are not handled). They give the pickup slots of the order screen,
- * the check of a pickup time and "días que abre" (days with at least one interval).
+ * has zero or more intervals on 5-minute marks (S13 of ajustes-pedidos, was 15), non-overlapping
+ * (they may touch), within the same day (D1: nights past midnight are not handled). They give the
+ * pickup slots of the order screen, the check of a pickup time and "días que abre" (days with at
+ * least one interval).
  */
 public final class JornadaSemanal {
 
-    public static final int MINUTOS_POR_TURNO = 15;
+    public static final int MINUTOS_POR_TURNO = 5;
     private static final DateTimeFormatter HH_MM = DateTimeFormatter.ofPattern("HH:mm");
 
     private final Map<DiaSemana, List<IntervaloJornada>> dias;
@@ -75,7 +76,7 @@ public final class JornadaSemanal {
     }
 
     /**
-     * The pickup times the screen offers on {@code dia}: every 15-minute mark inside its intervals
+     * The pickup times the screen offers on {@code dia}: every 5-minute mark inside its intervals
      * (both ends included) strictly after {@code ahora}. A closed day has none (only Mostrador).
      */
     public List<LocalTime> horariosDisponibles(DiaSemana dia, LocalTime ahora) {
@@ -97,7 +98,7 @@ public final class JornadaSemanal {
             return;
         }
         if (!esTurno(retiraA)) {
-            throw new DatoInvalidoException("La hora de retiro tiene que ser cada 15 minutos (por ejemplo 20:15)");
+            throw new DatoInvalidoException("La hora de retiro tiene que ser cada 5 minutos (por ejemplo 20:05)");
         }
         if (!retiraA.isAfter(ahora)) {
             throw new DatoInvalidoException("La hora de retiro ya pasó: elegí una después de las %s"
@@ -121,7 +122,7 @@ public final class JornadaSemanal {
             }
             for (LocalTime extremo : List.of(i.desde(), i.hasta())) {
                 if (!esTurno(extremo)) {
-                    throw new DatoInvalidoException("%s: los horarios tienen que ser cada 15 minutos (%s no lo es)"
+                    throw new DatoInvalidoException("%s: los horarios tienen que ser cada 5 minutos (%s no lo es)"
                             .formatted(dia.nombre(), extremo));
                 }
             }
