@@ -21,7 +21,7 @@ export function NuevoComboDialogo() {
   const cerrar = useCerrarModal(LISTA)
   const tarifas = useTarifas()
   return (
-    <Dialog titulo="Nuevo combo" descripcion="Una cantidad fija de empanadas a un precio fijo." onCerrar={cerrar}>
+    <Dialog titulo="Nuevo combo" onCerrar={cerrar}>
       <ConDatos tarifas={tarifas.data} error={tarifas.error} onReintentar={() => void tarifas.refetch()} onCerrar={cerrar}>
         {(lista) => <ComboForm tarifas={lista} />}
       </ConDatos>
@@ -190,7 +190,7 @@ function ComboForm({ tarifas, combo }: { tarifas: TarifaVista[]; combo?: ComboVi
             </label>
           ))}
           <p className={errores.tarifas ? 'text-sm text-danger' : 'text-sm text-soft'}>
-            {errores.tarifas ?? 'Solo pueden ir empanadas de estas tarifas. Para un combo sin lomo, dejá solo Común.'}
+            {errores.tarifas ?? 'Solo empanadas de estas tarifas.'}
           </p>
         </fieldset>
         {mutacion.isError && <Alert>{mensajeDeError(mutacion.error)}</Alert>}

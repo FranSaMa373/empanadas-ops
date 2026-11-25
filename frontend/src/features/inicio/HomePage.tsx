@@ -23,8 +23,8 @@ export function HomePage({ usuario }: Props) {
   if (usuario.rol !== 'DUENIO') {
     return (
       <>
-        <PageHeader title="Inicio" description={`Hola, ${usuario.nombre}. Acá va a vivir el tablero de pedidos.`} />
-        <EmptyState title="Todavía no hay pedidos para mostrar">Cuando se empiecen a cargar pedidos, los vas a ver acá.</EmptyState>
+        <PageHeader title="Inicio" description={`Hola, ${usuario.nombre}.`} />
+        <EmptyState title="Todavía no hay pedidos" />
       </>
     )
   }
@@ -47,7 +47,6 @@ function TableroDuenio() {
     <>
       <PageHeader
         title="Inicio"
-        description="Cómo viene el mes: gasto, compras y costos."
         actions={
           <ButtonLink to="/compras/nueva" state={estadoModal}>
             <IconoMas className="size-4" />
@@ -61,33 +60,32 @@ function TableroDuenio() {
           etiqueta="Gasto del mes"
           valor={formatPesos(ejemplo.gastoMesCentavos)}
           icono={<IconoMoneda className="size-4.5" />}
-          detalle="Compras vigentes de este mes"
           ejemplo
         />
         <Kpi
           etiqueta="Compras del mes"
           valor={String(ejemplo.comprasMes)}
           icono={<IconoCompras className="size-4.5" />}
-          detalle="Sin contar las anuladas"
+          detalle="Sin anuladas"
           ejemplo
         />
         <Kpi
           etiqueta="Insumos sin costo"
           valor={insumosSinCosto == null ? '—' : String(insumosSinCosto)}
           icono={<IconoAlerta className="size-4.5" />}
-          detalle={insumosSinCosto == null ? 'No se pudo calcular' : 'Todavía no tienen una compra'}
+          detalle={insumosSinCosto == null ? 'No se pudo calcular' : undefined}
         />
       </GrillaKpis>
 
       <div className="grid items-start gap-3 sm:gap-4 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
-        <section aria-labelledby="titulo-gasto" className="min-w-0 rounded-panel border border-line bg-panel p-4 sm:p-5">
+        <section aria-labelledby="titulo-gasto" className="min-w-0 rounded-panel border border-line bg-panel p-3.5 sm:p-4">
           <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
-            <h2 id="titulo-gasto" className="text-lg font-semibold">
+            <h2 id="titulo-gasto" className="text-base font-semibold">
               Gasto por mes
             </h2>
             <MarcaEjemplo />
           </div>
-          <p className="mb-2 text-sm text-soft">Últimos 6 meses, compras vigentes.</p>
+          <p className="mb-2 text-xs text-soft">Últimos 6 meses</p>
           <GraficoGastoMensual datos={meses} />
         </section>
 
@@ -102,9 +100,9 @@ function UltimasCompras() {
   const compras = useCompras({ estado: 'VIGENTES' }, 0, 5)
 
   return (
-    <section aria-labelledby="titulo-ultimas" className="min-w-0 rounded-panel border border-line bg-panel p-4 sm:p-5">
+    <section aria-labelledby="titulo-ultimas" className="min-w-0 rounded-panel border border-line bg-panel p-3.5 sm:p-4">
       <div className="mb-1 flex items-center justify-between gap-3">
-        <h2 id="titulo-ultimas" className="text-lg font-semibold">
+        <h2 id="titulo-ultimas" className="text-base font-semibold">
           Últimas compras
         </h2>
         <Link
@@ -127,7 +125,7 @@ function UltimasCompras() {
       ) : compras.isError ? (
         <ErrorState error={compras.error} title="No se pudieron cargar las compras" onRetry={() => void compras.refetch()} />
       ) : compras.data.contenido.length === 0 ? (
-        <p className="py-8 text-center text-sm text-soft">Todavía no hay compras cargadas.</p>
+        <p className="py-4 text-center text-sm text-soft">Sin compras todavía.</p>
       ) : (
         <ul className="divide-y divide-line">
           {compras.data.contenido.map((compra) => (

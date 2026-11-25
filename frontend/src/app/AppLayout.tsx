@@ -226,7 +226,7 @@ export function AppLayout({ usuario, onLogout }: Props) {
                   )}
                   <span
                     aria-current={ultima ? 'page' : undefined}
-                    className={cn('truncate', ultima ? 'text-lg font-semibold tracking-tight text-ink' : 'text-sm text-soft')}
+                    className={cn('truncate', ultima ? 'text-base font-semibold tracking-tight text-ink' : 'text-sm text-soft')}
                   >
                     {miga}
                   </span>
@@ -284,26 +284,32 @@ export function AppLayout({ usuario, onLogout }: Props) {
           </button>
         </div>
 
-        <nav aria-label="Principal" className="flex-1 space-y-3.5 overflow-x-hidden overflow-y-auto px-2 py-2">
-          {gruposVisibles.map((grupo, i) => (
-            <div key={grupo.etiqueta}>
-              {plegada ? (
-                <>
+        {/* A group of one link (Inicio, Pedidos) needs no visible heading: its name stays for screen readers. */}
+        <nav aria-label="Principal" className="flex-1 overflow-x-hidden overflow-y-auto px-2 py-2">
+          {gruposVisibles.map((grupo, i) => {
+            const titulado = grupo.enlaces.length > 1
+            return (
+              <div key={grupo.etiqueta} className={cn(i > 0 && (titulado || plegada ? 'mt-3.5' : 'mt-0.5'))}>
+                {plegada ? (
+                  <>
+                    <p className="sr-only">{grupo.etiqueta}</p>
+                    {i > 0 && <hr aria-hidden="true" className="mx-2.5 mb-2 border-line" />}
+                  </>
+                ) : titulado ? (
+                  <p className="truncate px-2.5 pb-1 text-xs font-medium text-soft">{grupo.etiqueta}</p>
+                ) : (
                   <p className="sr-only">{grupo.etiqueta}</p>
-                  {i > 0 && <hr aria-hidden="true" className="mx-2.5 mb-2 border-line" />}
-                </>
-              ) : (
-                <p className="truncate px-2.5 pb-1 text-xs font-medium text-soft">{grupo.etiqueta}</p>
-              )}
-              <ul className="space-y-0.5">
-                {grupo.enlaces.map((enlace) => (
-                  <li key={enlace.to}>
-                    <EnlaceLateral enlace={enlace} pathname={pathname} onIr={cerrarCajon} plegada={plegada} />
-                  </li>
-                ))}
-              </ul>
-            </div>
-          ))}
+                )}
+                <ul className="space-y-0.5">
+                  {grupo.enlaces.map((enlace) => (
+                    <li key={enlace.to}>
+                      <EnlaceLateral enlace={enlace} pathname={pathname} onIr={cerrarCajon} plegada={plegada} />
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )
+          })}
         </nav>
 
         {/*

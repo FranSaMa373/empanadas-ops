@@ -22,7 +22,7 @@ export function CambiarTarifaDialogo() {
   const error = actual.error ?? tarifas.error
 
   return (
-    <Dialog titulo="Cambiar tarifa" descripcion="El precio de la empanada sale de su tarifa." onCerrar={cerrar}>
+    <Dialog titulo="Cambiar tarifa" onCerrar={cerrar}>
       {error || !Number.isInteger(id) ? (
         <>
           <CuerpoDialog>

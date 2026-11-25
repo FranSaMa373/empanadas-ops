@@ -44,11 +44,7 @@ export function NuevoMovimientoDialogo({ tipo, lista, items, error, onReintentar
   return (
     <Dialog
       titulo="Nuevo movimiento"
-      descripcion={
-        tipo === 'INSUMO'
-          ? 'Uno o varios insumos en un solo paso: se guardan todos o ninguno.'
-          : 'Una o varias empanadas en un solo paso: se guardan todas o ninguna.'
-      }
+      descripcion={tipo === 'INSUMO' ? 'Se guardan todos o ninguno.' : 'Se guardan todas o ninguna.'}
       ancho="lg"
       onCerrar={cerrar}
     >
@@ -227,7 +223,7 @@ function NuevoMovimientoForm({ tipo, items, saldos, refrescarSaldos }: FormProps
           </Select>
           <p id={`${idOperacion}-ayuda`} className="text-sm text-soft">
             {ajuste
-              ? 'Escribí el stock que contaste: la diferencia queda anotada como ingreso o egreso, con origen Ajuste.'
+              ? 'Escribí lo que contaste: la diferencia queda como ajuste.'
               : operacion === 'INGRESO'
                 ? 'Lo que entra sin una compra.'
                 : 'Lo que se usó, se tiró o se perdió.'}
@@ -268,7 +264,7 @@ function NuevoMovimientoForm({ tipo, items, saldos, refrescarSaldos }: FormProps
           </div>
           {algunoSinReceta && (
             <p className="text-sm text-soft">
-              Los productos sin receta no se pueden ingresar: cargales la receta desde sus detalles.
+              Los productos sin receta no se pueden ingresar.
             </p>
           )}
         </fieldset>

@@ -72,11 +72,11 @@ export function PieToma(props: Props) {
 function Combo({ cantidad, cotizacion, cotizacionFallo, sinCombo, onSinCombo }: Props) {
   if (cantidad === 0) {
     return (
-      <Texto l1="Combo automático: se cobra el precio más barato solo" l2="Si un combo conviene, se aplica sin que lo pidan." />
+      <Texto l1="Combo automático" l2="Si conviene, se aplica solo." />
     )
   }
   if (cotizacionFallo && !cotizacion) {
-    return <Texto l1="No se pudo calcular el precio" l2="Se calcula igual al guardar el pedido." />
+    return <Texto l1="No se pudo calcular el precio" l2="Se calcula al guardar." />
   }
   if (!cotizacion) return <Texto l1="Calculando el precio…" l2="" />
   const nombres = nombresCombos(cotizacion)
@@ -84,12 +84,12 @@ function Combo({ cantidad, cotizacion, cotizacionFallo, sinCombo, onSinCombo }: 
     return (
       <Texto
         l1="Sin combo: se cobra por unidad"
-        l2="El pedido es demasiado grande para buscar combos: se calculó por unidad."
+        l2="Demasiado grande para buscar combos."
       />
     )
   }
   if (cotizacion.combos.length === 0) {
-    return <Texto l1="Sin combo: se cobra por unidad" l2="Ningún combo sale más barato para este pedido." />
+    return <Texto l1="Sin combo: se cobra por unidad" l2="Ningún combo conviene." />
   }
   if (!sinCombo) {
     return (

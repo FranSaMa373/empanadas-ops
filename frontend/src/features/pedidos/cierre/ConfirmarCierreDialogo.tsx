@@ -30,18 +30,16 @@ export function ConfirmarCierreDialogo({ vista, contadoMp, contadoEfectivo, cerr
   return (
     <Dialog titulo={`¿Cerrar la caja del ${formatFecha(vista.fecha)}?`} onCerrar={onVolver}>
       <CuerpoDialog className="space-y-4">
-        <p className="font-semibold">
-          El cierre es definitivo: después no se pueden cobrar ni anular cobros de los pedidos de ese día.
-        </p>
+        <p className="font-semibold">Es definitivo: después no se cobra ni se anula ningún cobro de ese día.</p>
         {vista.sinCobrar.length > 0 ? (
-          <div className="rounded-panel border border-accent/30 bg-accent-wash px-3.5 py-3 text-accent">
+          <div className="rounded-panel border border-accent/25 bg-accent-wash px-3 py-2 text-sm text-accent">
             <p className="font-semibold">
               {vista.sinCobrar.length === 1
                 ? 'Queda 1 pedido sin cobrar'
                 : `Quedan ${vista.sinCobrar.length} pedidos sin cobrar`}{' '}
               (<span className="dinero">{formatPesos(vista.totalSinCobrar)}</span>):
             </p>
-            <ul className="mt-1 text-sm" aria-label="Pedidos sin cobrar">
+            <ul className="text-xs" aria-label="Pedidos sin cobrar">
               {vista.sinCobrar.map((p) => (
                 <li key={p.id}>
                   N° {p.numero} · {p.nombre?.trim() || 'Sin nombre'} ·{' '}

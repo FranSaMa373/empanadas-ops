@@ -22,14 +22,13 @@ export function KpisDeEjemplo() {
         etiqueta="Compras este mes"
         valor={String(ejemplo.comprasMes)}
         icono={<IconoCompras className="size-4.5" />}
-        detalle="Sin contar las anuladas"
+        detalle="Sin anuladas"
         ejemplo
       />
       <Kpi
         etiqueta="Proveedores este mes"
         valor={String(ejemplo.proveedoresMes)}
         icono={<IconoPersonas className="size-4.5" />}
-        detalle="Distintos, según las compras cargadas"
         ejemplo
       />
       <Kpi

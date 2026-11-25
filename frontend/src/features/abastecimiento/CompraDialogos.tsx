@@ -52,7 +52,7 @@ export function NuevaCompraDialogo() {
   return (
     <Dialog
       titulo="Nueva compra"
-      descripcion="Copiá el ticket: un ítem por insumo, con el total que pagaste por ese ítem."
+      descripcion="Un ítem por insumo, con su total."
       ancho="lg"
       onCerrar={cerrar}
     >
@@ -76,9 +76,7 @@ export function NuevaCompraDialogo() {
                   Crear un insumo
                 </ButtonLink>
               }
-            >
-              Cada ítem del ticket se carga contra un insumo (harina, queso, aceite). Creá los que compraste y volvé acá.
-            </EmptyState>
+            />
           </CuerpoDialog>
           <SoloCerrar onCerrar={cerrar} />
         </>
@@ -126,7 +124,7 @@ function CompraInexistente({ onCerrar }: { onCerrar: () => void }) {
   return (
     <>
       <CuerpoDialog>
-        <EmptyState title="Esa compra no existe">Volvé a la lista y elegí otra compra.</EmptyState>
+        <EmptyState title="Esa compra no existe" />
       </CuerpoDialog>
       <SoloCerrar onCerrar={onCerrar} />
     </>
@@ -212,7 +210,7 @@ export function EditarCompraDialogo() {
   return (
     <Dialog
       titulo={titulo}
-      descripcion={original ? `Compra del ${formatFecha(original.fecha)}. Al guardar, los cambios reemplazan a la compra actual.` : undefined}
+      descripcion={original ? `Del ${formatFecha(original.fecha)}. Reemplaza a la compra actual.` : undefined}
       ancho="lg"
       onCerrar={cerrar}
     >
@@ -236,7 +234,7 @@ export function EditarCompraDialogo() {
       ) : compra.data.anulada ? (
         <>
           <CuerpoDialog>
-            <EmptyState title="Esta compra está anulada.">Una compra anulada no se puede editar.</EmptyState>
+            <EmptyState title="Anulada: no se puede editar." />
           </CuerpoDialog>
           <SoloCerrar onCerrar={cerrar} />
         </>

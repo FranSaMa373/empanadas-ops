@@ -39,7 +39,7 @@ function Dato({ etiqueta, children }: { etiqueta: string; children: ReactNode })
 export function ItemsCompra({ compra }: { compra: CompraDetalle }) {
   return (
     <section aria-labelledby="titulo-items-detalle">
-      <h3 id="titulo-items-detalle" className="mb-1.5 text-lg font-semibold">
+      <h3 id="titulo-items-detalle" className="mb-1.5 text-base font-semibold">
         {`Ítems de la compra (${compra.items.length})`}
       </h3>
       {/* The table primitives without their panel: a dialog is already a panel. Stacks below 640px. */}

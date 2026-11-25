@@ -172,7 +172,7 @@ export function EditarProductoForm({ producto, productos, stock, refrescarStock,
           value={stockTexto}
           error={errorStock ?? undefined}
           hint={
-            `Registrado: ${formatStock(visto, null)}. Si contaste otra cantidad, escribila: la diferencia queda anotada como un ajuste.` +
+            `Registrado: ${formatStock(visto, null)}. Otra cantidad queda como ajuste.` +
             (producto.receta ? '' : ' Sin receta solo se puede bajar.')
           }
           onChange={(e) => {

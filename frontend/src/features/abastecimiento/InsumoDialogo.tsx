@@ -25,7 +25,7 @@ export function NuevoInsumoDialogo() {
   const cerrar = useCerrarModal(LISTA)
 
   return (
-    <Dialog titulo="Nuevo insumo" descripcion="Algo que comprás para cocinar: harina, queso, aceite." onCerrar={cerrar}>
+    <Dialog titulo="Nuevo insumo" onCerrar={cerrar}>
       <NuevoInsumoForm />
     </Dialog>
   )
@@ -127,7 +127,6 @@ export function EditarInsumoDialogo() {
   return (
     <Dialog
       titulo={insumo ? `Editar insumo ${insumo.nombre}` : 'Editar insumo'}
-      descripcion="Las compras pasadas muestran el nombre nuevo: son del mismo insumo."
       onCerrar={cerrar}
     >
       {insumos.isPending || saldos.isPending ? (
@@ -142,7 +141,7 @@ export function EditarInsumoDialogo() {
         </SoloCerrar>
       ) : !insumo ? (
         <SoloCerrar onCerrar={cerrar}>
-          <EmptyState title="Ese insumo no existe">Volvé a la lista y elegí otro insumo.</EmptyState>
+          <EmptyState title="Ese insumo no existe" />
         </SoloCerrar>
       ) : saldos.isError ? (
         <SoloCerrar onCerrar={cerrar}>

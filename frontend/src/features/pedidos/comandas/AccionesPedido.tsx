@@ -203,15 +203,10 @@ export function AccionesPedido({ pedido, onImprimir }: Props) {
       {confirmandoCancelar && (
         <Dialog
           titulo={`¿Cancelar el pedido ${titulo}?`}
-          descripcion="Es para pedidos tomados por error o que no se van a retirar."
           onCerrar={() => setConfirmandoCancelar(false)}
         >
           <CuerpoDialog className="space-y-2">
-            <p>
-              Sus {pedido.cantidadEmpanadas} empanadas vuelven al stock, se haya impreso o no; lo producido de más no se
-              descuenta.
-            </p>
-            <p className="text-soft">El pedido queda en la lista como cancelado y no se cobra.</p>
+            <p>Sus {pedido.cantidadEmpanadas} empanadas vuelven al stock y el pedido queda cancelado, sin cobrar.</p>
             {accion.isError && <Alert>{mensajeDeError(accion.error)}</Alert>}
           </CuerpoDialog>
           <PieDialog>

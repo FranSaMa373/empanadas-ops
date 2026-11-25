@@ -33,7 +33,7 @@ import { useDemorado } from './useDemorado'
 
 type Aviso = { texto: string; tono: 'normal' | 'falta' }
 
-const AYUDA = 'Anotá cada gusto en su columna: Horno o Frita. Si piden de las dos, van en la misma fila.'
+const AYUDA = 'Cada gusto en su columna: Horno o Frita.'
 
 /**
  * Toma de pedido (S1, S10, L14): the paper comanda on screen inside the large "Tomar pedido" dialog

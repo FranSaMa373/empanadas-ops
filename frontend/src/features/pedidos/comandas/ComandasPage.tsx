@@ -33,7 +33,7 @@ function Dato({ etiqueta, valor, alerta }: { etiqueta: string; valor: string; al
   return (
     <div className="border-l border-line px-3 first:border-l-0 first:pl-0 sm:px-5">
       <dt className="text-xs text-soft">{etiqueta}</dt>
-      <dd className={cn('dinero text-lg font-semibold tracking-tight sm:text-xl', alerta && 'text-accent')}>{valor}</dd>
+      <dd className={cn('dinero text-base font-semibold tracking-tight sm:text-lg', alerta && 'text-accent')}>{valor}</dd>
     </div>
   )
 }

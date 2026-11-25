@@ -66,7 +66,7 @@ export function CotizarPage() {
 
   return (
     <>
-      <PageHeader title="Catálogo" description="Probá cuánto sale un pedido: los combos que convienen se aplican solos, o elegí uno. No se guarda nada." />
+      <PageHeader title="Catálogo" description="Simulá un pedido. No se guarda." />
       <PestaniasCatalogo />
 
       {margenes.isPending || combos.isPending ? (
@@ -83,7 +83,7 @@ export function CotizarPage() {
         <div className="grid gap-4 lg:grid-cols-2 lg:items-start">
           <Card>
             <form onSubmit={handleSubmit} className="space-y-4">
-              <h2 className="text-lg font-semibold">Pedido de prueba</h2>
+              <h2 className="text-base font-semibold">Pedido de prueba</h2>
               <div className="space-y-1.5">
                 <label htmlFor={`${id}-combo`} className="block text-sm font-semibold">
                   Combo
@@ -231,7 +231,7 @@ function Resultado({ cotizacion }: { cotizacion: Cotizacion }) {
         {automaticos && <p className="dinero text-sm text-soft">Por unidad saldría {formatPesos(cotizacion.totalSinCombo)}</p>}
         {cotizacion.limiteSuperado && (
           <p className="text-sm text-soft">
-            El pedido es demasiado grande para buscar combos: se calculó por unidad. Elegí un combo si querés probar uno.
+            Demasiado grande para buscar combos: se calculó por unidad.
           </p>
         )}
       </Card>

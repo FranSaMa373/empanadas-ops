@@ -9,10 +9,7 @@ import { PestaniasConfiguracion } from './PestaniasConfiguracion'
 export function NegocioPage() {
   return (
     <>
-      <PageHeader
-        title="Configuración"
-        description="Lo básico del negocio: cuándo abre y lo que pagás vendas o no."
-      />
+      <PageHeader title="Configuración" />
       <PestaniasConfiguracion />
       <div className="max-w-5xl">
         <HorarioJornadaForm />

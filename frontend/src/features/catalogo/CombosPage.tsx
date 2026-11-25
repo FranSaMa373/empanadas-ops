@@ -59,7 +59,6 @@ export function CombosPage() {
     <>
       <PageHeader
         title="Catálogo"
-        description="Una cantidad fija de empanadas a un precio fijo. El margen va del gusto más caro de hacer al más barato."
         actions={nuevo}
       />
       <PestaniasCatalogo />
@@ -74,12 +73,11 @@ export function CombosPage() {
         <ErrorState error={combos.error} title="No se pudieron cargar los combos" onRetry={() => void combos.refetch()} />
       ) : combos.data.length === 0 ? (
         <EmptyState title="Todavía no hay combos" icon={<IconoMoneda className="size-5" />} action={nuevo}>
-          Fuera de los combos todo se cobra por unidad. Armá uno para cada oferta: por ejemplo, 2 docenas y media con
-          lomo a un precio y otro sin lomo más barato.
+          Sin combos, todo se cobra por unidad.
         </EmptyState>
       ) : (
         <>
-          <div className="mb-3 flex min-h-11 flex-wrap items-center justify-between gap-x-3 gap-y-2">
+          <div className="mb-3 flex min-h-9 flex-wrap items-center justify-between gap-x-3 gap-y-2">
             <p className="text-sm text-soft">
               <span className="dinero font-semibold text-ink">{lista.length}</span>{' '}
               {lista.length === 1 ? 'combo' : 'combos'}

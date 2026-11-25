@@ -19,7 +19,7 @@ export function OrdenComandaDialogo({ onCerrar }: { onCerrar: () => void }) {
   return (
     <Dialog
       titulo="Orden en la comanda"
-      descripcion="Así salen los gustos en la comanda, de arriba hacia abajo. Los productos nuevos van al final."
+      descripcion="De arriba hacia abajo; los nuevos van al final."
       onCerrar={onCerrar}
     >
       <Contenido />

@@ -24,7 +24,6 @@ export function MovimientosInsumosPage() {
     <MovimientosStock
       tipo="INSUMO"
       titulo="Insumos"
-      descripcion="Cada ingreso y egreso de stock: compras, producción, ajustes y movimientos manuales."
       pestanias={<PestaniasInsumos />}
       items={items}
       nombreItem="insumo"

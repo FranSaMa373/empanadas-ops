@@ -31,7 +31,7 @@ export function EgresarInsumoDialogo() {
   return (
     <Dialog
       titulo={insumo ? `Egresar ${insumo.nombre}` : 'Egresar insumo'}
-      descripcion="Lo que se usó, se tiró o se perdió. Queda anotado en Movimientos."
+      descripcion="Lo que se usó, se tiró o se perdió."
       onCerrar={cerrar}
     >
       {insumos.isPending || saldos.isPending ? (
@@ -46,7 +46,7 @@ export function EgresarInsumoDialogo() {
         </SoloCerrar>
       ) : !insumo ? (
         <SoloCerrar onCerrar={cerrar}>
-          <EmptyState title="Ese insumo no existe">Volvé a la lista y elegí otro insumo.</EmptyState>
+          <EmptyState title="Ese insumo no existe" />
         </SoloCerrar>
       ) : saldos.isError ? (
         <SoloCerrar onCerrar={cerrar}>

@@ -22,10 +22,10 @@ type Props = {
 const titulos = Object.fromEntries(COLUMNAS.map((c) => [c.id, c.titulo])) as Record<ColumnaTablero, string>
 
 const VACIA: Record<ColumnaTablero, string> = {
-  TOMADO: 'Nada pendiente de imprimir.',
+  TOMADO: 'Nada por imprimir.',
   EN_PREPARACION: 'Nada en preparación.',
-  PARA_RETIRAR: 'Nada para retirar ni en camino.',
-  RETIRADO: 'Todavía no se entregó ninguno.',
+  PARA_RETIRAR: 'Nada por retirar.',
+  RETIRADO: 'Nada entregado.',
   CANCELADO: 'Ningún cancelado.',
 }
 

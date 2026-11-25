@@ -20,7 +20,7 @@ const LISTA = '/catalogo/tarifas'
 export function NuevaTarifaDialogo() {
   const cerrar = useCerrarModal(LISTA)
   return (
-    <Dialog titulo="Nueva tarifa" descripcion="Para las empanadas que no valen lo mismo que las comunes, como las de lomo." onCerrar={cerrar}>
+    <Dialog titulo="Nueva tarifa" descripcion="Para las que valen distinto, como las de lomo." onCerrar={cerrar}>
       <TarifaForm />
     </Dialog>
   )
@@ -101,7 +101,7 @@ function TarifaForm({ tarifa }: { tarifa?: TarifaVista }) {
           placeholder="Ej: Lomo"
           value={nombre}
           readOnly={tarifa?.comun}
-          hint={tarifa?.comun ? 'La tarifa Común no se renombra: es la de todas las empanadas por defecto.' : undefined}
+          hint={tarifa?.comun ? 'La tarifa Común no se renombra.' : undefined}
           onChange={(e) => {
             marcarSucio()
             setNombre(e.target.value)
@@ -118,7 +118,7 @@ function TarifaForm({ tarifa }: { tarifa?: TarifaVista }) {
           error={errorPrecio ?? undefined}
           hint={
             precio == null
-              ? 'La docena vale 12 unidades y la media docena 6.'
+              ? 'Docena ×12, media ×6.'
               : `Media docena ${formatPesos(precio * 6)} · docena ${formatPesos(precio * 12)}.`
           }
           onChange={(e) => {

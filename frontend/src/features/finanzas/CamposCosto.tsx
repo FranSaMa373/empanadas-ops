@@ -67,7 +67,7 @@ export function CampoMonto({ label, texto, centavos, frecuencia, error, ayuda, a
       data-autofocus={autofocus ? true : undefined}
       value={texto}
       error={error ?? undefined}
-      hint={anual == null ? ayuda : `Son unos ${formatPesos(anual / 52)} por semana y ${formatPesos(anual / 12)} por mes.`}
+      hint={anual == null ? ayuda : `≈ ${formatPesos(anual / 52)} /sem · ${formatPesos(anual / 12)} /mes`}
       onChange={(e) => onChange(e.target.value)}
     />
   )

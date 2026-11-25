@@ -26,7 +26,7 @@ export function CambiarMontoDialogo() {
   return (
     <Dialog
       titulo={costo.data ? `Cambiar el monto de ${costo.data.concepto}` : 'Cambiar monto'}
-      descripcion="El monto anterior no se borra: queda en el historial con su fecha."
+      descripcion="El anterior queda en el historial."
       onCerrar={cerrar}
     >
       <ConCosto id={id} costo={costo} onCerrar={cerrar}>
@@ -73,7 +73,7 @@ function CambiarMontoForm({ costo }: { costo: CostoFijoDetalle }) {
           centavos={monto}
           frecuencia={costo.frecuencia}
           error={errorMonto}
-          ayuda="Lo que pagás cada vez, como te llega."
+          ayuda="Lo que pagás cada vez."
           autofocus
           onChange={(texto) => {
             marcarSucio()
@@ -84,7 +84,7 @@ function CambiarMontoForm({ costo }: { costo: CostoFijoDetalle }) {
         <CampoVigencia
           value={desde}
           max={hoy}
-          hint="Desde cuándo se paga este monto. Si la fecha es anterior a la del actual, queda en el historial sin reemplazarlo."
+          hint="Si es anterior a la del actual, no lo reemplaza."
           onChange={(v) => {
             marcarSucio()
             setDesde(v)

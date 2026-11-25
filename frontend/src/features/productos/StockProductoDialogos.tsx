@@ -54,7 +54,7 @@ function ConProductoYStock({ id, onCerrar, hijo }: CargaProps) {
   if (!Number.isInteger(id) || id <= 0) {
     return (
       <SoloCerrar onCerrar={onCerrar}>
-        <EmptyState title="Ese producto no existe">Volvé a la lista y elegí otro.</EmptyState>
+        <EmptyState title="Ese producto no existe" />
       </SoloCerrar>
     )
   }
@@ -93,7 +93,6 @@ export function IngresarProductoDialogo() {
   return (
     <Dialog
       titulo={producto.data ? `Ingresar ${producto.data.nombre}` : 'Ingresar stock'}
-      descripcion="Empanadas listas para vender. Queda anotado en Movimientos."
       onCerrar={cerrar}
     >
       <ConProductoYStock
@@ -106,8 +105,7 @@ export function IngresarProductoDialogo() {
             // The list disables the action; this covers a typed URL or a recipe removed meanwhile.
             <SoloCerrar onCerrar={cerrar}>
               <EmptyState title="Sin receta" icon={<IconoProductos className="size-7" />}>
-                No se puede agregar stock a un producto sin receta. Cargale la receta desde sus detalles y volvé a
-                intentar.
+                Cargale la receta para ingresar stock.
               </EmptyState>
             </SoloCerrar>
           )
@@ -126,7 +124,6 @@ export function EgresarProductoDialogo() {
   return (
     <Dialog
       titulo={producto.data ? `Egresar ${producto.data.nombre}` : 'Egresar stock'}
-      descripcion="Empanadas que salieron del stock. Queda anotado en Movimientos."
       onCerrar={cerrar}
     >
       <ConProductoYStock

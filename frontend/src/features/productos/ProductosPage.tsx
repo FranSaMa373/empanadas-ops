@@ -115,7 +115,7 @@ export function ProductosPage() {
   function handleDesactivar(producto: ProductoResumen) {
     const ok = window.confirm(
       `¿Desactivar el producto ${producto.nombre}?\n` +
-        'No se borra: conserva su receta y lo podés reactivar desde Filtros, con el estado “Inactivos”.',
+        'Conserva su receta; se reactiva desde “Inactivos”.',
     )
     if (ok) desactivar.mutate(producto.id)
   }
@@ -144,14 +144,14 @@ export function ProductosPage() {
 
       <div className="mb-4 flex flex-wrap items-center gap-2 sm:gap-3">
         <label className={cn(claseControl, 'flex items-center gap-2 focus-within:border-accent max-sm:basis-full sm:w-64')}>
-          <IconoBuscar className="size-4.5 shrink-0 text-soft" />
+          <IconoBuscar className="size-4 shrink-0 text-soft" />
           <span className="sr-only">Buscar producto</span>
           <input
             type="search"
             placeholder="Buscar producto"
             value={texto}
             onChange={(e) => setTexto(e.target.value)}
-            className="min-w-0 flex-1 bg-transparent text-input outline-none placeholder:text-soft"
+            className="min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-soft pointer-coarse:text-input"
           />
         </label>
         <fieldset className="m-0 inline-flex gap-0.5 rounded-control border border-line-strong bg-panel p-[3px] max-sm:basis-full">
@@ -166,7 +166,7 @@ export function ProductosPage() {
                 onChange={() => fijar('estado', valor === 'activos' ? '' : valor, [PAGINA])}
                 className="peer absolute inset-0 m-0 cursor-pointer opacity-0"
               />
-              <span className="flex min-h-9 items-center justify-center rounded-sm px-3 font-medium text-soft transition-colors duration-150 peer-checked:bg-wash peer-checked:font-semibold peer-checked:text-ink peer-focus-visible:outline-2 peer-focus-visible:outline-offset-1 peer-focus-visible:outline-focus peer-hover:text-ink">
+              <span className="flex min-h-7 items-center justify-center rounded-sm px-2.5 text-sm font-medium text-soft pointer-coarse:min-h-9 pointer-coarse:px-3 pointer-coarse:text-base transition-colors duration-150 peer-checked:bg-wash peer-checked:font-semibold peer-checked:text-ink peer-focus-visible:outline-2 peer-focus-visible:outline-offset-1 peer-focus-visible:outline-focus peer-hover:text-ink">
                 {etiqueta}
               </span>
             </label>
@@ -213,8 +213,7 @@ export function ProductosPage() {
           <ErrorState error={productos.error} title="No se pudieron cargar los productos" onRetry={() => void productos.refetch()} />
         ) : datos!.total === 0 && activos === 0 ? (
           <EmptyState title="Todavía no hay productos" icon={<IconoProductos className="size-7" />} action={nuevoProducto}>
-            Un producto es una empanada: carne, jamón y queso, humita. Creá el primero y cargale la receta para ver cuánto
-            cuesta hacerla.
+            Cada gusto de empanada, con su receta.
           </EmptyState>
         ) : datos!.total === 0 ? (
           <EmptyState
@@ -224,9 +223,7 @@ export function ProductosPage() {
                 Limpiar filtros
               </Button>
             }
-          >
-            Probá con otro nombre u otro estado.
-          </EmptyState>
+          />
         ) : (
           <div ref={inicioTabla} className="scroll-mt-4">
             <div

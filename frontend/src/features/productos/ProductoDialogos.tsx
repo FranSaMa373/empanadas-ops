@@ -24,7 +24,7 @@ const LISTA = '/productos'
 export function NuevoProductoDialogo() {
   const cerrar = useCerrarModal(LISTA)
   return (
-    <Dialog titulo="Nuevo producto" descripcion="Una empanada: después le cargás la receta." onCerrar={cerrar}>
+    <Dialog titulo="Nuevo producto" onCerrar={cerrar}>
       <NuevoProductoForm />
     </Dialog>
   )
@@ -106,7 +106,7 @@ function NuevoProductoForm() {
           <SelectorTarifa
             tarifas={tarifas.data}
             value={tarifaId ?? comun?.id ?? 0}
-            hint="Común es la de todas las empanadas; elegí otra si esta vale distinto, como las de lomo."
+            hint="Otra solo si vale distinto, como las de lomo."
             onChange={(id) => {
               marcarSucio()
               setTarifaId(id)

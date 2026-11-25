@@ -35,7 +35,7 @@ export function RecetaDialogo() {
   return (
     <Dialog
       titulo={producto.data ? `${tieneReceta ? 'Editar' : 'Agregar'} receta de ${producto.data.nombre}` : 'Receta'}
-      descripcion="Cantidades tal como salen de la bolsa, en la unidad del insumo."
+      descripcion="En la unidad de cada insumo."
       onCerrar={cerrar}
       ancho="lg"
     >
@@ -137,7 +137,7 @@ function RecetaForm({ producto, insumos }: { producto: ProductoDetalle; insumos:
             inputMode="numeric"
             required
             value={rinde}
-            hint="1 si cargás por empanada; si cargás una tanda, cuántas salen."
+            hint="1 por empanada, o cuántas salen de la tanda."
             error={intentado && rindeValido == null ? 'Un número entero, 1 o más' : undefined}
             onChange={(e) => {
               marcarSucio()

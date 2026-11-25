@@ -26,14 +26,14 @@ export function AccionesCosto({ costo, acciones }: { costo: CostoFijoFila; accio
   const ocupado = acciones.ocupado === costo.id
   const ruta = (sufijo: string) => ({ pathname: `/configuracion/costos-fijos/${costo.id}${sufijo}`, search: acciones.search })
   return (
-    <div className="flex gap-2 sm:justify-end sm:gap-1.5">
+    <div className="flex gap-1 sm:justify-end sm:gap-0.5">
       <Tooltip texto="Ver historial">
-        <ButtonLink to={ruta('')} state={estadoModal} variant="secondary" icono aria-label={`Ver historial de ${costo.concepto}`}>
+        <ButtonLink to={ruta('')} state={estadoModal} variant="ghost" icono aria-label={`Ver historial de ${costo.concepto}`}>
           <IconoOjo className="size-4.5" />
         </ButtonLink>
       </Tooltip>
       <Tooltip texto="Editar">
-        <ButtonLink to={ruta('/editar')} state={estadoModal} variant="secondary" icono aria-label={`Editar ${costo.concepto}`}>
+        <ButtonLink to={ruta('/editar')} state={estadoModal} variant="ghost" icono aria-label={`Editar ${costo.concepto}`}>
           <IconoEditar className="size-4.5" />
         </ButtonLink>
       </Tooltip>
@@ -43,7 +43,7 @@ export function AccionesCosto({ costo, acciones }: { costo: CostoFijoFila; accio
             <ButtonLink
               to={ruta('/monto')}
               state={estadoModal}
-              variant="secondary"
+              variant="ghost"
               icono
               aria-label={`Cambiar el monto de ${costo.concepto}`}
             >
@@ -52,20 +52,22 @@ export function AccionesCosto({ costo, acciones }: { costo: CostoFijoFila; accio
           </Tooltip>
           <Tooltip texto={ocupado ? 'Desactivando…' : 'Desactivar'}>
             <Button
-              variant="danger-quiet"
+              variant="ghost"
               icono
               disabled={ocupado}
               aria-label={`Desactivar ${costo.concepto}`}
               onClick={() => acciones.onActivo(costo, false)}
             >
-              <IconoAnular className="size-4.5" />
+              <span className="inline-flex text-danger">
+                <IconoAnular className="size-4.5" />
+              </span>
             </Button>
           </Tooltip>
         </>
       ) : (
         <Tooltip texto={ocupado ? 'Reactivando…' : 'Reactivar'}>
           <Button
-            variant="secondary"
+            variant="ghost"
             icono
             disabled={ocupado}
             aria-label={`Reactivar ${costo.concepto}`}

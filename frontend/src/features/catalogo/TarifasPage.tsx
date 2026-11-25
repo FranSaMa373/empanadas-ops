@@ -50,7 +50,7 @@ export function TarifasPage() {
     <>
       <PageHeader
         title="Catálogo"
-        description="Cada tarifa tiene el precio por unidad: la docena es por 12 y la media por 6. Las ofertas se arman como combos."
+        description="Precio por unidad; la docena es ×12 y la media ×6."
         actions={nueva}
       />
       <PestaniasCatalogo />

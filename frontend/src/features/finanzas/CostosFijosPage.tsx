@@ -110,7 +110,6 @@ export function CostosFijosPage() {
     <>
       <PageHeader
         title="Configuración"
-        description="Costos fijos: lo que pagás vendas o no, cada uno con su frecuencia. El sistema lo pasa a semana y a mes."
         actions={
           <>
             <BotonFiltros abierto={abierto} activos={activos} controla={idFiltros} onClick={() => setAbierto((v) => !v)} />
@@ -138,8 +137,7 @@ export function CostosFijosPage() {
             </ButtonLink>
           }
         >
-          Son los gastos que pagás aunque no vendas una empanada: el alquiler, la luz, el gas, los sueldos (una línea por
-          persona, en Sueldos). Cargá cada uno con el monto como te llega y cada cuánto lo pagás.
+          Alquiler, luz, gas, sueldos: lo que pagás vendas o no.
         </EmptyState>
       ) : (
         <>
@@ -186,8 +184,7 @@ export function CostosFijosPage() {
           {lista.length === 0 && activos === 0 ? (
             // Only inactive costs exist: the default view (active ones) is empty.
             <EmptyState title="No hay costos fijos activos" icon={<IconoCalendario className="size-5" />} action={nuevo}>
-              Los desactivados no cuentan en los totales ni en el equilibrio. Los ves en Filtros, con el estado
-              “Inactivos”, y desde ahí los podés reactivar.
+              Los desactivados no cuentan en los totales; están en Filtros › “Inactivos”.
             </EmptyState>
           ) : lista.length === 0 ? (
             <EmptyState
@@ -197,9 +194,7 @@ export function CostosFijosPage() {
                   Limpiar filtros
                 </Button>
               }
-            >
-              Probá con otro concepto, otra categoría, otra frecuencia u otro estado.
-            </EmptyState>
+            />
           ) : (
             <>
               <TablaCostos lista={lista} acciones={acciones} orden={orden} onOrdenar={ordenarPor} />

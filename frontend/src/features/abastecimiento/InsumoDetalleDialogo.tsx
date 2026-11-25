@@ -45,7 +45,7 @@ export function InsumoDetalleDialogo() {
         </SoloCerrar>
       ) : !insumo ? (
         <SoloCerrar onCerrar={cerrar}>
-          <EmptyState title="Ese insumo no existe">Volvé a la lista y elegí otro insumo.</EmptyState>
+          <EmptyState title="Ese insumo no existe" />
         </SoloCerrar>
       ) : saldos.isError ? (
         <SoloCerrar onCerrar={cerrar}>

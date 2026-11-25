@@ -13,7 +13,7 @@ import { IconoBuscar } from '../../shared/ui/icons'
 
 /** The toolbar row over a list. */
 export function BarraHerramientas({ children }: { children: ReactNode }) {
-  return <div className="mb-4 flex flex-wrap items-center gap-2.5 sm:mb-5 sm:gap-3">{children}</div>
+  return <div className="mb-3 flex flex-wrap items-center gap-2 sm:mb-4 sm:gap-2.5">{children}</div>
 }
 
 /** Pushes the primary action to the right edge from 640px; on phones it fills the rest of its row. */
@@ -31,17 +31,18 @@ export function CampoBuscar({ etiqueta, className, ...props }: BuscarProps) {
   return (
     <label
       className={cn(
-        'flex min-h-11 w-full items-center gap-2 rounded-control border border-line-strong bg-panel px-3 text-soft sm:w-80',
+        'flex min-h-9 w-full items-center gap-2 rounded-control border border-line-strong bg-panel px-2.5 text-soft sm:w-72',
+        'pointer-coarse:min-h-11 pointer-coarse:px-3',
         'transition-colors duration-150 hover:border-soft',
         'has-[input:focus-visible]:border-accent has-[input:focus-visible]:outline-2 has-[input:focus-visible]:outline-offset-2 has-[input:focus-visible]:outline-focus',
         className,
       )}
     >
-      <IconoBuscar className="size-4.5 shrink-0" />
+      <IconoBuscar className="size-4 shrink-0" />
       <span className="sr-only">{etiqueta}</span>
       <input
         type="search"
-        className="min-w-0 flex-1 bg-transparent text-input text-ink outline-none placeholder:text-soft focus-visible:outline-none"
+        className="min-w-0 flex-1 bg-transparent text-base text-ink pointer-coarse:text-input outline-none placeholder:text-soft focus-visible:outline-none"
         {...props}
       />
     </label>
@@ -77,7 +78,8 @@ export function Segmentado<V extends string>({ leyenda, nombre, opciones, valor,
           />
           <span
             className={cn(
-              'flex min-h-9.5 items-center justify-center rounded-sm px-3 font-medium whitespace-nowrap text-soft',
+              'flex min-h-7 items-center justify-center rounded-sm px-2.5 text-sm font-medium whitespace-nowrap text-soft',
+              'pointer-coarse:min-h-9.5 pointer-coarse:px-3 pointer-coarse:text-base',
               'transition-colors duration-150 peer-hover:text-ink',
               'peer-checked:bg-wash peer-checked:font-semibold peer-checked:text-ink',
               'peer-focus-visible:outline-2 peer-focus-visible:outline-offset-1 peer-focus-visible:outline-focus',

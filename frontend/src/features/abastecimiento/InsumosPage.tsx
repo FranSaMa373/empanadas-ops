@@ -88,8 +88,7 @@ export function InsumosPage() {
   function handleDesactivar(insumo: Insumo) {
     const ok = window.confirm(
       `¿Desactivar el insumo ${insumo.nombre}?\n` +
-        'No se borra: deja de aparecer al cargar compras y sus compras pasadas quedan como están. ' +
-        'Lo podés reactivar desde el filtro “Inactivos”.',
+        'Deja de ofrecerse en las compras; se reactiva desde “Inactivos”.',
     )
     if (ok) desactivar.mutate(insumo.id)
   }
@@ -112,10 +111,7 @@ export function InsumosPage() {
 
   return (
     <>
-      <PageHeader
-        title="Insumos"
-        description="El costo de cada insumo sale de su última compra y se actualiza solo."
-      />
+      <PageHeader title="Insumos" />
       <PestaniasInsumos />
 
       {errorAccion != null && <Alert className="mb-4">{mensajeDeError(errorAccion)}</Alert>}
@@ -133,13 +129,12 @@ export function InsumosPage() {
             etiqueta="Sin costo cargado"
             valor={String(resumen.sinCosto)}
             icono={<IconoAlerta className="size-4.5" />}
-            detalle="Todavía no tienen una compra"
           />
           <Kpi
             etiqueta="Costos actualizados"
             valor={String(resumen.actualizadosSemana)}
             icono={<IconoReloj className="size-4.5" />}
-            detalle="En los últimos 7 días"
+            detalle="Últimos 7 días"
           />
         </GrillaKpis>
       )}
@@ -176,8 +171,7 @@ export function InsumosPage() {
         <ErrorState error={insumos.error} title="No se pudieron cargar los insumos" onRetry={() => void insumos.refetch()} />
       ) : todos.length === 0 ? (
         <EmptyState title="Todavía no hay insumos" icon={<IconoInsumos className="size-7" />} action={nuevoInsumo}>
-          Un insumo es algo que comprás para cocinar: harina, queso, aceite. Creá el primero y después cargá una compra para
-          ver cuánto cuesta hoy.
+          Harina, queso, aceite: lo que comprás para cocinar.
         </EmptyState>
       ) : (
         <>
@@ -193,8 +187,7 @@ export function InsumosPage() {
           {lista.length === 0 && activos === 0 ? (
             // Only inactive supplies exist: the default view (active ones) is empty.
             <EmptyState title="No hay insumos activos" icon={<IconoInsumos className="size-7" />} action={nuevoInsumo}>
-              Los insumos desactivados no se ofrecen al cargar compras. Los ves con el filtro “Inactivos”, y desde ahí
-              los podés reactivar.
+              Los desactivados están en “Inactivos”.
             </EmptyState>
           ) : lista.length === 0 ? (
             <EmptyState
@@ -204,9 +197,7 @@ export function InsumosPage() {
                   Limpiar filtros
                 </Button>
               }
-            >
-              Probá con otro nombre, otra unidad, otro estado o quitá el filtro de costo.
-            </EmptyState>
+            />
           ) : (
             <>
               <TablaInsumos lista={lista} nuevos={nuevos} acciones={acciones} orden={orden} onOrdenar={ordenarPor} />

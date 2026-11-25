@@ -162,8 +162,8 @@ export function LineaMovimiento({
             <span className="block font-semibold">Usar insumos actuales</span>
             <span className="block text-sm text-soft">
               {fila.usarInsumos
-                ? 'Descuenta de cada insumo lo que lleva la receta. Si alguno no alcanza, no se guarda nada.'
-                : 'Sin el tilde, las empanadas entran sin descontar insumos.'}
+                ? 'Descuenta los insumos de la receta; si alguno no alcanza, no se guarda.'
+                : 'Entran sin descontar insumos.'}
             </span>
           </label>
         </div>

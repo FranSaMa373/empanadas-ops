@@ -176,8 +176,7 @@ export function EditarInsumoForm({ insumo, insumos, stock, refrescarStock }: Pro
           </Select>
           {unidadBloqueada && (
             <p id={idAyudaUnidad} className="text-sm text-soft">
-              No se puede cambiar: este insumo ya tiene compras o movimientos de stock. Si la unidad está mal, creá un
-              insumo nuevo y desactivá este.
+              No se cambia: ya tiene compras o movimientos.
             </p>
           )}
         </div>
@@ -189,7 +188,7 @@ export function EditarInsumoForm({ insumo, insumos, stock, refrescarStock }: Pro
           autoComplete="off"
           value={stockTexto}
           error={errorStock ?? undefined}
-          hint={`Registrado: ${formatStock(visto, unidadBase)}. Si contaste otra cantidad, escribila: la diferencia queda anotada como un ajuste.`}
+          hint={`Registrado: ${formatStock(visto, unidadBase)}. Otra cantidad queda como ajuste.`}
           onChange={(e) => {
             marcarSucio()
             setErrorStock(null)

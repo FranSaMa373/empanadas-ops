@@ -93,8 +93,8 @@ export function IngresarProductoForm({ producto, receta, stock }: Props) {
               </label>
               <p id={`${idUsarInsumos}-ayuda`} className="text-sm text-soft">
                 {usarInsumos
-                  ? 'Descuenta de cada insumo lo que lleva la receta. Si alguno no alcanza, no se guarda nada.'
-                  : 'Sin el tilde, las empanadas entran sin descontar insumos.'}
+                  ? 'Descuenta los insumos de la receta; si alguno no alcanza, no se guarda.'
+                  : 'Entran sin descontar insumos.'}
               </p>
             </div>
           </div>

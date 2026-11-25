@@ -30,7 +30,6 @@ export function CierreCajaPage() {
     <>
       <PageHeader
         title="Finanzas"
-        description="Cierre de caja: cuánto tendría que haber en Mercado Pago y en efectivo según los pedidos cobrados, y cuánto contaste."
         actions={
           <div className="flex items-center gap-2">
             <label htmlFor={idFecha} className="text-sm font-semibold">
@@ -73,42 +72,47 @@ function Contenido({ vista, esHoy }: { vista: CierreCajaVista; esHoy: boolean })
           etiqueta="Total esperado"
           valor={formatPesos(vista.esperadoTotal)}
           icono={<IconoMoneda className="size-4.5" />}
-          detalle={`${vista.cantidadPedidos} ${vista.cantidadPedidos === 1 ? 'pedido' : 'pedidos'} ${dia}, sin contar cancelados`}
+          detalle={`${vista.cantidadPedidos} ${vista.cantidadPedidos === 1 ? 'pedido' : 'pedidos'} ${dia}, sin cancelados`}
         />
       </GrillaKpis>
 
-      <Card>
-        <h2 className="mb-3 text-sm font-medium text-soft">Pedidos por estado</h2>
-        <ul className="flex flex-wrap gap-2">
+      <section
+        aria-labelledby="titulo-por-estado"
+        className="flex flex-wrap items-center gap-x-3 gap-y-1.5 rounded-panel border border-line bg-panel px-3 py-2"
+      >
+        <h2 id="titulo-por-estado" className="text-xs font-medium text-soft">
+          Pedidos por estado
+        </h2>
+        <ul className="flex flex-wrap gap-1.5">
           {vista.porEstado
             .filter((e) => e.estado !== 'EN_CAMINO' || e.cantidad > 0)
             .map((e) => (
-              <li key={e.estado} className="inline-flex items-center gap-2 rounded-full bg-page px-3 py-1 text-base">
+              <li key={e.estado} className="inline-flex items-center gap-1.5 rounded-full bg-page px-2.5 py-0.5 text-sm">
                 {etiquetaEstado[e.estado]}
                 <span className="dinero font-semibold">{e.cantidad}</span>
               </li>
             ))}
         </ul>
-      </Card>
+      </section>
 
       {vista.sinCobrar.length > 0 && (
-        <div className="flex items-start gap-2.5 rounded-panel border border-accent/30 bg-accent-wash px-3.5 py-3 text-accent">
-          <IconoAlerta className="mt-0.5 size-4.5 shrink-0" />
+        <div className="flex items-start gap-2 rounded-panel border border-accent/25 bg-accent-wash px-3 py-2 text-sm text-accent">
+          <IconoAlerta className="mt-0.5 size-4 shrink-0" />
           <div className="min-w-0">
-            <p className="font-semibold">
-              {vista.sinCobrar.length === 1 ? 'Hay 1 pedido sin cobrar' : `Hay ${vista.sinCobrar.length} pedidos sin cobrar`} (
-              <span className="dinero">{formatPesos(vista.totalSinCobrar)}</span>)
+            <p>
+              <span className="font-semibold">
+                {vista.sinCobrar.length === 1 ? '1 pedido sin cobrar' : `${vista.sinCobrar.length} pedidos sin cobrar`} (
+                <span className="dinero">{formatPesos(vista.totalSinCobrar)}</span>)
+              </span>
+              {!vista.cierre && ': no entra en lo esperado.'}
             </p>
-            <ul className="mt-1 text-sm">
+            <ul className="flex flex-wrap gap-x-3 text-xs" aria-label="Pedidos sin cobrar">
               {vista.sinCobrar.map((p) => (
                 <li key={p.id}>
                   {tituloPedido(p)} · {etiquetaEstado[p.estado]} · <span className="dinero">{formatPesos(p.total)}</span>
                 </li>
               ))}
             </ul>
-            {!vista.cierre && (
-              <p className="mt-1 text-sm">No entran en lo esperado. Cobralos en Pedidos antes de cerrar, o cerrá igual.</p>
-            )}
           </div>
         </div>
       )}
@@ -136,10 +140,10 @@ function CierreGuardado({ cierre }: { cierre: CierreRegistrado }) {
     },
   ]
   return (
-    <Card className="space-y-4">
+    <Card className="space-y-3">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div>
-          <h2 className="text-lg font-semibold">Caja cerrada</h2>
+          <h2 className="text-base font-semibold">Caja cerrada</h2>
           <p className="text-sm text-soft">
             La cerró {cierre.cerradoPor} el {conPunto(formatInstante(cierre.creadoEn))}
           </p>

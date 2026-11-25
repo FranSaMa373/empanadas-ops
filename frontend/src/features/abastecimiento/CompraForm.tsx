@@ -144,7 +144,7 @@ export function CompraForm({ insumos, inicial, textoGuardar, guardando, error, o
         </div>
 
         <section aria-labelledby="titulo-items" className="space-y-2">
-          <h3 id="titulo-items" className="text-lg font-semibold">
+          <h3 id="titulo-items" className="text-base font-semibold">
             Ítems de la compra
           </h3>
 

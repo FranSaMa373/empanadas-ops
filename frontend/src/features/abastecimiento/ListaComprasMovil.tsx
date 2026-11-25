@@ -21,7 +21,7 @@ export function ListaComprasMovil({ lista, ...acciones }: ListaProps) {
               <span className="font-semibold">{compra.codigoVisible}</span>
               <span className="text-sm text-soft"> · {formatFecha(compra.fecha)}</span>
             </p>
-            <p className={cn('dinero shrink-0 text-lg font-semibold', compra.anulada && 'line-through')}>
+            <p className={cn('dinero shrink-0 font-semibold', compra.anulada && 'line-through')}>
               {formatPesos(compra.totalCentavos)}
             </p>
           </div>

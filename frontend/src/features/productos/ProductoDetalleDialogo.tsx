@@ -43,7 +43,7 @@ export function ProductoDetalleDialogo() {
     >
       {!Number.isInteger(id) || id <= 0 ? (
         <SoloCerrar onCerrar={cerrar}>
-          <EmptyState title="Ese producto no existe">Volvé a la lista y elegí otro.</EmptyState>
+          <EmptyState title="Ese producto no existe" />
         </SoloCerrar>
       ) : producto.isError ? (
         <SoloCerrar onCerrar={cerrar}>
@@ -107,9 +107,7 @@ function Detalle({ producto, onCerrar }: { producto: ProductoDetalle; onCerrar: 
         {quitar.isError && <Alert>{mensajeDeError(quitar.error)}</Alert>}
 
         {!receta ? (
-          <EmptyState title="Sin receta" icon={<IconoProductos className="size-7" />}>
-            Cargá lo que lleva una empanada (una tapa, 100 g de queso…) o una tanda entera y cuántas salen.
-          </EmptyState>
+          <EmptyState title="Sin receta" icon={<IconoProductos className="size-7" />} />
         ) : (
           <>
             <p className="text-sm text-soft">Rinde {formatRinde(receta.rinde)}</p>

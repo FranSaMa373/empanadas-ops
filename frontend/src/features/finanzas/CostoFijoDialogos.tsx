@@ -30,7 +30,7 @@ export function NuevoCostoFijoDialogo() {
   return (
     <Dialog
       titulo="Nuevo costo fijo"
-      descripcion="Un gasto que pagás vendas o no. Los sueldos van uno por persona, en Sueldos."
+      descripcion="Los sueldos, uno por persona."
       onCerrar={cerrar}
     >
       <NuevoForm />
@@ -92,7 +92,7 @@ function NuevoForm() {
           centavos={monto}
           frecuencia={frecuencia}
           error={errorMonto}
-          ayuda="Como te llega: si la luz viene cada dos meses, la factura bimestral entera."
+          ayuda="La factura entera, como te llega."
           onChange={(texto) => {
             setErrorMonto(null)
             cambiar(setMontoTexto)(texto)
@@ -113,7 +113,7 @@ export function EditarCostoFijoDialogo() {
   return (
     <Dialog
       titulo={costo.data ? `Editar ${costo.data.concepto}` : 'Editar costo fijo'}
-      descripcion="El monto no se edita acá: usá “Cambiar monto”, así el anterior queda en el historial."
+      descripcion="El monto se cambia con “Cambiar monto”."
       onCerrar={cerrar}
     >
       <ConCosto id={id} costo={costo} onCerrar={cerrar}>
@@ -170,7 +170,7 @@ function EditarForm({ costo }: { costo: CostoFijoDetalle }) {
           label="Frecuencia"
           value={frecuencia}
           opciones={etiquetaFrecuencia}
-          hint="Cambiarla cambia cómo se lee el monto actual (por pago) y los totales por semana y mes."
+          hint="Cambia los totales por semana y mes."
           onChange={(v) => {
             marcarSucio()
             setFrecuencia(v)

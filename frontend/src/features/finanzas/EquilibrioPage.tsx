@@ -32,7 +32,6 @@ export function EquilibrioPage() {
     <>
       <PageHeader
         title="Finanzas"
-        description="Equilibrio: cuántas docenas tenés que vender para cubrir los costos fijos con el margen de cada empanada."
       />
       <PestaniasFinanzas />
 
@@ -60,8 +59,7 @@ function Equilibrio({ vista }: { vista: EquilibrioVista }) {
           icon={<IconoCalendario className="size-5" />}
           action={<ButtonLink to="/configuracion/costos-fijos">Ir a Costos fijos</ButtonLink>}
         >
-          Cargá el alquiler, la luz, los sueldos y lo demás que pagás vendas o no, y acá vas a ver cuántas docenas por
-          día necesitás para no perder.
+          Alquiler, luz, sueldos: lo que pagás vendas o no.
         </EmptyState>
       </>
     )
@@ -69,31 +67,28 @@ function Equilibrio({ vista }: { vista: EquilibrioVista }) {
   return (
     <>
       <Base vista={vista} />
-      <Card className="space-y-3">
+      <Card className="space-y-2">
         <h2 className="text-sm font-medium text-soft">Para cubrir los costos fijos</h2>
         {vista.minimo ? (
           <Rango minimo={vista.minimo} maximo={vista.maximo} porDia={vista.diasAbiertos > 0} />
         ) : (
-          <p className="text-lg font-semibold">Ninguna empanada deja margen todavía: no se puede calcular.</p>
+          <p className="text-base font-semibold">Ninguna empanada deja margen todavía.</p>
         )}
         {vista.noCubren.length > 0 && (
-          <p className="text-base">
+          <p className="text-sm">
             Con <strong>{enumerar(vista.noCubren)}</strong> no se cubre nunca: {vista.noCubren.length === 1 ? 'deja' : 'dejan'}{' '}
             $0 o menos por empanada.
           </p>
         )}
         {vista.sinMargen.length > 0 && (
-          <p className="text-base text-soft">
+          <p className="text-sm text-soft">
             Sin costo o sin precio, no entran: {enumerar(vista.sinMargen)}.{' '}
             <Link to="/catalogo" className="font-semibold text-accent underline">
               Revisalos en Catálogo
             </Link>
           </p>
         )}
-        <p className="text-sm text-soft">
-          Es una estimación: supone que vendés un solo gusto. Cuando haya ventas, se va a calcular con la mezcla real de
-          lo que se vende.
-        </p>
+        <p className="text-xs text-soft">Estimación: supone un solo gusto.</p>
       </Card>
     </>
   )
@@ -112,7 +107,7 @@ function Rango({ minimo, maximo, porDia }: PropsRango) {
   const semana = (e: EscenarioEquilibrio) => <span className="dinero">{docenas.format(e.docenasSemana)}</span>
   return (
     <>
-      <p className="text-xl font-semibold tracking-tight sm:text-2xl">
+      <p className="text-lg font-semibold tracking-tight sm:text-xl">
         {!maximo ? (
           <>Al menos {dia(minimo)} docenas por día</>
         ) : unico ? (
@@ -123,7 +118,7 @@ function Rango({ minimo, maximo, porDia }: PropsRango) {
           </>
         )}
       </p>
-      <p className="text-base">
+      <p className="text-sm">
         {!maximo || unico ? (
           <>Son {semana(minimo)} docenas por semana.</>
         ) : (
@@ -132,7 +127,7 @@ function Rango({ minimo, maximo, porDia }: PropsRango) {
           </>
         )}
       </p>
-      <ul className="divide-y divide-line border-y border-line text-base">
+      <ul className="divide-y divide-line border-y border-line text-sm">
         <Escenario escenario={minimo} />
         {maximo && !unico && <Escenario escenario={maximo} />}
       </ul>
@@ -142,7 +137,7 @@ function Rango({ minimo, maximo, porDia }: PropsRango) {
 
 function Escenario({ escenario }: { escenario: EscenarioEquilibrio }) {
   return (
-    <li className="py-2">
+    <li className="py-1.5">
       <span className="dinero font-semibold">{docenas.format(escenario.docenasDia ?? 0)}</span> por día si todo fuera{' '}
       <strong>{escenario.producto}</strong>
       {escenario.margenUnidad != null && (
@@ -160,7 +155,7 @@ function RangoSemanal({ minimo, maximo }: { minimo: EscenarioEquilibrio; maximo?
   const semana = (e: EscenarioEquilibrio) => <span className="dinero">{docenas.format(e.docenasSemana)}</span>
   return (
     <>
-      <p className="text-xl font-semibold tracking-tight sm:text-2xl">
+      <p className="text-lg font-semibold tracking-tight sm:text-xl">
         {maximo ? (
           <>
             Entre {semana(minimo)} y {semana(maximo)} docenas por semana
@@ -169,8 +164,8 @@ function RangoSemanal({ minimo, maximo }: { minimo: EscenarioEquilibrio; maximo?
           <>Al menos {semana(minimo)} docenas por semana</>
         )}
       </p>
-      <p className="text-base text-soft">
-        La jornada no tiene ningún día abierto, así que no hay cifra por día.{' '}
+      <p className="text-sm text-soft">
+        Sin días abiertos en la jornada.{' '}
         <Link to="/configuracion" className="font-semibold text-accent underline">
           Cargá los horarios en Configuración › Negocio
         </Link>
@@ -200,8 +195,8 @@ function Base({ vista }: { vista: EquilibrioVista }) {
         detalle={
           <>
             Según la jornada ·{' '}
-            <Link to="/configuracion" className="font-semibold text-accent underline">
-              Cambiar en Configuración › Negocio
+            <Link to="/configuracion" aria-label="Cambiar en Configuración › Negocio" className="font-semibold text-accent underline">
+              Cambiar
             </Link>
           </>
         }
