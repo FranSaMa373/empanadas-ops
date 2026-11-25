@@ -1,8 +1,7 @@
 import { cn } from '../../shared/lib/cn'
-import { Button } from '../../shared/ui/Button'
+import { AccionFila } from '../../shared/ui/AccionFila'
 import { Input } from '../../shared/ui/Input'
 import { Select } from '../../shared/ui/Select'
-import { Tooltip } from '../../shared/ui/Tooltip'
 import { IconoQuitar } from '../../shared/ui/icons'
 import type { Insumo, UnidadCompra } from './abastecimientoApi'
 import type { LineaBorrador } from './CompraForm'
@@ -105,23 +104,20 @@ export function ItemCompraFila({
       </label>
 
       <div className="col-span-1 flex justify-end self-end">
-        <Tooltip texto={ultimoItem ? 'Una compra necesita al menos un ítem' : 'Quitar ítem'} alinear="fin">
-          {/* aria-disabled, not disabled: it keeps focus and the hint that explains why. */}
-          <Button
-            variant="ghost"
-            icono
-            className="text-soft hover:text-danger"
-            aria-label={`Quitar ítem ${i + 1}`}
-            aria-disabled={ultimoItem}
-            aria-describedby={ultimoItem ? idAyuda : undefined}
-            onClick={() => {
-              if (ultimoItem) return
-              onQuitar(linea.clave)
-            }}
-          >
-            <IconoQuitar className="size-4.5" />
-          </Button>
-        </Tooltip>
+        {/* aria-disabled, not disabled: it keeps focus and the hint that explains why. */}
+        <AccionFila
+          peligro
+          alinear="fin"
+          pista={ultimoItem ? 'Una compra necesita al menos un ítem' : 'Quitar ítem'}
+          nombre={`Quitar ítem ${i + 1}`}
+          icono={<IconoQuitar className="size-4.5" />}
+          aria-disabled={ultimoItem}
+          aria-describedby={ultimoItem ? idAyuda : undefined}
+          onClick={() => {
+            if (ultimoItem) return
+            onQuitar(linea.clave)
+          }}
+        />
       </div>
     </fieldset>
   )

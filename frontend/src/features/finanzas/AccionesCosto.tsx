@@ -1,7 +1,6 @@
 import { estadoModal } from '../../shared/lib/useCerrarModal'
-import { Button, ButtonLink } from '../../shared/ui/Button'
+import { AccionFila, AccionFilaLink, AccionesFila } from '../../shared/ui/AccionFila'
 import { Insignia } from '../../shared/ui/Insignia'
-import { Tooltip } from '../../shared/ui/Tooltip'
 import { IconoAnular, IconoEditar, IconoMoneda, IconoOjo, IconoReactivar } from '../../shared/ui/icons'
 import type { CostoFijoFila } from './finanzasApi'
 
@@ -21,62 +20,53 @@ export function ConceptoCosto({ costo }: { costo: CostoFijoFila }) {
   )
 }
 
-/** Row actions: history, edit, change amount (active only), deactivate / reactivate. */
+/** Row actions (the shared quiet AccionFila): history, edit, change amount (active only), deactivate / reactivate. */
 export function AccionesCosto({ costo, acciones }: { costo: CostoFijoFila; acciones: Acciones }) {
   const ocupado = acciones.ocupado === costo.id
   const ruta = (sufijo: string) => ({ pathname: `/configuracion/costos-fijos/${costo.id}${sufijo}`, search: acciones.search })
   return (
-    <div className="flex gap-1 sm:justify-end sm:gap-0.5">
-      <Tooltip texto="Ver historial">
-        <ButtonLink to={ruta('')} state={estadoModal} variant="ghost" icono aria-label={`Ver historial de ${costo.concepto}`}>
-          <IconoOjo className="size-4.5" />
-        </ButtonLink>
-      </Tooltip>
-      <Tooltip texto="Editar">
-        <ButtonLink to={ruta('/editar')} state={estadoModal} variant="ghost" icono aria-label={`Editar ${costo.concepto}`}>
-          <IconoEditar className="size-4.5" />
-        </ButtonLink>
-      </Tooltip>
+    <AccionesFila>
+      <AccionFilaLink
+        to={ruta('')}
+        state={estadoModal}
+        pista="Ver historial"
+        nombre={`Ver historial de ${costo.concepto}`}
+        icono={<IconoOjo className="size-4.5" />}
+      />
+      <AccionFilaLink
+        to={ruta('/editar')}
+        state={estadoModal}
+        pista="Editar"
+        nombre={`Editar ${costo.concepto}`}
+        icono={<IconoEditar className="size-4.5" />}
+      />
       {costo.activo ? (
         <>
-          <Tooltip texto="Cambiar monto">
-            <ButtonLink
-              to={ruta('/monto')}
-              state={estadoModal}
-              variant="ghost"
-              icono
-              aria-label={`Cambiar el monto de ${costo.concepto}`}
-            >
-              <IconoMoneda className="size-4.5" />
-            </ButtonLink>
-          </Tooltip>
-          <Tooltip texto={ocupado ? 'Desactivando…' : 'Desactivar'}>
-            <Button
-              variant="ghost"
-              icono
-              disabled={ocupado}
-              aria-label={`Desactivar ${costo.concepto}`}
-              onClick={() => acciones.onActivo(costo, false)}
-            >
-              <span className="inline-flex text-danger">
-                <IconoAnular className="size-4.5" />
-              </span>
-            </Button>
-          </Tooltip>
+          <AccionFilaLink
+            to={ruta('/monto')}
+            state={estadoModal}
+            pista="Cambiar monto"
+            nombre={`Cambiar el monto de ${costo.concepto}`}
+            icono={<IconoMoneda className="size-4.5" />}
+          />
+          <AccionFila
+            peligro
+            pista={ocupado ? 'Desactivando…' : 'Desactivar'}
+            nombre={ocupado ? `Desactivando ${costo.concepto}` : `Desactivar ${costo.concepto}`}
+            icono={<IconoAnular className="size-4.5" />}
+            disabled={ocupado}
+            onClick={() => acciones.onActivo(costo, false)}
+          />
         </>
       ) : (
-        <Tooltip texto={ocupado ? 'Reactivando…' : 'Reactivar'}>
-          <Button
-            variant="ghost"
-            icono
-            disabled={ocupado}
-            aria-label={`Reactivar ${costo.concepto}`}
-            onClick={() => acciones.onActivo(costo, true)}
-          >
-            <IconoReactivar className="size-4.5" />
-          </Button>
-        </Tooltip>
+        <AccionFila
+          pista={ocupado ? 'Reactivando…' : 'Reactivar'}
+          nombre={ocupado ? `Reactivando ${costo.concepto}` : `Reactivar ${costo.concepto}`}
+          icono={<IconoReactivar className="size-4.5" />}
+          disabled={ocupado}
+          onClick={() => acciones.onActivo(costo, true)}
+        />
       )}
-    </div>
+    </AccionesFila>
   )
 }

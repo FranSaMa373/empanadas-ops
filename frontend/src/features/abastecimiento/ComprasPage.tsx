@@ -24,7 +24,7 @@ import { KpisDeEjemplo } from './KpisCompras'
 import { ListaComprasMovil } from './ListaComprasMovil'
 import { useAnularCompra, useCompras } from './queries'
 import { TablaCompras } from './TablaCompras'
-import { AccionPrincipal, BarraHerramientas, CampoBuscar, Segmentado } from '../stock/Herramientas'
+import { AccionPrincipal, BarraHerramientas, CampoBuscar, Segmentado } from '../../shared/ui/BarraHerramientas'
 
 /** URL query keys: filters and the page (1-based in the URL, 0-based for the API). */
 const CLAVES_FILTRO = ['q', 'desde', 'hasta', 'estado']

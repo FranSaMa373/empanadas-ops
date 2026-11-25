@@ -2,6 +2,7 @@ import { useState } from 'react'
 import type { FormEvent } from 'react'
 import { mensajeDeError } from '../../shared/lib/errores'
 import { Alert } from '../../shared/ui/Alert'
+import { AccionFila } from '../../shared/ui/AccionFila'
 import { Button } from '../../shared/ui/Button'
 import { CuerpoDialog, Dialog, PieDialog } from '../../shared/ui/Dialog'
 import { ErrorState } from '../../shared/ui/ErrorState'
@@ -108,24 +109,22 @@ function OrdenComandaForm({ productos }: { productos: readonly ProductoDeComanda
                     <span className="block truncate text-sm text-soft">En la comanda: {producto.nombreCorto}</span>
                   )}
                 </span>
-                <Button
-                  variant="ghost"
-                  icono
-                  aria-label={`Subir ${producto.nombre}`}
+                <AccionFila
+                  alinear="fin"
+                  pista="Subir"
+                  nombre={`Subir ${producto.nombre}`}
+                  icono={<IconoSube className="size-4.5" />}
                   disabled={indice === 0}
                   onClick={() => mover(indice, -1)}
-                >
-                  <IconoSube className="size-5" />
-                </Button>
-                <Button
-                  variant="ghost"
-                  icono
-                  aria-label={`Bajar ${producto.nombre}`}
+                />
+                <AccionFila
+                  alinear="fin"
+                  pista="Bajar"
+                  nombre={`Bajar ${producto.nombre}`}
+                  icono={<IconoBaja className="size-4.5" />}
                   disabled={indice === lista.length - 1}
                   onClick={() => mover(indice, 1)}
-                >
-                  <IconoBaja className="size-5" />
-                </Button>
+                />
               </li>
             ))}
           </ol>

@@ -1,23 +1,30 @@
+import { useId } from 'react'
 import { Outlet, useLocation } from 'react-router'
 import { cn } from '../../shared/lib/cn'
 import { formatPesos } from '../../shared/lib/dinero'
 import { mensajeDeError } from '../../shared/lib/errores'
 import { estadoModal } from '../../shared/lib/useCerrarModal'
 import { useFiltrosUrl } from '../../shared/lib/useFiltrosUrl'
+import { AccionFila, AccionFilaLink, AccionesFila } from '../../shared/ui/AccionFila'
 import { Alert } from '../../shared/ui/Alert'
-import { Button, ButtonLink } from '../../shared/ui/Button'
+import { AccionPrincipal, BarraHerramientas, Segmentado } from '../../shared/ui/BarraHerramientas'
+import { ButtonLink } from '../../shared/ui/Button'
 import { EmptyState } from '../../shared/ui/EmptyState'
 import { ErrorState } from '../../shared/ui/ErrorState'
 import { ItemMovil, ListaMovil } from '../../shared/ui/ListaMovil'
 import { PageHeader } from '../../shared/ui/PageHeader'
 import { Cargando, Esqueleto } from '../../shared/ui/Skeleton'
 import { Cabecera, CabeceraTabla, Celda, Fila, GrupoFilas, Tabla } from '../../shared/ui/Tabla'
-import { Tooltip } from '../../shared/ui/Tooltip'
-import { IconoAnular, IconoEditar, IconoMas, IconoMoneda, IconoOjo, IconoReactivar } from '../../shared/ui/icons'
+import { IconoAnular, IconoEditar, IconoMas, IconoMoneda, IconoReactivar } from '../../shared/ui/icons'
 import type { ComboVista, MargenCombo } from './catalogoApi'
 import { Inactiva, RangoCombo } from './CeldasCatalogo'
 import { PestaniasCatalogo } from './PestaniasCatalogo'
 import { useCombos, useDesactivarCombo, useMargenes, useReactivarCombo } from './queries'
+
+const OPCIONES_ESTADO = [
+  { valor: '', etiqueta: 'Activos' },
+  { valor: 'todos', etiqueta: 'Todos' },
+] as const
 
 type Acciones = {
   search: string
@@ -35,7 +42,7 @@ export function CombosPage() {
   const desactivar = useDesactivarCombo()
   const reactivar = useReactivarCombo()
   const todos = leer('estado') === 'todos'
-  const inactivos = combos.data?.filter((c) => !c.activo).length ?? 0
+  const idEstado = useId()
   const lista = combos.data?.filter((c) => todos || c.activo) ?? []
   const error = desactivar.error ?? reactivar.error
   const acciones: Acciones = {
@@ -59,11 +66,21 @@ export function CombosPage() {
     <>
       <PageHeader
         title="Catálogo"
-        actions={nuevo}
       />
       <PestaniasCatalogo />
       {error && <Alert className="mb-4">{mensajeDeError(error)}</Alert>}
       {margenes.isError && <Alert className="mb-4">No se pudieron calcular los márgenes: {mensajeDeError(margenes.error)}</Alert>}
+
+      <BarraHerramientas>
+        <Segmentado
+          leyenda="Estado"
+          nombre={`${idEstado}-estado`}
+          opciones={OPCIONES_ESTADO}
+          valor={todos ? 'todos' : ''}
+          onCambiar={(valor) => fijar('estado', valor, [])}
+        />
+        <AccionPrincipal>{nuevo}</AccionPrincipal>
+      </BarraHerramientas>
 
       {combos.isPending ? (
         <Cargando etiqueta="Cargando combos…">
@@ -75,27 +92,14 @@ export function CombosPage() {
         <EmptyState title="Todavía no hay combos" icon={<IconoMoneda className="size-5" />} action={nuevo}>
           Sin combos, todo se cobra por unidad.
         </EmptyState>
+      ) : lista.length === 0 ? (
+        <EmptyState title="No hay combos activos" icon={<IconoMoneda className="size-5" />} action={nuevo}>
+          Los desactivados están en “Todos”.
+        </EmptyState>
       ) : (
         <>
-          <div className="mb-3 flex min-h-9 flex-wrap items-center justify-between gap-x-3 gap-y-2">
-            <p className="text-sm text-soft">
-              <span className="dinero font-semibold text-ink">{lista.length}</span>{' '}
-              {lista.length === 1 ? 'combo' : 'combos'}
-              {todos ? '' : lista.length === 1 ? ' activo' : ' activos'}
-            </p>
-            {(inactivos > 0 || todos) && (
-              <Button variant="ghost" onClick={() => fijar('estado', todos ? '' : 'todos', [])}>
-                <IconoOjo className="size-4.5" />
-                {todos ? 'Ocultar inactivos' : `Ver inactivos (${inactivos})`}
-              </Button>
-            )}
-          </div>
-          {lista.length > 0 && (
-            <>
-              <TablaCombos lista={lista} acciones={acciones} />
-              <ListaCombosMovil lista={lista} acciones={acciones} />
-            </>
-          )}
+          <TablaCombos lista={lista} acciones={acciones} />
+          <ListaCombosMovil lista={lista} acciones={acciones} />
         </>
       )}
 
@@ -108,30 +112,33 @@ export function CombosPage() {
 function AccionesCombo({ combo, acciones }: { combo: ComboVista; acciones: Acciones }) {
   const ocupado = acciones.ocupado === combo.id
   return (
-    <div className="flex gap-2 sm:justify-end sm:gap-1.5">
-      <Tooltip texto="Editar">
-        <ButtonLink
-          to={{ pathname: `/catalogo/combos/${combo.id}/editar`, search: acciones.search }}
-          state={estadoModal}
-          variant="secondary"
-          icono
-          aria-label={`Editar ${combo.nombre}`}
-        >
-          <IconoEditar className="size-4.5" />
-        </ButtonLink>
-      </Tooltip>
-      <Tooltip texto={combo.activo ? 'Desactivar' : 'Reactivar'}>
-        <Button
-          variant={combo.activo ? 'danger-quiet' : 'secondary'}
-          icono
+    <AccionesFila>
+      <AccionFilaLink
+        to={{ pathname: `/catalogo/combos/${combo.id}/editar`, search: acciones.search }}
+        state={estadoModal}
+        pista="Editar"
+        nombre={`Editar ${combo.nombre}`}
+        icono={<IconoEditar className="size-4.5" />}
+      />
+      {combo.activo ? (
+        <AccionFila
+          peligro
+          pista={ocupado ? 'Desactivando…' : 'Desactivar'}
+          nombre={ocupado ? `Desactivando ${combo.nombre}` : `Desactivar ${combo.nombre}`}
+          icono={<IconoAnular className="size-4.5" />}
           disabled={ocupado}
-          aria-label={`${combo.activo ? 'Desactivar' : 'Reactivar'} ${combo.nombre}`}
-          onClick={() => acciones.onActivo(combo, !combo.activo)}
-        >
-          {combo.activo ? <IconoAnular className="size-4.5" /> : <IconoReactivar className="size-4.5" />}
-        </Button>
-      </Tooltip>
-    </div>
+          onClick={() => acciones.onActivo(combo, false)}
+        />
+      ) : (
+        <AccionFila
+          pista={ocupado ? 'Reactivando…' : 'Reactivar'}
+          nombre={ocupado ? `Reactivando ${combo.nombre}` : `Reactivar ${combo.nombre}`}
+          icono={<IconoReactivar className="size-4.5" />}
+          disabled={ocupado}
+          onClick={() => acciones.onActivo(combo, true)}
+        />
+      )}
+    </AccionesFila>
   )
 }
 

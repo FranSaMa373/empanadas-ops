@@ -11,7 +11,7 @@ import { Field } from '../../shared/ui/Field'
 import { Input } from '../../shared/ui/Input'
 import { Select } from '../../shared/ui/Select'
 import { Cargando, Esqueleto } from '../../shared/ui/Skeleton'
-import { Tooltip } from '../../shared/ui/Tooltip'
+import { AccionFila } from '../../shared/ui/AccionFila'
 import { useDialogo } from '../../shared/ui/useDialogo'
 import { IconoMas, IconoQuitar } from '../../shared/ui/icons'
 import type { Insumo } from '../abastecimiento/abastecimientoApi'
@@ -190,17 +190,15 @@ function RecetaForm({ producto, insumos }: { producto: ProductoDetalle; insumos:
                     {insumo ? simboloUnidadBase[insumo.unidadBase] : ''}
                   </span>
                 </div>
-                <Tooltip texto={filas.length === 1 ? 'La receta necesita al menos un ingrediente' : 'Quitar'}>
-                  <Button
-                    variant="danger-quiet"
-                    icono
-                    aria-label={`Quitar ${insumo?.nombre ?? `ingrediente ${indice + 1}`}`}
-                    disabled={filas.length === 1}
-                    onClick={() => quitarFila(fila.clave)}
-                  >
-                    <IconoQuitar className="size-4.5" />
-                  </Button>
-                </Tooltip>
+                <AccionFila
+                  peligro
+                  alinear="fin"
+                  pista={filas.length === 1 ? 'La receta necesita al menos un ingrediente' : 'Quitar'}
+                  nombre={`Quitar ${insumo?.nombre ?? `ingrediente ${indice + 1}`}`}
+                  icono={<IconoQuitar className="size-4.5" />}
+                  disabled={filas.length === 1}
+                  onClick={() => quitarFila(fila.clave)}
+                />
               </div>
             )
           })}

@@ -7,13 +7,13 @@ import { estadoModal } from '../../shared/lib/useCerrarModal'
 import { useFiltrosUrl } from '../../shared/lib/useFiltrosUrl'
 import { useOrdenUrl } from '../../shared/lib/useOrdenUrl'
 import { Alert } from '../../shared/ui/Alert'
+import { AccionPrincipal, BarraHerramientas, CampoBuscar, Segmentado } from '../../shared/ui/BarraHerramientas'
 import { Button, ButtonLink } from '../../shared/ui/Button'
 import { EmptyState } from '../../shared/ui/EmptyState'
 import { ErrorState } from '../../shared/ui/ErrorState'
-import { claseControl } from '../../shared/ui/controlClases'
 import { Paginador } from '../../shared/ui/Paginador'
 import { Cargando, Esqueleto } from '../../shared/ui/Skeleton'
-import { IconoBuscar, IconoMas, IconoOrden, IconoProductos } from '../../shared/ui/icons'
+import { IconoMas, IconoOrden, IconoProductos } from '../../shared/ui/icons'
 import { useSaldosDe } from '../stock/queries'
 import type { Acciones } from './AccionesProducto'
 import { ListaProductosMovil } from './ListaProductosMovil'
@@ -142,36 +142,20 @@ export function ProductosPage() {
       <h1 className="sr-only">Productos</h1>
       <PestaniasProductos />
 
-      <div className="mb-4 flex flex-wrap items-center gap-2 sm:gap-3">
-        <label className={cn(claseControl, 'flex items-center gap-2 focus-within:border-accent max-sm:basis-full sm:w-64')}>
-          <IconoBuscar className="size-4 shrink-0 text-soft" />
-          <span className="sr-only">Buscar producto</span>
-          <input
-            type="search"
-            placeholder="Buscar producto"
-            value={texto}
-            onChange={(e) => setTexto(e.target.value)}
-            className="min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-soft pointer-coarse:text-input"
-          />
-        </label>
-        <fieldset className="m-0 inline-flex gap-0.5 rounded-control border border-line-strong bg-panel p-[3px] max-sm:basis-full">
-          <legend className="sr-only">Estado</legend>
-          {ESTADOS.map(({ valor, etiqueta }) => (
-            <label key={valor} className="relative max-sm:flex-1">
-              <input
-                type="radio"
-                name={`${idFiltros}-estado`}
-                value={valor}
-                checked={estado === valor}
-                onChange={() => fijar('estado', valor === 'activos' ? '' : valor, [PAGINA])}
-                className="peer absolute inset-0 m-0 cursor-pointer opacity-0"
-              />
-              <span className="flex min-h-7 items-center justify-center rounded-sm px-2.5 text-sm font-medium text-soft pointer-coarse:min-h-9 pointer-coarse:px-3 pointer-coarse:text-base transition-colors duration-150 peer-checked:bg-wash peer-checked:font-semibold peer-checked:text-ink peer-focus-visible:outline-2 peer-focus-visible:outline-offset-1 peer-focus-visible:outline-focus peer-hover:text-ink">
-                {etiqueta}
-              </span>
-            </label>
-          ))}
-        </fieldset>
+      <BarraHerramientas>
+        <CampoBuscar
+          etiqueta="Buscar producto"
+          placeholder="Buscar producto"
+          value={texto}
+          onChange={(e) => setTexto(e.target.value)}
+        />
+        <Segmentado
+          leyenda="Estado"
+          nombre={`${idFiltros}-estado`}
+          opciones={ESTADOS}
+          valor={estado}
+          onCambiar={(valor) => fijar('estado', valor === 'activos' ? '' : valor, [PAGINA])}
+        />
         <Button
           variant="secondary"
           className="max-sm:flex-1"
@@ -181,21 +165,11 @@ export function ProductosPage() {
           <span className="sr-only">Ordenado por nombre, </span>
           {orden.direccion === 'asc' ? 'Nombre A–Z' : 'Nombre Z–A'}
         </Button>
-        {/* On phones these join the sort button's row and the next one; from 640px they sit on the right. */}
-        <div className="max-sm:contents sm:ml-auto sm:flex sm:items-center sm:gap-2">
-          <Button variant="secondary" className="max-sm:flex-1" onClick={() => setOrdenComanda(true)}>
-            Orden en la comanda
-          </Button>
-          <ButtonLink
-            to={{ pathname: '/productos/nuevo', search: location.search }}
-            state={estadoModal}
-            className="max-sm:basis-full"
-          >
-            <IconoMas className="size-4" />
-            Nuevo producto
-          </ButtonLink>
-        </div>
-      </div>
+        <Button variant="secondary" className="max-sm:flex-1" onClick={() => setOrdenComanda(true)}>
+          Orden en la comanda
+        </Button>
+        <AccionPrincipal className="max-sm:basis-full">{nuevoProducto}</AccionPrincipal>
+      </BarraHerramientas>
 
       {errorAccion != null && <Alert className="mb-4">{mensajeDeError(errorAccion)}</Alert>}
       {saldos.isError && (

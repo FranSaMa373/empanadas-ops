@@ -1,6 +1,6 @@
 import { estadoModal } from '../../shared/lib/useCerrarModal'
 import { IconoAnular, IconoEditar, IconoEgresar, IconoOjo, IconoReactivar } from '../../shared/ui/icons'
-import { AccionFila, AccionFilaLink } from '../stock/Herramientas'
+import { AccionFila, AccionFilaLink, AccionesFila } from '../../shared/ui/AccionFila'
 import type { Insumo } from './abastecimientoApi'
 
 /** What a row needs from the page: the URL search to keep, the pending action and the balances. */
@@ -25,7 +25,7 @@ export function AccionesInsumo({ insumo, acciones }: { insumo: Insumo; acciones:
   const ocupado = acciones.ocupadoId === insumo.id
   const sinStock = acciones.stockDe(insumo) === 0
   return (
-    <div className="-ml-2.5 flex gap-0.5 sm:-mr-2 sm:ml-0 sm:justify-end">
+    <AccionesFila>
       <AccionFilaLink
         to={{ pathname: `/insumos/${insumo.id}`, search: acciones.search }}
         state={estadoModal}
@@ -75,6 +75,6 @@ export function AccionesInsumo({ insumo, acciones }: { insumo: Insumo; acciones:
           disabled={ocupado}
         />
       )}
-    </div>
+    </AccionesFila>
   )
 }

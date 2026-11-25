@@ -1,5 +1,6 @@
 import { Outlet, useLocation } from 'react-router'
 import { estadoModal } from '../../shared/lib/useCerrarModal'
+import { AccionFilaLink, AccionesFila } from '../../shared/ui/AccionFila'
 import { ButtonLink } from '../../shared/ui/Button'
 import { EmptyState } from '../../shared/ui/EmptyState'
 import { ErrorState } from '../../shared/ui/ErrorState'
@@ -7,7 +8,6 @@ import { ListaMovil, ItemMovil } from '../../shared/ui/ListaMovil'
 import { PageHeader } from '../../shared/ui/PageHeader'
 import { Cargando, Esqueleto } from '../../shared/ui/Skeleton'
 import { Cabecera, CabeceraTabla, Celda, Fila, GrupoFilas, Tabla } from '../../shared/ui/Tabla'
-import { Tooltip } from '../../shared/ui/Tooltip'
 import { IconoAlerta, IconoEditar, IconoMoneda, IconoProductos } from '../../shared/ui/icons'
 import { tarifaComun, type MargenProducto } from './catalogoApi'
 import { CostoDe, MargenDe, Precio } from './CeldasCatalogo'
@@ -77,17 +77,15 @@ type ListaProps = { lista: MargenProducto[]; search: string }
 
 function CambiarTarifa({ producto, search }: { producto: MargenProducto; search: string }) {
   return (
-    <Tooltip texto="Cambiar tarifa">
-      <ButtonLink
+    <AccionesFila>
+      <AccionFilaLink
         to={{ pathname: `/catalogo/productos/${producto.productoId}/tarifa`, search }}
         state={estadoModal}
-        variant="secondary"
-        icono
-        aria-label={`Cambiar la tarifa de ${producto.nombre}`}
-      >
-        <IconoEditar className="size-4.5" />
-      </ButtonLink>
-    </Tooltip>
+        pista="Cambiar tarifa"
+        nombre={`Cambiar la tarifa de ${producto.nombre}`}
+        icono={<IconoEditar className="size-4.5" />}
+      />
+    </AccionesFila>
   )
 }
 
@@ -125,9 +123,7 @@ function TablaMargenes({ lista, search }: ListaProps) {
               <MargenDe producto={producto} formato="docena" />
             </Celda>
             <Celda className="py-1">
-              <div className="flex justify-end">
-                <CambiarTarifa producto={producto} search={search} />
-              </div>
+              <CambiarTarifa producto={producto} search={search} />
             </Celda>
           </Fila>
         </GrupoFilas>

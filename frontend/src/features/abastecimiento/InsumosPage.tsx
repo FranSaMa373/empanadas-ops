@@ -32,7 +32,7 @@ import { ListaInsumosMovil } from './ListaInsumosMovil'
 import { PestaniasInsumos } from './MovimientosInsumosPage'
 import { useDesactivarInsumo, useInsumos, useReactivarInsumo } from './queries'
 import { TablaInsumos } from './TablaInsumos'
-import { AccionPrincipal, BarraHerramientas, CampoBuscar, Segmentado } from '../stock/Herramientas'
+import { AccionPrincipal, BarraHerramientas, CampoBuscar, Segmentado } from '../../shared/ui/BarraHerramientas'
 import { cantidadDe, useSaldos } from '../stock/queries'
 
 const CLAVES_FILTRO = ['q', 'unidad', 'costo', 'estado']

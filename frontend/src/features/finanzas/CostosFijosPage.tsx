@@ -10,6 +10,7 @@ import { Button, ButtonLink } from '../../shared/ui/Button'
 import { EmptyState } from '../../shared/ui/EmptyState'
 import { ErrorState } from '../../shared/ui/ErrorState'
 import { BotonFiltros, ResumenFiltrado } from '../../shared/ui/Filtros'
+import { AccionPrincipal, BarraHerramientas, CampoBuscar, Segmentado } from '../../shared/ui/BarraHerramientas'
 import { PageHeader } from '../../shared/ui/PageHeader'
 import { Cargando, Esqueleto } from '../../shared/ui/Skeleton'
 import { IconoCalendario, IconoMas } from '../../shared/ui/icons'
@@ -34,6 +35,12 @@ import { ResumenCostos } from './ResumenCostos'
 import { ListaCostosMovil, TablaCostos } from './TablaCostos'
 
 const ESPERA_BUSQUEDA_MS = 300
+
+const OPCIONES_ESTADO = [
+  { valor: '', etiqueta: 'Activos' },
+  { valor: 'inactivos', etiqueta: 'Inactivos' },
+  { valor: 'todos', etiqueta: 'Todos' },
+] as const satisfies readonly { valor: FiltrosCostos['estado']; etiqueta: string }[]
 const CAMPOS_ORDEN = COLUMNAS_ORDEN_COSTOS.map((c) => c.campo)
 
 /**
@@ -62,7 +69,9 @@ export function CostosFijosPage() {
     estado: esEstadoCostos(estadoUrl) ? estadoUrl : '',
   }
   const activos = filtrosActivos(filtros)
-  const [abierto, setAbierto] = useState(activos > 0)
+  // Search and status sit in the toolbar; the "Filtros" button counts only what its panel holds.
+  const activosPanel = (filtros.categoria ? 1 : 0) + (filtros.frecuencia ? 1 : 0)
+  const [abierto, setAbierto] = useState(activosPanel > 0)
 
   // What the person types; it reaches the URL only after a short pause.
   const [texto, setTexto] = useState(q)
@@ -106,17 +115,30 @@ export function CostosFijosPage() {
     </ButtonLink>
   )
 
+  // Same toolbar as Insumos: search and status in sight, category, frequency and order in "Filtros".
+  const barra = (
+    <BarraHerramientas>
+      <CampoBuscar
+        etiqueta="Buscar costo fijo"
+        placeholder="Buscar concepto"
+        value={texto}
+        onChange={(e) => setTexto(e.target.value)}
+      />
+      <Segmentado
+        leyenda="Estado"
+        nombre={`${idFiltros}-estado`}
+        opciones={OPCIONES_ESTADO}
+        valor={filtros.estado}
+        onCambiar={(valor) => fijar('estado', valor)}
+      />
+      <BotonFiltros abierto={abierto} activos={activosPanel} controla={idFiltros} onClick={() => setAbierto((v) => !v)} />
+      <AccionPrincipal>{nuevo}</AccionPrincipal>
+    </BarraHerramientas>
+  )
+
   return (
     <>
-      <PageHeader
-        title="Configuración"
-        actions={
-          <>
-            <BotonFiltros abierto={abierto} activos={activos} controla={idFiltros} onClick={() => setAbierto((v) => !v)} />
-            {nuevo}
-          </>
-        }
-      />
+      <PageHeader title="Configuración" />
       <PestaniasConfiguracion />
       {error && <Alert className="mb-4">{mensajeDeError(error)}</Alert>}
 
@@ -151,12 +173,12 @@ export function CostosFijosPage() {
               <Esqueleto className="mb-4 h-24 w-full" />
             ))}
 
+          {barra}
+
           {abierto && (
             <FiltrosCostosPanel
               id={idFiltros}
               filtros={filtros}
-              texto={texto}
-              onTexto={setTexto}
               fijar={fijar}
               orden={orden}
               onCambiarOrden={fijarOrden}
@@ -184,7 +206,7 @@ export function CostosFijosPage() {
           {lista.length === 0 && activos === 0 ? (
             // Only inactive costs exist: the default view (active ones) is empty.
             <EmptyState title="No hay costos fijos activos" icon={<IconoCalendario className="size-5" />} action={nuevo}>
-              Los desactivados no cuentan en los totales; están en Filtros › “Inactivos”.
+              Los desactivados no cuentan en los totales; están en “Inactivos”.
             </EmptyState>
           ) : lista.length === 0 ? (
             <EmptyState

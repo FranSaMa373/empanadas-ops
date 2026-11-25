@@ -11,7 +11,7 @@ import { PageHeader } from '../../shared/ui/PageHeader'
 import { Select } from '../../shared/ui/Select'
 import { Cargando, Esqueleto } from '../../shared/ui/Skeleton'
 import { Cabecera, CabeceraTabla, Celda, Fila, GrupoFilas, Tabla } from '../../shared/ui/Tabla'
-import { Tooltip } from '../../shared/ui/Tooltip'
+import { AccionFila } from '../../shared/ui/AccionFila'
 import { IconoMas, IconoQuitar } from '../../shared/ui/icons'
 import type { Cotizacion } from './catalogoApi'
 import { PestaniasCatalogo } from './PestaniasCatalogo'
@@ -132,17 +132,15 @@ export function CotizarPage() {
                         )
                       }
                     />
-                    <Tooltip texto="Quitar">
-                      <Button
-                        variant="ghost"
-                        icono
-                        aria-label={`Quitar el ítem ${i + 1}`}
-                        disabled={lineas.length === 1}
-                        onClick={() => cambiar(() => setLineas((ls) => ls.filter((l) => l.clave !== linea.clave)))}
-                      >
-                        <IconoQuitar className="size-4.5" />
-                      </Button>
-                    </Tooltip>
+                    <AccionFila
+                      peligro
+                      alinear="fin"
+                      pista="Quitar"
+                      nombre={`Quitar el ítem ${i + 1}`}
+                      icono={<IconoQuitar className="size-4.5" />}
+                      disabled={lineas.length === 1}
+                      onClick={() => cambiar(() => setLineas((ls) => ls.filter((l) => l.clave !== linea.clave)))}
+                    />
                   </div>
                 ))}
                 <Button variant="ghost" className="-ml-1" onClick={() => cambiar(() => setLineas((ls) => [...ls, lineaVacia()]))}>
