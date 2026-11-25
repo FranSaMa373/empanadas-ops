@@ -4,11 +4,12 @@ import { mensajeDeError } from '../../../shared/lib/errores'
 import { Alert } from '../../../shared/ui/Alert'
 import { Button } from '../../../shared/ui/Button'
 import { CuerpoDialog, Dialog, PieDialog } from '../../../shared/ui/Dialog'
-import { IconoCancelar, IconoCobrar, IconoReactivar, IconoReimprimir } from '../../../shared/ui/icons'
+import { IconoCancelar, IconoCobrar, IconoIzquierda, IconoReactivar, IconoReimprimir } from '../../../shared/ui/icons'
 import { Tooltip } from '../../../shared/ui/Tooltip'
 import type { PedidoVista } from './comandasApi'
 import { tituloPedido } from './comandasVista'
 import { useAccionPedido, type AccionPedido } from './queries'
+import { COLUMNAS, columnaDe, estadoAnterior } from './tableroVista'
 
 type Props = {
   pedido: PedidoVista
@@ -57,10 +58,11 @@ function AccionIcono(props: {
 /**
  * The actions an order allows in its state (mirrors Pedido.java; the backend still answers 409 with
  * its message if the order moved meanwhile, and that message is shown here). ONE primary button
- * moves the card to the next column (L18): "Imprimir" while it waits in Pendiente, "Está listo" in
- * preparation, "Entregado" only from Para retirar / En camino (S13 c, L16, L17). Dragging the card to
- * the next column does the same. Cobrar (or Anular cobro),
- * Reimprimir and Cancelar are icon buttons.
+ * moves the card to the next column (L18): "Imprimir" while it waits in Pendiente (or "A preparación"
+ * when it was already printed and went back: no second print), "Está listo" in preparation,
+ * "Entregado" only from Para retirar / En camino (S13 c, L16, L17). Dragging the card to the next
+ * column does the same. "Volver a …" (one column back, S2), Cobrar (or Anular cobro), Reimprimir and
+ * Cancelar are icon buttons.
  */
 export function AccionesPedido({ pedido, onImprimir }: Props) {
   const accion = useAccionPedido(pedido.id)
@@ -79,15 +81,19 @@ export function AccionesPedido({ pedido, onImprimir }: Props) {
 
   const principal: { texto: string; hacer: () => void } | null =
     estado === 'TOMADO'
-      ? onImprimir
-        ? { texto: 'Imprimir', hacer: () => onImprimir(pedido.id) }
-        : null
+      ? pedido.impresoEn
+        ? { texto: 'A preparación', hacer: () => hacer({ tipo: 'preparar' }) }
+        : onImprimir
+          ? { texto: 'Imprimir', hacer: () => onImprimir(pedido.id) }
+          : null
       : estado === 'EN_PREPARACION' || estado === 'EN_CAMINO'
         ? { texto: 'Está listo', hacer: () => hacer({ tipo: 'listo' }) }
         : estado === 'PARA_RETIRAR'
           ? { texto: 'Entregado', hacer: () => hacer({ tipo: 'retirado' }) }
           : null
   const puedeCancelar = estado !== 'RETIRADO' && pago === 'SIN_PAGAR'
+  const anterior = estadoAnterior(estado)
+  const tituloAnterior = anterior && COLUMNAS.find((c) => c.id === columnaDe(anterior))?.titulo
 
   return (
     <div className="space-y-1.5">
@@ -127,6 +133,16 @@ export function AccionesPedido({ pedido, onImprimir }: Props) {
             </Button>
           )}
           <div className="ml-auto flex shrink-0 gap-1">
+            {tituloAnterior && (
+              <AccionIcono
+                nombre={`Volver el pedido ${titulo} a ${tituloAnterior}`}
+                pista={`Volver a ${tituloAnterior}`}
+                disabled={ocupado}
+                onClick={() => hacer({ tipo: 'volver' })}
+              >
+                <IconoIzquierda className="size-4.5" />
+              </AccionIcono>
+            )}
             {pago === 'SIN_PAGAR' ? (
               <AccionIcono
                 nombre={`Cobrar el pedido ${titulo}`}
@@ -149,7 +165,7 @@ export function AccionesPedido({ pedido, onImprimir }: Props) {
                 <IconoReactivar className="size-4.5" />
               </AccionIcono>
             )}
-            {onImprimir && estado !== 'TOMADO' && (
+            {onImprimir && (estado !== 'TOMADO' || pedido.impresoEn) && (
               <AccionIcono
                 nombre={`Reimprimir la comanda del pedido ${titulo}`}
                 pista="Reimprimir"
@@ -191,14 +207,10 @@ export function AccionesPedido({ pedido, onImprimir }: Props) {
           onCerrar={() => setConfirmandoCancelar(false)}
         >
           <CuerpoDialog className="space-y-2">
-            {pedido.impresoEn ? (
-              <p>
-                Sus {pedido.cantidadEmpanadas} empanadas vuelven al stock. Lo que se produjo de más para este pedido no se
-                descuenta.
-              </p>
-            ) : (
-              <p>Todavía no se imprimió, así que no se había descontado stock.</p>
-            )}
+            <p>
+              Sus {pedido.cantidadEmpanadas} empanadas vuelven al stock, se haya impreso o no; lo producido de más no se
+              descuenta.
+            </p>
             <p className="text-soft">El pedido queda en la lista como cancelado y no se cobra.</p>
             {accion.isError && <Alert>{mensajeDeError(accion.error)}</Alert>}
           </CuerpoDialog>

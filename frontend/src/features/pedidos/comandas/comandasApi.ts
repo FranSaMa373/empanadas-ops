@@ -85,6 +85,16 @@ export function marcarListo(id: number): Promise<PedidoVista> {
   return apiFetch<PedidoVista>(`${BASE}/${id}/listo`, { method: 'POST', idempotente: true })
 }
 
+/** One state back: Para retirar / En camino → En preparación → Pendiente; 409 from Pendiente, Entregado or Cancelado. */
+export function volverPedido(id: number): Promise<PedidoVista> {
+  return apiFetch<PedidoVista>(`${BASE}/${id}/volver`, { method: 'POST', idempotente: true })
+}
+
+/** An already printed order back from Pendiente to En preparación without printing; 409 if never printed. */
+export function prepararPedido(id: number): Promise<PedidoVista> {
+  return apiFetch<PedidoVista>(`${BASE}/${id}/preparar`, { method: 'POST', idempotente: true })
+}
+
 /** Only from PARA_RETIRAR (S13); from EN_PREPARACION it is 409 "Primero pasá el pedido N° X a Para retirar". */
 export function marcarRetirado(id: number): Promise<PedidoVista> {
   return apiFetch<PedidoVista>(`${BASE}/${id}/retirado`, { method: 'POST', idempotente: true })
@@ -99,7 +109,7 @@ export function anularCobro(id: number): Promise<PedidoVista> {
   return apiFetch<PedidoVista>(`${BASE}/${id}/anular-cobro`, { method: 'POST', idempotente: true })
 }
 
-/** A printed order's empanadas go back to stock; 409 when paid ("primero anulá el cobro"). */
+/** The order's empanadas go back to stock (printed or not); 409 when paid ("primero anulá el cobro"). */
 export function cancelarPedido(id: number): Promise<PedidoVista> {
   return apiFetch<PedidoVista>(`${BASE}/${id}/cancelar`, { method: 'POST', idempotente: true })
 }

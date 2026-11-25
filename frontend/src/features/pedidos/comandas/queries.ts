@@ -6,9 +6,13 @@ import {
   listarPedidosDeLaNoche,
   marcarListo,
   marcarRetirado,
+  prepararPedido,
+  volverPedido,
+  type EstadoPedido,
   type MedioPago,
   type PedidoVista,
 } from './comandasApi'
+import { estadoAnterior } from './tableroVista'
 
 // Every pedidos key shares this prefix, so a change here also refreshes the other order screens.
 const PEDIDOS = ['pedidos'] as const
@@ -32,6 +36,8 @@ export function usePedidosDeLaNoche() {
 export type AccionPedido =
   | { tipo: 'listo' }
   | { tipo: 'retirado' }
+  | { tipo: 'volver' }
+  | { tipo: 'preparar' }
   | { tipo: 'cobrar'; medio: MedioPago }
   | { tipo: 'anular-cobro' }
   | { tipo: 'cancelar' }
@@ -42,6 +48,10 @@ function ejecutar(id: number, accion: AccionPedido): Promise<PedidoVista> {
       return marcarListo(id)
     case 'retirado':
       return marcarRetirado(id)
+    case 'volver':
+      return volverPedido(id)
+    case 'preparar':
+      return prepararPedido(id)
     case 'cobrar':
       return cobrarPedido(id, accion.medio)
     case 'anular-cobro':
@@ -68,20 +78,39 @@ export function useAccionPedido(id: number) {
   })
 }
 
+/** A board move done by the backend (printing goes through the print queue instead). */
+export type TipoMovimiento = 'listo' | 'retirado' | 'volver' | 'preparar'
+
+/** The state a move leaves the order in, for the optimistic update; null when it would not move. */
+function estadoTras(tipo: TipoMovimiento, estado: EstadoPedido): EstadoPedido | null {
+  switch (tipo) {
+    case 'listo':
+      return 'PARA_RETIRAR'
+    case 'retirado':
+      return 'RETIRADO'
+    case 'preparar':
+      return 'EN_PREPARACION'
+    case 'volver':
+      return estadoAnterior(estado)
+  }
+}
+
 /**
- * A card dropped on the next column of the board. The card moves at once (optimistic); if the
+ * A card dropped on the next or previous column of the board. The card moves at once (optimistic); if the
  * backend refuses (409, network), the list goes back to what it was and the error is shown.
  */
 export function useMoverPedido() {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: ({ id, tipo }: { id: number; tipo: 'listo' | 'retirado' }) => ejecutar(id, { tipo }),
+    mutationFn: ({ id, tipo }: { id: number; tipo: TipoMovimiento }) => ejecutar(id, { tipo }),
     onMutate: async ({ id, tipo }) => {
       await queryClient.cancelQueries({ queryKey: clavesComandas.noche })
       const antes = queryClient.getQueryData<PedidoVista[]>(clavesComandas.noche)
-      const estado = tipo === 'listo' ? 'PARA_RETIRAR' : 'RETIRADO'
       queryClient.setQueryData<PedidoVista[]>(clavesComandas.noche, (lista) =>
-        lista?.map((p) => (p.id === id ? { ...p, estado } : p)),
+        lista?.map((p) => {
+          const estado = p.id === id ? estadoTras(tipo, p.estado) : null
+          return estado ? { ...p, estado } : p
+        }),
       )
       return { antes }
     },

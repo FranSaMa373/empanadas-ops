@@ -19,6 +19,8 @@ type Props = {
   onImprimir?: (pedidoId: number) => void
 }
 
+const titulos = Object.fromEntries(COLUMNAS.map((c) => [c.id, c.titulo])) as Record<ColumnaTablero, string>
+
 const VACIA: Record<ColumnaTablero, string> = {
   TOMADO: 'Nada pendiente de imprimir.',
   EN_PREPARACION: 'Nada en preparación.',
@@ -28,20 +30,25 @@ const VACIA: Record<ColumnaTablero, string> = {
 }
 
 /** What the drop hint says the move will do. */
-const AL_SOLTAR: Record<Movimiento, (numero: number) => string> = {
+const AL_SOLTAR: Record<Exclude<Movimiento, 'volver'>, (numero: number) => string> = {
   imprimir: (n) => `Soltá para imprimir #${n}`,
+  preparar: (n) => `Soltá para pasar #${n} a En preparación`,
   listo: (n) => `Soltá para marcar #${n} como listo`,
   retirado: (n) => `Soltá para marcar #${n} como entregado`,
 }
 
-const titulos = Object.fromEntries(COLUMNAS.map((c) => [c.id, c.titulo])) as Record<ColumnaTablero, string>
+/** The hint of a move: going back names the column it returns to. */
+function alSoltar(m: Movimiento, numero: number, destino: ColumnaTablero): string {
+  return m === 'volver' ? `Soltá para volver #${numero} a ${titulos[destino]}` : AL_SOLTAR[m](numero)
+}
 
 /**
  * The Pedidos board (S13, L18), a kanban pipeline that takes most of the page: Pendiente (waiting
  * for the printer) → En preparación → Para retirar / En camino → Entregado (and Cancelado when asked
  * for). Cards are collapsed by default; tapping one opens it, tapping again closes it. Dragging a
- * card to the NEXT column moves it (prints it from Pendiente, marks it ready, hands it over); other
- * columns do not accept it, as the backend only allows that order. The buttons inside an open card
+ * card to the NEXT column moves it (prints it from Pendiente the first time, marks it ready, hands it
+ * over); dragging it to the PREVIOUS one takes it back a step, except from Entregado (S2). Other
+ * columns do not accept it, as the backend only allows those moves. The buttons inside an open card
  * do the same for the keyboard. Each column scrolls on its own; a narrow screen scrolls the board
  * sideways; on phones the columns stack.
  */
@@ -53,16 +60,18 @@ export function TableroPedidos({ pedidos, conCancelados, onImprimir }: Props) {
   const mover = useMoverPedido()
   useRuedaHorizontal(tablero)
 
-  const destinoValido = (origen: ColumnaTablero, destino: ColumnaTablero) => {
-    const m = movimiento(origen, destino)
+  const destinoValido = (a: Arrastre, destino: ColumnaTablero) => {
+    const m = movimiento(a.origen, destino, Boolean(a.pedido.impresoEn))
     return m !== null && (m !== 'imprimir' || onImprimir !== undefined)
   }
 
   const { arrastre, iniciar, fantasma } = useArrastrePedido(tablero, (pedido, origen, destino) => {
-    const m = movimiento(origen, destino)
+    const m = movimiento(origen, destino, Boolean(pedido.impresoEn))
     if (!m) {
       setRechazo(
-        `El pedido ${tituloPedido(pedido)} solo puede pasar de ${titulos[origen]} a la columna siguiente.`,
+        origen === 'RETIRADO' || origen === 'CANCELADO'
+          ? `El pedido ${tituloPedido(pedido)} ya está en ${titulos[origen]} y no se mueve.`
+          : `El pedido ${tituloPedido(pedido)} solo pasa a la columna de al lado.`,
       )
       return
     }
@@ -91,7 +100,7 @@ export function TableroPedidos({ pedidos, conCancelados, onImprimir }: Props) {
   return (
     <ContextoArrastre.Provider value={iniciar}>
       <p id={idPista} className="sr-only">
-        Tocá para ver el detalle y las acciones; arrastrá para pasarlo a la columna siguiente.
+        Tocá para ver el detalle y las acciones; arrastrá para pasarlo a la columna de al lado.
       </p>
       {error && (
         <Alert className="mb-3 flex items-start gap-2">
@@ -126,7 +135,7 @@ export function TableroPedidos({ pedidos, conCancelados, onImprimir }: Props) {
             abiertos={abiertos}
             onAlternar={alternar}
             arrastre={arrastre}
-            acepta={arrastre !== null && destinoValido(arrastre.origen, c.id)}
+            acepta={arrastre !== null && destinoValido(arrastre, c.id)}
             idPista={idPista}
           />
         ))}
@@ -163,7 +172,7 @@ function Columna(props: {
   const { pedidos, arrastre, acepta } = props
   const esOrigen = arrastre?.origen === props.id
   const encima = arrastre?.sobre === props.id
-  const m = acepta && arrastre ? movimiento(arrastre.origen, props.id) : null
+  const m = acepta && arrastre ? movimiento(arrastre.origen, props.id, Boolean(arrastre.pedido.impresoEn)) : null
   return (
     <section
       aria-labelledby={idTitulo}
@@ -185,7 +194,7 @@ function Columna(props: {
       {m && arrastre && (
         <p className="mx-1.5 mb-2 flex items-center gap-1.5 text-sm font-semibold text-bordo">
           <IconoSoltar className="size-4.5" />
-          {AL_SOLTAR[m](arrastre.pedido.numero)}
+          {alSoltar(m, arrastre.pedido.numero, props.id)}
         </p>
       )}
       {acepta && (

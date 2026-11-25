@@ -16,16 +16,33 @@ export const COLUMNAS: readonly { id: ColumnaTablero; titulo: string; tono: Tono
 
 /**
  * What dropping a card of `origen` on `destino` does, or null when that move is not allowed. Orders
- * only move one column forward, as the backend allows: Pendiente → En preparación prints the
- * comanda, En preparación → Para retirar marks it ready, Para retirar → Entregado hands it over.
+ * move one column, as the backend allows (S2). Forward: Pendiente → En preparación prints the comanda
+ * the first time (`impreso` false) and afterwards only moves it ('preparar'), En preparación → Para
+ * retirar marks it ready, Para retirar → Entregado hands it over. Back ('volver'): Para retirar → En
+ * preparación → Pendiente; never from Entregado or Cancelado.
  */
-export type Movimiento = 'imprimir' | 'listo' | 'retirado'
+export type Movimiento = 'imprimir' | 'preparar' | 'listo' | 'retirado' | 'volver'
 
-export function movimiento(origen: ColumnaTablero, destino: ColumnaTablero): Movimiento | null {
-  if (origen === 'TOMADO' && destino === 'EN_PREPARACION') return 'imprimir'
+export function movimiento(origen: ColumnaTablero, destino: ColumnaTablero, impreso = false): Movimiento | null {
+  if (origen === 'TOMADO' && destino === 'EN_PREPARACION') return impreso ? 'preparar' : 'imprimir'
   if (origen === 'EN_PREPARACION' && destino === 'PARA_RETIRAR') return 'listo'
   if (origen === 'PARA_RETIRAR' && destino === 'RETIRADO') return 'retirado'
+  if (origen === 'EN_PREPARACION' && destino === 'TOMADO') return 'volver'
+  if (origen === 'PARA_RETIRAR' && destino === 'EN_PREPARACION') return 'volver'
   return null
+}
+
+/** The state one step back (mirrors the backend's /volver), or null when the order cannot go back. */
+export function estadoAnterior(estado: EstadoPedido): EstadoPedido | null {
+  switch (estado) {
+    case 'PARA_RETIRAR':
+    case 'EN_CAMINO':
+      return 'EN_PREPARACION'
+    case 'EN_PREPARACION':
+      return 'TOMADO'
+    default:
+      return null
+  }
 }
 
 /** EN_CAMINO exists in the model but nothing moves there yet (S4): it would still be in preparation. */
