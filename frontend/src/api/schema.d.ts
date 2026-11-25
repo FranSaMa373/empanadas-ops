@@ -1161,6 +1161,7 @@ export interface components {
             /** Format: int64 */
             precio?: number;
             tarifaIds?: number[];
+            dias?: ("MONDAY" | "TUESDAY" | "WEDNESDAY" | "THURSDAY" | "FRIDAY" | "SATURDAY" | "SUNDAY")[];
             /** Format: int64 */
             version: number;
         };
@@ -1173,6 +1174,7 @@ export interface components {
             /** Format: int64 */
             precio: number;
             tarifas: components["schemas"]["TarifaAdmitida"][];
+            dias: ("MONDAY" | "TUESDAY" | "WEDNESDAY" | "THURSDAY" | "FRIDAY" | "SATURDAY" | "SUNDAY")[];
             activo: boolean;
             /** Format: int64 */
             version: number;
@@ -1473,6 +1475,8 @@ export interface components {
         Cotizar: {
             /** Format: int64 */
             comboId?: number;
+            /** @enum {string} */
+            dia?: "MONDAY" | "TUESDAY" | "WEDNESDAY" | "THURSDAY" | "FRIDAY" | "SATURDAY" | "SUNDAY";
             lineas: components["schemas"]["LineaACotizar"][];
         };
         LineaACotizar: {
@@ -1523,6 +1527,7 @@ export interface components {
             /** Format: int64 */
             precio?: number;
             tarifaIds: number[];
+            dias?: ("MONDAY" | "TUESDAY" | "WEDNESDAY" | "THURSDAY" | "FRIDAY" | "SATURDAY" | "SUNDAY")[];
         };
         MovimientoVista: {
             /** Format: int64 */

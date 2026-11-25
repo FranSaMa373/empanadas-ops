@@ -108,7 +108,8 @@ public class PedidosService {
         if (porProducto.isEmpty()) {
             return new CotizacionPedido(0L, 0L, 0L, List.of(), 0, 0, 0, false);
         }
-        PrecioOptimo precio = precios.precioDe(cantidades(porProducto), usarCombos == null || usarCombos);
+        PrecioOptimo precio = precios.precioDe(cantidades(porProducto), usarCombos == null || usarCombos,
+                DiaDeNegocio.fecha(clock.instant()));
         return new CotizacionPedido(precio.total(), precio.totalPorUnidad(), precio.totalPorUnidad() - precio.total(),
                 precio.combos().stream().map(c -> new PedidoComboVista(c.comboId(), c.nombre(), c.cantidad(),
                         c.precio(), c.veces())).toList(),
@@ -139,7 +140,7 @@ public class PedidosService {
         jornada.semana().validarRetiro(DiaSemana.de(DiaDeNegocio.fecha(ahora).getDayOfWeek()), retiraA,
                 DiaDeNegocio.horaExacta(ahora));
         boolean conCombos = usarCombos == null || usarCombos;
-        PrecioOptimo precio = precios.precioDe(cantidades(porProducto), conCombos);
+        PrecioOptimo precio = precios.precioDe(cantidades(porProducto), conCombos, DiaDeNegocio.fecha(ahora));
 
         Map<Long, ProductoDeComanda> comanda = comandaPorId();
         Map<Long, Long> precioUnidad = precio.lineas().stream()

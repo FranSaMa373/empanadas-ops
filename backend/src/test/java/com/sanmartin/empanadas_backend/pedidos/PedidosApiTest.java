@@ -156,6 +156,47 @@ class PedidosApiTest extends PedidosApiSoporte {
         assertThat(movimientos()).as("taking an order takes its stock: produced and taken, per product").isEqualTo(4);
     }
 
+    /** Ajustes S12: only the combos of the order's business day (Buenos Aires) apply, without a warning. */
+    @Test
+    void el_pedido_usa_solo_los_combos_de_su_dia_de_negocio() throws Exception {
+        preciarComun(PRECIO_UNIDAD);
+        long viernes = leer(enviar(post("/api/catalogo/combos"),
+                "{\"nombre\":\"Docena viernes\",\"cantidad\":12,\"precio\":2000000,\"tarifaIds\":[%d],\"dias\":[\"FRIDAY\"]}"
+                        .formatted(comunId())).andExpect(status().isCreated()), "$.id");
+        long sabado = leer(enviar(post("/api/catalogo/combos"),
+                "{\"nombre\":\"Docena sábado\",\"cantidad\":12,\"precio\":1800000,\"tarifaIds\":[%d],\"dias\":[\"SATURDAY\"]}"
+                        .formatted(comunId())).andExpect(status().isCreated()), "$.id");
+        long carne = crearProducto("Carne");
+
+        // Friday 22:30 in Buenos Aires is already Saturday in UTC: the business day is still Friday.
+        reloj.poner(LocalDateTime.of(2026, 11, 20, 22, 30));
+        enviar(empleado, post(PEDIDOS + "/cotizacion"), "{\"lineas\":[%s],\"usarCombos\":true}".formatted(linea(carne, 12, 0)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.total").value(2_000_000L))
+                .andExpect(jsonPath("$.combos[*].comboId", contains((int) viernes)));
+        crearPedido(empleado, null, null, null, linea(carne, 12, 0))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.fecha").value("2026-11-20"))
+                .andExpect(jsonPath("$.total").value(2_000_000L))
+                .andExpect(jsonPath("$.combos[*].comboId", contains((int) viernes)));
+
+        reloj.poner(LocalDateTime.of(2026, 11, 21, 20, 2));
+        crearPedido(empleado, null, null, null, linea(carne, 12, 0))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.fecha").value("2026-11-21"))
+                .andExpect(jsonPath("$.total").value(1_800_000L))
+                .andExpect(jsonPath("$.combos[*].comboId", contains((int) sabado)));
+
+        // Sunday: neither applies, by unit and no warning.
+        reloj.poner(LocalDateTime.of(2026, 11, 22, 20, 2));
+        crearPedido(empleado, null, null, null, linea(carne, 12, 0))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.total").value(12 * PRECIO_UNIDAD))
+                .andExpect(jsonPath("$.combos", empty()))
+                .andExpect(jsonPath("$.avisosStock", contains(
+                        "Carne no tiene receta: se sumaron 12 para el pedido sin descontar insumos")));
+    }
+
     @Test
     void quitar_combo_cobra_todo_por_unidad() throws Exception {
         preciarComun(PRECIO_UNIDAD);

@@ -18,6 +18,7 @@ import { Cabecera, CabeceraTabla, Celda, Fila, GrupoFilas, Tabla } from '../../s
 import { IconoAnular, IconoEditar, IconoMas, IconoMoneda, IconoReactivar } from '../../shared/ui/icons'
 import type { ComboVista, MargenCombo } from './catalogoApi'
 import { Inactiva, RangoCombo } from './CeldasCatalogo'
+import { diasBreves } from './diasCombo'
 import { PestaniasCatalogo } from './PestaniasCatalogo'
 import { useCombos, useDesactivarCombo, useMargenes, useReactivarCombo } from './queries'
 
@@ -163,6 +164,7 @@ function TablaCombos({ lista, acciones }: ListaProps) {
           <Cabecera lado="principal">Combo</Cabecera>
           <Cabecera>Empanadas</Cabecera>
           <Cabecera>Tarifas</Cabecera>
+          <Cabecera>Días</Cabecera>
           <Cabecera>Precio</Cabecera>
           <Cabecera>Margen</Cabecera>
           <Cabecera>Acciones</Cabecera>
@@ -178,6 +180,9 @@ function TablaCombos({ lista, acciones }: ListaProps) {
               {combo.cantidad}
             </Celda>
             <Celda etiqueta="Tarifas">{tarifasDe(combo)}</Celda>
+            <Celda etiqueta="Días" className="whitespace-nowrap">
+              {diasBreves(combo.dias)}
+            </Celda>
             <Celda etiqueta="Precio" className="dinero whitespace-nowrap">
               {formatPesos(combo.precio)}
             </Celda>
@@ -204,7 +209,7 @@ function ListaCombosMovil({ lista, acciones }: ListaProps) {
             <span className="dinero shrink-0 font-semibold">{formatPesos(combo.precio)}</span>
           </div>
           <p className="mt-0.5 text-sm text-soft">
-            <span className="dinero">{combo.cantidad}</span> empanadas · {tarifasDe(combo)}
+            <span className="dinero">{combo.cantidad}</span> empanadas · {tarifasDe(combo)} · {diasBreves(combo.dias)}
           </p>
           {combo.activo && (
             <p className="mt-0.5 text-sm text-soft">

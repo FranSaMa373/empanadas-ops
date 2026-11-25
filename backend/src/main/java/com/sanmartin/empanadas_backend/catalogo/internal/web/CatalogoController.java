@@ -91,7 +91,8 @@ public class CatalogoController {
     @PutMapping("/combos/{id}")
     public ComboVista actualizarCombo(@PathVariable Long id, @Valid @RequestBody ActualizarComboRequest request) {
         return service.updateCombo(id,
-                new GuardarCombo(request.nombre(), request.cantidad(), request.precio(), request.tarifaIds()),
+                new GuardarCombo(request.nombre(), request.cantidad(), request.precio(), request.tarifaIds(),
+                        request.dias()),
                 request.version());
     }
 
@@ -117,7 +118,10 @@ public class CatalogoController {
         return precios.margenes();
     }
 
-    /** Computes a price; stores nothing (POST only because the body is a list). */
+    /**
+     * Computes a price; stores nothing (POST only because the body is a list). Without {@code dia} it
+     * simulates today's business day, like an order taken now.
+     */
     @PostMapping("/cotizacion")
     public Cotizacion cotizar(@Valid @RequestBody Cotizar request) {
         return precios.cotizar(request);

@@ -22,6 +22,7 @@ import com.sanmartin.empanadas_backend.catalogo.internal.domain.Tarifa;
 import com.sanmartin.empanadas_backend.catalogo.internal.infrastructure.persistence.ComboRepository;
 import com.sanmartin.empanadas_backend.productos.CostoProducto;
 import com.sanmartin.empanadas_backend.productos.RecetasProductos;
+import com.sanmartin.empanadas_backend.shared.config.ClockConfig;
 import com.sanmartin.empanadas_backend.shared.exception.ConflictoException;
 import com.sanmartin.empanadas_backend.shared.exception.DatoInvalidoException;
 import jakarta.validation.Valid;
@@ -31,6 +32,9 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.validation.annotation.Validated;
 
+import java.time.Clock;
+import java.time.DayOfWeek;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -49,6 +53,7 @@ public class PreciosCatalogoService {
     private final ComboRepository combos;
     private final RecetasProductos productos;
     private final TarifasDeProductos tarifas;
+    private final Clock clock;
 
     @Transactional(readOnly = true)
     public MargenesCatalogo margenes() {
@@ -82,6 +87,8 @@ public class PreciosCatalogoService {
      * What a set of empanadas costs. With a chosen combo: the combo's price when the empanadas fit it.
      * Without one: the cheapest mix of active combos plus the rest by unit, each product with its
      * tarifa ("internamente son todas surtidas"), so an offer that covers the order is never missed.
+     * Only the combos valid on {@code dia} (today's business day when null) are tried; a chosen
+     * combo is the owner's explicit pick and is quoted whatever its days.
      */
     @Transactional(readOnly = true)
     public Cotizacion cotizar(@Valid @NotNull Cotizar cmd) {
@@ -99,7 +106,8 @@ public class PreciosCatalogoService {
 
         if (cmd.comboId() == null) {
             PrecioOptimo optimo = optimoDe(cmd.lineas().stream()
-                    .map(l -> new CantidadProducto(l.productoId(), l.cantidad())).toList(), tarifaDe, true);
+                    .map(l -> new CantidadProducto(l.productoId(), l.cantidad())).toList(), tarifaDe, true,
+                    cmd.dia() != null ? cmd.dia() : LocalDate.now(clock.withZone(ClockConfig.ZONA_NEGOCIO)).getDayOfWeek());
             return new Cotizacion(optimo.total(), optimo.totalPorUnidad(), null, null, lineas, optimo.combos(),
                     optimo.limiteSuperado());
         }
@@ -127,12 +135,13 @@ public class PreciosCatalogoService {
 
     /**
      * The price of an order for other modules ({@code PreciosPedidos}): the cheapest mix of active
-     * combos plus the rest by unit, or everything by unit when {@code usarCombos} is false.
+     * combos valid on {@code fecha}'s weekday plus the rest by unit, or everything by unit when
+     * {@code usarCombos} is false. A combo that does not apply that day is skipped without a warning.
      * Rejects like {@link #cotizar}: 400 for an empty order, a bad quantity or an unknown product,
      * 409 for an inactive product or a tarifa without price.
      */
     @Transactional(readOnly = true)
-    public PrecioOptimo precioOptimo(List<CantidadProducto> cantidades, boolean usarCombos) {
+    public PrecioOptimo precioOptimo(List<CantidadProducto> cantidades, boolean usarCombos, LocalDate fecha) {
         if (cantidades == null || cantidades.isEmpty()) {
             throw new DatoInvalidoException("Elegí al menos una empanada");
         }
@@ -149,8 +158,11 @@ public class PreciosCatalogoService {
         }
         Set<Long> ids = cantidades.stream().map(CantidadProducto::productoId).collect(Collectors.toSet());
         Function<Long, Tarifa> tarifaDe = tarifas.tarifaDeProducto(tarifas.tarifasPorId());
+        if (fecha == null) {
+            throw new DatoInvalidoException("Falta el día del pedido");
+        }
         exigirCotizables(ids, productos.costosDe(ids), tarifaDe);
-        return optimoDe(cantidades, tarifaDe, usarCombos);
+        return optimoDe(cantidades, tarifaDe, usarCombos, fecha.getDayOfWeek());
     }
 
     /** The products must exist, be active and have a priced tarifa. */
@@ -171,14 +183,15 @@ public class PreciosCatalogoService {
         }
     }
 
-    /** Runs {@link CalculadoraCombos} over the active combos; products already checked. */
-    private PrecioOptimo optimoDe(List<CantidadProducto> cantidades, Function<Long, Tarifa> tarifaDe, boolean usarCombos) {
+    /** Runs {@link CalculadoraCombos} over the active combos valid on {@code dia}; products already checked. */
+    private PrecioOptimo optimoDe(List<CantidadProducto> cantidades, Function<Long, Tarifa> tarifaDe, boolean usarCombos,
+                                  DayOfWeek dia) {
         List<LineaTarifada> lineas = cantidades.stream().map(c -> {
             Tarifa tarifa = tarifaDe.apply(c.productoId());
             return new LineaTarifada(c.productoId(), tarifa.getId(), c.cantidad(), tarifa.getPrecioUnidad());
         }).toList();
         Map<Long, Combo> activos = usarCombos
-                ? combos.findAllConTarifas().stream().filter(Combo::isActivo)
+                ? combos.findAllConTarifas().stream().filter(c -> c.isActivo() && c.aplicaEl(dia))
                         .collect(Collectors.toMap(Combo::getId, Function.identity(), (a, b) -> a))
                 : Map.of();
         PrecioConCombos precio = CalculadoraCombos.optimo(lineas, activos.values().stream()

@@ -14,6 +14,7 @@ import { Cabecera, CabeceraTabla, Celda, Fila, GrupoFilas, Tabla } from '../../s
 import { AccionFila } from '../../shared/ui/AccionFila'
 import { IconoMas, IconoQuitar } from '../../shared/ui/icons'
 import type { Cotizacion } from './catalogoApi'
+import { DIAS, type DiaSemana } from './diasCombo'
 import { PestaniasCatalogo } from './PestaniasCatalogo'
 import { useCombos, useCotizar, useMargenes } from './queries'
 
@@ -25,7 +26,9 @@ const lineaVacia = (): Linea => ({ clave: siguienteClave++, productoId: '', cant
 /**
  * Route /catalogo/cotizar: try prices before orders exist. Without a chosen combo the backend
  * applies the cheapest mix of active combos and unit prices (S12; by unit when nothing fits); with
- * one, the combo's price if the empanadas fit it. Nothing is stored.
+ * one, the combo's price if the empanadas fit it. The automatic price only uses the combos of the
+ * simulated weekday: today's business day unless another day is picked (like an order taken now).
+ * Nothing is stored.
  */
 export function CotizarPage() {
   const margenes = useMargenes() // active products with their tarifa and price
@@ -33,6 +36,7 @@ export function CotizarPage() {
   const cotizar = useCotizar()
   const id = useId()
   const [comboId, setComboId] = useState('')
+  const [dia, setDia] = useState<DiaSemana | ''>('')
   const [lineas, setLineas] = useState<Linea[]>(() => [lineaVacia()])
   const [error, setError] = useState<string | null>(null)
 
@@ -60,6 +64,7 @@ export function CotizarPage() {
     }
     cotizar.mutate({
       comboId: combo?.id,
+      dia: dia || undefined,
       lineas: completas.map((l) => ({ productoId: Number(l.productoId), cantidad: Number(l.cantidad) })),
     })
   }
@@ -97,6 +102,25 @@ export function CotizarPage() {
                   ))}
                 </Select>
               </div>
+              {!combo && (
+                <div className="space-y-1.5">
+                  <label htmlFor={`${id}-dia`} className="block text-sm font-semibold">
+                    Día
+                  </label>
+                  <Select
+                    id={`${id}-dia`}
+                    value={dia}
+                    onChange={(e) => cambiar(() => setDia(e.target.value as DiaSemana | ''))}
+                  >
+                    <option value="">Hoy</option>
+                    {DIAS.map((d) => (
+                      <option key={d.valor} value={d.valor}>
+                        {d.nombre.charAt(0).toUpperCase() + d.nombre.slice(1)}
+                      </option>
+                    ))}
+                  </Select>
+                </div>
+              )}
 
               <fieldset className="space-y-2">
                 <legend className="text-sm font-semibold">Empanadas</legend>
