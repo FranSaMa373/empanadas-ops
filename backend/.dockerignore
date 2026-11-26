@@ -1,0 +1,13 @@
+target/
+.atl/
+.idea/
+.vscode/
+*.iml
+HELP.md
+cookies.txt
+*.cookies
+*.log
+.env
+.env.*
+Dockerfile
+.dockerignore

@@ -1,0 +1,44 @@
+# Single origin: the frontend build and the API behind automatic HTTPS for $DOMAIN.
+# DOMAIN=localhost (local test) makes Caddy use its internal CA instead of Let's Encrypt.
+{$DOMAIN:localhost} {
+	encode zstd gzip
+
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "DENY"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=()"
+		-Server
+	}
+
+	# API and health go to Spring; reverse_proxy sets X-Forwarded-For/-Proto/-Host.
+	@backend path /api/* /actuator/health
+	handle @backend {
+		reverse_proxy backend:8080
+	}
+
+	# Anything else under /actuator stays closed from the internet.
+	handle /actuator/* {
+		respond 404
+	}
+
+	handle {
+		root * /srv
+
+		# Vite assets have a content hash: cache forever. index.html must always be revalidated.
+		@assets path /assets/*
+		header @assets Cache-Control "public, max-age=31536000, immutable"
+		@html not path /assets/*
+		header @html Cache-Control "no-cache"
+
+		# SPA fallback: client-side routes resolve to index.html.
+		try_files {path} /index.html
+		file_server
+	}
+
+	log {
+		output stdout
+		format console
+	}
+}
