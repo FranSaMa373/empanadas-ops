@@ -16,7 +16,6 @@ import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
@@ -50,6 +49,25 @@ class LoginRateLimitTest {
         duenio.setPasswordHash(passwordEncoder.encode(PASSWORD));
         duenio.setRol(Rol.DUENIO);
         usuarios.save(duenio);
+    }
+
+    /**
+     * Real double-submit CSRF. SecurityMockMvc's csrf() swaps the shared CSRF repository of the
+     * cached context, so later classes sharing it stop getting the XSRF-TOKEN cookie.
+     */
+    private RequestPostProcessor csrf() {
+        return request -> {
+            try {
+                jakarta.servlet.http.Cookie xsrf = mvc.perform(get("/api/auth/csrf")).andReturn().getResponse()
+                        .getCookie("XSRF-TOKEN");
+                assertThat(xsrf).as("XSRF-TOKEN cookie").isNotNull();
+                request.setCookies(xsrf);
+                request.addHeader("X-XSRF-TOKEN", xsrf.getValue());
+                return request;
+            } catch (Exception e) {
+                throw new IllegalStateException(e);
+            }
+        };
     }
 
     private static RequestPostProcessor desde(String ip) {
