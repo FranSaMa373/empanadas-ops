@@ -83,7 +83,9 @@ Dueño (WhatsApp) ──► Asistente ─► acción propuesta ─► confirmaci
 - **Dos intérpretes separados:** el de clientes no tiene acceso a compras, costos ni configuración; el del dueño solo responde a números autorizados y exige confirmación.
 - Límites de mensajes y de gasto de tokens por usuario.
 - Login local con **email y contraseña** (BCrypt 12) y sesión en PostgreSQL vía Spring Session; cookie `httpOnly`, `SameSite=Lax`, CSRF habilitado y roles por endpoint. Sin OAuth ni JWT.
-- **Sesión sin basura:** un 401 anónimo no crea filas en `spring_session`. Rate limit en el login y `Cache-Control: no-store` quedan pendientes para antes de exponer el backend a internet.
+- **Sesión sin basura:** un 401 anónimo no crea filas en `spring_session`.
+- **Login con límite:** 5 intentos fallidos por IP cada 15 minutos; después responde 429 con `Retry-After`. Las respuestas de `/api` llevan `Cache-Control: no-store`.
+- **Perfil `prod`** (`SPRING_PROFILES_ACTIVE=prod`): cookie `Secure`, Swagger y OpenAPI apagados, actuator solo con `/actuator/health` (sin detalles) y la IP del cliente tomada del `X-Forwarded-For` del reverse proxy.
 - Secretos solo como variables de entorno; nunca versionados.
 
 ## Estructura del repositorio

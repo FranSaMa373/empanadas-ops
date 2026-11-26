@@ -5,12 +5,14 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
 import org.springframework.security.web.csrf.CsrfTokenRequestAttributeHandler;
 import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
@@ -21,6 +23,7 @@ import org.springframework.security.web.servlet.util.matcher.PathPatternRequestM
 public class SecurityConfig {
 
     private final ProblemDetailWriter problems;
+    private final LimiteIntentosLogin limiteLogin;
 
     @Bean
     SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
@@ -42,11 +45,18 @@ public class SecurityConfig {
                         .loginProcessingUrl("/api/auth/login")
                         .usernameParameter("email")
                         .passwordParameter("password")
-                        .successHandler((request, response, authentication) ->
-                                response.setStatus(HttpStatus.NO_CONTENT.value()))
-                        .failureHandler((request, response, exception) ->
-                                problems.write(response, HttpStatus.UNAUTHORIZED,
-                                        "No autorizado", "Credenciales inválidas")))
+                        .successHandler((request, response, authentication) -> {
+                            limiteLogin.reiniciar(request.getRemoteAddr());
+                            response.setStatus(HttpStatus.NO_CONTENT.value());
+                        })
+                        .failureHandler((request, response, exception) -> {
+                            limiteLogin.registrarFallo(request.getRemoteAddr());
+                            problems.write(response, HttpStatus.UNAUTHORIZED,
+                                    "No autorizado", "Credenciales inválidas");
+                        }))
+                // BCrypt is expensive and the login is public: 5 failures per IP every 15 minutes.
+                .addFilterBefore(new FiltroLimiteLogin(limiteLogin, problems),
+                        UsernamePasswordAuthenticationFilter.class)
                 .logout(logout -> logout
                         .logoutUrl("/api/auth/logout")
                         .logoutSuccessHandler((request, response, authentication) ->
@@ -60,6 +70,8 @@ public class SecurityConfig {
                                 PathPatternRequestMatcher.pathPattern("/api/**"))
                         .accessDeniedHandler((request, response, exception) -> problems.write(response,
                                 HttpStatus.FORBIDDEN, "Prohibido", "No tenés permiso para esta operación")))
+                // Explicit: API responses (sessions, prices, salaries) must never be cached.
+                .headers(headers -> headers.cacheControl(Customizer.withDefaults()))
                 .csrf(csrf -> csrf
                         .csrfTokenRepository(CookieCsrfTokenRepository.withHttpOnlyFalse())
                         .csrfTokenRequestHandler(new CsrfTokenRequestAttributeHandler()))

@@ -886,7 +886,10 @@ Pago, aparte:  SIN_PAGAR ──cobrar (MERCADO_PAGO | EFECTIVO)──► PAGADO 
 - **Datos sensibles** (sueldos y costos fijos): solo `DUENIO`, y fuera del alcance del asistente por WhatsApp.
 - **Altas controladas:** solo el dueño da de alta y de baja usuarios (por correo y rol). Al desactivar a alguien se cierran sus sesiones, y no se puede desactivar al último dueño.
 - **Sesión sin basura:** `requestCache` está deshabilitado, así que un 401 anónimo no crea filas en `spring_session`. Se mantiene `GET /api/me`: es el patrón estándar y el frontend lo usa para revalidar la sesión después de un F5.
-- **Pendiente antes de exponer a internet:** rate limit en `/api/auth/login` (Caddy o `bucket4j`), porque BCrypt es caro y el endpoint es público; backend sin puerto público (`server.address=127.0.0.1` en dev, red interna de Docker en prod); `Cache-Control: no-store` en endpoints autenticados.
+- **Rate limit del login:** `POST /api/auth/login` admite 5 intentos fallidos por IP cada 15 minutos (BCrypt es caro y el endpoint es público). Después responde 429 con `ProblemDetail` y `Retry-After`, sin llegar a BCrypt; un login exitoso reinicia el contador. Vive en memoria (`LimiteIntentosLogin`, una sola JVM), limpia las entradas vencidas y tiene un tope de claves.
+- **`Cache-Control: no-store`** en todas las respuestas de la API (cabeceras de Spring Security, explícitas en `SecurityConfig`).
+- **Perfil `prod`** (`application-prod.properties`, `SPRING_PROFILES_ACTIVE=prod`): cookie `SESSION` `Secure`; Swagger, OpenAPI y `/webjars` apagados; actuator expone solo `/actuator/health`, sin detalles ni componentes; `server.forward-headers-strategy=native` toma `X-Forwarded-For`/`-Proto` solo de IPs internas (el reverse proxy en la red de Docker), así el rate limit ve la IP real y el esquema es https. Sin perfil, todo sigue como en desarrollo.
+- **Backend sin puerto público:** en prod solo escucha dentro de la red interna de Docker, detrás de Caddy (ver la guía de deploy).
 - **CORS** limitado al dominio del frontend.
 - **Secretos** solo como variables de entorno: `DB_URL`, `DB_USERNAME`, `DB_PASSWORD`, `BOOTSTRAP_OWNER_EMAIL`, `BOOTSTRAP_OWNER_PASSWORD`, `WHATSAPP_APP_SECRET`, `WHATSAPP_VERIFY_TOKEN`, `WHATSAPP_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID`, `LLM_API_KEY`, `SENTRY_DSN`.
 - **Logs** sin teléfonos completos ni montos sensibles.
