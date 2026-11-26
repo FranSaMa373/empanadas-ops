@@ -65,7 +65,7 @@ En `.env.prod`:
 - `DOMAIN`: el dominio del paso 2.
 - `POSTGRES_PASSWORD` y `DB_PASSWORD`: **la misma** contraseña fuerte.
 - `BOOTSTRAP_OWNER_EMAIL` y `BOOTSTRAP_OWNER_PASSWORD`: el primer usuario dueño.
-- Reemplazar todos los `CHANGE_ME`. Para generar contraseñas fuertes (una por valor):
+- Reemplazar todos los `CHANGE_ME`. Con el perfil `prod` el backend **no arranca** si `DB_PASSWORD` o `BOOTSTRAP_OWNER_PASSWORD` todavía contienen `CHANGE_ME` (el error en `dc logs backend` dice cuál). Para generar contraseñas fuertes (una por valor):
 
 ```bash
 openssl rand -base64 48 | tr -dc 'A-Za-z0-9' | cut -c1-32
@@ -86,7 +86,7 @@ dc up -d --build
 dc ps
 ```
 
-El backend tarda entre 30 y 90 segundos en quedar `healthy` (Flyway aplica las migraciones la primera vez). Verificar:
+El backend tarda entre 30 y 90 segundos en quedar `healthy` (Flyway aplica las migraciones la primera vez); Caddy arranca recién cuando el backend está `healthy`. Verificar:
 
 ```bash
 curl https://empanadas.midominio.com/actuator/health
@@ -121,11 +121,13 @@ Durante el reinicio del backend (menos de un minuto) la app no responde: actuali
 
 El servicio `backup` hace un `pg_dump` (formato custom, comprimido) **todos los días a las 03:30** y guarda los **últimos 14** en `deploy/backups/` del VPS (ignorado por git). Los dumps se escriben primero como `.partial` y se renombran al terminar, así nunca queda uno a medias con el nombre final.
 
+Los dumps tienen todos los datos (hashes de contraseñas, sueldos): el script los crea con `umask 077` y deja `backups/` en `700`, así que pertenecen a root y solo root los lee. En el VPS se miran con `sudo`.
+
 Backup manual en cualquier momento:
 
 ```bash
 dc exec backup bash /usr/local/bin/backup.sh now
-ls -lh backups/
+sudo ls -lh backups/
 ```
 
 Ver si el backup diario anduvo:
@@ -137,8 +139,11 @@ dc logs --tail 20 backup
 **Copiar los backups fuera del VPS.** Si se pierde el VPS se pierden también los dumps que estén solo ahí. Desde otra máquina, por ejemplo una vez por semana:
 
 ```bash
-rsync -av usuario@IP-DEL-VPS:empanadas-ops/deploy/backups/ ./backups-empanadas/
+rsync -av --rsync-path='sudo rsync' usuario@IP-DEL-VPS:empanadas-ops/deploy/backups/ ./backups-empanadas/
+chmod 700 ./backups-empanadas
 ```
+
+(`--rsync-path='sudo rsync'` porque los dumps son de root; requiere `sudo` sin contraseña para `rsync` o correrlo como root.)
 
 ### Simulacro de restauración (hacerlo una vez al mes)
 

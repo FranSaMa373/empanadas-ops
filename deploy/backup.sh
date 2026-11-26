@@ -4,6 +4,8 @@
 #   backup.sh now   -> one dump right away (manual: docker compose ... exec backup backup.sh now)
 # Env: PGHOST, POSTGRES_USER, POSTGRES_PASSWORD, POSTGRES_DB, BACKUP_DIR, BACKUP_KEEP.
 set -euo pipefail
+# Dumps hold every password hash and salary: readable only by the owner (root), never world-readable.
+umask 077
 
 BACKUP_DIR="${BACKUP_DIR:-/backups}"
 BACKUP_KEEP="${BACKUP_KEEP:-14}"
@@ -14,6 +16,7 @@ export PGDATABASE="${POSTGRES_DB:?POSTGRES_DB is required}"
 
 dump() {
   mkdir -p "$BACKUP_DIR"
+  chmod 700 "$BACKUP_DIR"
   local name="$PGDATABASE-$(date +%Y%m%d-%H%M%S).dump"
   local tmp="$BACKUP_DIR/.$name.partial"
   # Custom format: compressed, restorable with pg_restore (see docs/deploy.md).

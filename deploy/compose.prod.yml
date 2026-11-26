@@ -77,8 +77,10 @@ services:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro,z
       - caddy_data:/data
       - caddy_config:/config
+    # Wait for the backend's healthcheck (Dockerfile HEALTHCHECK on /actuator/health).
     depends_on:
-      - backend
+      backend:
+        condition: service_healthy
     networks:
       - edge
     logging: *logging

@@ -60,10 +60,14 @@ class LoginRateLimitTest {
     }
 
     private ResultActions login(String ip, String password) throws Exception {
+        return login(ip, EMAIL, password);
+    }
+
+    private ResultActions login(String ip, String email, String password) throws Exception {
         return mvc.perform(post("/api/auth/login")
                 .with(csrf())
                 .with(desde(ip))
-                .param("email", EMAIL)
+                .param("email", email)
                 .param("password", password));
     }
 
@@ -105,13 +109,23 @@ class LoginRateLimitTest {
     }
 
     @Test
-    void un_login_exitoso_reinicia_el_contador() throws Exception {
+    void un_login_exitoso_no_reinicia_el_contador() throws Exception {
         String ip = "198.51.100.4";
         fallar(ip, 4);
         login(ip, PASSWORD).andExpect(status().isNoContent());
 
-        // Counter back to zero: five more failures are still 401, the sixth attempt is 429.
-        fallar(ip, 5);
+        // A valid account (e.g. an employee's) must not buy more guesses: failures only
+        // expire with the window, so the fifth failure blocks the IP.
+        fallar(ip, 1);
+        login(ip, PASSWORD).andExpect(status().isTooManyRequests());
+    }
+
+    @Test
+    void el_limite_cuenta_por_ip_aunque_cambie_el_email() throws Exception {
+        String ip = "198.51.100.6";
+        for (int i = 1; i <= 5; i++) {
+            login(ip, "otro" + i + "@ratelimit.test", "incorrecta").andExpect(status().isUnauthorized());
+        }
         login(ip, PASSWORD).andExpect(status().isTooManyRequests());
     }
 

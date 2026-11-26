@@ -45,16 +45,15 @@ public class SecurityConfig {
                         .loginProcessingUrl("/api/auth/login")
                         .usernameParameter("email")
                         .passwordParameter("password")
-                        .successHandler((request, response, authentication) -> {
-                            limiteLogin.reiniciar(request.getRemoteAddr());
-                            response.setStatus(HttpStatus.NO_CONTENT.value());
-                        })
+                        // A success does not reset the IP's failures (they expire with the window).
+                        .successHandler((request, response, authentication) ->
+                                response.setStatus(HttpStatus.NO_CONTENT.value()))
                         .failureHandler((request, response, exception) -> {
                             limiteLogin.registrarFallo(request.getRemoteAddr());
                             problems.write(response, HttpStatus.UNAUTHORIZED,
                                     "No autorizado", "Credenciales inválidas");
                         }))
-                // BCrypt is expensive and the login is public: 5 failures per IP every 15 minutes.
+                // BCrypt is expensive and the login is public: 5 failures per IP (IPv6: per /64) every 15 minutes.
                 .addFilterBefore(new FiltroLimiteLogin(limiteLogin, problems),
                         UsernamePasswordAuthenticationFilter.class)
                 .logout(logout -> logout
