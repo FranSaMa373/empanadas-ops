@@ -23,6 +23,7 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
 
 import java.util.ArrayList;
+import java.math.BigDecimal;
 import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.Callable;
@@ -594,8 +595,16 @@ class StockDePedidosTest {
         });
 
         assertThat(resultados).filteredOn(r -> r != null && r.yaDescontado()).isEmpty();
-        // 4 manual productions of Carne stay; every order took exactly what it produced.
-        saldoDe("PRODUCTO", e.carne()).andExpect(jsonPath("$[0].cantidad").value(4.0));
+        // An order that runs after a manual production takes that empanada instead of producing one,
+        // so how many of the 4 manual ones stay depends on timing; nothing is lost or counted twice:
+        // stock = 4 manual + what the 12 orders produced - the 12 they took.
+        List<StockProductoPedido> deCarne = resultados.stream().filter(r -> r != null)
+                .flatMap(r -> r.productos().stream()).filter(p -> p.productoId().equals(e.carne())).toList();
+        assertThat(deCarne).hasSize(12).allSatisfy(p -> assertThat(p.egresadas()).isEqualByComparingTo("1"));
+        BigDecimal producidas = deCarne.stream().map(StockProductoPedido::producidas)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+        saldoDe("PRODUCTO", e.carne()).andExpect(jsonPath("$[0].cantidad")
+                .value(BigDecimal.valueOf(4).add(producidas).subtract(BigDecimal.valueOf(12)).doubleValue()));
         saldoDe("PRODUCTO", jyq).andExpect(jsonPath("$[0].cantidad").value(0.0));
     }
 
