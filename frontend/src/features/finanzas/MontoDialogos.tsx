@@ -118,7 +118,7 @@ function Detalle({ costo, onCerrar }: { costo: CostoFijoDetalle; onCerrar: () =>
   return (
     <>
       <CuerpoDialog className="space-y-4">
-        <dl className="grid grid-cols-2 gap-x-4 gap-y-3 rounded-control bg-page p-3 sm:gap-x-6">
+        <dl className="grid grid-cols-2 gap-x-4 gap-y-3.5 rounded-panel bg-page p-4 sm:gap-x-6">
           <Dato etiqueta="Categoría">{etiquetaCategoria[costo.categoria]}</Dato>
           <Dato etiqueta="Frecuencia">{etiquetaFrecuencia[costo.frecuencia]}</Dato>
           <Dato etiqueta="Por semana">
@@ -132,8 +132,8 @@ function Detalle({ costo, onCerrar }: { costo: CostoFijoDetalle; onCerrar: () =>
           </Dato>
         </dl>
         <section>
-          <h3 className="text-lg font-semibold">Historial de montos</h3>
-          <ol className="mt-1 divide-y divide-line" aria-label="Historial de montos, el más nuevo primero">
+          <h3 className="text-base font-semibold">Historial de montos</h3>
+          <ol className="mt-1.5 divide-y divide-line border-y border-line" aria-label="Historial de montos, el más nuevo primero">
             {costo.historial.map((m) => (
               <li key={m.id} className="flex items-center justify-between gap-3 py-2">
                 <span className="dinero text-soft">desde {formatFecha(m.vigenteDesde)}</span>
@@ -155,7 +155,7 @@ function Detalle({ costo, onCerrar }: { costo: CostoFijoDetalle; onCerrar: () =>
           {costo.activo && (
             // Pushed (not replaced): closing the amount dialog comes back to this history.
             <ButtonLink to={{ pathname: `/configuracion/costos-fijos/${costo.id}/monto`, search }} state={estadoModal}>
-              <IconoMoneda className="size-4" />
+              <IconoMoneda className="size-4.5" />
               Cambiar monto
             </ButtonLink>
           )}
@@ -168,7 +168,7 @@ function Detalle({ costo, onCerrar }: { costo: CostoFijoDetalle; onCerrar: () =>
 function Dato({ etiqueta, children }: { etiqueta: string; children: ReactNode }) {
   return (
     <div className="min-w-0">
-      <dt className="text-xs font-semibold tracking-wider text-soft uppercase">{etiqueta}</dt>
+      <dt className="text-sm text-soft">{etiqueta}</dt>
       <dd className="mt-0.5 break-words">{children}</dd>
     </div>
   )

@@ -32,9 +32,16 @@ import { ListaInsumosMovil } from './ListaInsumosMovil'
 import { PestaniasInsumos } from './MovimientosInsumosPage'
 import { useDesactivarInsumo, useInsumos, useReactivarInsumo } from './queries'
 import { TablaInsumos } from './TablaInsumos'
+import { AccionPrincipal, BarraHerramientas, CampoBuscar, Segmentado } from '../stock/Herramientas'
 import { cantidadDe, useSaldos } from '../stock/queries'
 
 const CLAVES_FILTRO = ['q', 'unidad', 'costo', 'estado']
+
+const OPCIONES_ESTADO = [
+  { valor: '', etiqueta: 'Activos' },
+  { valor: 'inactivos', etiqueta: 'Inactivos' },
+  { valor: 'todos', etiqueta: 'Todos' },
+] as const satisfies readonly { valor: FiltrosInsumos['estado']; etiqueta: string }[]
 
 const CAMPOS_ORDEN = COLUMNAS_ORDEN_INSUMOS.map((c) => c.campo)
 const ORDEN_POR_DEFECTO: Orden<CampoOrdenInsumos> = { campo: 'nombre', direccion: 'asc' }
@@ -64,7 +71,9 @@ export function InsumosPage() {
     estado: esEstadoInsumos(estadoUrl) ? estadoUrl : '',
   }
   const activos = (filtros.q ? 1 : 0) + (filtros.unidad ? 1 : 0) + (filtros.costo ? 1 : 0) + (filtros.estado ? 1 : 0)
-  const [abierto, setAbierto] = useState(activos > 0)
+  // Search and status live in the toolbar; the "Filtros" panel keeps unit and cost (and the phone order).
+  const activosPanel = (filtros.unidad ? 1 : 0) + (filtros.costo ? 1 : 0)
+  const [abierto, setAbierto] = useState(activosPanel > 0)
   const limpiarFiltros = () => limpiar(CLAVES_FILTRO)
 
   const todos = insumos.data ?? []
@@ -80,7 +89,7 @@ export function InsumosPage() {
     const ok = window.confirm(
       `¿Desactivar el insumo ${insumo.nombre}?\n` +
         'No se borra: deja de aparecer al cargar compras y sus compras pasadas quedan como están. ' +
-        'Lo podés reactivar desde Filtros, con el estado “Inactivos”.',
+        'Lo podés reactivar desde el filtro “Inactivos”.',
     )
     if (ok) desactivar.mutate(insumo.id)
   }
@@ -106,12 +115,6 @@ export function InsumosPage() {
       <PageHeader
         title="Insumos"
         description="El costo de cada insumo sale de su última compra y se actualiza solo."
-        actions={
-          <>
-            <BotonFiltros abierto={abierto} activos={activos} controla={idFiltros} onClick={() => setAbierto((v) => !v)} />
-            {nuevoInsumo}
-          </>
-        }
       />
       <PestaniasInsumos />
 
@@ -122,12 +125,52 @@ export function InsumosPage() {
         </div>
       )}
 
+      {/* KPIs only with data; the slot keeps its place so the toolbar below never remounts. */}
+      {insumos.isSuccess && todos.length > 0 && (
+        <GrillaKpis columnas={3}>
+          <Kpi etiqueta="Insumos activos" valor={String(resumen.activos)} icono={<IconoInsumos className="size-4.5" />} />
+          <Kpi
+            etiqueta="Sin costo cargado"
+            valor={String(resumen.sinCosto)}
+            icono={<IconoAlerta className="size-4.5" />}
+            detalle="Todavía no tienen una compra"
+          />
+          <Kpi
+            etiqueta="Costos actualizados"
+            valor={String(resumen.actualizadosSemana)}
+            icono={<IconoReloj className="size-4.5" />}
+            detalle="En los últimos 7 días"
+          />
+        </GrillaKpis>
+      )}
+
+      {/* Always mounted: visible while loading, on error and with no supplies, and it keeps focus across filter changes. */}
+      <BarraHerramientas>
+        <CampoBuscar
+          etiqueta="Buscar insumo"
+          placeholder="Buscar insumo"
+          value={filtros.q}
+          onChange={(e) => fijar('q', e.target.value)}
+        />
+        <Segmentado
+          leyenda="Estado"
+          nombre={`${idFiltros}-estado`}
+          opciones={OPCIONES_ESTADO}
+          valor={filtros.estado}
+          onCambiar={(valor) => fijar('estado', valor)}
+        />
+        <BotonFiltros abierto={abierto} activos={activosPanel} controla={idFiltros} onClick={() => setAbierto((v) => !v)} />
+        <AccionPrincipal>{nuevoInsumo}</AccionPrincipal>
+      </BarraHerramientas>
+
+      {abierto && (
+        <FiltrosInsumosPanel id={idFiltros} filtros={filtros} fijar={fijar} orden={orden} onCambiarOrden={fijarOrden} />
+      )}
+
+      {/* Only the list area changes with the query's state. */}
       {insumos.isPending ? (
         <Cargando etiqueta="Cargando insumos…">
-          <div className="space-y-3">
-            <Esqueleto className="h-20 w-full" />
-            <Esqueleto className="h-64 w-full" />
-          </div>
+          <Esqueleto className="h-64 w-full" />
         </Cargando>
       ) : insumos.isError ? (
         <ErrorState error={insumos.error} title="No se pudieron cargar los insumos" onRetry={() => void insumos.refetch()} />
@@ -138,26 +181,6 @@ export function InsumosPage() {
         </EmptyState>
       ) : (
         <>
-          <GrillaKpis columnas={3}>
-            <Kpi etiqueta="Insumos activos" valor={String(resumen.activos)} icono={<IconoInsumos className="size-4.5" />} />
-            <Kpi
-              etiqueta="Sin costo cargado"
-              valor={String(resumen.sinCosto)}
-              icono={<IconoAlerta className="size-4.5" />}
-              detalle="Todavía no tienen una compra"
-            />
-            <Kpi
-              etiqueta="Costos actualizados"
-              valor={String(resumen.actualizadosSemana)}
-              icono={<IconoReloj className="size-4.5" />}
-              detalle="En los últimos 7 días"
-            />
-          </GrillaKpis>
-
-          {abierto && (
-            <FiltrosInsumosPanel id={idFiltros} filtros={filtros} fijar={fijar} orden={orden} onCambiarOrden={fijarOrden} />
-          )}
-
           {activos > 0 && lista.length > 0 && (
             <ResumenFiltrado
               mostrando={lista.length}
@@ -170,8 +193,8 @@ export function InsumosPage() {
           {lista.length === 0 && activos === 0 ? (
             // Only inactive supplies exist: the default view (active ones) is empty.
             <EmptyState title="No hay insumos activos" icon={<IconoInsumos className="size-7" />} action={nuevoInsumo}>
-              Los insumos desactivados no se ofrecen al cargar compras. Los ves en Filtros, con el estado “Inactivos”,
-              y desde ahí los podés reactivar.
+              Los insumos desactivados no se ofrecen al cargar compras. Los ves con el filtro “Inactivos”, y desde ahí
+              los podés reactivar.
             </EmptyState>
           ) : lista.length === 0 ? (
             <EmptyState

@@ -41,7 +41,7 @@ export function TablaCostos({ lista, acciones, orden, onOrdenar }: TablaProps) {
         </Fila>
       </CabeceraTabla>
       {lista.map((costo) => (
-        <GrupoFilas key={costo.id} className={cn(!costo.activo && 'bg-page text-soft')}>
+        <GrupoFilas key={costo.id} className={cn(!costo.activo && 'text-soft')}>
           <Fila>
             <Celda etiqueta="Concepto" lado="principal" className="font-semibold">
               <ConceptoCosto costo={costo} />
@@ -73,7 +73,7 @@ export function ListaCostosMovil({ lista, acciones }: ListaProps) {
   return (
     <ListaMovil aria-label="Costos fijos">
       {lista.map((costo) => (
-        <ItemMovil key={costo.id} className={cn(!costo.activo && 'bg-page text-soft')}>
+        <ItemMovil key={costo.id} className={cn(!costo.activo && 'text-soft')}>
           <div className="flex items-start justify-between gap-3">
             <p className="min-w-0 font-semibold break-words">
               <ConceptoCosto costo={costo} />

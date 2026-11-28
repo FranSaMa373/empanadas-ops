@@ -15,7 +15,7 @@ export function ListaComprasMovil({ lista, ...acciones }: ListaProps) {
   return (
     <ListaMovil aria-label="Compras">
       {lista.map((compra) => (
-        <ItemMovil key={compra.id} className={cn(compra.anulada && 'bg-page text-soft')}>
+        <ItemMovil key={compra.id} className={cn(compra.anulada && 'text-soft')}>
           <div className="flex items-baseline justify-between gap-3">
             <p className="dinero min-w-0">
               <span className="font-semibold">{compra.codigoVisible}</span>

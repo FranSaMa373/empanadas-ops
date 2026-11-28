@@ -184,7 +184,7 @@ function ComboForm({ tarifas, combo }: { tarifas: TarifaVista[]; combo?: ComboVi
           <legend className="text-sm font-semibold">Tarifas que admite</legend>
           {opciones.map((t) => (
             <label key={t.id} className="flex min-h-11 items-center gap-2.5 text-base sm:min-h-0">
-              <input type="checkbox" className="size-4.5" checked={elegidas.includes(t.id)} onChange={() => alternar(t.id)} />
+              <input type="checkbox" className="size-4.5 accent-bordo" checked={elegidas.includes(t.id)} onChange={() => alternar(t.id)} />
               {t.nombre}
               {!t.activo && <span className="text-sm text-soft">(inactiva)</span>}
             </label>

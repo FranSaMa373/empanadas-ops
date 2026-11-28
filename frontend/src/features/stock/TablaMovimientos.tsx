@@ -25,7 +25,7 @@ function CantidadMovimiento({ movimiento }: { movimiento: Movimiento }) {
   return (
     <>
       <span className="dinero font-semibold">{formatCantidadMovimiento(movimiento.cantidad, movimiento.unidadBase)}</span>
-      {traza && <span className="dinero block text-xs text-soft">({traza})</span>}
+      {traza && <span className="dinero block text-xs whitespace-normal text-soft">({traza})</span>}
     </>
   )
 }
@@ -35,7 +35,7 @@ function OrigenMovimientoTexto({ movimiento }: { movimiento: Movimiento }) {
   const { texto, compra } = origenDe(movimiento)
   return (
     <>
-      <span>
+      <span className="whitespace-nowrap">
         {texto}
         {compra && (
           <>
@@ -93,10 +93,10 @@ export function TablaMovimientos({ lista, nombreItem, orden, onOrdenar }: TablaP
             <Celda etiqueta="Origen" className="min-w-32 sm:whitespace-normal">
               <OrigenMovimientoTexto movimiento={movimiento} />
             </Celda>
-            <Celda etiqueta="Usuario" className="text-soft sm:whitespace-normal">
+            <Celda etiqueta="Usuario" className="text-soft">
               {movimiento.usuario}
             </Celda>
-            <Celda etiqueta="Cantidad" className="sm:whitespace-normal">
+            <Celda etiqueta="Cantidad">
               <CantidadMovimiento movimiento={movimiento} />
             </Celda>
             <Celda etiqueta="Saldo" className="dinero">

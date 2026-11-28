@@ -2,17 +2,16 @@ import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { NavLink, Outlet, useLocation } from 'react-router'
 import type { Me } from '../api/client'
 import { cn } from '../shared/lib/cn'
-import { Button } from '../shared/ui/Button'
 import { IconoCerrar, IconoEngranaje, IconoMenu, IconoSalir } from '../shared/ui/icons'
-import { Logo } from '../shared/ui/Logo'
-import { Tooltip } from '../shared/ui/Tooltip'
+import { IrA, type Destino } from './IrA'
+import { consultaEscritorio, guardarPlegada, leerPlegada } from './menuLateral'
 import { configuracion, grupos, migas, type Enlace } from './navegacion'
+import { PistaLateral } from './PistaLateral'
 
 type Props = {
   usuario: Me
   onLogout: () => Promise<void>
 }
-
 
 function iniciales(nombre: string): string {
   const letras = nombre
@@ -24,72 +23,65 @@ function iniciales(nombre: string): string {
   return letras || '?'
 }
 
-/**
- * The shop block on the bordo surfaces (sidebar and phone top bar): initials
- * mark (a placeholder until the logo exists), the shop's name and a subtitle.
- */
+const NOMBRE_LOCAL = 'La Casa de las Empanadas'
+
+/** The shop's mark (the favicon, a placeholder until the real logo exists). Decorative: the name is beside it. */
+function Marca() {
+  return <img src="/favicon.svg" alt="" width={28} height={28} className="size-7 shrink-0 rounded-control" />
+}
+
+/** The shop block: mark and name; folded, only the mark (the name stays for screen readers). */
 function Producto({ plegada = false }: { plegada?: boolean }) {
   return (
-    <div className={cn('flex min-w-0 items-center gap-2.5', plegada && 'justify-center')}>
-      <Logo />
-      <p className={cn('min-w-0 text-base leading-tight font-semibold text-rail-ink', plegada && 'sr-only')}>
-        La Casa de las Empanadas
+    <div className={cn('flex min-h-11 min-w-0 items-center gap-2', plegada ? 'justify-center' : 'flex-1 pl-1.5')}>
+      <Marca />
+      <p className={cn('min-w-0 text-sm leading-tight font-semibold tracking-tight text-ink', plegada && 'sr-only')}>
+        {NOMBRE_LOCAL}
       </p>
     </div>
   )
 }
 
-/** One sidebar link: 44px touch rows in the drawer, 36px in the fixed sidebar. */
+/** Quiet icon-only control of the light sidebar and phone bar: 44px hit area, soft ink. */
+const iconoBoton =
+  'inline-grid size-11 shrink-0 place-items-center rounded-control text-soft transition-colors duration-150 hover:bg-wash hover:text-ink disabled:cursor-not-allowed disabled:opacity-50'
+
+/** One sidebar link: icon first, 44px rows. Bordo only on the current page. */
 function EnlaceLateral(props: { enlace: Enlace; pathname: string; onIr: () => void; plegada: boolean }) {
   const { enlace, pathname, onIr, plegada } = props
   const clases = (activo: boolean) =>
     cn(
-      'relative flex min-h-11 items-center gap-2.5 rounded-control text-base font-medium transition-colors duration-150 lg:min-h-9',
+      'flex min-h-11 items-center gap-2.5 rounded-control text-base transition-colors duration-150',
       plegada ? 'justify-center' : 'px-2.5',
-      activo
-        ? 'bg-rail-active font-semibold text-white before:absolute before:inset-y-1.5 before:left-0 before:w-[3px] before:rounded-full before:bg-pastel'
-        : 'text-rail-soft hover:bg-white/8 hover:text-rail-ink',
+      activo ? 'bg-wash font-semibold text-bordo' : 'font-medium text-soft hover:bg-page hover:text-ink',
     )
   const propio = enlace.activa?.(pathname)
   return (
-    <NavLink
-      to={enlace.to}
-      end={enlace.to === '/'}
-      onClick={onIr}
-      // With its own rule, NavLink's aria-current follows it too.
-      aria-current={propio === undefined ? undefined : propio ? 'page' : false}
-      className={({ isActive }) => clases(propio ?? isActive)}
-      title={plegada ? enlace.label : undefined}
-    >
-      {enlace.icono}
-      <span className={cn(plegada && 'sr-only')}>{enlace.label}</span>
-    </NavLink>
-  )
-}
-
-const iconoPie =
-  'inline-grid size-11 shrink-0 place-items-center rounded-control text-rail-soft transition-colors duration-150 hover:bg-white/10 hover:text-rail-ink lg:size-9'
-
-/**
- * The gear at the end of the profile line (S9, S11: "Dueño ……… ⚙"): a universal symbol, so no visible
- * label — aria-label and tooltip only. Lit like a sidebar link while on Configuración.
- */
-function EngranajeConfiguracion({ onIr }: { onIr: () => void }) {
-  return (
-    <Tooltip texto={configuracion.label} alinear="fin">
+    <PistaLateral texto={enlace.label} activa={plegada} className="block">
       <NavLink
-        to={configuracion.to}
+        to={enlace.to}
+        end={enlace.to === '/'}
         onClick={onIr}
-        aria-label={configuracion.label}
-        className={({ isActive }) => cn(iconoPie, isActive && 'bg-rail-active text-white')}
+        // With its own rule, NavLink's aria-current follows it too.
+        aria-current={propio === undefined ? undefined : propio ? 'page' : false}
+        className={({ isActive }) => clases(propio ?? isActive)}
       >
-        <IconoEngranaje className="size-5" />
+        {enlace.icono}
+        <span className={cn('truncate', plegada && 'sr-only')}>{enlace.label}</span>
       </NavLink>
-    </Tooltip>
+    </PistaLateral>
   )
 }
 
-const consultaEscritorio = '(min-width: 1024px)'
+/** The fold control (S3): icon only, tucked in the brand row's corner; under the mark when folded. */
+function IconoPlegar({ className }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" className={className} fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
+      <rect x="3.5" y="4" width="17" height="16" rx="2" />
+      <path d="M9 4v16M15.5 9.5 13 12l2.5 2.5" />
+    </svg>
+  )
+}
 
 function suscribirEscritorio(avisar: () => void) {
   const media = window.matchMedia(consultaEscritorio)
@@ -99,26 +91,6 @@ function suscribirEscritorio(avisar: () => void) {
 
 const esEscritorioAhora = () => window.matchMedia(consultaEscritorio).matches
 
-/** The desktop sidebar can be folded to its icons; the choice is kept in this browser. */
-const CLAVE_PLEGADA = 'menu-lateral-plegado'
-
-function leerPlegada(): boolean {
-  try {
-    return localStorage.getItem(CLAVE_PLEGADA) === '1'
-  } catch {
-    return false
-  }
-}
-
-function IconoPanel({ className }: { className?: string }) {
-  return (
-    <svg viewBox="0 0 24 24" aria-hidden="true" className={className} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-      <rect x="3" y="4" width="18" height="16" rx="2" />
-      <path d="M9 4v16" />
-    </svg>
-  )
-}
-
 export function AppLayout({ usuario, onLogout }: Props) {
   const [saliendo, setSaliendo] = useState(false)
   const [abierto, setAbierto] = useState(false)
@@ -126,26 +98,29 @@ export function AppLayout({ usuario, onLogout }: Props) {
   const escritorio = useSyncExternalStore(suscribirEscritorio, esEscritorioAhora, () => true)
   const panelRef = useRef<HTMLElement>(null)
   const botonMenuRef = useRef<HTMLButtonElement>(null)
-  const rolVisible = usuario.rol === 'DUENIO' ? 'Dueño' : 'Empleado'
+  const esDuenio = usuario.rol === 'DUENIO'
+  const rolVisible = esDuenio ? 'Dueño' : 'Empleado'
   const { pathname } = useLocation()
   const ruta = migas(pathname)
   const gruposVisibles = grupos
-    .map((g) => ({ ...g, enlaces: g.enlaces.filter((e) => !e.soloDuenio || usuario.rol === 'DUENIO') }))
+    .map((g) => ({ ...g, enlaces: g.enlaces.filter((e) => !e.soloDuenio || esDuenio) }))
     .filter((g) => g.enlaces.length > 0)
+  const destinos: Destino[] = [
+    ...gruposVisibles.flatMap((g) => g.enlaces.map((e) => ({ to: e.to, label: e.label, grupo: g.etiqueta, icono: e.icono }))),
+    ...(esDuenio ? [{ to: configuracion.to, label: configuracion.label, grupo: 'Cuenta', icono: configuracion.icono }] : []),
+  ]
 
   // Below 1024px the sidebar is a drawer: while open it is a modal dialog.
   const modal = !escritorio && abierto
   // Folding only applies to the fixed desktop sidebar; the phone drawer always shows the labels.
   const plegada = escritorio && colapsada
+  const nombrePlegar = plegada ? 'Desplegar menú' : 'Plegar menú'
+  const cerrarCajon = () => setAbierto(false)
 
   function alternarPlegada() {
     setColapsada((actual) => {
       const nueva = !actual
-      try {
-        localStorage.setItem(CLAVE_PLEGADA, nueva ? '1' : '0')
-      } catch {
-        // Private mode: the choice just lasts this visit.
-      }
+      guardarPlegada(nueva)
       return nueva
     })
   }
@@ -156,7 +131,11 @@ export function AppLayout({ usuario, onLogout }: Props) {
     const botonMenu = botonMenuRef.current
     if (!panel) return
 
-    const enfocables = () => Array.from(panel.querySelectorAll<HTMLElement>('a[href], button:not([disabled])'))
+    // Only what is on screen: the desktop fold control sits in the drawer's DOM but is hidden there.
+    const enfocables = () =>
+      Array.from(panel.querySelectorAll<HTMLElement>('a[href], button:not([disabled])')).filter(
+        (el) => el.getClientRects().length > 0,
+      )
     enfocables()[0]?.focus()
 
     const overflowPrevio = document.body.style.overflow
@@ -200,6 +179,8 @@ export function AppLayout({ usuario, onLogout }: Props) {
     }
   }
 
+  const nombreSalir = saliendo ? 'Saliendo…' : 'Salir'
+
   return (
     <div className="min-h-dvh">
       <a
@@ -209,46 +190,44 @@ export function AppLayout({ usuario, onLogout }: Props) {
         Saltar al contenido
       </a>
 
-      {/* Below 1024px: the shop block on bordo and the button that opens the sidebar as a drawer. */}
-      <header
-        data-rail
-        className="sticky top-0 z-20 flex items-center justify-between gap-3 bg-rail px-4 py-2 sm:px-6 lg:hidden"
-      >
-        <Producto />
-        {/* The universal ☰ alone (S11): its name is the aria-label. */}
-        <Button
+      {/* Below 1024px: a light bar with the ☰ that opens the sidebar as a drawer, and the shop. */}
+      <header className="sticky top-0 z-20 flex items-center gap-1 border-b border-line bg-panel px-1.5 py-1 sm:px-4 lg:hidden">
+        <button
           ref={botonMenuRef}
-          variant="rail"
-          icono
-          className="shrink-0"
+          type="button"
+          className={iconoBoton}
           aria-label="Menú"
           aria-expanded={abierto}
           aria-controls="panel-lateral"
           onClick={() => setAbierto(true)}
         >
           <IconoMenu className="size-5" />
-        </Button>
+        </button>
+        <Producto />
       </header>
 
-      {/* From 1024px: top bar with the breadcrumb. */}
+      {/* From 1024px: a slim 48px bar with the breadcrumb and "Ir a…" (the Pedidos board's height counts on it). */}
       <header
         className={cn(
-          'sticky top-0 z-20 hidden h-12 items-center border-b border-line bg-panel px-8 motion-safe:transition-[margin] motion-safe:duration-200 lg:flex',
+          'sticky top-0 z-20 hidden h-12 items-center gap-4 border-b border-line bg-page px-8 motion-safe:transition-[margin] motion-safe:duration-200 lg:flex',
           plegada ? 'lg:ml-16' : 'lg:ml-48',
         )}
       >
-        <nav aria-label="Ruta">
-          <ol className="flex items-center gap-2 text-sm">
+        <nav aria-label="Ruta" className="min-w-0">
+          <ol className="flex items-baseline gap-1.5">
             {ruta.map((miga, i) => {
               const ultima = i === ruta.length - 1
               return (
-                <li key={miga} className="flex items-center gap-2">
+                <li key={miga} className="flex min-w-0 items-baseline gap-1.5">
                   {i > 0 && (
-                    <span aria-hidden="true" className="text-soft">
+                    <span aria-hidden="true" className="text-sm text-soft">
                       /
                     </span>
                   )}
-                  <span aria-current={ultima ? 'page' : undefined} className={ultima ? 'font-semibold text-ink' : 'text-soft'}>
+                  <span
+                    aria-current={ultima ? 'page' : undefined}
+                    className={cn('truncate', ultima ? 'text-lg font-semibold tracking-tight text-ink' : 'text-sm text-soft')}
+                  >
                     {miga}
                   </span>
                 </li>
@@ -256,13 +235,16 @@ export function AppLayout({ usuario, onLogout }: Props) {
             })}
           </ol>
         </nav>
+        <div className="ml-auto">
+          <IrA destinos={destinos} />
+        </div>
       </header>
 
       <div
         aria-hidden="true"
-        onClick={() => setAbierto(false)}
+        onClick={cerrarCajon}
         className={cn(
-          'fixed inset-y-0 right-0 left-0 z-30 bg-ink/50 transition-opacity duration-200 lg:hidden',
+          'fixed inset-0 z-30 bg-ink/50 transition-opacity duration-200 lg:hidden',
           abierto ? 'opacity-100' : 'pointer-events-none opacity-0',
         )}
       />
@@ -270,50 +252,53 @@ export function AppLayout({ usuario, onLogout }: Props) {
       <aside
         id="panel-lateral"
         ref={panelRef}
-        data-rail
+        data-lateral
         role={modal ? 'dialog' : undefined}
         aria-modal={modal ? true : undefined}
         aria-label="Menú"
         inert={!escritorio && !abierto}
         className={cn(
-          'fixed inset-y-0 left-0 z-40 flex w-72 max-w-[85vw] flex-col bg-rail text-rail-ink',
+          'fixed inset-y-0 left-0 z-40 flex w-64 max-w-[85vw] flex-col border-r border-line bg-panel text-ink',
           'transition-[transform,width] duration-200 ease-out motion-reduce:transition-none lg:max-w-none lg:translate-x-0',
           plegada ? 'lg:w-16' : 'lg:w-48',
-          abierto ? 'translate-x-0' : '-translate-x-full',
+          abierto ? 'translate-x-0 shadow-dialog lg:shadow-none' : '-translate-x-full',
         )}
       >
-        <div
-          className={cn(
-            'flex items-center justify-between gap-2 border-b border-rail-line py-3.5',
-            plegada ? 'justify-center px-2' : 'px-4',
-          )}
-        >
+        {/* Brand row: the shop, and in its corner the quiet fold control (desktop) or the drawer's X (phone). */}
+        <div className={cn('flex px-2 pt-3 pb-2', plegada ? 'flex-col items-center gap-1' : 'items-center gap-1')}>
           <Producto plegada={plegada} />
-          <Button variant="rail" icono className="lg:hidden" aria-label="Cerrar menú" onClick={() => setAbierto(false)}>
+          <PistaLateral texto={nombrePlegar} className="hidden lg:inline-flex">
+            <button
+              type="button"
+              aria-label={nombrePlegar}
+              aria-expanded={!plegada}
+              aria-controls="panel-lateral"
+              onClick={alternarPlegada}
+              className={iconoBoton}
+            >
+              <IconoPlegar className={cn('size-4.5', plegada && '-scale-x-100')} />
+            </button>
+          </PistaLateral>
+          <button type="button" className={cn(iconoBoton, 'lg:hidden')} aria-label="Cerrar menú" onClick={cerrarCajon}>
             <IconoCerrar className="size-4.5" />
-          </Button>
+          </button>
         </div>
 
-        <nav
-          aria-label="Principal"
-          className={cn('flex-1 space-y-4 overflow-x-hidden overflow-y-auto py-4', plegada ? 'px-2' : 'px-3')}
-        >
+        <nav aria-label="Principal" className="flex-1 space-y-3.5 overflow-x-hidden overflow-y-auto px-2 py-2">
           {gruposVisibles.map((grupo, i) => (
             <div key={grupo.etiqueta}>
               {plegada ? (
                 <>
                   <p className="sr-only">{grupo.etiqueta}</p>
-                  {i > 0 && <hr aria-hidden="true" className="mx-2 mb-2 border-rail-line" />}
+                  {i > 0 && <hr aria-hidden="true" className="mx-2.5 mb-2 border-line" />}
                 </>
               ) : (
-                <p className="px-2.5 pb-1 text-xs font-semibold tracking-wider whitespace-nowrap text-rail-soft uppercase">
-                  {grupo.etiqueta}
-                </p>
+                <p className="truncate px-2.5 pb-1 text-xs font-medium text-soft">{grupo.etiqueta}</p>
               )}
               <ul className="space-y-0.5">
                 {grupo.enlaces.map((enlace) => (
                   <li key={enlace.to}>
-                    <EnlaceLateral enlace={enlace} pathname={pathname} onIr={() => setAbierto(false)} plegada={plegada} />
+                    <EnlaceLateral enlace={enlace} pathname={pathname} onIr={cerrarCajon} plegada={plegada} />
                   </li>
                 ))}
               </ul>
@@ -321,67 +306,55 @@ export function AppLayout({ usuario, onLogout }: Props) {
           ))}
         </nav>
 
-        {/* Desktop only: folds the sidebar to its icons and back (the phone drawer has its own X). */}
-        <div className={cn('hidden border-t border-rail-line py-2 lg:block', plegada ? 'px-2' : 'px-3')}>
-          <button
-            type="button"
-            aria-label={plegada ? 'Desplegar menú' : 'Plegar menú'}
-            aria-expanded={!plegada}
-            aria-controls="panel-lateral"
-            title={plegada ? 'Desplegar menú' : undefined}
-            onClick={alternarPlegada}
-            className={cn(
-              'flex min-h-9 w-full items-center gap-2.5 rounded-control text-sm font-medium text-rail-soft transition-colors duration-150 hover:bg-white/8 hover:text-rail-ink',
-              plegada ? 'justify-center' : 'px-2.5',
-            )}
-          >
-            <IconoPanel className={cn('size-4.5 shrink-0', plegada && 'rotate-180')} />
-            <span aria-hidden="true" className={cn(plegada && 'sr-only')}>
-              Plegar menú
-            </span>
-          </button>
-        </div>
-
         {/*
-          One line (S11, L13): the profile, then the owner's gear and the logout, right-aligned.
-          Universal symbols carry no visible label: aria-label and tooltip only.
+          The profile in two rows: who is signed in, then the owner's gear and the logout.
+          Universal symbols carry no visible label: aria-label and a hint only. Folded, all stack.
         */}
         <div
           data-perfil
           className={cn(
-            'flex gap-1 border-t border-rail-line py-3',
-            plegada ? 'flex-col items-center px-2' : 'items-center pr-2 pl-4',
+            'mx-2 flex border-t border-line pt-2 pb-3',
+            plegada ? 'flex-col items-center gap-1' : 'flex-wrap items-center gap-x-2 gap-y-1 px-1.5',
           )}
         >
-          <span
-            aria-hidden="true"
-            title={plegada ? `${usuario.nombre} · ${rolVisible}` : undefined}
-            className="grid size-8 shrink-0 place-items-center rounded-control bg-rail-active text-sm font-semibold"
-          >
-            {iniciales(usuario.nombre)}
-          </span>
-          <div className={cn('ml-1.5 min-w-0 flex-1 leading-tight', plegada && 'sr-only')}>
-            <p className="truncate text-base font-semibold">{usuario.nombre}</p>
-            {usuario.nombre !== rolVisible && <p className="truncate text-xs text-rail-soft">{rolVisible}</p>}
-          </div>
-          {usuario.rol === 'DUENIO' && (
-            <EngranajeConfiguracion onIr={() => setAbierto(false)} />
-          )}
-          <Tooltip texto={saliendo ? 'Saliendo…' : 'Salir'} alinear="fin">
-            <button
-              type="button"
-              className={cn(iconoPie, 'disabled:cursor-not-allowed disabled:opacity-50')}
-              aria-label={saliendo ? 'Saliendo…' : 'Salir'}
-              onClick={handleLogout}
-              disabled={saliendo}
+          <PistaLateral texto={`${usuario.nombre} · ${rolVisible}`} activa={plegada} className="inline-flex">
+            <span
+              aria-hidden="true"
+              className="grid size-8 shrink-0 place-items-center rounded-full bg-pastel text-xs font-semibold text-bordo"
             >
-              <IconoSalir className="size-5" />
-            </button>
-          </Tooltip>
+              {iniciales(usuario.nombre)}
+            </span>
+          </PistaLateral>
+          <div className={cn('min-w-0 flex-1 leading-tight', plegada && 'sr-only')}>
+            <p className="truncate text-sm font-semibold">{usuario.nombre}</p>
+            {usuario.nombre !== rolVisible && <p className="truncate text-xs text-soft">{rolVisible}</p>}
+          </div>
+          <div className={cn('flex gap-1', plegada ? 'flex-col' : '-ml-1.5 basis-full')}>
+            {esDuenio && (
+              <PistaLateral texto={configuracion.label} className="inline-flex">
+                <NavLink
+                  to={configuracion.to}
+                  onClick={cerrarCajon}
+                  aria-label={configuracion.label}
+                  className={({ isActive }) => cn(iconoBoton, isActive && 'bg-wash text-bordo hover:text-bordo')}
+                >
+                  <IconoEngranaje className="size-4.5" />
+                </NavLink>
+              </PistaLateral>
+            )}
+            <PistaLateral texto={nombreSalir} className="inline-flex">
+              <button type="button" className={iconoBoton} aria-label={nombreSalir} onClick={handleLogout} disabled={saliendo}>
+                <IconoSalir className="size-4.5" />
+              </button>
+            </PistaLateral>
+          </div>
         </div>
       </aside>
 
-      <main id="contenido" tabIndex={-1} className={cn(
+      <main
+        id="contenido"
+        tabIndex={-1}
+        className={cn(
           'focus-visible:outline-none motion-safe:transition-[padding] motion-safe:duration-200',
           plegada ? 'lg:pl-16' : 'lg:pl-48',
         )}

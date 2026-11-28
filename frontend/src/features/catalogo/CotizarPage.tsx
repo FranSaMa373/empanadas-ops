@@ -83,7 +83,8 @@ export function CotizarPage() {
         <div className="grid gap-4 lg:grid-cols-2 lg:items-start">
           <Card>
             <form onSubmit={handleSubmit} className="space-y-4">
-              <div className="space-y-1">
+              <h2 className="text-lg font-semibold">Pedido de prueba</h2>
+              <div className="space-y-1.5">
                 <label htmlFor={`${id}-combo`} className="block text-sm font-semibold">
                   Combo
                 </label>
@@ -120,7 +121,7 @@ export function CotizarPage() {
                     </Select>
                     <Input
                       aria-label={`Cantidad del ítem ${i + 1}`}
-                      className="w-20"
+                      className="max-w-24 shrink-0"
                       inputMode="numeric"
                       autoComplete="off"
                       placeholder="0"
@@ -144,20 +145,22 @@ export function CotizarPage() {
                     </Tooltip>
                   </div>
                 ))}
-                <Button variant="secondary" onClick={() => cambiar(() => setLineas((ls) => [...ls, lineaVacia()]))}>
+                <Button variant="ghost" className="-ml-1" onClick={() => cambiar(() => setLineas((ls) => [...ls, lineaVacia()]))}>
                   <IconoMas className="size-4.5" />
                   Agregar empanada
                 </Button>
-                <p className="dinero text-sm text-soft">
-                  {combo ? `${elegidas} de ${combo.cantidad} empanadas` : `${elegidas} empanadas`}
-                </p>
               </fieldset>
 
               {error && <Alert>{error}</Alert>}
               {cotizar.isError && <Alert>{mensajeDeError(cotizar.error)}</Alert>}
-              <Button type="submit" disabled={cotizar.isPending}>
-                {cotizar.isPending ? 'Calculando…' : 'Calcular'}
-              </Button>
+              <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line pt-4">
+                <p className="dinero text-sm text-soft">
+                  {combo ? `${elegidas} de ${combo.cantidad} empanadas` : `${elegidas} empanadas`}
+                </p>
+                <Button type="submit" disabled={cotizar.isPending}>
+                  {cotizar.isPending ? 'Calculando…' : 'Calcular'}
+                </Button>
+              </div>
             </form>
           </Card>
 
@@ -208,13 +211,13 @@ function Resultado({ cotizacion }: { cotizacion: Cotizacion }) {
           </GrupoFilas>
         ))}
       </Tabla>
-      <Card className="space-y-1">
-        <p className="flex items-baseline justify-between gap-3 text-lg font-semibold">
-          <span>{cotizacion.comboNombre ? `Total con ${cotizacion.comboNombre}` : 'Total'}</span>
-          <span className="dinero">{formatPesos(cotizacion.total)}</span>
+      <Card className="space-y-1.5">
+        <p className="text-sm font-medium text-soft">
+          {cotizacion.comboNombre ? `Total con ${cotizacion.comboNombre}` : 'Total'}
         </p>
+        <p className="dinero text-3xl font-semibold tracking-tight">{formatPesos(cotizacion.total)}</p>
         {automaticos && (
-          <p className="dinero text-base font-semibold">
+          <p className="dinero pt-1 text-base font-semibold">
             Se aplicó: {automaticos}
             {ahorro > 0 && ` · ahorra ${formatPesos(ahorro)}`}
           </p>

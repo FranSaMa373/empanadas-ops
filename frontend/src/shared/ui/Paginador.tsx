@@ -1,5 +1,6 @@
 import { Button } from './Button'
-import { IconoFlecha } from './icons'
+import { IconoFlecha, IconoIzquierda } from './icons'
+import { Tooltip } from './Tooltip'
 
 type Props = {
   /** Current page, starting at 0 (as the API counts). */
@@ -16,7 +17,10 @@ type Props = {
 
 const numero = new Intl.NumberFormat('es-AR')
 
-/** "Mostrando 21–40 de 47 compras · Anterior · Página 2 de 3 · Siguiente". Hidden when it all fits in one page. */
+/**
+ * "Mostrando 21–40 de 47 compras · Página 2 de 3 · ‹ ›": the arrows are icon-only buttons named
+ * "Página anterior" / "Página siguiente" (aria-label and tooltip). Hidden when it all fits in one page.
+ */
 export function Paginador({ pagina, totalPaginas, tamanio, total, unidad, etiqueta, onCambiar }: Props) {
   if (totalPaginas <= 1) return null
 
@@ -28,7 +32,7 @@ export function Paginador({ pagina, totalPaginas, tamanio, total, unidad, etique
   return (
     <nav
       aria-label={etiqueta}
-      className="mt-3 flex flex-col gap-2 text-sm text-soft sm:flex-row sm:items-center sm:justify-between"
+      className="mt-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-sm text-soft"
     >
       <p aria-live="polite">
         Mostrando{' '}
@@ -37,19 +41,33 @@ export function Paginador({ pagina, totalPaginas, tamanio, total, unidad, etique
         </span>{' '}
         de <span className="dinero">{numero.format(total)}</span> {total === 1 ? unidad[0] : unidad[1]}
       </p>
-      <div className="flex items-center justify-between gap-3 sm:justify-end">
-        {/* aria-disabled, not disabled: the button keeps keyboard focus when it reaches an end. */}
-        <Button variant="secondary" aria-disabled={primera} onClick={() => !primera && onCambiar(pagina - 1)}>
-          <IconoFlecha className="size-4 rotate-180" />
-          Anterior
-        </Button>
-        <span className="dinero whitespace-nowrap">
+      <div className="flex items-center gap-1">
+        <span className="dinero mr-2 whitespace-nowrap">
           Página {numero.format(pagina + 1)} de {numero.format(totalPaginas)}
         </span>
-        <Button variant="secondary" aria-disabled={ultima} onClick={() => !ultima && onCambiar(pagina + 1)}>
-          Siguiente
-          <IconoFlecha className="size-4" />
-        </Button>
+        {/* aria-disabled, not disabled: the button keeps keyboard focus when it reaches an end. */}
+        <Tooltip texto="Página anterior" alinear="fin">
+          <Button
+            variant="secondary"
+            icono
+            aria-label="Página anterior"
+            aria-disabled={primera}
+            onClick={() => !primera && onCambiar(pagina - 1)}
+          >
+            <IconoIzquierda className="size-4.5" />
+          </Button>
+        </Tooltip>
+        <Tooltip texto="Página siguiente" alinear="fin">
+          <Button
+            variant="secondary"
+            icono
+            aria-label="Página siguiente"
+            aria-disabled={ultima}
+            onClick={() => !ultima && onCambiar(pagina + 1)}
+          >
+            <IconoFlecha className="size-4.5" />
+          </Button>
+        </Tooltip>
       </div>
     </nav>
   )

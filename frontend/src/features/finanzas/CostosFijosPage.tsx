@@ -131,7 +131,7 @@ export function CostosFijosPage() {
       ) : todos.length === 0 ? (
         <EmptyState
           title="Todavía no cargaste costos fijos"
-          icon={<IconoCalendario className="size-7" />}
+          icon={<IconoCalendario className="size-5" />}
           action={
             <ButtonLink to="/configuracion/costos-fijos/nuevo" state={estadoModal}>
               Cargar el primero
@@ -185,7 +185,7 @@ export function CostosFijosPage() {
 
           {lista.length === 0 && activos === 0 ? (
             // Only inactive costs exist: the default view (active ones) is empty.
-            <EmptyState title="No hay costos fijos activos" icon={<IconoCalendario className="size-7" />} action={nuevo}>
+            <EmptyState title="No hay costos fijos activos" icon={<IconoCalendario className="size-5" />} action={nuevo}>
               Los desactivados no cuentan en los totales ni en el equilibrio. Los ves en Filtros, con el estado
               “Inactivos”, y desde ahí los podés reactivar.
             </EmptyState>

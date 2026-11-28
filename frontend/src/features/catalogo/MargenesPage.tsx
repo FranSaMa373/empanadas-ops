@@ -1,7 +1,6 @@
 import { Outlet, useLocation } from 'react-router'
 import { estadoModal } from '../../shared/lib/useCerrarModal'
 import { ButtonLink } from '../../shared/ui/Button'
-import { Card } from '../../shared/ui/Card'
 import { EmptyState } from '../../shared/ui/EmptyState'
 import { ErrorState } from '../../shared/ui/ErrorState'
 import { ListaMovil, ItemMovil } from '../../shared/ui/ListaMovil'
@@ -9,7 +8,7 @@ import { PageHeader } from '../../shared/ui/PageHeader'
 import { Cargando, Esqueleto } from '../../shared/ui/Skeleton'
 import { Cabecera, CabeceraTabla, Celda, Fila, GrupoFilas, Tabla } from '../../shared/ui/Tabla'
 import { Tooltip } from '../../shared/ui/Tooltip'
-import { IconoEditar, IconoProductos } from '../../shared/ui/icons'
+import { IconoAlerta, IconoEditar, IconoMoneda, IconoProductos } from '../../shared/ui/icons'
 import { tarifaComun, type MargenProducto } from './catalogoApi'
 import { CostoDe, MargenDe, Precio } from './CeldasCatalogo'
 import { PestaniasCatalogo } from './PestaniasCatalogo'
@@ -31,14 +30,18 @@ export function MargenesPage() {
       <PestaniasCatalogo />
 
       {comun && comun.precioUnidad == null && (
-        <Card className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <p className="text-base">
-            La tarifa <strong>Común</strong> todavía no tiene precio: sin él no hay márgenes ni cotizaciones.
+        <div className="mb-4 flex flex-col gap-3 rounded-panel border border-accent/30 bg-accent-wash px-3.5 py-3 text-accent sm:mb-5 sm:flex-row sm:items-center sm:justify-between">
+          <p className="flex items-start gap-2.5 text-base">
+            <IconoAlerta className="mt-0.5 size-4.5 shrink-0" />
+            <span>
+              La tarifa <strong>Común</strong> todavía no tiene precio: sin él no hay márgenes ni cotizaciones.
+            </span>
           </p>
-          <ButtonLink to={`/catalogo/tarifas/${comun.id}/editar`} state={estadoModal} variant="secondary">
+          <ButtonLink to={`/catalogo/tarifas/${comun.id}/editar`} state={estadoModal} variant="secondary" className="shrink-0">
+            <IconoMoneda className="size-4.5" />
             Ponerle precio
           </ButtonLink>
-        </Card>
+        </div>
       )}
 
       {margenes.isPending ? (
@@ -50,7 +53,7 @@ export function MargenesPage() {
       ) : margenes.data.productos.length === 0 ? (
         <EmptyState
           title="Todavía no hay productos activos"
-          icon={<IconoProductos className="size-7" />}
+          icon={<IconoProductos className="size-5" />}
           action={
             <ButtonLink to="/productos/nuevo" state={estadoModal}>
               Crear producto

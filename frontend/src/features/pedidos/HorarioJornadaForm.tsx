@@ -5,6 +5,7 @@ import { Alert } from '../../shared/ui/Alert'
 import { Button } from '../../shared/ui/Button'
 import { Card } from '../../shared/ui/Card'
 import { ErrorState } from '../../shared/ui/ErrorState'
+import { IconoCheck } from '../../shared/ui/icons'
 import { Cargando, Esqueleto } from '../../shared/ui/Skeleton'
 import { FilaDiaJornada } from './FilaDiaJornada'
 import { textoDiasQueAbre } from './jornadaVista'
@@ -24,10 +25,10 @@ function diasQueAbre(dias: readonly DiaJornada[]): number {
 export function HorarioJornadaForm() {
   const jornada = useConfiguracionPedidos()
   return (
-    <Card className="space-y-3">
+    <Card className="space-y-4">
       <div>
         <h2 className="text-lg font-semibold">Horario de la jornada</h2>
-        <p className="text-sm text-soft">
+        <p className="mt-0.5 max-w-prose text-sm text-soft">
           Cada día puede tener varios horarios, por ejemplo de 12:00 a 14:00 y de 19:00 a 22:00. Tomar pedido ofrece
           los horarios de retiro de hoy cada 15 minutos; un día sin horarios queda cerrado (solo Mostrador).
         </p>
@@ -71,22 +72,25 @@ function Formulario({ inicial }: { inicial: Jornada }) {
   }
 
   return (
-    <form onSubmit={handleSubmit} noValidate className="space-y-3">
-      <ul aria-label="Días de la semana">
+    <form onSubmit={handleSubmit} noValidate className="space-y-4">
+      <ul aria-label="Días de la semana" className="border-t border-line">
         {dias.map((d, k) => (
           <FilaDiaJornada key={d.dia} dia={d.dia} intervalos={d.intervalos} onCambiar={(i) => cambiarDia(k, i)} />
         ))}
       </ul>
-      <p className="text-base font-semibold">{textoDiasQueAbre(diasQueAbre(dias))}</p>
       {incompleto && <Alert>Completá el desde y el hasta de cada horario, o quitalo.</Alert>}
       {guardar.isError && !incompleto && <Alert>{mensajeDeError(guardar.error)}</Alert>}
-      <div className="flex flex-wrap items-center gap-3">
-        <Button type="submit" disabled={guardar.isPending}>
+      <div className="flex flex-col gap-3 border-t border-line pt-4 sm:flex-row sm:items-center sm:justify-between">
+        <div className="min-w-0">
+          <p className="text-base font-semibold">{textoDiasQueAbre(diasQueAbre(dias))}</p>
+          <p role="status" className="text-sm font-semibold text-ok">
+            {guardado ? `Guardado. ${textoDiasQueAbre(guardado.diasQueAbre)}.` : ''}
+          </p>
+        </div>
+        <Button type="submit" className="shrink-0" disabled={guardar.isPending}>
+          <IconoCheck className="size-4.5" />
           {guardar.isPending ? 'Guardando…' : 'Guardar'}
         </Button>
-        <p role="status" className="text-sm font-semibold text-ok">
-          {guardado ? `Guardado. ${textoDiasQueAbre(guardado.diasQueAbre)}.` : ''}
-        </p>
       </div>
     </form>
   )

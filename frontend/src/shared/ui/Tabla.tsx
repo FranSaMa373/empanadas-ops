@@ -64,14 +64,14 @@ export function GrupoFilas({ className, ...props }: ComponentProps<'tbody'>) {
   return (
     <tbody
       role="rowgroup"
-      className={cn('border-t border-line transition-colors duration-150 max-sm:block sm:hover:bg-wash/45 [thead+&]:border-t-0', className)}
+      className={cn('border-t border-line transition-colors duration-150 max-sm:block sm:hover:bg-page [thead+&]:border-t-0', className)}
       {...props}
     />
   )
 }
 
 export function Fila({ className, ...props }: ComponentProps<'tr'>) {
-  return <tr role="row" className={cn('max-sm:block max-sm:px-3 max-sm:py-2.5', className)} {...props} />
+  return <tr role="row" className={cn('max-sm:block max-sm:px-4 max-sm:py-3', className)} {...props} />
 }
 
 type CabeceraProps = ComponentProps<'th'> & { lado?: Lado }
@@ -82,7 +82,7 @@ export function Cabecera({ lado = 'derecha', className, ...props }: CabeceraProp
       role="columnheader"
       scope="col"
       className={cn(
-        'border-b border-line bg-pastel px-3 py-2 text-xs font-semibold tracking-wider whitespace-nowrap text-soft uppercase',
+        'border-b border-line bg-panel px-4 py-2.5 text-xs font-semibold whitespace-nowrap text-soft',
         claseLado(lado),
         className,
       )}
@@ -115,9 +115,8 @@ export function CabeceraOrdenable({ direccion, onOrdenar, lado = 'derecha', clas
       <button
         type="button"
         onClick={onOrdenar}
-        // `uppercase` again: Tailwind's reset sets text-transform: none on buttons, so it is not inherited.
         className={cn(
-          'relative inline-flex min-h-8 items-center gap-1 rounded-sm uppercase',
+          'relative inline-flex min-h-8 items-center gap-1 rounded-sm font-semibold',
           // The arrow is always after the label. In a right-aligned column it is taken out of the
           // flow and hangs into the gap between columns, so the label ends exactly where the values end.
           lado === 'derecha' ? '-ml-1.5 pl-1.5' : '-mx-1.5 px-1.5',
@@ -151,12 +150,12 @@ export function Celda({ etiqueta, lado = 'derecha', className, children, ...prop
       role="cell"
       data-label={etiqueta}
       className={cn(
-        'px-3 py-3 align-middle',
+        'px-4 py-2 align-middle sm:h-13',
         claseLado(lado),
         // cn() does not merge classes: only default to nowrap when the caller did not choose.
         lado === 'derecha' && !className?.includes('whitespace-') && 'sm:whitespace-nowrap',
         'max-sm:flex max-sm:items-baseline max-sm:justify-between max-sm:gap-4 max-sm:px-0 max-sm:py-1',
-        'max-sm:before:shrink-0 max-sm:before:text-xs max-sm:before:font-semibold max-sm:before:tracking-wider max-sm:before:text-soft max-sm:before:uppercase max-sm:before:content-[attr(data-label)]',
+        'max-sm:before:shrink-0 max-sm:before:text-xs max-sm:before:font-medium max-sm:before:text-soft max-sm:before:content-[attr(data-label)]',
         className,
       )}
       {...props}

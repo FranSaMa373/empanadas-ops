@@ -34,7 +34,7 @@ export function ConfirmarCierreDialogo({ vista, contadoMp, contadoEfectivo, cerr
           El cierre es definitivo: después no se pueden cobrar ni anular cobros de los pedidos de ese día.
         </p>
         {vista.sinCobrar.length > 0 ? (
-          <div className="rounded-control border border-accent bg-accent-wash px-3 py-2.5 text-accent">
+          <div className="rounded-panel border border-accent/30 bg-accent-wash px-3.5 py-3 text-accent">
             <p className="font-semibold">
               {vista.sinCobrar.length === 1
                 ? 'Queda 1 pedido sin cobrar'
@@ -56,30 +56,30 @@ export function ConfirmarCierreDialogo({ vista, contadoMp, contadoEfectivo, cerr
         <table className="w-full text-left">
           <caption className="sr-only">Esperado, contado y diferencia por medio de pago</caption>
           <thead>
-            <tr className="text-xs font-semibold tracking-wider text-soft uppercase">
-              <th scope="col" className="py-1 font-semibold">
+            <tr className="border-b border-line text-xs font-semibold text-soft">
+              <th scope="col" className="py-2.5 font-semibold">
                 Medio
               </th>
-              <th scope="col" className="py-1 text-right font-semibold">
+              <th scope="col" className="py-2 text-right font-semibold">
                 Esperado
               </th>
-              <th scope="col" className="py-1 text-right font-semibold">
+              <th scope="col" className="py-2 text-right font-semibold">
                 Contado
               </th>
-              <th scope="col" className="py-1 text-right font-semibold">
+              <th scope="col" className="py-2 text-right font-semibold">
                 Diferencia
               </th>
             </tr>
           </thead>
           <tbody>
             {filas.map((f) => (
-              <tr key={f.medio} className={f.medio === 'Total' ? 'border-t-2 border-line-strong font-semibold' : 'border-t border-line'}>
-                <th scope="row" className="py-2 font-semibold">
+              <tr key={f.medio} className={f.medio === 'Total' ? 'border-t border-line-strong font-semibold' : 'border-t border-line first:border-t-0'}>
+                <th scope="row" className="py-2.5 font-semibold">
                   {f.medio}
                 </th>
-                <td className="dinero py-2 text-right">{formatPesos(f.esperado)}</td>
-                <td className="dinero py-2 text-right">{formatPesos(f.contado)}</td>
-                <td className="dinero py-2 text-right">{textoDiferencia(f.contado - f.esperado)}</td>
+                <td className="dinero py-2.5 text-right">{formatPesos(f.esperado)}</td>
+                <td className="dinero py-2.5 text-right">{formatPesos(f.contado)}</td>
+                <td className="dinero py-2.5 text-right">{textoDiferencia(f.contado - f.esperado)}</td>
               </tr>
             ))}
           </tbody>

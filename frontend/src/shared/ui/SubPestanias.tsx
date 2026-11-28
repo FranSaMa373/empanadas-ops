@@ -26,7 +26,7 @@ export function SubPestanias({ etiqueta, pestanias }: Props) {
   const { pathname } = useLocation()
 
   return (
-    <nav aria-label={etiqueta} className="mb-4 border-b border-line sm:mb-5">
+    <nav aria-label={etiqueta} className="mb-4 overflow-x-auto border-b border-line sm:mb-5">
       <ul className="-mb-px flex gap-1">
         {pestanias.map((pestania) => {
           const actual = pestania.activa ? pestania.activa(pathname) : pathname === pestania.to
@@ -36,7 +36,7 @@ export function SubPestanias({ etiqueta, pestanias }: Props) {
                 to={pestania.to}
                 aria-current={actual ? 'page' : undefined}
                 className={cn(
-                  'inline-flex min-h-11 items-center border-b-2 px-3 text-base font-semibold transition-colors duration-150 sm:min-h-9',
+                  'inline-flex min-h-11 items-center border-b-2 px-3 text-base font-semibold whitespace-nowrap transition-colors duration-150 focus-visible:-outline-offset-2',
                   actual
                     ? 'border-bordo text-ink'
                     : 'border-transparent text-soft hover:border-line-strong hover:text-ink',

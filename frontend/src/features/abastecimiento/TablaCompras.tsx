@@ -30,7 +30,7 @@ export function TablaCompras({ lista, orden, onOrdenar, ...acciones }: TablaProp
       </CabeceraTabla>
 
       {lista.map((compra) => (
-        <GrupoFilas key={compra.id} className={cn(compra.anulada && 'bg-page text-soft')}>
+        <GrupoFilas key={compra.id} className={cn(compra.anulada && 'text-soft')}>
           <Fila>
             <Celda etiqueta="Código" lado="identidad" className="dinero font-semibold whitespace-nowrap">
               {compra.codigoVisible}

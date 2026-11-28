@@ -1,5 +1,6 @@
 import { useId } from 'react'
 import type { ComponentProps } from 'react'
+import { IconoAlerta } from './icons'
 import { Input } from './Input'
 
 type Props = ComponentProps<'input'> & {
@@ -14,7 +15,7 @@ export function Field({ label, error, hint, id, ...props }: Props) {
   const describedBy = error ? `${inputId}-error` : hint ? `${inputId}-hint` : undefined
 
   return (
-    <div className="space-y-1">
+    <div className="space-y-1.5">
       <label htmlFor={inputId} className="block text-sm font-semibold text-ink">
         {label}
       </label>
@@ -22,7 +23,8 @@ export function Field({ label, error, hint, id, ...props }: Props) {
       <Input id={inputId} aria-invalid={error ? true : undefined} aria-describedby={describedBy} {...props} />
 
       {error ? (
-        <p id={`${inputId}-error`} className="text-sm text-danger">
+        <p id={`${inputId}-error`} className="flex items-start gap-1.5 text-sm text-danger">
+          <IconoAlerta className="mt-px size-4" />
           {error}
         </p>
       ) : hint ? (
