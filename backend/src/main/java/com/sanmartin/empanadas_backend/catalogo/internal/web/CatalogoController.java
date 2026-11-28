@@ -1,6 +1,7 @@
 package com.sanmartin.empanadas_backend.catalogo.internal.web;
 
 import com.sanmartin.empanadas_backend.catalogo.internal.application.CatalogoService;
+import com.sanmartin.empanadas_backend.catalogo.internal.application.PreciosCatalogoService;
 import com.sanmartin.empanadas_backend.catalogo.internal.application.command.Cotizar;
 import com.sanmartin.empanadas_backend.catalogo.internal.application.command.GuardarCombo;
 import com.sanmartin.empanadas_backend.catalogo.internal.application.query.ComboVista;
@@ -23,6 +24,7 @@ import java.util.List;
 public class CatalogoController {
 
     private final CatalogoService service;
+    private final PreciosCatalogoService precios;
 
     // ---------- tarifas ----------
 
@@ -112,12 +114,12 @@ public class CatalogoController {
     /** Contribution margins (price − empanada cost) of active products and combos. */
     @GetMapping("/margenes")
     public MargenesCatalogo margenes() {
-        return service.margenes();
+        return precios.margenes();
     }
 
     /** Computes a price; stores nothing (POST only because the body is a list). */
     @PostMapping("/cotizacion")
     public Cotizacion cotizar(@Valid @RequestBody Cotizar request) {
-        return service.cotizar(request);
+        return precios.cotizar(request);
     }
 }

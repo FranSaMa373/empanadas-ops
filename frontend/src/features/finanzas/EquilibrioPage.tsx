@@ -1,19 +1,15 @@
-import { useId } from 'react'
 import { Link } from 'react-router'
 import { formatPesos } from '../../shared/lib/dinero'
-import { mensajeDeError } from '../../shared/lib/errores'
-import { Alert } from '../../shared/ui/Alert'
 import { ButtonLink } from '../../shared/ui/Button'
 import { Card } from '../../shared/ui/Card'
 import { EmptyState } from '../../shared/ui/EmptyState'
 import { ErrorState } from '../../shared/ui/ErrorState'
 import { PageHeader } from '../../shared/ui/PageHeader'
-import { Select } from '../../shared/ui/Select'
 import { Cargando, Esqueleto } from '../../shared/ui/Skeleton'
 import { IconoCalendario } from '../../shared/ui/icons'
 import type { EquilibrioVista, EscenarioEquilibrio } from './finanzasApi'
-import { PestaniasCostosFijos } from './PestaniasCostosFijos'
-import { useActualizarDiasAbiertos, useEquilibrio } from './queries'
+import { PestaniasFinanzas } from './PestaniasFinanzas'
+import { useEquilibrio } from './queries'
 
 const docenas = new Intl.NumberFormat('es-AR', { maximumFractionDigits: 1 })
 
@@ -23,17 +19,21 @@ function enumerar(nombres: readonly string[]): string {
   return `${nombres.slice(0, -1).join(', ')} y ${nombres[nombres.length - 1]}`
 }
 
-/** Route /costos-fijos/equilibrio: how many dozens to sell to cover the fixed costs. */
+/**
+ * Route /finanzas/equilibrio (S14: Finanzas > Equilibrio): how many dozens to sell to cover the
+ * fixed costs. The costs are edited in Configuración (S9); the days open are derived from the
+ * week's opening hours (S15, Configuración > Negocio). Here both are only read.
+ */
 export function EquilibrioPage() {
   const equilibrio = useEquilibrio()
 
   return (
     <>
       <PageHeader
-        title="Costos fijos"
-        description="Cuántas docenas tenés que vender para cubrir los costos fijos con el margen de cada empanada."
+        title="Finanzas"
+        description="Equilibrio: cuántas docenas tenés que vender para cubrir los costos fijos con el margen de cada empanada."
       />
-      <PestaniasCostosFijos />
+      <PestaniasFinanzas />
 
       {equilibrio.isPending ? (
         <Cargando etiqueta="Calculando el equilibrio…">
@@ -57,7 +57,7 @@ function Equilibrio({ vista }: { vista: EquilibrioVista }) {
         <EmptyState
           title="Sin costos fijos no hay nada que cubrir"
           icon={<IconoCalendario className="size-7" />}
-          action={<ButtonLink to="/costos-fijos">Ir a Costos fijos</ButtonLink>}
+          action={<ButtonLink to="/configuracion/costos-fijos">Ir a Costos fijos</ButtonLink>}
         >
           Cargá el alquiler, la luz, los sueldos y lo demás que pagás vendas o no, y acá vas a ver cuántas docenas por
           día necesitás para no perder.
@@ -70,7 +70,7 @@ function Equilibrio({ vista }: { vista: EquilibrioVista }) {
       <Base vista={vista} />
       <Card className="space-y-3">
         {vista.minimo ? (
-          <Rango minimo={vista.minimo} maximo={vista.maximo} />
+          <Rango minimo={vista.minimo} maximo={vista.maximo} porDia={vista.diasAbiertos > 0} />
         ) : (
           <p className="text-lg font-semibold">Ninguna empanada deja margen todavía: no se puede calcular.</p>
         )}
@@ -97,10 +97,16 @@ function Equilibrio({ vista }: { vista: EquilibrioVista }) {
   )
 }
 
-/** "Entre X y Y docenas por día", then per week, each end naming the product it comes from. */
-function Rango({ minimo, maximo }: { minimo: EscenarioEquilibrio; maximo?: EscenarioEquilibrio }) {
+type PropsRango = { minimo: EscenarioEquilibrio; maximo?: EscenarioEquilibrio; porDia: boolean }
+
+/**
+ * "Entre X y Y docenas por día", then per week, each end naming the product it comes from. With no
+ * day open in the week's hours (S15) there is no per-day figure: the range is per week only.
+ */
+function Rango({ minimo, maximo, porDia }: PropsRango) {
   const unico = maximo != null && maximo.docenasDia === minimo.docenasDia && maximo.docenasSemana === minimo.docenasSemana
-  const dia = (e: EscenarioEquilibrio) => <span className="dinero">{docenas.format(e.docenasDia)}</span>
+  if (!porDia) return <RangoSemanal minimo={minimo} maximo={unico ? undefined : maximo} />
+  const dia = (e: EscenarioEquilibrio) => <span className="dinero">{docenas.format(e.docenasDia ?? 0)}</span>
   const semana = (e: EscenarioEquilibrio) => <span className="dinero">{docenas.format(e.docenasSemana)}</span>
   return (
     <>
@@ -135,7 +141,7 @@ function Rango({ minimo, maximo }: { minimo: EscenarioEquilibrio; maximo?: Escen
 function Escenario({ escenario }: { escenario: EscenarioEquilibrio }) {
   return (
     <li>
-      <span className="dinero font-semibold">{docenas.format(escenario.docenasDia)}</span> por día si todo fuera{' '}
+      <span className="dinero font-semibold">{docenas.format(escenario.docenasDia ?? 0)}</span> por día si todo fuera{' '}
       <strong>{escenario.producto}</strong>
       {escenario.margenUnidad != null && (
         <span className="text-soft">
@@ -147,10 +153,32 @@ function Escenario({ escenario }: { escenario: EscenarioEquilibrio }) {
   )
 }
 
-/** The weekly fixed total and the days open, which the per-day figures divide by. */
+/** Only per week: the week's hours have no day open, so there is nothing to divide by. */
+function RangoSemanal({ minimo, maximo }: { minimo: EscenarioEquilibrio; maximo?: EscenarioEquilibrio }) {
+  const semana = (e: EscenarioEquilibrio) => <span className="dinero">{docenas.format(e.docenasSemana)}</span>
+  return (
+    <>
+      <p className="text-xl font-semibold tracking-tight sm:text-2xl">
+        {maximo ? (
+          <>
+            Entre {semana(minimo)} y {semana(maximo)} docenas por semana
+          </>
+        ) : (
+          <>Al menos {semana(minimo)} docenas por semana</>
+        )}
+      </p>
+      <p className="text-base text-soft">
+        La jornada no tiene ningún día abierto, así que no hay cifra por día.{' '}
+        <Link to="/configuracion" className="font-semibold text-accent underline">
+          Cargá los horarios en Configuración › Negocio
+        </Link>
+      </p>
+    </>
+  )
+}
+
+/** The weekly fixed total and the days open (read only: costs in Configuración, days from the week's hours). */
 function Base({ vista }: { vista: EquilibrioVista }) {
-  const id = useId()
-  const dias = useActualizarDiasAbiertos()
   return (
     <div className="mb-4 grid grid-cols-2 gap-2 sm:mb-5 sm:gap-3 xl:grid-cols-4">
       <div className="min-w-0 rounded-panel border border-line bg-panel p-3 sm:p-4">
@@ -158,29 +186,20 @@ function Base({ vista }: { vista: EquilibrioVista }) {
         <p className="dinero mt-1 text-xl font-semibold tracking-tight break-words sm:mt-1.5 sm:text-3xl">
           {formatPesos(vista.semanalFijos)}
         </p>
+        <Link to="/configuracion/costos-fijos" className="mt-1 inline-block text-sm font-semibold text-accent underline">
+          Ver en Configuración
+        </Link>
       </div>
       <div className="min-w-0 rounded-panel border border-line bg-panel p-3 sm:p-4">
-        <label htmlFor={id} className="text-xs font-semibold tracking-wider text-soft uppercase">
-          Días que abrís por semana
-        </label>
-        <Select
-          id={id}
-          className="mt-1"
-          value={vista.diasAbiertos}
-          disabled={dias.isPending}
-          onChange={(e) => {
-            dias.reset()
-            void dias.mutateAsync(Number(e.target.value)).catch(() => undefined)
-          }}
-        >
-          {[1, 2, 3, 4, 5, 6, 7].map((n) => (
-            <option key={n} value={n}>
-              {n === 1 ? '1 día' : `${n} días`}
-            </option>
-          ))}
-        </Select>
+        <p className="text-xs font-semibold tracking-wider text-soft uppercase">Días por semana</p>
+        <p className="mt-1 text-base font-semibold sm:mt-1.5">
+          Días que abre: <span className="dinero text-xl tracking-tight sm:text-3xl">{vista.diasAbiertos}</span>{' '}
+          <span className="font-normal text-soft">(según la jornada)</span>
+        </p>
+        <Link to="/configuracion" className="mt-1 inline-block text-sm font-semibold text-accent underline">
+          Cambiar en Configuración › Negocio
+        </Link>
       </div>
-      {dias.isError && <Alert className="col-span-2">{mensajeDeError(dias.error)}</Alert>}
     </div>
   )
 }

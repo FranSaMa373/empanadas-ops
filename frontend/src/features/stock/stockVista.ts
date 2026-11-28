@@ -55,6 +55,9 @@ const textoOrigen: Record<OrigenMovimiento, string> = {
   PRODUCCION: 'Producción',
   INGRESO_MANUAL: 'Manual',
   CONSUMO_PRODUCCION: 'Producción',
+  PEDIDO: 'Pedido',
+  PRODUCCION_PEDIDO: 'Producción por pedido',
+  CANCELACION_PEDIDO: 'Cancelación de pedido',
 }
 
 /**
@@ -72,6 +75,9 @@ export const filtroOrigen: Record<TipoItem, Partial<Record<OrigenMovimiento, str
     EGRESO_MANUAL: 'Manuales (egresos)',
   },
   PRODUCTO: {
+    PEDIDO: 'Pedidos',
+    PRODUCCION_PEDIDO: 'Producción por pedido',
+    CANCELACION_PEDIDO: 'Cancelaciones de pedido',
     PRODUCCION: 'Producción',
     AJUSTE: 'Ajustes',
     INGRESO_MANUAL: 'Manuales (ingresos)',
@@ -97,12 +103,16 @@ export function origenDe(movimiento: Movimiento): { texto: string; compra: { id:
 }
 
 /**
- * When the zero floor cut a purchase's undo, the movement keeps what was asked:
- * "se pidió 5 kg; el resto ya se había consumido" (without sign, like the quantity). Null when nothing was cut.
+ * When the zero floor cut a movement, it keeps what was asked (without sign, like the quantity):
+ * - a purchase's undo: "se pidió 5 kg; el resto ya se había consumido";
+ * - the supplies of an order's production (S3, never blocking): "se necesitaban 300 g; no había más".
+ * Null when nothing was cut.
  */
 export function trazaSolicitada(movimiento: Movimiento): string | null {
   if (movimiento.solicitada == null) return null
-  return `se pidió ${formatCantidadMovimiento(movimiento.solicitada, movimiento.unidadBase)}; el resto ya se había consumido`
+  const pedida = formatCantidadMovimiento(movimiento.solicitada, movimiento.unidadBase)
+  if (movimiento.origen === 'CONSUMO_PRODUCCION') return `se necesitaban ${pedida}; no había más`
+  return `se pidió ${pedida}; el resto ya se había consumido`
 }
 
 const cantidadEditable = new Intl.NumberFormat('es-AR', { maximumFractionDigits: 4, useGrouping: false })

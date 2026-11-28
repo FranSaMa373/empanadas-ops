@@ -11,7 +11,16 @@ type Props = {
   descripcion?: string
   /** Closes the dialog (navigates back to the list). */
   onCerrar: () => void
-  ancho?: 'md' | 'lg'
+  /**
+   * 'xl': near the full viewport (min(1366px, 100vw − 1rem) × 100dvh − 1rem) with a compact
+   * header, for a screen that needs the whole width (the order screen, artboard 05).
+   */
+  ancho?: 'md' | 'lg' | 'xl'
+  /**
+   * false: no visible header; the title stays for screen readers and the content puts its own
+   * close control (calling useDialogo().solicitarCierre), so the whole height is the content's.
+   */
+  cabecera?: boolean
   children: ReactNode
 }
 
@@ -23,7 +32,7 @@ const MENSAJE_DESCARTAR = 'Hay cambios sin guardar. ¿Cerrar y descartarlos?'
  * [data-autofocus] control and returns to whatever opened it. Full-screen
  * sheet on phones; on larger screens a centered panel whose body scrolls.
  */
-export function Dialog({ titulo, descripcion, onCerrar, ancho = 'md', children }: Props) {
+export function Dialog({ titulo, descripcion, onCerrar, ancho = 'md', cabecera = true, children }: Props) {
   const ref = useRef<HTMLDialogElement>(null)
   const sucio = useRef(false)
   const idTitulo = useId()
@@ -51,6 +60,9 @@ export function Dialog({ titulo, descripcion, onCerrar, ancho = 'md', children }
       marcarSucio: () => {
         sucio.current = true
       },
+      marcarLimpio: () => {
+        sucio.current = false
+      },
       estaSucio: () => sucio.current,
       solicitarCierre: () => {
         if (!sucio.current || window.confirm(MENSAJE_DESCARTAR)) onCerrar()
@@ -76,26 +88,49 @@ export function Dialog({ titulo, descripcion, onCerrar, ancho = 'md', children }
           'm-auto w-full overflow-hidden bg-panel p-0 text-ink shadow-dialog backdrop:bg-ink/50',
           'open:flex open:animate-aparecer open:flex-col',
           'max-sm:m-0 max-sm:h-dvh max-sm:max-h-none max-sm:max-w-none',
-          'sm:max-h-[calc(100dvh-3rem)] sm:rounded-panel',
-          ancho === 'lg' ? 'sm:max-w-3xl' : 'sm:max-w-lg',
+          'sm:rounded-panel',
+          ancho === 'xl'
+            ? 'sm:h-[calc(100dvh-1rem)] sm:max-h-[calc(100dvh-1rem)] sm:max-w-[min(1366px,calc(100vw-1rem))]'
+            : ancho === 'lg'
+              ? 'sm:max-h-[calc(100dvh-3rem)] sm:max-w-3xl'
+              : 'sm:max-h-[calc(100dvh-3rem)] sm:max-w-lg',
         )}
       >
-        <header className="flex items-start justify-between gap-3 border-b border-line px-4 py-3 sm:px-5">
-          <div className="min-w-0">
-            <h2 id={idTitulo} className="text-xl font-semibold tracking-tight">
-              {titulo}
-            </h2>
-            {descripcion && (
-              <p id={idDescripcion} className="mt-0.5 text-sm text-soft">
-                {descripcion}
-              </p>
+        {cabecera ? (
+          <header
+            className={cn(
+              'flex items-start justify-between gap-3 border-b border-line px-4 sm:px-5',
+              ancho === 'xl' ? 'py-1.5' : 'py-3',
             )}
+          >
+            <div className="min-w-0">
+              <h2 id={idTitulo} className={cn('font-semibold tracking-tight', ancho === 'xl' ? 'text-lg' : 'text-xl')}>
+                {titulo}
+              </h2>
+              {descripcion && (
+                <p id={idDescripcion} className="mt-0.5 text-sm text-soft">
+                  {descripcion}
+                </p>
+              )}
+            </div>
+            {/* The universal X alone (S11 of pedidos.md): no visible label, its name is the aria-label. */}
+            <Button
+              variant="ghost"
+              icono
+              aria-label="Cerrar"
+              title="Cerrar"
+              className="-mt-1 -mr-2 sm:-mt-0.5"
+              onClick={control.solicitarCierre}
+            >
+              <IconoCerrar className="size-4.5" />
+            </Button>
+          </header>
+        ) : (
+          <div className="sr-only">
+            <h2 id={idTitulo}>{titulo}</h2>
+            {descripcion && <p id={idDescripcion}>{descripcion}</p>}
           </div>
-          <Button variant="ghost" icono className="-mt-1 -mr-2 sm:-mt-0.5" onClick={control.solicitarCierre}>
-            <IconoCerrar className="size-4.5" />
-            <span className="sr-only">Cerrar</span>
-          </Button>
-        </header>
+        )}
         {children}
       </dialog>
     </DialogoContexto.Provider>

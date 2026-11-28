@@ -84,6 +84,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/pedidos/configuracion": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["configuracion"];
+        put: operations["actualizarConfiguracion"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/insumos/{id}": {
         parameters: {
             query?: never;
@@ -109,22 +125,6 @@ export interface paths {
         };
         get: operations["costo"];
         put: operations["actualizarCosto"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/finanzas/configuracion": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["configuracion"];
-        put: operations["actualizarConfiguracion"];
         post?: never;
         delete?: never;
         options?: never;
@@ -324,6 +324,150 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/pedidos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["deLaNoche"];
+        put?: never;
+        post: operations["crear_1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/pedidos/{id}/retirado": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["retirado"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/pedidos/{id}/listo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["listo"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/pedidos/{id}/impreso": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["impreso"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/pedidos/{id}/cobrar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["cobrar"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/pedidos/{id}/cancelar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["cancelar"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/pedidos/{id}/anular-cobro": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["anularCobro"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/pedidos/cotizacion": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["cotizar"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/pedidos/cierre": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["cierre"];
+        put?: never;
+        post: operations["cerrar"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/insumos": {
         parameters: {
             query?: never;
@@ -333,7 +477,7 @@ export interface paths {
         };
         get: operations["listar_1"];
         put?: never;
-        post: operations["crear_1"];
+        post: operations["crear_2"];
         delete?: never;
         options?: never;
         head?: never;
@@ -541,7 +685,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["cotizar"];
+        post: operations["cotizar_1"];
         delete?: never;
         options?: never;
         head?: never;
@@ -620,6 +764,70 @@ export interface paths {
             cookie?: never;
         };
         get: operations["movimientos"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/pedidos/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["pedido"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/pedidos/{id}/comanda": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["comanda"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/pedidos/toma": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["toma"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/pedidos/cola-impresion": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["colaImpresion"];
         put?: never;
         post?: never;
         delete?: never;
@@ -790,6 +998,36 @@ export interface components {
         OrdenComandaRequest: {
             ids: number[];
         };
+        DiaJornadaRequest: {
+            /** @enum {string} */
+            dia?: "LUNES" | "MARTES" | "MIERCOLES" | "JUEVES" | "VIERNES" | "SABADO" | "DOMINGO";
+            intervalos?: components["schemas"]["IntervaloJornadaRequest"][];
+        };
+        IntervaloJornadaRequest: {
+            /** @example 12:00 */
+            desde?: string;
+            /** @example 14:00 */
+            hasta?: string;
+        };
+        JornadaRequest: {
+            dias?: components["schemas"]["DiaJornadaRequest"][];
+        };
+        DiaJornadaVista: {
+            /** @enum {string} */
+            dia: "LUNES" | "MARTES" | "MIERCOLES" | "JUEVES" | "VIERNES" | "SABADO" | "DOMINGO";
+            intervalos: components["schemas"]["IntervaloVista"][];
+        };
+        IntervaloVista: {
+            /** @example 12:00 */
+            desde: string;
+            /** @example 14:00 */
+            hasta: string;
+        };
+        JornadaVista: {
+            dias: components["schemas"]["DiaJornadaVista"][];
+            /** Format: int32 */
+            diasQueAbre: number;
+        };
         ActualizarInsumoRequest: {
             nombre: string;
             /** @enum {string} */
@@ -850,14 +1088,6 @@ export interface components {
             vigenteDesde: string;
             /** Format: date-time */
             creadoEn: string;
-        };
-        ConfiguracionFinanzasRequest: {
-            /** Format: int32 */
-            diasAbiertos: number;
-        };
-        ConfiguracionFinanzas: {
-            /** Format: int32 */
-            diasAbiertos: number;
         };
         ActualizarTarifaRequest: {
             nombre: string;
@@ -962,6 +1192,181 @@ export interface components {
             nombre: string;
             nombreCorto?: string;
         };
+        CrearPedidoRequest: {
+            lineas: components["schemas"]["LineaPedidoRequest"][];
+            /** @example 20:30 */
+            retiraA?: string;
+            nombre?: string;
+            telefono?: string;
+            usarCombos?: boolean;
+        };
+        LineaPedidoRequest: {
+            /** Format: int64 */
+            productoId: number;
+            /** Format: int32 */
+            horno: number;
+            /** Format: int32 */
+            frita: number;
+        };
+        PedidoComboVista: {
+            /** Format: int64 */
+            comboId: number;
+            nombre: string;
+            /** Format: int32 */
+            cantidad: number;
+            /** Format: int64 */
+            precio: number;
+            /** Format: int32 */
+            veces: number;
+        };
+        PedidoLineaVista: {
+            /** Format: int64 */
+            productoId: number;
+            nombre: string;
+            nombreCorto: string;
+            /** Format: int32 */
+            horno: number;
+            /** Format: int32 */
+            frita: number;
+            /** Format: int64 */
+            precioUnidad: number;
+        };
+        PedidoVista: {
+            /** Format: int64 */
+            id: number;
+            /** Format: int32 */
+            numero: number;
+            /** Format: date */
+            fecha: string;
+            /** @enum {string} */
+            canal: "MANUAL";
+            /** @example 20:30 */
+            retiraA?: string;
+            mostrador: boolean;
+            /** @example 20:02 */
+            horaPedido: string;
+            nombre?: string;
+            telefono?: string;
+            /** @enum {string} */
+            estado: "TOMADO" | "EN_PREPARACION" | "EN_CAMINO" | "PARA_RETIRAR" | "RETIRADO" | "CANCELADO";
+            /** @enum {string} */
+            pago: "SIN_PAGAR" | "PAGADO";
+            /** @enum {string} */
+            medioPago?: "MERCADO_PAGO" | "EFECTIVO";
+            usarCombos: boolean;
+            /** Format: int64 */
+            total: number;
+            /** Format: int64 */
+            totalPorUnidad: number;
+            /** Format: int64 */
+            ahorro: number;
+            combos: components["schemas"]["PedidoComboVista"][];
+            lineas: components["schemas"]["PedidoLineaVista"][];
+            /** Format: int32 */
+            cantidadEmpanadas: number;
+            /** Format: int32 */
+            horno: number;
+            /** Format: int32 */
+            fritas: number;
+            avisosStock: string[];
+            /** Format: date-time */
+            impresoEn?: string;
+            /** Format: date-time */
+            cobradoEn?: string;
+            /** Format: date-time */
+            retiradoEn?: string;
+            /** Format: date-time */
+            canceladoEn?: string;
+            /** Format: date-time */
+            creadoEn: string;
+        };
+        CobrarPedidoRequest: {
+            /** @enum {string} */
+            medio: "MERCADO_PAGO" | "EFECTIVO";
+        };
+        CotizarPedidoRequest: {
+            lineas: components["schemas"]["LineaPedidoRequest"][];
+            usarCombos?: boolean;
+        };
+        CotizacionPedido: {
+            /** Format: int64 */
+            total: number;
+            /** Format: int64 */
+            totalPorUnidad: number;
+            /** Format: int64 */
+            ahorro: number;
+            combos: components["schemas"]["PedidoComboVista"][];
+            /** Format: int32 */
+            cantidadEmpanadas: number;
+            /** Format: int32 */
+            horno: number;
+            /** Format: int32 */
+            fritas: number;
+            limiteSuperado: boolean;
+        };
+        CerrarCajaRequest: {
+            /** Format: date */
+            fecha?: string;
+            /** Format: int64 */
+            contadoMp: number;
+            /** Format: int64 */
+            contadoEfectivo: number;
+            nota?: string;
+        };
+        CantidadPorEstado: {
+            /** @enum {string} */
+            estado: "TOMADO" | "EN_PREPARACION" | "EN_CAMINO" | "PARA_RETIRAR" | "RETIRADO" | "CANCELADO";
+            /** Format: int32 */
+            cantidad: number;
+        };
+        CierreCajaVista: {
+            /** Format: date */
+            fecha: string;
+            /** Format: int64 */
+            esperadoMp: number;
+            /** Format: int64 */
+            esperadoEfectivo: number;
+            /** Format: int64 */
+            esperadoTotal: number;
+            /** Format: int32 */
+            cantidadPedidos: number;
+            porEstado: components["schemas"]["CantidadPorEstado"][];
+            sinCobrar: components["schemas"]["PedidoSinCobrar"][];
+            /** Format: int64 */
+            totalSinCobrar: number;
+            cierre?: components["schemas"]["CierreRegistrado"];
+        };
+        CierreRegistrado: {
+            /** Format: int64 */
+            esperadoMp: number;
+            /** Format: int64 */
+            esperadoEfectivo: number;
+            /** Format: int64 */
+            contadoMp: number;
+            /** Format: int64 */
+            contadoEfectivo: number;
+            /** Format: int64 */
+            diferenciaMp: number;
+            /** Format: int64 */
+            diferenciaEfectivo: number;
+            /** Format: int64 */
+            diferenciaTotal: number;
+            nota?: string;
+            cerradoPor: string;
+            /** Format: date-time */
+            creadoEn: string;
+        };
+        PedidoSinCobrar: {
+            /** Format: int64 */
+            id: number;
+            /** Format: int32 */
+            numero: number;
+            nombre?: string;
+            /** @enum {string} */
+            estado: "TOMADO" | "EN_PREPARACION" | "EN_CAMINO" | "PARA_RETIRAR" | "RETIRADO" | "CANCELADO";
+            /** Format: int64 */
+            total: number;
+        };
         CrearInsumoRequest: {
             nombre: string;
             /** @enum {string} */
@@ -1044,6 +1449,17 @@ export interface components {
             /** Format: int32 */
             cantidad: number;
         };
+        ComboAplicado: {
+            /** Format: int64 */
+            comboId: number;
+            nombre: string;
+            /** Format: int32 */
+            cantidad: number;
+            /** Format: int64 */
+            precio: number;
+            /** Format: int32 */
+            veces: number;
+        };
         Cotizacion: {
             /** Format: int64 */
             total: number;
@@ -1053,6 +1469,8 @@ export interface components {
             comboId?: number;
             comboNombre?: string;
             lineas: components["schemas"]["LineaCotizada"][];
+            combos?: components["schemas"]["ComboAplicado"][];
+            limiteSuperado?: boolean;
         };
         LineaCotizada: {
             /** Format: int64 */
@@ -1089,7 +1507,7 @@ export interface components {
             /** @enum {string} */
             tipo: "INGRESO" | "EGRESO";
             /** @enum {string} */
-            origen: "COMPRA" | "ANULACION_COMPRA" | "CORRECCION_COMPRA" | "EGRESO_MANUAL" | "AJUSTE" | "PRODUCCION" | "INGRESO_MANUAL" | "CONSUMO_PRODUCCION";
+            origen: "COMPRA" | "ANULACION_COMPRA" | "CORRECCION_COMPRA" | "EGRESO_MANUAL" | "AJUSTE" | "PRODUCCION" | "INGRESO_MANUAL" | "CONSUMO_PRODUCCION" | "PEDIDO" | "PRODUCCION_PEDIDO" | "CANCELACION_PEDIDO";
             cantidad: number;
             solicitada?: number;
             saldo: number;
@@ -1148,6 +1566,39 @@ export interface components {
             /** Format: int32 */
             orden: number;
         };
+        ComandaImpresion: {
+            pedido: components["schemas"]["PedidoVista"];
+            grilla: components["schemas"]["FilaComanda"][];
+        };
+        FilaComanda: {
+            /** Format: int64 */
+            productoId: number;
+            nombreCorto: string;
+            /** Format: int32 */
+            horno: number;
+            /** Format: int32 */
+            frita: number;
+        };
+        DatosTomaPedido: {
+            /** Format: date */
+            fecha: string;
+            /** @example 20:02 */
+            ahora: string;
+            jornada: components["schemas"]["IntervaloVista"][];
+            horarios: string[];
+            /** Format: int32 */
+            proximoNumero: number;
+            productos: components["schemas"]["ProductoTomaPedido"][];
+        };
+        ProductoTomaPedido: {
+            /** Format: int64 */
+            id: number;
+            nombre: string;
+            nombreCorto: string;
+            /** Format: int32 */
+            orden: number;
+            stock: number;
+        };
         MeResponse: {
             nombre: string;
             email: string;
@@ -1190,7 +1641,7 @@ export interface components {
             /** Format: int64 */
             empanadasSemana: number;
             docenasSemana: number;
-            docenasDia: number;
+            docenasDia?: number;
         };
         CostoFijoFila: {
             /** Format: int64 */
@@ -1503,6 +1954,50 @@ export interface operations {
             };
         };
     };
+    configuracion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["JornadaVista"];
+                };
+            };
+        };
+    };
+    actualizarConfiguracion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["JornadaRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["JornadaVista"];
+                };
+            };
+        };
+    };
     actualizar: {
         parameters: {
             query?: never;
@@ -1573,50 +2068,6 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["CostoFijoDetalle"];
-                };
-            };
-        };
-    };
-    configuracion: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["ConfiguracionFinanzas"];
-                };
-            };
-        };
-    };
-    actualizarConfiguracion: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ConfiguracionFinanzasRequest"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["ConfiguracionFinanzas"];
                 };
             };
         };
@@ -1994,6 +2445,280 @@ export interface operations {
             };
         };
     };
+    deLaNoche: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PedidoVista"][];
+                };
+            };
+        };
+    };
+    crear_1: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description UUID chosen by the client per submission: the same key and request run once (24 h); a retry answers the first result */
+                "Idempotency-Key": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CrearPedidoRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PedidoVista"];
+                };
+            };
+        };
+    };
+    retirado: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description UUID chosen by the client per submission: the same key and request run once (24 h); a retry answers the first result */
+                "Idempotency-Key": string;
+            };
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PedidoVista"];
+                };
+            };
+        };
+    };
+    listo: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description UUID chosen by the client per submission: the same key and request run once (24 h); a retry answers the first result */
+                "Idempotency-Key": string;
+            };
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PedidoVista"];
+                };
+            };
+        };
+    };
+    impreso: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description UUID chosen by the client per submission: the same key and request run once (24 h); a retry answers the first result */
+                "Idempotency-Key": string;
+            };
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PedidoVista"];
+                };
+            };
+        };
+    };
+    cobrar: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description UUID chosen by the client per submission: the same key and request run once (24 h); a retry answers the first result */
+                "Idempotency-Key": string;
+            };
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CobrarPedidoRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PedidoVista"];
+                };
+            };
+        };
+    };
+    cancelar: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description UUID chosen by the client per submission: the same key and request run once (24 h); a retry answers the first result */
+                "Idempotency-Key": string;
+            };
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PedidoVista"];
+                };
+            };
+        };
+    };
+    anularCobro: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description UUID chosen by the client per submission: the same key and request run once (24 h); a retry answers the first result */
+                "Idempotency-Key": string;
+            };
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PedidoVista"];
+                };
+            };
+        };
+    };
+    cotizar: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CotizarPedidoRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["CotizacionPedido"];
+                };
+            };
+        };
+    };
+    cierre: {
+        parameters: {
+            query?: {
+                fecha?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["CierreCajaVista"];
+                };
+            };
+        };
+    };
+    cerrar: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description UUID chosen by the client per submission: the same key and request run once (24 h); a retry answers the first result */
+                "Idempotency-Key": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CerrarCajaRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["CierreCajaVista"];
+                };
+            };
+        };
+    };
     listar_1: {
         parameters: {
             query?: {
@@ -2016,7 +2741,7 @@ export interface operations {
             };
         };
     };
-    crear_1: {
+    crear_2: {
         parameters: {
             query?: never;
             header: {
@@ -2417,7 +3142,7 @@ export interface operations {
             };
         };
     };
-    cotizar: {
+    cotizar_1: {
         parameters: {
             query?: never;
             header?: never;
@@ -2564,7 +3289,7 @@ export interface operations {
                 itemId?: number;
                 /** @description INGRESO or EGRESO */
                 movimiento?: "INGRESO" | "EGRESO";
-                origen?: "COMPRA" | "ANULACION_COMPRA" | "CORRECCION_COMPRA" | "EGRESO_MANUAL" | "AJUSTE" | "PRODUCCION" | "INGRESO_MANUAL" | "CONSUMO_PRODUCCION";
+                origen?: "COMPRA" | "ANULACION_COMPRA" | "CORRECCION_COMPRA" | "EGRESO_MANUAL" | "AJUSTE" | "PRODUCCION" | "INGRESO_MANUAL" | "CONSUMO_PRODUCCION" | "PEDIDO" | "PRODUCCION_PEDIDO" | "CANCELACION_PEDIDO";
                 /**
                  * @description <campo>,<asc|desc>; campo: fecha, tipo, origen, cantidad, saldo
                  * @example fecha,desc
@@ -2586,6 +3311,90 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["PaginaMovimientoVista"];
+                };
+            };
+        };
+    };
+    pedido: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PedidoVista"];
+                };
+            };
+        };
+    };
+    comanda: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ComandaImpresion"];
+                };
+            };
+        };
+    };
+    toma: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["DatosTomaPedido"];
+                };
+            };
+        };
+    };
+    colaImpresion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ComandaImpresion"][];
                 };
             };
         };

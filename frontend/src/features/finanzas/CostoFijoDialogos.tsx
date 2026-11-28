@@ -22,9 +22,9 @@ import {
 } from './finanzasApi'
 import { useActualizarCostoFijo, useCostoFijo, useCrearCostoFijo } from './queries'
 
-const LISTA = '/costos-fijos'
+const LISTA = '/configuracion/costos-fijos'
 
-/** Route /costos-fijos/nuevo. */
+/** Route /configuracion/costos-fijos/nuevo. */
 export function NuevoCostoFijoDialogo() {
   const cerrar = useCerrarModal(LISTA)
   return (
@@ -105,7 +105,7 @@ function NuevoForm() {
   )
 }
 
-/** Route /costos-fijos/:id/editar: concept, category and frequency. The amount has its own dialog. */
+/** Route /configuracion/costos-fijos/:id/editar: concept, category and frequency. The amount has its own dialog. */
 export function EditarCostoFijoDialogo() {
   const id = Number(useParams().id)
   const cerrar = useCerrarModal(LISTA)

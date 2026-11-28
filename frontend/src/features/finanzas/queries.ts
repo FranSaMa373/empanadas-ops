@@ -1,7 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   actualizarCostoFijo,
-  actualizarDiasAbiertos,
   agregarMonto,
   crearCostoFijo,
   desactivarCostoFijo,
@@ -81,9 +80,4 @@ export function useDesactivarCostoFijo() {
 export function useReactivarCostoFijo() {
   const invalidar = useInvalidar()
   return useMutation({ mutationFn: reactivarCostoFijo, onSuccess: invalidar, onError: invalidar })
-}
-
-export function useActualizarDiasAbiertos() {
-  const invalidar = useInvalidar()
-  return useMutation({ mutationFn: actualizarDiasAbiertos, onSuccess: invalidar, onError: invalidar })
 }

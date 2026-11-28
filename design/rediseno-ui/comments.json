@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "comments": [
+    {
+      "id": "bguk09gg",
+      "file": "03-panel-claro-pedidos.html",
+      "selector": "#plegar",
+      "excerpt": "Plegar menú",
+      "comment": "El plegar menu no deberia estar escrito, solo el icono y deberia estar posicionado en un lugar menos central, un posicionamiento comodo pero que no sea tan relevante",
+      "createdAt": "2026-11-22T14:30:14.522Z",
+      "status": "resolved",
+      "sentAt": "2026-11-22T14:30:14.617Z",
+      "resolvedAt": "2026-11-22T14:31:06.818Z",
+      "resolution": "Plegar menú ahora es solo un ícono discreto (tooltip + aria-label) en la esquina superior de la barra, junto al logo; plegada queda debajo del logo."
+    }
+  ]
+}

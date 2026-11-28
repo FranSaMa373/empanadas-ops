@@ -66,7 +66,9 @@ class FinanzasApiTest {
     void limpiar() {
         jdbc.update("DELETE FROM costo_fijo_monto");
         jdbc.update("DELETE FROM costo_fijo");
-        jdbc.update("DELETE FROM configuracion WHERE clave = 'finanzas.dias_abiertos'");
+        // the week V20 seeds: every day 19:00–23:00 (the order tests rely on it too)
+        jdbc.update("DELETE FROM jornada_intervalo");
+        jdbc.update("INSERT INTO jornada_intervalo (dia, desde, hasta) SELECT d, '19:00', '23:00' FROM generate_series(1, 7) d");
         jdbc.update("DELETE FROM combo_tarifa");
         jdbc.update("DELETE FROM combo");
         jdbc.update("DELETE FROM producto_tarifa");
@@ -143,8 +145,15 @@ class FinanzasApiTest {
         return enviar("POST", COSTOS + "/{id}/montos", "{\"monto\":%d,\"vigenteDesde\":%s}".formatted(monto, fecha), id);
     }
 
-    private ResultActions diasAbiertos(Object dias) throws Exception {
-        return enviar("PUT", "/api/finanzas/configuracion", "{\"diasAbiertos\":%s}".formatted(dias));
+    /** S15: the shop opens the first {@code dias} weekdays (19:00–23:00) and closes the rest, through pedidos' API. */
+    private void abrirDias(int dias) throws Exception {
+        String[] nombres = {"LUNES", "MARTES", "MIERCOLES", "JUEVES", "VIERNES", "SABADO", "DOMINGO"};
+        StringBuilder json = new StringBuilder("{\"dias\":[");
+        for (int i = 0; i < nombres.length; i++) {
+            String intervalos = i < dias ? "{\"desde\":\"19:00\",\"hasta\":\"23:00\"}" : "";
+            json.append(i == 0 ? "" : ",").append("{\"dia\":\"%s\",\"intervalos\":[%s]}".formatted(nombres[i], intervalos));
+        }
+        enviar("PUT", "/api/pedidos/configuracion", json.append("]}").toString()).andExpect(status().isOk());
     }
 
     // catalog data, as CatalogoApiTest builds it
@@ -205,13 +214,8 @@ class FinanzasApiTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"concepto\":\"Luz\",\"categoria\":\"SERVICIOS\",\"frecuencia\":\"BIMESTRAL\",\"monto\":1}"))
                 .andExpect(status().isForbidden());
-        mvc.perform(put("/api/finanzas/configuracion").with(empleado).with(csrf())
-                        .contentType(MediaType.APPLICATION_JSON).content("{\"diasAbiertos\":5}"))
-                .andExpect(status().isForbidden());
 
         assertThat(jdbc.queryForObject("SELECT count(*) FROM costo_fijo", Long.class)).isZero();
-        assertThat(jdbc.queryForObject("SELECT count(*) FROM configuracion WHERE clave = 'finanzas.dias_abiertos'",
-                Long.class)).isZero();
     }
 
     // ---------- fixed costs (S1, S2) ----------
@@ -362,24 +366,25 @@ class FinanzasApiTest {
         consultar(COSTOS).andExpect(jsonPath("$", empty()));
     }
 
-    // ---------- days open (S6) ----------
+    // ---------- days open: derived from the week's opening hours (pedidos S15) ----------
 
     @Test
-    void dias_abiertos_por_defecto_6_y_se_configura_entre_1_y_7() throws Exception {
-        consultar("/api/finanzas/configuracion").andExpect(status().isOk())
-                .andExpect(jsonPath("$.diasAbiertos").value(6));
+    void los_dias_que_abre_salen_de_la_jornada_y_ya_no_se_editan_aca() throws Exception {
+        costo("Alquiler", "ALQUILER", "SEMANAL", 1_200_000L);
+        consultar("/api/finanzas/equilibrio").andExpect(status().isOk())
+                .andExpect(jsonPath("$.diasAbiertos").value(7));
 
-        diasAbiertos(0).andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.detail").value("Los días abiertos tienen que ser entre 1 y 7"));
-        diasAbiertos(8).andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.detail").value("Los días abiertos tienen que ser entre 1 y 7"));
-        diasAbiertos("null").andExpect(status().isBadRequest());
+        abrirDias(3);
+        consultar("/api/finanzas/equilibrio").andExpect(jsonPath("$.diasAbiertos").value(3));
+
+        abrirDias(0);
+        consultar("/api/finanzas/equilibrio").andExpect(status().isOk())
+                .andExpect(jsonPath("$.diasAbiertos").value(0));
+
+        consultar("/api/finanzas/configuracion").andExpect(status().isNotFound());
+        enviar("PUT", "/api/finanzas/configuracion", "{\"diasAbiertos\":5}").andExpect(status().isNotFound());
         assertThat(jdbc.queryForObject("SELECT count(*) FROM configuracion WHERE clave = 'finanzas.dias_abiertos'",
                 Long.class)).isZero();
-
-        diasAbiertos(5).andExpect(status().isOk()).andExpect(jsonPath("$.diasAbiertos").value(5));
-        diasAbiertos(7).andExpect(status().isOk());
-        consultar("/api/finanzas/configuracion").andExpect(jsonPath("$.diasAbiertos").value(7));
     }
 
     // ---------- break-even (S4, S5, S6) ----------
@@ -397,6 +402,7 @@ class FinanzasApiTest {
         crearProducto("Humita");                                      // no recipe → left out
         costo("Alquiler", "ALQUILER", "MENSUAL", 52_000_000L);        // 12.000.000 a week
         costo("Sueldo Ana", "SUELDOS", "SEMANAL", 30_000_000L);
+        abrirDias(6);
 
         consultar("/api/finanzas/equilibrio")
                 .andExpect(status().isOk())
@@ -414,7 +420,7 @@ class FinanzasApiTest {
                 .andExpect(jsonPath("$.sinMargen", contains("Humita")))
                 .andExpect(jsonPath("$.noCubren", empty()));
 
-        diasAbiertos(5).andExpect(status().isOk());
+        abrirDias(5);
         long promo = tarifa("Promo", 1_000L);
         asignar(productoConCosto("Mini", tapa, queso, 100), promo);   // cost 1.200 > price 1.000
 
@@ -424,6 +430,13 @@ class FinanzasApiTest {
                 .andExpect(jsonPath("$.minimo.docenasDia").value(3.5))         // 212 / 60
                 .andExpect(jsonPath("$.maximo").value(nullValue()))
                 .andExpect(jsonPath("$.noCubren", contains("Mini")));
+
+        // closed every day (S15): the week still needs its dozens, there is no per-day figure
+        abrirDias(0);
+        consultar("/api/finanzas/equilibrio")
+                .andExpect(jsonPath("$.diasAbiertos").value(0))
+                .andExpect(jsonPath("$.minimo.docenasSemana").value(17.7))
+                .andExpect(jsonPath("$.minimo.docenasDia").value(nullValue()));
     }
 
     @Test

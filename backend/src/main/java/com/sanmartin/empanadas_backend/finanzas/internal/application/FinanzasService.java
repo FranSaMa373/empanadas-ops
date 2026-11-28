@@ -1,7 +1,6 @@
 package com.sanmartin.empanadas_backend.finanzas.internal.application;
 
 import com.sanmartin.empanadas_backend.catalogo.MargenesProductos;
-import com.sanmartin.empanadas_backend.finanzas.internal.application.query.ConfiguracionFinanzas;
 import com.sanmartin.empanadas_backend.finanzas.internal.application.query.CostoFijoDetalle;
 import com.sanmartin.empanadas_backend.finanzas.internal.application.query.CostoFijoFila;
 import com.sanmartin.empanadas_backend.finanzas.internal.application.query.EquilibrioVista;
@@ -16,13 +15,11 @@ import com.sanmartin.empanadas_backend.finanzas.internal.domain.Frecuencia;
 import com.sanmartin.empanadas_backend.finanzas.internal.domain.ProductoEquilibrio;
 import com.sanmartin.empanadas_backend.finanzas.internal.domain.PuntoEquilibrio;
 import com.sanmartin.empanadas_backend.finanzas.internal.domain.TotalFijo;
-import com.sanmartin.empanadas_backend.finanzas.internal.infrastructure.persistence.ConfiguracionFinanzasRepository;
 import com.sanmartin.empanadas_backend.finanzas.internal.infrastructure.persistence.CostoFijoRepository;
+import com.sanmartin.empanadas_backend.pedidos.DiasDeAtencion;
 import com.sanmartin.empanadas_backend.shared.config.ClockConfig;
 import com.sanmartin.empanadas_backend.shared.exception.ConflictoException;
 import com.sanmartin.empanadas_backend.shared.exception.NoEncontradoException;
-import jakarta.validation.constraints.Max;
-import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import lombok.RequiredArgsConstructor;
@@ -39,8 +36,8 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Fixed costs with their amount history, their totals per week and per month, the days open and
- * the break-even range. Lists are not paginated: a shop has a few dozen fixed costs at most.
+ * Fixed costs with their amount history, their totals per week and per month and the break-even
+ * range (per day open: derived from pedidos' week of opening hours, S15). Lists are not paginated: a shop has a few dozen fixed costs at most.
  */
 @Service
 @Validated
@@ -48,11 +45,9 @@ import java.util.Map;
 public class FinanzasService {
 
     static final String EDICION_CONCURRENTE = "Alguien más lo modificó mientras lo editabas. Recargá y volvé a intentar.";
-    static final int DIAS_ABIERTOS_POR_DEFECTO = 6;
-    private static final String DIAS_FUERA_DE_RANGO = "Los días abiertos tienen que ser entre 1 y 7";
 
     private final CostoFijoRepository costos;
-    private final ConfiguracionFinanzasRepository configuracion;
+    private final DiasDeAtencion diasDeAtencion;
     private final MargenesProductos margenes;
     private final Clock clock;
 
@@ -164,29 +159,13 @@ public class FinanzasService {
         return new ResumenCostosFijos(activos.size(), total.semanal(), total.mensual(), categorias);
     }
 
-    // ---------- days open ----------
-
-    @Transactional(readOnly = true)
-    public ConfiguracionFinanzas configuracion() {
-        return new ConfiguracionFinanzas(diasAbiertos());
-    }
-
-    @Transactional
-    public ConfiguracionFinanzas actualizarDiasAbiertos(
-            @NotNull(message = "Faltan los días abiertos")
-            @Min(value = 1, message = DIAS_FUERA_DE_RANGO)
-            @Max(value = 7, message = DIAS_FUERA_DE_RANGO) Integer dias) {
-        configuracion.guardarDiasAbiertos(dias, clock.instant());
-        return new ConfiguracionFinanzas(dias);
-    }
-
     // ---------- break-even ----------
 
     /** Active fixed costs per week against the margin of each active product (catalog). */
     @Transactional(readOnly = true)
     public EquilibrioVista equilibrio() {
         long semanal = resumen().semanal();
-        int dias = diasAbiertos();
+        int dias = diasDeAtencion.diasQueAbre();
         List<ProductoEquilibrio> productos = margenes.margenesPorUnidad().stream()
                 .map(m -> new ProductoEquilibrio(m.productoId(), m.nombre(), m.margenUnidad()))
                 .toList();
@@ -195,10 +174,6 @@ public class FinanzasService {
     }
 
     // ---------- helpers ----------
-
-    private int diasAbiertos() {
-        return configuracion.diasAbiertos().orElse(DIAS_ABIERTOS_POR_DEFECTO);
-    }
 
     /** Business dates are in Argentina's zone. */
     private LocalDate hoy() {

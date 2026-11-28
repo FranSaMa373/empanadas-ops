@@ -1,0 +1,217 @@
+import { useId, useState } from 'react'
+import { cn } from '../../../shared/lib/cn'
+import { mensajeDeError } from '../../../shared/lib/errores'
+import { Alert } from '../../../shared/ui/Alert'
+import { Button } from '../../../shared/ui/Button'
+import { IconoCerrar } from '../../../shared/ui/icons'
+import type { PedidoVista } from './comandasApi'
+import { tituloPedido } from './comandasVista'
+import { Punto } from './Pastillas'
+import { useMoverPedido } from './queries'
+import { COLUMNAS, movimiento, repartir, type ColumnaTablero, type TonoColumna } from './tableroVista'
+import { TarjetaPedido } from './TarjetaPedido'
+import { ContextoArrastre, useArrastrePedido, type Arrastre } from './useArrastrePedido'
+import { useRuedaHorizontal } from './useRuedaHorizontal'
+
+type Props = {
+  pedidos: readonly PedidoVista[]
+  conCancelados: boolean
+  onImprimir?: (pedidoId: number) => void
+}
+
+const VACIA: Record<ColumnaTablero, string> = {
+  TOMADO: 'Nada pendiente de imprimir.',
+  EN_PREPARACION: 'Nada en preparación.',
+  PARA_RETIRAR: 'Nada para retirar ni en camino.',
+  RETIRADO: 'Todavía no se entregó ninguno.',
+  CANCELADO: 'Ningún cancelado.',
+}
+
+const titulos = Object.fromEntries(COLUMNAS.map((c) => [c.id, c.titulo])) as Record<ColumnaTablero, string>
+
+/**
+ * The Pedidos board (S13, L18), a kanban pipeline that takes most of the page: Pendiente (waiting
+ * for the printer) → En preparación → Para retirar / En camino → Entregado (and Cancelado when asked
+ * for). Cards are collapsed by default; tapping one opens it, tapping again closes it. Dragging a
+ * card to the NEXT column moves it (prints it from Pendiente, marks it ready, hands it over); other
+ * columns do not accept it, as the backend only allows that order. The buttons inside an open card
+ * do the same for the keyboard. Each column scrolls on its own; a narrow screen scrolls the board
+ * sideways; on phones the columns stack.
+ */
+export function TableroPedidos({ pedidos, conCancelados, onImprimir }: Props) {
+  const [tablero, setTablero] = useState<HTMLElement | null>(null)
+  const [abiertos, setAbiertos] = useState<ReadonlySet<number>>(() => new Set())
+  const [rechazo, setRechazo] = useState<string | null>(null)
+  const idPista = useId()
+  const mover = useMoverPedido()
+  useRuedaHorizontal(tablero)
+
+  const destinoValido = (origen: ColumnaTablero, destino: ColumnaTablero) => {
+    const m = movimiento(origen, destino)
+    return m !== null && (m !== 'imprimir' || onImprimir !== undefined)
+  }
+
+  const { arrastre, iniciar, fantasma } = useArrastrePedido(tablero, (pedido, origen, destino) => {
+    const m = movimiento(origen, destino)
+    if (!m) {
+      setRechazo(
+        `El pedido ${tituloPedido(pedido)} solo puede pasar de ${titulos[origen]} a la columna siguiente.`,
+      )
+      return
+    }
+    if (m === 'imprimir' && !onImprimir) {
+      setRechazo('La impresión no está disponible en esta pantalla.')
+      return
+    }
+    setRechazo(null)
+    mover.reset()
+    if (m === 'imprimir') onImprimir?.(pedido.id)
+    else mover.mutate({ id: pedido.id, tipo: m })
+  })
+
+  function alternar(id: number) {
+    setAbiertos((actual) => {
+      const nuevo = new Set(actual)
+      if (nuevo.has(id)) nuevo.delete(id)
+      else nuevo.add(id)
+      return nuevo
+    })
+  }
+
+  const columnas = repartir(pedidos, conCancelados)
+  const error = rechazo ?? (mover.isError ? mensajeDeError(mover.error) : null)
+
+  return (
+    <ContextoArrastre.Provider value={iniciar}>
+      <p id={idPista} className="sr-only">
+        Tocá para ver el detalle y las acciones; arrastrá para pasarlo a la columna siguiente.
+      </p>
+      {error && (
+        <Alert className="mb-3 flex items-start gap-2">
+          <span className="min-w-0 flex-1">{error}</span>
+          <Button
+            variant="ghost"
+            icono
+            className="-my-1 shrink-0 text-current"
+            aria-label="Descartar aviso"
+            onClick={() => {
+              setRechazo(null)
+              mover.reset()
+            }}
+          >
+            <IconoCerrar className="size-5" />
+          </Button>
+        </Alert>
+      )}
+      <div
+        ref={setTablero}
+        data-tablero-pedidos
+        data-arrastrando={arrastre ? '' : undefined}
+        className="grid grid-cols-1 gap-3 sm:min-h-0 sm:flex-1 sm:auto-cols-[minmax(11.5rem,1fr)] sm:grid-flow-col sm:grid-cols-none sm:overflow-x-auto sm:overscroll-x-contain"
+      >
+        {columnas.map((c) => (
+          <Columna
+            key={c.id}
+            id={c.id}
+            titulo={c.titulo}
+            tono={c.tono}
+            pedidos={c.pedidos}
+            onImprimir={onImprimir}
+            abiertos={abiertos}
+            onAlternar={alternar}
+            arrastre={arrastre}
+            acepta={arrastre !== null && destinoValido(arrastre.origen, c.id)}
+            idPista={idPista}
+          />
+        ))}
+      </div>
+
+      {arrastre && (
+        <div
+          ref={fantasma}
+          aria-hidden="true"
+          data-fantasma-pedido
+          className="pointer-events-none fixed top-0 left-0 z-50"
+          style={{ width: arrastre.ancho, transform: `translate(${arrastre.x}px, ${arrastre.y}px)` }}
+        >
+          <TarjetaPedido pedido={arrastre.pedido} abierto={false} onAlternar={() => {}} fantasma />
+        </div>
+      )}
+    </ContextoArrastre.Provider>
+  )
+}
+
+function Columna(props: {
+  id: ColumnaTablero
+  titulo: string
+  tono: TonoColumna
+  pedidos: readonly PedidoVista[]
+  onImprimir?: (pedidoId: number) => void
+  abiertos: ReadonlySet<number>
+  onAlternar: (id: number) => void
+  arrastre: Arrastre | null
+  /** A card is being dragged and this column takes it. */
+  acepta: boolean
+  idPista: string
+}) {
+  const idTitulo = useId()
+  const { pedidos, arrastre, acepta } = props
+  const esOrigen = arrastre?.origen === props.id
+  const encima = arrastre?.sobre === props.id
+  return (
+    <section
+      aria-labelledby={idTitulo}
+      data-columna={props.id}
+      className={cn(
+        'relative flex min-h-0 min-w-0 flex-col rounded-panel border border-line bg-wash motion-safe:transition-[opacity,box-shadow,background-color]',
+        arrastre && !acepta && !esOrigen && 'opacity-55',
+        acepta && 'border-dashed border-accent',
+        acepta && encima && 'bg-accent-wash ring-2 ring-accent',
+      )}
+    >
+      <h2 id={idTitulo} className="flex items-center gap-2 px-3 py-2.5 text-sm font-semibold">
+        <Punto tono={props.tono} className="size-2.5" />
+        <span className="min-w-0 flex-1 truncate">{props.titulo}</span>
+        <span
+          data-cuenta
+          aria-hidden="true"
+          className="dinero min-w-6 rounded-full bg-panel px-1.5 text-center text-xs font-semibold text-soft"
+        >
+          {pedidos.length}
+        </span>
+        <span className="sr-only">: {pedidos.length === 1 ? '1 pedido' : `${pedidos.length} pedidos`}</span>
+      </h2>
+      {acepta && (
+        <p className="mx-2 mb-2 rounded-control border border-dashed border-accent px-2 py-3 text-center text-sm font-semibold text-accent">
+          Soltá acá
+        </p>
+      )}
+      {pedidos.length === 0 ? (
+        !acepta && <p className="px-3 pb-3 text-sm text-soft">{VACIA[props.id]}</p>
+      ) : (
+        // Focusable so the keyboard can scroll it (arrows, Page Up/Down); Tab into a card also brings it into view.
+        // `relative` makes it the containing block of the cards' sr-only text, so text far down a
+        // column is clipped by the column instead of making the page taller.
+        <ul
+          tabIndex={0}
+          aria-labelledby={idTitulo}
+          data-lista-columna
+          className="relative min-h-0 flex-1 space-y-2 overflow-y-auto overscroll-y-contain px-2 pb-2"
+        >
+          {pedidos.map((pedido) => (
+            <li key={pedido.id}>
+              <TarjetaPedido
+                pedido={pedido}
+                onImprimir={props.onImprimir}
+                abierto={props.abiertos.has(pedido.id)}
+                onAlternar={() => props.onAlternar(pedido.id)}
+                arrastrandose={arrastre?.pedido.id === pedido.id}
+                idPista={props.idPista}
+              />
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  )
+}

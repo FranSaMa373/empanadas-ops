@@ -24,7 +24,7 @@ export function ConceptoCosto({ costo }: { costo: CostoFijoFila }) {
 /** Row actions: history, edit, change amount (active only), deactivate / reactivate. */
 export function AccionesCosto({ costo, acciones }: { costo: CostoFijoFila; acciones: Acciones }) {
   const ocupado = acciones.ocupado === costo.id
-  const ruta = (sufijo: string) => ({ pathname: `/costos-fijos/${costo.id}${sufijo}`, search: acciones.search })
+  const ruta = (sufijo: string) => ({ pathname: `/configuracion/costos-fijos/${costo.id}${sufijo}`, search: acciones.search })
   return (
     <div className="flex gap-2 sm:justify-end sm:gap-1.5">
       <Tooltip texto="Ver historial">

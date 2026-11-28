@@ -1,60 +1,18 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
-import type { ReactNode } from 'react'
 import { NavLink, Outlet, useLocation } from 'react-router'
 import type { Me } from '../api/client'
 import { cn } from '../shared/lib/cn'
 import { Button } from '../shared/ui/Button'
-import {
-  IconoCalendario,
-  IconoCerrar,
-  IconoCompras,
-  IconoInicio,
-  IconoInsumos,
-  IconoMenu,
-  IconoMoneda,
-  IconoProductos,
-  IconoSalir,
-} from '../shared/ui/icons'
+import { IconoCerrar, IconoEngranaje, IconoMenu, IconoSalir } from '../shared/ui/icons'
 import { Logo } from '../shared/ui/Logo'
+import { Tooltip } from '../shared/ui/Tooltip'
+import { configuracion, grupos, migas, type Enlace } from './navegacion'
 
 type Props = {
   usuario: Me
   onLogout: () => Promise<void>
 }
 
-type Enlace = { to: string; label: string; icono: ReactNode; soloDuenio?: boolean }
-type Grupo = { etiqueta: string; enlaces: Enlace[] }
-
-const grupos: Grupo[] = [
-  { etiqueta: 'General', enlaces: [{ to: '/', label: 'Inicio', icono: <IconoInicio className="size-4.5" /> }] },
-  {
-    // Everything behind the counter: what an empanada costs and sells for. Orders and WhatsApp will get their own group.
-    etiqueta: 'Gestión',
-    enlaces: [
-      { to: '/productos', label: 'Productos', icono: <IconoProductos className="size-4.5" />, soloDuenio: true },
-      { to: '/catalogo', label: 'Catálogo', icono: <IconoMoneda className="size-4.5" />, soloDuenio: true },
-      { to: '/costos-fijos', label: 'Costos fijos', icono: <IconoCalendario className="size-4.5" />, soloDuenio: true },
-      { to: '/insumos', label: 'Insumos', icono: <IconoInsumos className="size-4.5" />, soloDuenio: true },
-      { to: '/compras', label: 'Compras', icono: <IconoCompras className="size-4.5" />, soloDuenio: true },
-    ],
-  },
-]
-
-/** Breadcrumb of the current screen, from the first URL segment. */
-function migas(pathname: string): string[] {
-  if (pathname.startsWith('/insumos/movimientos')) return ['Gestión', 'Insumos', 'Movimientos']
-  if (pathname.startsWith('/insumos')) return ['Gestión', 'Insumos']
-  if (pathname.startsWith('/productos/movimientos')) return ['Gestión', 'Productos', 'Movimientos']
-  if (pathname.startsWith('/compras')) return ['Gestión', 'Compras']
-  if (pathname.startsWith('/catalogo/tarifas')) return ['Gestión', 'Catálogo', 'Tarifas']
-  if (pathname.startsWith('/catalogo/combos')) return ['Gestión', 'Catálogo', 'Combos']
-  if (pathname.startsWith('/catalogo/cotizar')) return ['Gestión', 'Catálogo', 'Cotizar']
-  if (pathname.startsWith('/catalogo')) return ['Gestión', 'Catálogo']
-  if (pathname.startsWith('/costos-fijos/equilibrio')) return ['Gestión', 'Costos fijos', 'Equilibrio']
-  if (pathname.startsWith('/costos-fijos')) return ['Gestión', 'Costos fijos']
-  if (pathname.startsWith('/productos')) return ['Gestión', 'Productos']
-  return ['Inicio']
-}
 
 function iniciales(nombre: string): string {
   const letras = nombre
@@ -70,12 +28,64 @@ function iniciales(nombre: string): string {
  * The shop block on the bordo surfaces (sidebar and phone top bar): initials
  * mark (a placeholder until the logo exists), the shop's name and a subtitle.
  */
-function Producto() {
+function Producto({ plegada = false }: { plegada?: boolean }) {
   return (
-    <div className="flex min-w-0 items-center gap-2.5">
+    <div className={cn('flex min-w-0 items-center gap-2.5', plegada && 'justify-center')}>
       <Logo />
-      <p className="min-w-0 text-base leading-tight font-semibold text-rail-ink">La Casa de las Empanadas</p>
+      <p className={cn('min-w-0 text-base leading-tight font-semibold text-rail-ink', plegada && 'sr-only')}>
+        La Casa de las Empanadas
+      </p>
     </div>
+  )
+}
+
+/** One sidebar link: 44px touch rows in the drawer, 36px in the fixed sidebar. */
+function EnlaceLateral(props: { enlace: Enlace; pathname: string; onIr: () => void; plegada: boolean }) {
+  const { enlace, pathname, onIr, plegada } = props
+  const clases = (activo: boolean) =>
+    cn(
+      'relative flex min-h-11 items-center gap-2.5 rounded-control text-base font-medium transition-colors duration-150 lg:min-h-9',
+      plegada ? 'justify-center' : 'px-2.5',
+      activo
+        ? 'bg-rail-active font-semibold text-white before:absolute before:inset-y-1.5 before:left-0 before:w-[3px] before:rounded-full before:bg-pastel'
+        : 'text-rail-soft hover:bg-white/8 hover:text-rail-ink',
+    )
+  const propio = enlace.activa?.(pathname)
+  return (
+    <NavLink
+      to={enlace.to}
+      end={enlace.to === '/'}
+      onClick={onIr}
+      // With its own rule, NavLink's aria-current follows it too.
+      aria-current={propio === undefined ? undefined : propio ? 'page' : false}
+      className={({ isActive }) => clases(propio ?? isActive)}
+      title={plegada ? enlace.label : undefined}
+    >
+      {enlace.icono}
+      <span className={cn(plegada && 'sr-only')}>{enlace.label}</span>
+    </NavLink>
+  )
+}
+
+const iconoPie =
+  'inline-grid size-11 shrink-0 place-items-center rounded-control text-rail-soft transition-colors duration-150 hover:bg-white/10 hover:text-rail-ink lg:size-9'
+
+/**
+ * The gear at the end of the profile line (S9, S11: "Dueño ……… ⚙"): a universal symbol, so no visible
+ * label — aria-label and tooltip only. Lit like a sidebar link while on Configuración.
+ */
+function EngranajeConfiguracion({ onIr }: { onIr: () => void }) {
+  return (
+    <Tooltip texto={configuracion.label} alinear="fin">
+      <NavLink
+        to={configuracion.to}
+        onClick={onIr}
+        aria-label={configuracion.label}
+        className={({ isActive }) => cn(iconoPie, isActive && 'bg-rail-active text-white')}
+      >
+        <IconoEngranaje className="size-5" />
+      </NavLink>
+    </Tooltip>
   )
 }
 
@@ -89,9 +99,30 @@ function suscribirEscritorio(avisar: () => void) {
 
 const esEscritorioAhora = () => window.matchMedia(consultaEscritorio).matches
 
+/** The desktop sidebar can be folded to its icons; the choice is kept in this browser. */
+const CLAVE_PLEGADA = 'menu-lateral-plegado'
+
+function leerPlegada(): boolean {
+  try {
+    return localStorage.getItem(CLAVE_PLEGADA) === '1'
+  } catch {
+    return false
+  }
+}
+
+function IconoPanel({ className }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden="true" className={className} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <rect x="3" y="4" width="18" height="16" rx="2" />
+      <path d="M9 4v16" />
+    </svg>
+  )
+}
+
 export function AppLayout({ usuario, onLogout }: Props) {
   const [saliendo, setSaliendo] = useState(false)
   const [abierto, setAbierto] = useState(false)
+  const [colapsada, setColapsada] = useState(leerPlegada)
   const escritorio = useSyncExternalStore(suscribirEscritorio, esEscritorioAhora, () => true)
   const panelRef = useRef<HTMLElement>(null)
   const botonMenuRef = useRef<HTMLButtonElement>(null)
@@ -104,6 +135,20 @@ export function AppLayout({ usuario, onLogout }: Props) {
 
   // Below 1024px the sidebar is a drawer: while open it is a modal dialog.
   const modal = !escritorio && abierto
+  // Folding only applies to the fixed desktop sidebar; the phone drawer always shows the labels.
+  const plegada = escritorio && colapsada
+
+  function alternarPlegada() {
+    setColapsada((actual) => {
+      const nueva = !actual
+      try {
+        localStorage.setItem(CLAVE_PLEGADA, nueva ? '1' : '0')
+      } catch {
+        // Private mode: the choice just lasts this visit.
+      }
+      return nueva
+    })
+  }
 
   useEffect(() => {
     if (!modal) return
@@ -170,21 +215,28 @@ export function AppLayout({ usuario, onLogout }: Props) {
         className="sticky top-0 z-20 flex items-center justify-between gap-3 bg-rail px-4 py-2 sm:px-6 lg:hidden"
       >
         <Producto />
+        {/* The universal ☰ alone (S11): its name is the aria-label. */}
         <Button
           ref={botonMenuRef}
           variant="rail"
+          icono
           className="shrink-0"
+          aria-label="Menú"
           aria-expanded={abierto}
           aria-controls="panel-lateral"
           onClick={() => setAbierto(true)}
         >
-          <IconoMenu className="size-4.5" />
-          Menú
+          <IconoMenu className="size-5" />
         </Button>
       </header>
 
       {/* From 1024px: top bar with the breadcrumb. */}
-      <header className="sticky top-0 z-20 hidden h-12 items-center border-b border-line bg-panel px-8 lg:ml-60 lg:flex">
+      <header
+        className={cn(
+          'sticky top-0 z-20 hidden h-12 items-center border-b border-line bg-panel px-8 motion-safe:transition-[margin] motion-safe:duration-200 lg:flex',
+          plegada ? 'lg:ml-16' : 'lg:ml-48',
+        )}
+      >
         <nav aria-label="Ruta">
           <ol className="flex items-center gap-2 text-sm">
             {ruta.map((miga, i) => {
@@ -225,42 +277,43 @@ export function AppLayout({ usuario, onLogout }: Props) {
         inert={!escritorio && !abierto}
         className={cn(
           'fixed inset-y-0 left-0 z-40 flex w-72 max-w-[85vw] flex-col bg-rail text-rail-ink',
-          'transition-transform duration-200 ease-out lg:w-60 lg:max-w-none lg:translate-x-0',
+          'transition-[transform,width] duration-200 ease-out motion-reduce:transition-none lg:max-w-none lg:translate-x-0',
+          plegada ? 'lg:w-16' : 'lg:w-48',
           abierto ? 'translate-x-0' : '-translate-x-full',
         )}
       >
-        <div className="flex items-center justify-between gap-2 border-b border-rail-line px-4 py-3.5">
-          <Producto />
-          <Button variant="rail" icono className="lg:hidden" onClick={() => setAbierto(false)}>
+        <div
+          className={cn(
+            'flex items-center justify-between gap-2 border-b border-rail-line py-3.5',
+            plegada ? 'justify-center px-2' : 'px-4',
+          )}
+        >
+          <Producto plegada={plegada} />
+          <Button variant="rail" icono className="lg:hidden" aria-label="Cerrar menú" onClick={() => setAbierto(false)}>
             <IconoCerrar className="size-4.5" />
-            <span className="sr-only">Cerrar menú</span>
           </Button>
         </div>
 
-        <nav aria-label="Principal" className="flex-1 space-y-4 overflow-y-auto px-3 py-4">
-          {gruposVisibles.map((grupo) => (
+        <nav
+          aria-label="Principal"
+          className={cn('flex-1 space-y-4 overflow-x-hidden overflow-y-auto py-4', plegada ? 'px-2' : 'px-3')}
+        >
+          {gruposVisibles.map((grupo, i) => (
             <div key={grupo.etiqueta}>
-              <p className="px-2.5 pb-1 text-xs font-semibold tracking-wider text-rail-soft uppercase">{grupo.etiqueta}</p>
+              {plegada ? (
+                <>
+                  <p className="sr-only">{grupo.etiqueta}</p>
+                  {i > 0 && <hr aria-hidden="true" className="mx-2 mb-2 border-rail-line" />}
+                </>
+              ) : (
+                <p className="px-2.5 pb-1 text-xs font-semibold tracking-wider whitespace-nowrap text-rail-soft uppercase">
+                  {grupo.etiqueta}
+                </p>
+              )}
               <ul className="space-y-0.5">
                 {grupo.enlaces.map((enlace) => (
                   <li key={enlace.to}>
-                    <NavLink
-                      to={enlace.to}
-                      end={enlace.to === '/'}
-                      onClick={() => setAbierto(false)}
-                      className={({ isActive }) =>
-                        cn(
-                          // 44px touch rows in the drawer, 36px in the fixed sidebar.
-                          'relative flex min-h-11 items-center gap-2.5 rounded-control px-2.5 text-base font-medium transition-colors duration-150 lg:min-h-9',
-                          isActive
-                            ? 'bg-rail-active font-semibold text-white before:absolute before:inset-y-1.5 before:left-0 before:w-[3px] before:rounded-full before:bg-pastel'
-                            : 'text-rail-soft hover:bg-white/8 hover:text-rail-ink',
-                        )
-                      }
-                    >
-                      {enlace.icono}
-                      {enlace.label}
-                    </NavLink>
+                    <EnlaceLateral enlace={enlace} pathname={pathname} onIr={() => setAbierto(false)} plegada={plegada} />
                   </li>
                 ))}
               </ul>
@@ -268,27 +321,71 @@ export function AppLayout({ usuario, onLogout }: Props) {
           ))}
         </nav>
 
-        <div className="space-y-3 border-t border-rail-line px-4 py-3.5">
-          <div className="flex items-center gap-2.5">
-            <span
-              aria-hidden="true"
-              className="grid size-8 shrink-0 place-items-center rounded-control bg-rail-active text-sm font-semibold"
-            >
-              {iniciales(usuario.nombre)}
+        {/* Desktop only: folds the sidebar to its icons and back (the phone drawer has its own X). */}
+        <div className={cn('hidden border-t border-rail-line py-2 lg:block', plegada ? 'px-2' : 'px-3')}>
+          <button
+            type="button"
+            aria-label={plegada ? 'Desplegar menú' : 'Plegar menú'}
+            aria-expanded={!plegada}
+            aria-controls="panel-lateral"
+            title={plegada ? 'Desplegar menú' : undefined}
+            onClick={alternarPlegada}
+            className={cn(
+              'flex min-h-9 w-full items-center gap-2.5 rounded-control text-sm font-medium text-rail-soft transition-colors duration-150 hover:bg-white/8 hover:text-rail-ink',
+              plegada ? 'justify-center' : 'px-2.5',
+            )}
+          >
+            <IconoPanel className={cn('size-4.5 shrink-0', plegada && 'rotate-180')} />
+            <span aria-hidden="true" className={cn(plegada && 'sr-only')}>
+              Plegar menú
             </span>
-            <div className="min-w-0 leading-tight">
-              <p className="truncate text-base font-semibold">{usuario.nombre}</p>
-              {usuario.nombre !== rolVisible && <p className="truncate text-xs text-rail-soft">{rolVisible}</p>}
-            </div>
+          </button>
+        </div>
+
+        {/*
+          One line (S11, L13): the profile, then the owner's gear and the logout, right-aligned.
+          Universal symbols carry no visible label: aria-label and tooltip only.
+        */}
+        <div
+          data-perfil
+          className={cn(
+            'flex gap-1 border-t border-rail-line py-3',
+            plegada ? 'flex-col items-center px-2' : 'items-center pr-2 pl-4',
+          )}
+        >
+          <span
+            aria-hidden="true"
+            title={plegada ? `${usuario.nombre} · ${rolVisible}` : undefined}
+            className="grid size-8 shrink-0 place-items-center rounded-control bg-rail-active text-sm font-semibold"
+          >
+            {iniciales(usuario.nombre)}
+          </span>
+          <div className={cn('ml-1.5 min-w-0 flex-1 leading-tight', plegada && 'sr-only')}>
+            <p className="truncate text-base font-semibold">{usuario.nombre}</p>
+            {usuario.nombre !== rolVisible && <p className="truncate text-xs text-rail-soft">{rolVisible}</p>}
           </div>
-          <Button variant="rail" className="w-full" onClick={handleLogout} disabled={saliendo}>
-            <IconoSalir className="size-4.5" />
-            {saliendo ? 'Saliendo…' : 'Salir'}
-          </Button>
+          {usuario.rol === 'DUENIO' && (
+            <EngranajeConfiguracion onIr={() => setAbierto(false)} />
+          )}
+          <Tooltip texto={saliendo ? 'Saliendo…' : 'Salir'} alinear="fin">
+            <button
+              type="button"
+              className={cn(iconoPie, 'disabled:cursor-not-allowed disabled:opacity-50')}
+              aria-label={saliendo ? 'Saliendo…' : 'Salir'}
+              onClick={handleLogout}
+              disabled={saliendo}
+            >
+              <IconoSalir className="size-5" />
+            </button>
+          </Tooltip>
         </div>
       </aside>
 
-      <main id="contenido" tabIndex={-1} className="focus-visible:outline-none lg:pl-60">
+      <main id="contenido" tabIndex={-1} className={cn(
+          'focus-visible:outline-none motion-safe:transition-[padding] motion-safe:duration-200',
+          plegada ? 'lg:pl-16' : 'lg:pl-48',
+        )}
+      >
         <div className="mx-auto max-w-[80rem] px-3 py-4 sm:px-6 sm:py-5 lg:px-8 lg:py-6">
           <Outlet />
         </div>

@@ -18,15 +18,15 @@ public final class CalculadoraEquilibrio {
 
     /**
      * @param semanal     fixed costs per week, centavos
-     * @param diasAbiertos days the shop opens a week (1–7)
+     * @param diasAbiertos days the shop opens a week (0–7; 0 = closed all week: no per-day figure)
      * @param productos   active products in the order to name them; ties keep the first
      */
     public static PuntoEquilibrio calcular(long semanal, int diasAbiertos, List<ProductoEquilibrio> productos) {
         if (semanal < 0) {
             throw new IllegalArgumentException("Los costos fijos no pueden ser negativos");
         }
-        if (diasAbiertos < 1 || diasAbiertos > 7) {
-            throw new IllegalArgumentException("Los días abiertos tienen que ser entre 1 y 7");
+        if (diasAbiertos < 0 || diasAbiertos > 7) {
+            throw new IllegalArgumentException("Los días abiertos tienen que ser entre 0 y 7");
         }
         List<String> sinMargen = productos.stream().filter(p -> p.margenUnidad() == null)
                 .map(ProductoEquilibrio::nombre).toList();
@@ -61,7 +61,8 @@ public final class CalculadoraEquilibrio {
     private static EscenarioEquilibrio escenario(String producto, Long margen, long empanadas, int dias) {
         BigDecimal cantidad = BigDecimal.valueOf(empanadas);
         BigDecimal docenasSemana = cantidad.divide(DOCENA, 1, RoundingMode.HALF_UP);
-        BigDecimal docenasDia = cantidad.divide(DOCENA.multiply(BigDecimal.valueOf(dias)), 1, RoundingMode.HALF_UP);
+        BigDecimal docenasDia = dias == 0 ? null
+                : cantidad.divide(DOCENA.multiply(BigDecimal.valueOf(dias)), 1, RoundingMode.HALF_UP);
         return new EscenarioEquilibrio(producto, margen, empanadas, docenasSemana, docenasDia);
     }
 }

@@ -13,139 +13,298 @@
     --color-line:#ebdcc6; --color-line-strong:#9c8170; --color-ok:#2e6a2c; --color-ok-wash:#e5efda;
     --color-danger:#c8241c; --color-danger-wash:#fde7e2; --color-tan:#b07f5b; --color-mark:#ffe48a; --color-focus:#9a3412;
     --font-sans:"Inter Variable", ui-sans-serif, system-ui, sans-serif;
+    --text-xs:0.75rem; --text-sm:0.8125rem; --text-base:0.875rem; --text-lg:1rem; --text-xl:1.125rem; --text-2xl:1.375rem; --text-3xl:1.5rem; --text-input:1rem;
     --radius-panel:0.5rem; --radius-control:0.375rem;
     --shadow-popover:0 4px 12px -2px rgb(43 25 16 / 0.22);
     --shadow-dialog:0 24px 48px -12px rgb(43 25 16 / 0.4);
+    --ease-out-expo:cubic-bezier(0.16, 1, 0.3, 1);
   }
+  @keyframes aparecer { from { opacity:0; transform:translateY(-4px); } }
+  @keyframes pulse { 50% { opacity:.5; } }
   * { box-sizing:border-box; }
-  body { margin:0; width:1440px; background:var(--color-page); color:var(--color-ink); font-family:var(--font-sans); font-size:0.875rem; line-height:1.5; }
+  html { color-scheme:light; }
+  body { margin:0; width:1440px; background:var(--color-page); color:var(--color-ink); font-family:var(--font-sans); font-size:var(--text-base); line-height:1.5; -webkit-font-smoothing:antialiased; }
+  ::selection { background:var(--color-mark); color:var(--color-ink); }
   :focus-visible { outline:2px solid var(--color-focus); outline-offset:2px; }
+  [data-rail] :focus-visible { outline-color:var(--color-rail-ink); }
+  h1,h2,h3 { text-wrap:balance; margin:0; }
   main { padding:32px; }
-  h1 { font-size:1.375rem; font-weight:600; letter-spacing:-0.025em; margin:0 0 4px; }
-  h2 { font-size:1rem; font-weight:600; margin:0 0 12px; }
-  .sub { color:var(--color-soft); font-size:0.8125rem; margin:0 0 24px; }
+  .t-page { font-size:var(--text-2xl); line-height:1.3; font-weight:600; letter-spacing:-0.025em; }
+  .sub { color:var(--color-soft); font-size:var(--text-sm); line-height:1.45; margin:2px 0 20px; }
   section { background:var(--color-panel); border:1px solid var(--color-line); border-radius:var(--radius-panel); padding:16px; margin-bottom:12px; }
-  .src { color:var(--color-soft); font-size:0.75rem; }
-  .swatches { display:grid; grid-template-columns:repeat(8,1fr); gap:12px; }
-  .sw { border:1px solid var(--color-line); border-radius:var(--radius-control); overflow:hidden; background:var(--color-panel); }
-  .sw div { height:56px; border-bottom:1px solid var(--color-line); }
-  .sw p { margin:0; padding:6px 8px; font-size:0.75rem; line-height:1.4; }
-  .sw code { font-variant-numeric:tabular-nums; color:var(--color-soft); }
-  .type p { margin:0 0 8px; }
-  .row { display:flex; gap:12px; align-items:center; flex-wrap:wrap; }
+  section > h2 { font-size:var(--text-lg); line-height:1.4; font-weight:600; margin-bottom:12px; display:flex; gap:8px; align-items:baseline; }
+  .src { color:var(--color-soft); font-size:var(--text-xs); font-weight:400; }
+  code { font-family:inherit; font-variant-numeric:tabular-nums; }
   .grid2 { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
-  .space div { background:var(--color-pastel); height:16px; }
-  .rad { width:96px; height:56px; background:var(--color-wash); border:1px solid var(--color-line-strong); display:grid; place-items:center; font-size:0.75rem; }
-  .sh { width:200px; height:72px; background:var(--color-panel); border-radius:var(--radius-panel); display:grid; place-items:center; font-size:0.75rem; }
-  .btn { display:inline-flex; align-items:center; gap:6px; min-height:36px; padding:6px 14px; border-radius:var(--radius-control); font:inherit; font-weight:600; font-size:0.875rem; border:1px solid transparent; cursor:pointer; transition:background-color 150ms; }
-  .btn svg { width:16px; height:16px; }
-  .primary { background:var(--color-bordo); color:#ffffff; } .primary:hover { background:var(--color-bordo-strong); }
+  .grid3 { display:grid; grid-template-columns:repeat(3,1fr); gap:12px; }
+  .row { display:flex; gap:12px; align-items:center; flex-wrap:wrap; }
+  .dinero { font-variant-numeric:tabular-nums; }
+  svg.i { width:24px; height:24px; flex:none; fill:none; stroke:currentColor; stroke-width:1.75; stroke-linecap:round; stroke-linejoin:round; }
+
+  /* Swatches */
+  .swatches { display:grid; grid-template-columns:repeat(8,1fr); gap:12px; }
+  .sw { border:1px solid var(--color-line); border-radius:var(--radius-control); overflow:hidden; }
+  .sw div { height:56px; border-bottom:1px solid var(--color-line); }
+  .sw p { margin:0; padding:6px 8px; font-size:var(--text-xs); line-height:1.4; }
+  .sw code { color:var(--color-soft); }
+
+  /* Type, spacing, radius, shadow specimens */
+  .type p { margin:0 0 8px; display:flex; gap:16px; align-items:baseline; }
+  .type small { width:150px; flex:none; color:var(--color-soft); font-size:var(--text-xs); }
+  .space { display:grid; gap:6px; }
+  .space span { display:flex; gap:12px; align-items:center; font-size:var(--text-xs); color:var(--color-soft); }
+  .space i { display:block; height:16px; background:var(--color-pastel); }
+  .rad { width:104px; height:56px; background:var(--color-wash); border:1px solid var(--color-line-strong); display:grid; place-items:center; font-size:var(--text-xs); text-align:center; line-height:1.4; }
+  .sh { width:220px; height:72px; background:var(--color-panel); border-radius:var(--radius-panel); display:grid; place-items:center; font-size:var(--text-xs); }
+  .motion { width:220px; height:72px; background:var(--color-panel); border:1px solid var(--color-line); border-radius:var(--radius-panel); display:grid; place-items:center; font-size:var(--text-xs); animation:aparecer 200ms var(--ease-out-expo); }
+
+  /* Buttons */
+  .btn { display:inline-flex; align-items:center; justify-content:center; gap:6px; min-height:36px; padding:6px 14px; border-radius:var(--radius-control); font:inherit; font-size:var(--text-base); font-weight:600; border:1px solid transparent; cursor:pointer; transition:background-color 150ms, border-color 150ms; }
+  .btn svg.i { width:18px; height:18px; }
+  .btn.ico { min-width:36px; padding:0; }
+  .primary { background:var(--color-bordo); color:white; } .primary:hover { background:var(--color-bordo-strong); }
   .secondary { background:var(--color-panel); color:var(--color-ink); border-color:var(--color-line-strong); } .secondary:hover { background:var(--color-wash); }
   .ghost { background:transparent; color:var(--color-ink); } .ghost:hover { background:var(--color-wash); }
   .danger { background:var(--color-panel); color:var(--color-danger); border-color:var(--color-danger); } .danger:hover { background:var(--color-danger-wash); }
-  .dq { background:var(--color-panel); color:var(--color-danger); border-color:var(--color-line-strong); }
-  .rail { background:transparent; color:var(--color-rail-ink); border-color:var(--color-rail-line); }
+  .dq { background:var(--color-panel); color:var(--color-danger); border-color:var(--color-line-strong); } .dq:hover { border-color:var(--color-danger); background:var(--color-danger-wash); }
+  .rail { background:transparent; color:var(--color-rail-ink); border-color:var(--color-rail-line); } .rail:hover { background:rgb(255 255 255 / 0.1); }
   .btn[disabled] { opacity:.5; cursor:not-allowed; }
-  .railbox { background:var(--color-rail); padding:12px; border-radius:var(--radius-panel); display:flex; gap:12px; align-items:center; }
-  .railbox :focus-visible { outline-color:var(--color-rail-ink); }
-  .nav { color:var(--color-rail-soft); padding:0 10px; min-height:36px; display:flex; align-items:center; border-radius:var(--radius-control); }
-  .nav.on { background:var(--color-rail-active); color:#ffffff; font-weight:600; box-shadow:inset 3px 0 0 var(--color-pastel); }
-  label { display:block; font-size:0.8125rem; font-weight:600; margin-bottom:4px; }
-  input { font:inherit; font-size:1rem; min-height:38px; width:100%; padding:0 12px; border:1px solid var(--color-line-strong); border-radius:var(--radius-control); background:var(--color-panel); color:var(--color-ink); }
+
+  /* Tooltip */
+  .tip { position:relative; display:inline-flex; }
+  .tip > span { position:absolute; bottom:100%; right:0; margin-bottom:6px; width:max-content; max-width:18rem; background:var(--color-ink); color:white; font-size:var(--text-xs); font-weight:600; line-height:1.4; padding:4px 8px; border-radius:var(--radius-control); box-shadow:var(--shadow-popover); opacity:0; visibility:hidden; transition:opacity 150ms; }
+  .tip:hover > span, .tip:has(:focus-visible) > span, .tip.show > span { opacity:1; visibility:visible; }
+
+  /* Rail */
+  .railbox { background:var(--color-rail); padding:12px; border-radius:var(--radius-panel); width:240px; display:grid; gap:2px; }
+  .nav { position:relative; display:flex; align-items:center; gap:10px; min-height:36px; padding:0 10px; border-radius:var(--radius-control); color:var(--color-rail-soft); font-weight:500; text-decoration:none; transition:background-color 150ms; }
+  .nav svg.i { width:20px; height:20px; }
+  .nav:hover { background:rgb(255 255 255 / 0.08); color:var(--color-rail-ink); }
+  .nav.on { background:var(--color-rail-active); color:white; font-weight:600; }
+  .nav.on::before { content:""; position:absolute; top:6px; bottom:6px; left:0; width:3px; border-radius:9999px; background:var(--color-pastel); }
+  .railfoot { border-top:1px solid var(--color-rail-line); margin-top:8px; padding-top:8px; display:flex; justify-content:space-between; align-items:center; color:var(--color-rail-ink); }
+
+  /* Sub-tabs */
+  .tabs { border-bottom:1px solid var(--color-line); margin-bottom:16px; }
+  .tabs ul { list-style:none; margin:0 0 -1px; padding:0; display:flex; gap:4px; }
+  .tabs a { display:inline-flex; align-items:center; min-height:36px; padding:0 12px; border-bottom:2px solid transparent; color:var(--color-soft); font-weight:600; text-decoration:none; transition:color 150ms, border-color 150ms; }
+  .tabs a:hover { color:var(--color-ink); border-color:var(--color-line-strong); }
+  .tabs a[aria-current="page"] { color:var(--color-ink); border-color:var(--color-bordo); }
+
+  /* Fields */
+  label { display:block; font-size:var(--text-sm); line-height:1.45; font-weight:600; margin-bottom:4px; }
+  input { font:inherit; font-size:var(--text-input); line-height:1.4; min-height:38px; width:100%; padding:0 12px; border:1px solid var(--color-line-strong); border-radius:var(--radius-control); background:var(--color-panel); color:var(--color-ink); transition:border-color 150ms; accent-color:var(--color-bordo); caret-color:var(--color-bordo); }
   input:hover { border-color:var(--color-soft); } input:focus-visible { border-color:var(--color-accent); }
-  .hint { color:var(--color-soft); font-size:0.8125rem; margin:4px 0 0; } .err { color:var(--color-danger); font-size:0.8125rem; margin:4px 0 0; }
-  .pill { display:inline-flex; align-items:center; gap:6px; border-radius:9999px; padding:2px 8px; font-size:0.75rem; font-weight:600; }
+  input:disabled { background:var(--color-wash); color:var(--color-soft); cursor:not-allowed; }
+  .hint, .err { font-size:var(--text-sm); line-height:1.45; margin:4px 0 0; } .hint { color:var(--color-soft); } .err { color:var(--color-danger); }
+
+  /* Pills */
+  .pill { display:inline-flex; align-items:center; gap:6px; border-radius:9999px; padding:2px 8px; font-size:var(--text-xs); line-height:1.4; font-weight:600; white-space:nowrap; }
   .pill i { width:6px; height:6px; border-radius:9999px; background:currentColor; }
   .ok { background:var(--color-ok-wash); color:var(--color-ok); } .off { background:var(--color-wash); color:var(--color-soft); } .aviso { background:var(--color-accent-wash); color:var(--color-accent); } .ej { background:var(--color-pastel); color:var(--color-bordo); }
-  .alert { display:flex; gap:10px; background:var(--color-danger-wash); border:1px solid var(--color-danger); color:var(--color-danger); border-radius:var(--radius-control); padding:10px 12px; }
-  .alert svg { width:18px; height:18px; flex:none; margin-top:2px; }
+
+  /* KPI */
+  .kpi { background:var(--color-panel); border:1px solid var(--color-line); border-radius:var(--radius-panel); padding:16px; }
+  .kpi header { display:flex; justify-content:space-between; gap:8px; align-items:flex-start; }
+  .kpi header p { margin:0; font-size:var(--text-xs); line-height:1.4; font-weight:600; letter-spacing:0.05em; text-transform:uppercase; color:var(--color-soft); }
+  .kpi header span { color:var(--color-accent); }
+  .kpi .fig { margin:6px 0 0; font-size:var(--text-3xl); line-height:1.25; font-weight:600; letter-spacing:-0.025em; }
+  .kpi .det { margin:2px 0 0; font-size:var(--text-sm); line-height:1.45; color:var(--color-soft); }
+  .bars { display:flex; align-items:flex-end; gap:6px; height:40px; margin-top:10px; }
+  .bars i { flex:1; background:var(--color-tan); border-radius:2px 2px 0 0; } .bars i:last-child { background:var(--color-bordo); }
+
+  /* Alert */
+  .alert { display:flex; align-items:flex-start; gap:10px; background:var(--color-danger-wash); border:1px solid var(--color-danger); color:var(--color-danger); border-radius:var(--radius-control); padding:10px 12px; }
+  .alert svg.i { width:18px; height:18px; margin-top:2px; }
+
+  /* Table */
+  .tbl { border:1px solid var(--color-line); border-radius:var(--radius-panel); overflow:hidden; }
   table { border-collapse:collapse; width:100%; }
-  th { background:var(--color-pastel); color:var(--color-soft); font-size:0.75rem; text-transform:uppercase; letter-spacing:0.05em; text-align:left; padding:8px 12px; }
-  td { padding:12px; border-top:1px solid var(--color-line); }
-  .num { text-align:right; font-variant-numeric:tabular-nums; }
-  .empty { border:1px dashed var(--color-line-strong); border-radius:var(--radius-panel); padding:24px; text-align:center; }
-  @media (prefers-reduced-motion: reduce) { * { transition-duration:0.01ms !important; } }
+  th { background:var(--color-pastel); color:var(--color-soft); font-size:var(--text-xs); line-height:1.4; font-weight:600; text-transform:uppercase; letter-spacing:0.05em; text-align:right; padding:8px 12px; border-bottom:1px solid var(--color-line); white-space:nowrap; }
+  td { padding:12px; text-align:right; white-space:nowrap; }
+  th.id, td.id { text-align:left; width:100%; }
+  tbody { border-top:1px solid var(--color-line); transition:background-color 150ms; } thead + tbody { border-top:0; }
+  tbody:hover { background:rgb(246 227 200 / 0.45); }
+  mark { background:var(--color-mark); color:var(--color-ink); padding:0 2px; border-radius:2px; }
+
+  /* Skeleton */
+  .sk { background:var(--color-wash); border-radius:var(--radius-control); animation:pulse 2s cubic-bezier(0.4,0,0.6,1) infinite; }
+
+  /* Dialog (static rendering) */
+  .backdrop { background:rgb(43 25 16 / 0.5); border-radius:var(--radius-panel); padding:32px; display:grid; place-items:center; }
+  .dialog { width:512px; background:var(--color-panel); border-radius:var(--radius-panel); box-shadow:var(--shadow-dialog); overflow:hidden; animation:aparecer 200ms var(--ease-out-expo); }
+  .dialog header { display:flex; justify-content:space-between; align-items:flex-start; gap:12px; padding:12px 20px; border-bottom:1px solid var(--color-line); }
+  .dialog header h3 { font-size:var(--text-xl); line-height:1.35; font-weight:600; letter-spacing:-0.025em; }
+  .dialog header p { margin:2px 0 0; font-size:var(--text-sm); line-height:1.45; color:var(--color-soft); }
+  .dialog .body { padding:16px 20px; display:grid; gap:12px; }
+  .dialog footer { display:flex; justify-content:space-between; align-items:center; gap:10px; padding:12px 20px; border-top:1px solid var(--color-line); }
+  .total { font-size:var(--text-3xl); line-height:1.25; font-weight:600; letter-spacing:-0.025em; }
+
+  /* Empty state */
+  .empty { display:flex; flex-direction:column; align-items:center; text-align:center; gap:10px; border:1px dashed var(--color-line-strong); border-radius:var(--radius-panel); background:var(--color-panel); padding:32px; }
+  .empty h3 { font-size:var(--text-lg); line-height:1.4; font-weight:600; }
+  .empty p { margin:0; color:var(--color-soft); max-width:65ch; }
+
+  @media (prefers-reduced-motion: reduce) { *, ::before, ::after { animation-duration:0.01ms !important; animation-iteration-count:1 !important; transition-duration:0.01ms !important; } }
 </style>
 </head>
 <body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+  <symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 3.5 2.5 20h19L12 3.5Z"/><path d="M12 10v4.5M12 17.5h.01"/></symbol>
+  <symbol id="i-ban" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m5.6 5.6 12.8 12.8"/></symbol>
+  <symbol id="i-filter" viewBox="0 0 24 24"><path d="M4 5h16l-6 7.5V19l-4-2v-4.5L4 5Z"/></symbol>
+  <symbol id="i-print" viewBox="0 0 24 24"><path d="M7 9V3h10v6"/><rect x="3" y="9" width="18" height="8" rx="1.5"/><path d="M7 14h10v7H7z"/></symbol>
+  <symbol id="i-cash" viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="12" rx="1.5"/><circle cx="12" cy="12" r="2.5"/></symbol>
+  <symbol id="i-cart" viewBox="0 0 24 24"><path d="M3 4h2l2.4 11h11.2L21 8H7"/><circle cx="9.5" cy="19.5" r="1.25"/><circle cx="17" cy="19.5" r="1.25"/></symbol>
+  <symbol id="i-box" viewBox="0 0 24 24"><path d="M3.5 7.5 12 3l8.5 4.5v9L12 21l-8.5-4.5v-9Z"/><path d="M3.5 7.5 12 12l8.5-4.5M12 12v9"/></symbol>
+  <symbol id="i-home" viewBox="0 0 24 24"><path d="M4 10.5 12 4l8 6.5V20h-5v-6H9v6H4v-9.5Z"/></symbol>
+  <symbol id="i-list" viewBox="0 0 24 24"><path d="M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01"/></symbol>
+  <symbol id="i-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/></symbol>
+  <symbol id="i-sort" viewBox="0 0 24 24"><path d="M12 5v14M6 13l6 6 6-6"/></symbol>
+</svg>
 <main>
-  <h1>Sistema de diseño · La Casa de las Empanadas</h1>
-  <p class="sub">Leído de <code>frontend/src/index.css</code>, <code>DESIGN.md</code> y <code>frontend/src/shared/ui/*</code> el 20/11/2026. Solo valores encontrados en esas fuentes.</p>
+  <h1 class="t-page">Sistema de diseño · La Casa de las Empanadas</h1>
+  <p class="sub">Leído de <code>frontend/src/index.css</code> y <code>frontend/src/shared/ui/*</code> el 22/11/2026. Solo valores encontrados en esas fuentes · solo tema claro.</p>
 
   <section aria-labelledby="c">
-    <h2 id="c">Colores <span class="src">frontend/src/index.css · @theme (24)</span></h2>
+    <h2 id="c">Colores <span class="src">frontend/src/index.css · @theme · 24 tokens</span></h2>
     <div class="swatches" id="sw"></div>
   </section>
 
   <div class="grid2">
     <section aria-labelledby="t" class="type">
-      <h2 id="t">Tipografía <span class="src">--font-sans · Inter Variable, ui-sans-serif, system-ui</span></h2>
-      <p style="font-size:1.5rem;font-weight:600;letter-spacing:-0.025em;line-height:1.25;font-variant-numeric:tabular-nums">3xl 24px · $ 35.000</p>
-      <p style="font-size:1.375rem;font-weight:600;letter-spacing:-0.025em;line-height:1.3">2xl 22px · Título de página</p>
-      <p style="font-size:1.125rem;font-weight:600;line-height:1.35">xl 18px · Título de diálogo</p>
-      <p style="font-size:1rem;font-weight:600;line-height:1.4">lg 16px · Título de panel</p>
-      <p style="font-size:0.875rem;line-height:1.5">base 14px · Texto, celdas y botones</p>
-      <p style="font-size:0.8125rem;line-height:1.45;color:var(--color-soft)">sm 13px · Texto secundario, ayudas</p>
-      <p style="font-size:0.75rem;font-weight:600;letter-spacing:0.05em;text-transform:uppercase;color:var(--color-soft)">xs 12px · Encabezado de columna</p>
-      <p style="font-size:1rem;line-height:1.4">input 16px · Campos de formulario</p>
+      <h2 id="t">Tipografía <span class="src">--font-sans · "Inter Variable", ui-sans-serif, system-ui, sans-serif</span></h2>
+      <p><small>3xl · 24 / 1.25 · 600</small><span class="dinero" style="font-size:var(--text-3xl);line-height:1.25;font-weight:600;letter-spacing:-0.025em">$ 35.000</span></p>
+      <p><small>2xl · 22 / 1.3 · 600</small><span style="font-size:var(--text-2xl);line-height:1.3;font-weight:600;letter-spacing:-0.025em">Título de página</span></p>
+      <p><small>xl · 18 / 1.35 · 600</small><span style="font-size:var(--text-xl);line-height:1.35;font-weight:600;letter-spacing:-0.025em">Título de diálogo</span></p>
+      <p><small>lg · 16 / 1.4 · 600</small><span style="font-size:var(--text-lg);line-height:1.4;font-weight:600">Título de panel</span></p>
+      <p><small>base · 14 / 1.5 · 400</small><span style="font-size:var(--text-base);line-height:1.5">Texto, celdas, botones y navegación</span></p>
+      <p><small>sm · 13 / 1.45 · 400</small><span style="font-size:var(--text-sm);line-height:1.45;color:var(--color-soft)">Texto secundario y ayudas</span></p>
+      <p><small>xs · 12 / 1.4 · 600</small><span style="font-size:var(--text-xs);line-height:1.4;font-weight:600;letter-spacing:0.05em;text-transform:uppercase;color:var(--color-soft)">Encabezado de columna</span></p>
+      <p><small>input · 16 / 1.4 · 400</small><span style="font-size:var(--text-input);line-height:1.4">Campos de formulario</span></p>
+      <p style="margin:0"><small>body teléfono · 15 / 1.5</small><span style="font-size:0.9375rem;line-height:1.5">Cuerpo por debajo de 640px</span></p>
     </section>
+
     <section aria-labelledby="sp">
-      <h2 id="sp">Espaciado, radios y sombras <span class="src">DESIGN.md · index.css</span></h2>
-      <div class="space" style="display:grid;gap:6px;margin-bottom:16px">
-        <div style="width:4px"></div><div style="width:8px"></div><div style="width:12px"></div><div style="width:16px"></div><div style="width:24px"></div>
-        <p class="src" style="margin:0">xs 4 · sm 8 · md 12 · lg 16 · xl 24</p>
+      <h2 id="sp">Espaciado, radios, sombras y movimiento <span class="src">shared/ui/* · index.css</span></h2>
+      <div class="space" style="margin-bottom:16px">
+        <span><i style="width:4px"></i>1 · 4px</span><span><i style="width:6px"></i>1.5 · 6px</span><span><i style="width:8px"></i>2 · 8px</span>
+        <span><i style="width:10px"></i>2.5 · 10px</span><span><i style="width:12px"></i>3 · 12px</span><span><i style="width:14px"></i>3.5 · 14px</span>
+        <span><i style="width:16px"></i>4 · 16px</span><span><i style="width:20px"></i>5 · 20px</span><span><i style="width:32px"></i>8 · 32px</span>
       </div>
       <div class="row" style="margin-bottom:16px">
-        <div class="rad" style="border-radius:0.375rem">control 6px</div>
-        <div class="rad" style="border-radius:0.5rem">panel 8px</div>
-        <div class="rad" style="border-radius:9999px">full</div>
+        <div class="rad" style="border-radius:var(--radius-control)">--radius-control<br>0.375rem</div>
+        <div class="rad" style="border-radius:var(--radius-panel)">--radius-panel<br>0.5rem</div>
+        <div class="rad" style="border-radius:9999px">rounded-full</div>
       </div>
-      <div class="row">
+      <div class="row" style="margin-bottom:16px">
         <div class="sh" style="box-shadow:var(--shadow-popover)">--shadow-popover</div>
         <div class="sh" style="box-shadow:var(--shadow-dialog)">--shadow-dialog</div>
       </div>
+      <div class="row"><div class="motion">--animate-aparecer · 200ms<br>--ease-out-expo</div><span class="src">Transiciones de color 150ms · reduce-motion → 0.01ms</span></div>
     </section>
   </div>
 
   <section aria-labelledby="b">
-    <h2 id="b">Botones <span class="src">shared/ui/botonClases.ts</span></h2>
+    <h2 id="b">Botones y tooltip <span class="src">botonClases.ts · Button.tsx · Tooltip.tsx</span></h2>
     <div class="row">
-      <button class="btn primary"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Nueva compra</button>
-      <button class="btn secondary">Filtros</button>
-      <button class="btn ghost">Limpiar filtros</button>
-      <button class="btn danger">Anular</button>
-      <button class="btn dq" aria-label="Anular compra CO-12"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m5.6 5.6 12.8 12.8"/></svg></button>
+      <button class="btn primary"><svg class="i"><use href="#i-plus"/></svg>Nuevo pedido</button>
+      <button class="btn secondary"><svg class="i"><use href="#i-filter"/></svg>Filtros</button>
+      <button class="btn ghost">Limpiar</button>
+      <button class="btn danger"><svg class="i"><use href="#i-ban"/></svg>Anular</button>
+      <span class="tip show"><button class="btn dq ico" aria-label="Anular pedido 12"><svg class="i"><use href="#i-ban"/></svg></button><span aria-hidden="true">Anular pedido 12</span></span>
+      <span class="tip"><button class="btn secondary ico" aria-label="Imprimir comanda"><svg class="i"><use href="#i-print"/></svg></button><span aria-hidden="true">Imprimir comanda</span></span>
       <button class="btn primary" disabled>Guardando…</button>
-      <div class="railbox" data-rail>
-        <span class="nav on">Compras</span><span class="nav">Insumos</span>
-        <button class="btn rail">Salir</button>
-      </div>
     </div>
   </section>
 
-  <div class="grid2">
-    <section aria-labelledby="f">
-      <h2 id="f">Campos, estados y alertas <span class="src">controlClases.ts · Field.tsx · Insignia.tsx · Alert.tsx</span></h2>
-      <div class="grid2">
-        <div><label for="a">Proveedor</label><input id="a" value="Molino San José"><p class="hint">Escribí el nombre como figura en la factura.</p></div>
-        <div><label for="b2">Cantidad</label><input id="b2" aria-invalid="true" style="border-color:var(--color-danger)" value="0"><p class="err">Escribí una cantidad mayor a 0.</p></div>
-      </div>
-      <div class="row" style="margin:12px 0">
+  <div class="grid3">
+    <section aria-labelledby="nv">
+      <h2 id="nv">Barra lateral <span class="src">AppLayout.tsx</span></h2>
+      <nav class="railbox" data-rail aria-label="Principal">
+        <a class="nav on" href="#" aria-current="page"><svg class="i"><use href="#i-home"/></svg>Inicio</a>
+        <a class="nav" href="#"><svg class="i"><use href="#i-list"/></svg>Pedidos</a>
+        <a class="nav" href="#"><svg class="i"><use href="#i-cart"/></svg>Compras</a>
+        <a class="nav" href="#"><svg class="i"><use href="#i-box"/></svg>Insumos</a>
+        <div class="railfoot"><span>Dueño</span><button class="btn rail ico" aria-label="Configuración"><svg class="i" style="width:20px;height:20px"><use href="#i-gear"/></svg></button></div>
+      </nav>
+    </section>
+
+    <section aria-labelledby="pt" style="grid-column:span 2">
+      <h2 id="pt">Pestañas, estados y alerta <span class="src">SubPestanias.tsx · Insignia.tsx · Alert.tsx</span></h2>
+      <nav class="tabs" aria-label="Secciones de Insumos"><ul>
+        <li><a href="#" aria-current="page">Insumos</a></li><li><a href="#">Movimientos</a></li><li><a href="#">Recetas</a></li>
+      </ul></nav>
+      <div class="row" style="margin-bottom:12px">
         <span class="pill ok"><i></i>Vigente</span><span class="pill off"><i></i>Anulada</span><span class="pill aviso"><i></i>Incompleto</span><span class="pill ej">Datos de ejemplo</span>
       </div>
-      <div class="alert" role="alert"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" aria-hidden="true"><path d="M12 3.5 2.5 20h19L12 3.5Z"/><path d="M12 10v4.5M12 17.5h.01"/></svg><div>No se guardó la compra. Revisá la conexión y tocá “Reintentar”.</div></div>
+      <div class="alert" role="alert"><svg class="i"><use href="#i-alert"/></svg><div>No se guardó el pedido. Revisá la conexión y tocá “Reintentar”.</div></div>
     </section>
-    <section aria-labelledby="tb">
-      <h2 id="tb">Tabla y estado vacío <span class="src">DESIGN.md · EmptyState.tsx</span></h2>
-      <table><thead><tr><th>Producto</th><th class="num">Stock</th><th class="num">Precio</th></tr></thead>
-        <tbody><tr><td>Carne suave</td><td class="num">46 u</td><td class="num">$ 1.500</td></tr><tr><td>Lomo</td><td class="num">0 u</td><td class="num">$ 2.000</td></tr></tbody></table>
-      <div class="empty" style="margin-top:12px"><p style="font-size:1rem;font-weight:600;margin:0">Todavía no hay compras</p><p style="color:var(--color-soft);margin:4px 0 0">Cargá la primera compra para ver el gasto del mes.</p></div>
+  </div>
+
+  <div class="grid3">
+    <div class="kpi">
+      <header><p>Ventas del mes</p><span><svg class="i"><use href="#i-cash"/></svg></span></header>
+      <p class="fig dinero">$ 1.284.500</p>
+      <p class="det">+12% que octubre</p>
+      <div class="bars" aria-hidden="true"><i style="height:55%"></i><i style="height:70%"></i><i style="height:62%"></i><i style="height:90%"></i></div>
+    </div>
+    <div class="kpi">
+      <header><p>Pedidos de hoy</p><span><svg class="i"><use href="#i-list"/></svg></span></header>
+      <p class="fig dinero">48</p>
+      <p class="det">6 en preparación</p>
+    </div>
+    <div class="kpi" role="status" aria-live="polite">
+      <span style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)">Cargando indicador</span>
+      <div aria-hidden="true">
+        <div class="sk" style="height:14px;width:45%"></div>
+        <div class="sk" style="height:30px;width:70%;margin-top:10px"></div>
+        <div class="sk" style="height:14px;width:35%;margin-top:8px"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="grid2" style="margin-top:12px">
+    <section aria-labelledby="f">
+      <h2 id="f">Campos y tabla <span class="src">controlClases.ts · Field.tsx · Tabla.tsx</span></h2>
+      <div class="grid3" style="margin-bottom:16px">
+        <div><label for="a">Proveedor</label><input id="a" value="Molino San José" aria-describedby="a-h"><p class="hint" id="a-h">Como figura en la factura.</p></div>
+        <div><label for="b2">Cantidad</label><input id="b2" aria-invalid="true" aria-describedby="b2-e" style="border-color:var(--color-danger)" value="0"><p class="err" id="b2-e">Escribí una cantidad mayor a 0.</p></div>
+        <div><label for="c3">Código</label><input id="c3" value="CO-12" disabled></div>
+      </div>
+      <div class="tbl"><table>
+        <thead><tr><th class="id" scope="col">Producto</th><th scope="col" aria-sort="descending">Stock <svg class="i" style="width:14px;height:14px;vertical-align:-2px"><use href="#i-sort"/></svg></th><th scope="col">Costo</th><th scope="col">Estado</th></tr></thead>
+        <tbody><tr><td class="id">Carne suave</td><td class="dinero">46 u</td><td class="dinero"><mark>$ 1.500</mark></td><td><span class="pill ok"><i></i>Vigente</span></td></tr></tbody>
+        <tbody><tr><td class="id">Jamón y queso</td><td class="dinero">12 u</td><td class="dinero">$ 1.350</td><td><span class="pill aviso"><i></i>Incompleto</span></td></tr></tbody>
+        <tbody><tr><td class="id">Lomo</td><td class="dinero">0 u</td><td class="dinero">$ 2.000</td><td><span class="pill off"><i></i>Anulada</span></td></tr></tbody>
+      </table></div>
+    </section>
+
+    <section aria-labelledby="dl">
+      <h2 id="dl">Diálogo y estado vacío <span class="src">Dialog.tsx · EmptyState.tsx</span></h2>
+      <div class="backdrop">
+        <div class="dialog" role="dialog" aria-labelledby="dlt" aria-describedby="dld">
+          <header><div><h3 id="dlt">Cobrar pedido 12</h3><p id="dld">Mesa 4 · 3 docenas</p></div>
+            <span class="tip"><button class="btn ghost ico" aria-label="Cerrar" style="margin:-4px -8px 0 0"><svg class="i" style="width:18px;height:18px"><use href="#i-x"/></svg></button><span aria-hidden="true">Cerrar</span></span></header>
+          <div class="body"><div><label for="m">Monto recibido</label><input id="m" class="dinero" value="$ 40.000"></div></div>
+          <footer><span class="total dinero">$ 35.000</span><div class="row" style="gap:8px"><button class="btn secondary">Cancelar</button><button class="btn primary"><svg class="i"><use href="#i-cash"/></svg>Cobrar</button></div></footer>
+        </div>
+      </div>
+      <div class="empty" style="margin-top:12px">
+        <span style="color:var(--color-accent)"><svg class="i" style="width:32px;height:32px"><use href="#i-cart"/></svg></span>
+        <h3>Todavía no hay compras</h3>
+        <p>Cargá la primera compra para ver el gasto del mes.</p>
+        <button class="btn primary" style="margin-top:4px"><svg class="i"><use href="#i-plus"/></svg>Nueva compra</button>
+      </div>
     </section>
   </div>
 </main>
 <script>
   const t=[["page","#faf0e2"],["panel","#fffcf7"],["wash","#f6e3c8"],["pastel","#f0d2a8"],["ink","#2b1910"],["soft","#6a5244"],["bordo","#7a1c08"],["bordo-strong","#541203"],["accent","#9a3412"],["accent-wash","#f9e3d8"],["rail","#541203"],["rail-ink","#fbefe2"],["rail-soft","#e6c3ab"],["rail-line","#7d3220"],["rail-active","#74230f"],["line","#ebdcc6"],["line-strong","#9c8170"],["ok","#2e6a2c"],["ok-wash","#e5efda"],["danger","#c8241c"],["danger-wash","#fde7e2"],["tan","#b07f5b"],["mark","#ffe48a"],["focus","#9a3412"]];
   document.getElementById('sw').innerHTML=t.map(([n,v])=>`<div class="sw"><div style="background:${v}"></div><p><strong>--color-${n}</strong><br><code>${v}</code></p></div>`).join('');
+  document.querySelectorAll('.tip').forEach(el=>el.addEventListener('keydown',e=>{ if(e.key==='Escape'){ const s=el.querySelector(':scope > span'); s.style.display='none'; el.addEventListener('focusout',()=>{s.style.display='';},{once:true}); }}));
 </script>
 </body>
 </html>

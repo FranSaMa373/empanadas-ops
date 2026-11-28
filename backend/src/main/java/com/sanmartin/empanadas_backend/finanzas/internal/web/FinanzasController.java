@@ -2,7 +2,6 @@ package com.sanmartin.empanadas_backend.finanzas.internal.web;
 
 import com.sanmartin.empanadas_backend.finanzas.internal.application.EstadoCostoFijo;
 import com.sanmartin.empanadas_backend.finanzas.internal.application.FinanzasService;
-import com.sanmartin.empanadas_backend.finanzas.internal.application.query.ConfiguracionFinanzas;
 import com.sanmartin.empanadas_backend.finanzas.internal.application.query.CostoFijoDetalle;
 import com.sanmartin.empanadas_backend.finanzas.internal.application.query.CostoFijoFila;
 import com.sanmartin.empanadas_backend.finanzas.internal.application.query.EquilibrioVista;
@@ -15,7 +14,7 @@ import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
 
-/** Fixed costs, their totals, days open and break-even. Owner only. */
+/** Fixed costs, their totals and break-even (days open come from pedidos' opening hours). Owner only. */
 @RestController
 @RequestMapping("/api/finanzas")
 @RequiredArgsConstructor
@@ -76,18 +75,6 @@ public class FinanzasController {
     @GetMapping("/resumen")
     public ResumenCostosFijos resumen() {
         return service.resumen();
-    }
-
-    // ---------- days open ----------
-
-    @GetMapping("/configuracion")
-    public ConfiguracionFinanzas configuracion() {
-        return service.configuracion();
-    }
-
-    @PutMapping("/configuracion")
-    public ConfiguracionFinanzas actualizarConfiguracion(@Valid @RequestBody ConfiguracionFinanzasRequest request) {
-        return service.actualizarDiasAbiertos(request.diasAbiertos());
     }
 
     // ---------- break-even ----------

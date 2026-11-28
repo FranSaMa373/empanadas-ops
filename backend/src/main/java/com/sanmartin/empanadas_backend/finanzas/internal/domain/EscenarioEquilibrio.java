@@ -11,7 +11,7 @@ import java.math.BigDecimal;
  * @param margenUnidad    its margin per empanada in centavos; null when there are no fixed costs
  * @param empanadasSemana fixed costs ÷ margin, rounded up to whole empanadas
  * @param docenasSemana   empanadas ÷ 12, one decimal (HALF_UP)
- * @param docenasDia      empanadas ÷ 12 ÷ days open, one decimal (HALF_UP)
+ * @param docenasDia      empanadas ÷ 12 ÷ days open, one decimal (HALF_UP); null when no day opens
  */
 public record EscenarioEquilibrio(String producto, Long margenUnidad, @NotNull Long empanadasSemana,
-                                  @NotNull BigDecimal docenasSemana, @NotNull BigDecimal docenasDia) { }
+                                  @NotNull BigDecimal docenasSemana, BigDecimal docenasDia) { }

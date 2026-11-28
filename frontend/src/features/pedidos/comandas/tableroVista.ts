@@ -1,0 +1,81 @@
+import type { EstadoPedido, PedidoLineaVista, PedidoVista } from './comandasApi'
+
+/** One column of the Pedidos board (S13, L18): one per preparation state, left to right. */
+export type ColumnaTablero = 'TOMADO' | 'EN_PREPARACION' | 'PARA_RETIRAR' | 'RETIRADO' | 'CANCELADO'
+
+/** Dot tone of each column head (never color alone: the name and the count go with it). */
+export type TonoColumna = 'quieto' | 'atento' | 'listo' | 'fuera'
+
+export const COLUMNAS: readonly { id: ColumnaTablero; titulo: string; tono: TonoColumna }[] = [
+  { id: 'TOMADO', titulo: 'Pendiente', tono: 'quieto' },
+  { id: 'EN_PREPARACION', titulo: 'En preparación', tono: 'atento' },
+  { id: 'PARA_RETIRAR', titulo: 'Para retirar / En camino', tono: 'listo' },
+  { id: 'RETIRADO', titulo: 'Entregado', tono: 'quieto' },
+  { id: 'CANCELADO', titulo: 'Cancelado', tono: 'fuera' },
+]
+
+/**
+ * What dropping a card of `origen` on `destino` does, or null when that move is not allowed. Orders
+ * only move one column forward, as the backend allows: Pendiente → En preparación prints the
+ * comanda, En preparación → Para retirar marks it ready, Para retirar → Entregado hands it over.
+ */
+export type Movimiento = 'imprimir' | 'listo' | 'retirado'
+
+export function movimiento(origen: ColumnaTablero, destino: ColumnaTablero): Movimiento | null {
+  if (origen === 'TOMADO' && destino === 'EN_PREPARACION') return 'imprimir'
+  if (origen === 'EN_PREPARACION' && destino === 'PARA_RETIRAR') return 'listo'
+  if (origen === 'PARA_RETIRAR' && destino === 'RETIRADO') return 'retirado'
+  return null
+}
+
+/** EN_CAMINO exists in the model but nothing moves there yet (S4): it would still be in preparation. */
+export function columnaDe(estado: EstadoPedido): ColumnaTablero {
+  return estado === 'EN_CAMINO' ? 'EN_PREPARACION' : estado
+}
+
+/**
+ * The orders of each column, keeping the backend's order (inside each state, by when it is due), so
+ * each column reads top-down by how soon it goes out. Cancelled ones only when asked for.
+ */
+export function repartir(
+  pedidos: readonly PedidoVista[],
+  conCancelados: boolean,
+): { id: ColumnaTablero; titulo: string; tono: TonoColumna; pedidos: PedidoVista[] }[] {
+  return COLUMNAS.filter((c) => conCancelados || c.id !== 'CANCELADO').map((c) => ({
+    ...c,
+    pedidos: pedidos.filter((p) => columnaDe(p.estado) === c.id),
+  }))
+}
+
+/** KPI tiles over the board, computed from tonight's list. Amounts in centavos. */
+export type ResumenNoche = {
+  /** Not picked up and not cancelled. */
+  abiertos: number
+  /** Sum of the totals of every order not cancelled. */
+  vendido: number
+  /** Sum of the totals not paid yet, cancelled excluded. */
+  porCobrar: number
+}
+
+export function resumenNoche(pedidos: readonly PedidoVista[]): ResumenNoche {
+  const vigentes = pedidos.filter((p) => p.estado !== 'CANCELADO')
+  return {
+    abiertos: vigentes.filter((p) => p.estado !== 'RETIRADO').length,
+    vendido: vigentes.reduce((suma, p) => suma + p.total, 0),
+    porCobrar: vigentes.filter((p) => p.pago === 'SIN_PAGAR').reduce((suma, p) => suma + p.total, 0),
+  }
+}
+
+/** One short line of the card: "3× Carne · horno" (oven count circled on screen) or "2× JyQ · frita". */
+export type RenglonCorto = { clave: string; cantidad: number; gusto: string; nombre: string; horno: boolean }
+
+export function renglonesCortos(lineas: readonly PedidoLineaVista[]): RenglonCorto[] {
+  return lineas.flatMap((l) => [
+    ...(l.horno > 0
+      ? [{ clave: `${l.productoId}h`, cantidad: l.horno, gusto: l.nombreCorto, nombre: l.nombre, horno: true }]
+      : []),
+    ...(l.frita > 0
+      ? [{ clave: `${l.productoId}f`, cantidad: l.frita, gusto: l.nombreCorto, nombre: l.nombre, horno: false }]
+      : []),
+  ])
+}

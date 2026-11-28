@@ -168,3 +168,214 @@
     scroll-behavior: auto !important;
   }
 }
+
+/*
+ * Printed comanda (S2, artboard 06): 80 mm roll, about 72 mm printable. Lives in #area-impresion
+ * (portaled to <body>, outside #root); hidden on screen, the only thing printed. Paper is white,
+ * print is Ink; the oven circle needs the printer in graphic mode. Each copy is its own page, so
+ * a thermal printer with auto-cut cuts between the local and the kitchen copy.
+ */
+#area-impresion {
+  display: none;
+}
+
+@media print {
+  @page {
+    size: 80mm auto;
+    margin: 0;
+  }
+
+  html,
+  body {
+    background: white !important;
+  }
+
+  body > :not(#area-impresion) {
+    display: none !important;
+  }
+
+  #area-impresion {
+    display: block;
+  }
+
+  .cmd-ticket {
+    break-after: page;
+  }
+
+  .cmd-ticket:last-child {
+    break-after: auto;
+  }
+}
+
+.cmd-ticket {
+  width: 80mm;
+  padding: 4mm;
+  background: white;
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  font-size: 13px;
+  line-height: 1.3;
+  font-variant-numeric: tabular-nums;
+}
+.cmd-ticket p {
+  margin: 0;
+}
+.cmd-copia {
+  display: block;
+  text-align: center;
+  font-weight: 800;
+  font-size: 13px;
+  letter-spacing: 0.05em;
+  border: 2px solid var(--color-ink);
+  padding: 1px 0;
+  margin-bottom: 4px;
+}
+.cmd-copia-coc {
+  background: var(--color-ink);
+  color: white;
+  font-size: 16px;
+  print-color-adjust: exact;
+  -webkit-print-color-adjust: exact;
+}
+.cmd-hora {
+  text-align: center;
+  border-bottom: 2px solid var(--color-ink);
+  padding-bottom: 2px;
+}
+.cmd-hora small {
+  display: block;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+}
+.cmd-hora strong {
+  display: block;
+  font-size: 66px;
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: -0.03em;
+}
+.cmd-hora strong.cmd-mostrador {
+  font-size: 40px;
+  line-height: 1.4;
+  letter-spacing: 0;
+}
+.cmd-cab {
+  font-size: 17px;
+  font-weight: 700;
+  line-height: 1.25;
+  margin-top: 3px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.cmd-meta {
+  font-size: 11px;
+}
+.cmd-grilla {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0 4px;
+  margin-top: 5px;
+}
+.cmd-tab {
+  border-collapse: collapse;
+  width: 100%;
+  table-layout: fixed;
+}
+.cmd-tab th,
+.cmd-tab td {
+  border: 1px solid var(--color-ink);
+  padding: 0;
+  height: 32px;
+}
+.cmd-tab th {
+  height: 15px;
+  font-size: 10px;
+  font-weight: 800;
+  line-height: 1;
+}
+.cmd-tab th:first-child {
+  text-align: left;
+  padding-left: 3px;
+}
+.cmd-tab col.cmd-col-hf {
+  width: 32px;
+}
+.cmd-tab td.cmd-g {
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.05;
+  padding: 0 2px 0 3px;
+  overflow: hidden;
+}
+.cmd-tab td.cmd-c {
+  text-align: center;
+  font-size: 18px;
+  font-weight: 800;
+}
+.cmd-o {
+  display: inline-grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border: 2px solid var(--color-ink);
+  border-radius: 9999px;
+  font-size: 17px;
+}
+/* Cocina: the grid is the point (L11), so it gets the biggest rows, names and numbers. */
+.cmd-coc .cmd-tab td {
+  height: 40px;
+}
+.cmd-coc .cmd-tab td.cmd-g {
+  font-size: 13.5px;
+  font-weight: 800;
+  padding: 0 1px 0 2px;
+}
+.cmd-coc .cmd-tab td.cmd-c {
+  font-size: 23px;
+}
+.cmd-coc .cmd-o {
+  width: 31px;
+  height: 31px;
+  border-width: 2.5px;
+  font-size: 21px;
+}
+.cmd-sep {
+  border: 0;
+  border-top: 1px dashed var(--color-ink);
+  margin: 4px 0 3px;
+}
+.cmd-cant {
+  font-size: 13px;
+  font-weight: 700;
+  margin-top: 4px;
+}
+.cmd-fila {
+  display: flex;
+  justify-content: space-between;
+}
+.cmd-tot {
+  font-size: 14px;
+  font-weight: 800;
+}
+.cmd-des {
+  font-size: 11px;
+  line-height: 1.3;
+}
+.cmd-cobro {
+  text-align: center;
+  font-size: 11px;
+  font-weight: 800;
+  border: 1px solid var(--color-ink);
+  padding: 1px;
+  margin-top: 4px;
+}
+.cmd-corte {
+  text-align: center;
+  font-size: 12px;
+  color: var(--color-soft);
+  margin-top: 6px;
+  border-top: 1px dashed var(--color-line-strong);
+  padding-top: 2px;
+}

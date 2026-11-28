@@ -1,0 +1,34 @@
+{
+  "title": "Rediseño UI: shell, Pedidos y gestión",
+  "brief": "Rediseño premium y minimalista del frontend: íconos claros, accesible, mismos colores y pestañas. Shell (barra lateral), Pedidos (kanban) y una pantalla de gestión (Productos). Dos direcciones.",
+  "artboards": [
+    {
+      "file": "01-riel-bordo-pedidos.html",
+      "title": "A · Riel bordo — Pedidos",
+      "tradeoff": "Marca fuerte y tarjetas muy escaneables con acciones en íconos; el riel oscuro ocupa 192px y los íconos dependen de tooltips al principio",
+      "width": 1440,
+      "height": 900
+    },
+    {
+      "file": "02-riel-bordo-productos.html",
+      "title": "A · Riel bordo — Productos (plegada)",
+      "tradeoff": "Tabla calma y espaciosa con acciones al pasar o enfocar; acciones ocultas hasta hover (salvo táctil)",
+      "width": 1440,
+      "height": 900
+    },
+    {
+      "file": "03-panel-claro-pedidos.html",
+      "title": "B · Panel claro — Pedidos",
+      "tradeoff": "Muy liviano y calmo, la hora manda en cada tarjeta; la marca pesa menos y entran menos tarjetas por columna",
+      "width": 1440,
+      "height": 900
+    },
+    {
+      "file": "04-panel-claro-productos.html",
+      "title": "B · Panel claro — Productos (lista + detalle)",
+      "tradeoff": "Lista y costo de receta lado a lado sin diálogos; el panel de detalle achica la tabla",
+      "width": 1440,
+      "height": 900
+    }
+  ]
+}
