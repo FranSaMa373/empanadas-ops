@@ -8,7 +8,6 @@ import com.sanmartin.empanadas_backend.pedidos.internal.domain.Pedido;
 import com.sanmartin.empanadas_backend.pedidos.internal.infrastructure.persistence.PedidoRepository;
 import com.sanmartin.empanadas_backend.productos.ProductoDeComanda;
 import com.sanmartin.empanadas_backend.productos.RecetasProductos;
-import com.sanmartin.empanadas_backend.stock.CantidadProductoPedido;
 import com.sanmartin.empanadas_backend.stock.ResultadoPedidoStock;
 import com.sanmartin.empanadas_backend.stock.StockDePedidos;
 import jakarta.validation.constraints.NotNull;
@@ -22,8 +21,8 @@ import java.util.List;
 
 /**
  * The print queue (S6): the orders waiting for their comanda, one comanda to reprint, and "marcar
- * impreso", which moves the order to EN_PREPARACION and takes its empanadas out of stock (S3) with
- * the order row locked, as the stock port asks.
+ * impreso", which moves the order to EN_PREPARACION. Stock moves when the order is taken
+ * ({@link PedidosService#tomar}); printing only discounts, once, an order taken before that rule.
  */
 @Service
 @Validated
@@ -36,14 +35,15 @@ public class ColaImpresionService {
     private final Clock clock;
 
     /**
-     * Today's orders in TOMADO, oldest first, with the full grid. The counter app prints them and
-     * calls {@link #marcarImpreso}. Orders of earlier days are left out: they are never printed by
-     * surprise the next night.
+     * Today's orders in TOMADO never printed, oldest first, with the full grid. The counter app prints
+     * them and calls {@link #marcarImpreso}. Orders of earlier days are left out: they are never printed
+     * by surprise the next night; one that went back to TOMADO (S2) was printed and is not printed again
+     * by itself (reprinting is {@link #comanda}).
      */
     @Transactional(readOnly = true)
     public List<ComandaImpresion> colaImpresion() {
         List<ProductoDeComanda> comanda = productos.productosDeComanda();
-        return pedidos.findDelDiaEnEstado(DiaDeNegocio.fecha(clock.instant()), EstadoPedido.TOMADO).stream()
+        return pedidos.findDelDiaSinImprimirEnEstado(DiaDeNegocio.fecha(clock.instant()), EstadoPedido.TOMADO).stream()
                 .map(p -> new ComandaImpresion(PedidosVistas.vista(p), PedidosVistas.grilla(p, comanda)))
                 .toList();
     }
@@ -56,21 +56,22 @@ public class ColaImpresionService {
     }
 
     /**
-     * The comanda came out (S6): TOMADO → EN_PREPARACION and its empanadas leave stock, producing the
-     * shortfall without ever blocking (S3); the warnings are stored and returned. Printing again
-     * changes nothing and answers the same warnings. 409 when cancelled.
+     * The comanda came out (S6): TOMADO → EN_PREPARACION. Its stock already left when it was taken;
+     * only on the first print of an order taken before that rule (no PEDIDO movement yet) the
+     * idempotent discount runs here, with the order row locked, and its warnings are stored.
+     * Reprinting, also of an order that went back to TOMADO, never moves stock nor the state and
+     * answers the stored warnings. 409 when cancelled.
      */
     @Transactional
     public PedidoVista marcarImpreso(@NotNull Long id, @NotNull Long usuarioId) {
         Pedido p = pedidos.lockById(id).orElseThrow(() -> PedidosService.noExiste(id));
         if (p.marcarImpreso(clock.instant())) {
-            ResultadoPedidoStock r = stock.descontarPedido(p.getId(), p.getNumeroDelDia(), cantidadesStock(p), usuarioId);
-            p.registrarAvisosStock(r.avisos());
+            ResultadoPedidoStock r = stock.descontarPedido(p.getId(), p.getNumeroDelDia(),
+                    PedidosService.cantidadesStock(p), usuarioId);
+            if (!r.yaDescontado()) {
+                p.registrarAvisosStock(r.avisos());
+            }
         }
         return PedidosVistas.vista(pedidos.saveAndFlush(p));
-    }
-
-    private static List<CantidadProductoPedido> cantidadesStock(Pedido p) {
-        return p.getLineas().stream().map(l -> new CantidadProductoPedido(l.getProductoId(), l.cantidad())).toList();
     }
 }

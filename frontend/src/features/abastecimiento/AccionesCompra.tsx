@@ -1,6 +1,6 @@
 import { estadoModal } from '../../shared/lib/useCerrarModal'
 import { IconoAnular, IconoEditar, IconoOjo } from '../../shared/ui/icons'
-import { AccionFila, AccionFilaLink } from '../stock/Herramientas'
+import { AccionFila, AccionFilaLink, AccionesFila } from '../../shared/ui/AccionFila'
 import type { CompraResumen } from './abastecimientoApi'
 
 /** What the table and the phone list need from the page: the rows, the pending void and the URL search to keep. */
@@ -20,7 +20,7 @@ export function AccionesCompra({ compra, anulandoId, onAnular, search }: Omit<Li
   const codigo = compra.codigoVisible
   const anulando = anulandoId === compra.id
   return (
-    <div className="-ml-2.5 flex gap-0.5 sm:-mr-2 sm:ml-0 sm:justify-end">
+    <AccionesFila>
       <AccionFilaLink
         to={{ pathname: `/compras/${compra.id}`, search }}
         state={estadoModal}
@@ -47,6 +47,6 @@ export function AccionesCompra({ compra, anulandoId, onAnular, search }: Omit<Li
           />
         </>
       )}
-    </div>
+    </AccionesFila>
   )
 }

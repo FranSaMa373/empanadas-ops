@@ -1,10 +1,9 @@
 import { estadoModal } from '../../shared/lib/useCerrarModal'
-import { Button, ButtonLink } from '../../shared/ui/Button'
-import { Tooltip } from '../../shared/ui/Tooltip'
+import { AccionFila, AccionFilaLink, AccionesFila } from '../../shared/ui/AccionFila'
 import { IconoAnular, IconoEditar, IconoEgresar, IconoIngresar, IconoOjo, IconoReactivar } from '../../shared/ui/icons'
 import type { ProductoResumen } from './productosApi'
 
-/** What deactivating or reactivating needs: a list row or the detail panel's product. */
+/** What deactivating or reactivating needs from a product. */
 export type ProductoAccionable = Pick<ProductoResumen, 'id' | 'nombre'>
 
 /** What a row needs from the page: the URL search to keep, the pending action and the balances. */
@@ -21,118 +20,82 @@ export type Acciones = {
 export type ListaProps = { lista: ProductoResumen[]; acciones: Acciones }
 
 /**
- * Row actions as icon buttons, like Insumos: ver detalle, editar (name and the stock count),
- * ingresar stock, egresar, desactivar/reactivar. Without a recipe nothing can add stock (the
- * backend refuses), so "Ingresar stock" is disabled and its tooltip says why.
+ * Row actions as quiet icon buttons (the shared AccionFila, like Insumos): ver detalle, editar
+ * (name and the stock count), ingresar stock, egresar, then desactivar/reactivar. Without a recipe
+ * nothing can add stock (the backend refuses), so "Ingresar stock" is disabled and its tooltip says why.
  */
-export function AccionesProducto({
-  producto,
-  acciones,
-  conVerDetalles = true,
-}: {
-  producto: ProductoResumen
-  acciones: Acciones
-  /** False in the table, where the product's name already opens its details. */
-  conVerDetalles?: boolean
-}) {
+export function AccionesProducto({ producto, acciones }: { producto: ProductoResumen; acciones: Acciones }) {
   const ocupado = acciones.ocupadoId === producto.id
   const sinReceta = producto.estadoCosto === 'SIN_RECETA'
   const sinStock = acciones.stockDe(producto) === 0
+  const ruta = (sufijo: string) => ({ pathname: `/productos/${producto.id}${sufijo}`, search: acciones.search })
   return (
-    <div className="flex gap-2 sm:justify-end sm:gap-1.5">
-      {conVerDetalles && (
-        <Tooltip texto="Ver detalles">
-          <ButtonLink
-            to={{ pathname: `/productos/${producto.id}`, search: acciones.search }}
-            state={estadoModal}
-            variant="secondary"
-            icono
-            aria-label={`Ver detalles de ${producto.nombre}`}
-          >
-            <IconoOjo className="size-4.5" />
-          </ButtonLink>
-        </Tooltip>
-      )}
-      <Tooltip texto="Editar">
-        <ButtonLink
-          to={{ pathname: `/productos/${producto.id}/editar`, search: acciones.search }}
-          state={estadoModal}
-          variant="secondary"
-          icono
-          aria-label={`Editar ${producto.nombre}`}
-        >
-          <IconoEditar className="size-4.5" />
-        </ButtonLink>
-      </Tooltip>
+    <AccionesFila>
+      <AccionFilaLink
+        to={ruta('')}
+        state={estadoModal}
+        pista="Ver detalles"
+        nombre={`Ver detalles de ${producto.nombre}`}
+        icono={<IconoOjo className="size-4.5" />}
+      />
+      <AccionFilaLink
+        to={ruta('/editar')}
+        state={estadoModal}
+        pista="Editar"
+        nombre={`Editar ${producto.nombre}`}
+        icono={<IconoEditar className="size-4.5" />}
+      />
       {sinReceta ? (
         // aria-disabled, not disabled: it keeps focus so the tooltip can explain why.
-        <Tooltip texto="Cargale una receta para ingresar stock">
-          <Button
-            variant="secondary"
-            icono
-            aria-disabled
-            aria-label={`Ingresar stock de ${producto.nombre}: necesita una receta`}
-          >
-            <IconoIngresar className="size-4.5" />
-          </Button>
-        </Tooltip>
+        <AccionFila
+          aria-disabled
+          pista="Cargale una receta para ingresar stock"
+          nombre={`Ingresar stock de ${producto.nombre}: necesita una receta`}
+          icono={<IconoIngresar className="size-4.5" />}
+        />
       ) : (
-        <Tooltip texto="Ingresar stock">
-          <ButtonLink
-            to={{ pathname: `/productos/${producto.id}/ingresar`, search: acciones.search }}
-            state={estadoModal}
-            variant="secondary"
-            icono
-            aria-label={`Ingresar stock de ${producto.nombre}`}
-          >
-            <IconoIngresar className="size-4.5" />
-          </ButtonLink>
-        </Tooltip>
+        <AccionFilaLink
+          to={ruta('/ingresar')}
+          state={estadoModal}
+          pista="Ingresar stock"
+          nombre={`Ingresar stock de ${producto.nombre}`}
+          icono={<IconoIngresar className="size-4.5" />}
+        />
       )}
       {sinStock ? (
-        <Tooltip texto="Sin stock para egresar">
-          <Button variant="secondary" icono aria-disabled aria-label={`Egresar ${producto.nombre}: no hay stock`}>
-            <IconoEgresar className="size-4.5" />
-          </Button>
-        </Tooltip>
+        <AccionFila
+          aria-disabled
+          pista="Sin stock para egresar"
+          nombre={`Egresar ${producto.nombre}: no hay stock`}
+          icono={<IconoEgresar className="size-4.5" />}
+        />
       ) : (
-        <Tooltip texto="Egresar">
-          <ButtonLink
-            to={{ pathname: `/productos/${producto.id}/egresar`, search: acciones.search }}
-            state={estadoModal}
-            variant="secondary"
-            icono
-            aria-label={`Egresar stock de ${producto.nombre}`}
-          >
-            <IconoEgresar className="size-4.5" />
-          </ButtonLink>
-        </Tooltip>
+        <AccionFilaLink
+          to={ruta('/egresar')}
+          state={estadoModal}
+          pista="Egresar"
+          nombre={`Egresar stock de ${producto.nombre}`}
+          icono={<IconoEgresar className="size-4.5" />}
+        />
       )}
       {producto.activo ? (
-        <Tooltip texto={ocupado ? 'Desactivando…' : 'Desactivar'}>
-          <Button
-            variant="danger-quiet"
-            icono
-            aria-label={ocupado ? `Desactivando producto ${producto.nombre}` : `Desactivar producto ${producto.nombre}`}
-            onClick={() => acciones.onDesactivar(producto)}
-            disabled={ocupado}
-          >
-            <IconoAnular className="size-4.5" />
-          </Button>
-        </Tooltip>
+        <AccionFila
+          peligro
+          pista={ocupado ? 'Desactivando…' : 'Desactivar'}
+          nombre={ocupado ? `Desactivando producto ${producto.nombre}` : `Desactivar producto ${producto.nombre}`}
+          icono={<IconoAnular className="size-4.5" />}
+          onClick={() => acciones.onDesactivar(producto)}
+          disabled={ocupado}
+        />
       ) : (
-        <Tooltip texto={ocupado ? 'Reactivando…' : 'Reactivar'}>
-          <Button
-            variant="secondary"
-            icono
-            aria-label={ocupado ? `Reactivando producto ${producto.nombre}` : `Reactivar producto ${producto.nombre}`}
-            onClick={() => acciones.onReactivar(producto)}
-            disabled={ocupado}
-          >
-            <IconoReactivar className="size-4.5" />
-          </Button>
-        </Tooltip>
+        <AccionFila
+          pista={ocupado ? 'Reactivando…' : 'Reactivar'}
+          nombre={ocupado ? `Reactivando producto ${producto.nombre}` : `Reactivar producto ${producto.nombre}`}
+          icono={<IconoReactivar className="size-4.5" />}
+          onClick={() => acciones.onReactivar(producto)}
+          disabled={ocupado}
+        />
       )}
-    </div>
+    </AccionesFila>
   )
 }

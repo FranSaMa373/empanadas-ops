@@ -10,7 +10,8 @@ import java.util.List;
  * @param egresadas         the EGRESO of the order (origin PEDIDO)
  * @param producidas        the shortfall produced first (origin PRODUCCION_PEDIDO); 0 when the stock covered it
  * @param sinReceta         the product has no recipe: the shortfall entered without spending supplies (warning)
- * @param insumosFaltantes  supplies of the recipe that did not cover the production and stopped at 0 (warning)
+ * @param insumosFaltantes  supplies of the recipe that did not cover the production: the missing quantity was
+ *                          added at their last price (a warning only when they have none)
  */
 public record StockProductoPedido(Long productoId, String producto, BigDecimal egresadas, BigDecimal producidas,
                                   boolean sinReceta, List<InsumoFaltantePedido> insumosFaltantes) {

@@ -46,9 +46,9 @@ export function CierreForm({ vista }: { vista: CierreCajaVista }) {
 
   return (
     <Card>
-      <form onSubmit={handleSubmit} className="space-y-4" noValidate>
-        <h2 className="text-lg font-semibold">Lo que contaste</h2>
-        <div className="grid gap-4 sm:grid-cols-2">
+      <form onSubmit={handleSubmit} className="space-y-3" noValidate>
+        <h2 className="text-base font-semibold">Lo que contaste</h2>
+        <div className="grid gap-3 sm:grid-cols-2">
           <div>
             <Field
               label="Contado Mercado Pago"
@@ -80,15 +80,14 @@ export function CierreForm({ vista }: { vista: CierreCajaVista }) {
           </label>
           <textarea
             id={`${id}-nota`}
-            className={cn(claseControl, 'min-h-20 py-2')}
+            className={cn(claseControl, 'min-h-16 py-2')}
             maxLength={500}
             value={nota}
             onChange={(e) => setNota(e.target.value)}
           />
         </div>
         {cerrar.isError && !confirmando && <Alert>{mensajeDeError(cerrar.error)}</Alert>}
-        <div className="flex flex-col gap-3 border-t border-line pt-4 sm:flex-row sm:items-center sm:justify-between">
-          <p className="text-sm text-soft">Se cierra una sola vez: después no se pueden cobrar ni anular cobros de ese día.</p>
+        <div className="flex flex-col gap-2 border-t border-line pt-3 sm:flex-row sm:items-center sm:justify-end">
           <Button type="submit" className="shrink-0" disabled={cerrar.isPending}>
             <IconoCheck className="size-4.5" />
             {cerrar.isPending ? 'Cerrando…' : 'Cerrar caja'}

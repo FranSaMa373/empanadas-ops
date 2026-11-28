@@ -8,7 +8,7 @@ import java.util.List;
 
 /**
  * The whole week (S15): the 7 days once each; a day with no intervals is closed. Times "HH:mm" on
- * 15-minute marks, desde before hasta, not overlapping. Checked by the domain, so its Spanish
+ * 5-minute marks, desde before hasta, not overlapping. Checked by the domain, so its Spanish
  * messages reach the screen.
  */
 public record JornadaRequest(List<DiaJornadaRequest> dias) {

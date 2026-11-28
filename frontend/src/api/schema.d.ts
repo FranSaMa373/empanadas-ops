@@ -340,6 +340,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/pedidos/{id}/volver": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["volver"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/pedidos/{id}/preparar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["preparar"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/pedidos/{id}/retirado": {
         parameters: {
             query?: never;
@@ -1129,6 +1161,7 @@ export interface components {
             /** Format: int64 */
             precio?: number;
             tarifaIds?: number[];
+            dias?: ("MONDAY" | "TUESDAY" | "WEDNESDAY" | "THURSDAY" | "FRIDAY" | "SATURDAY" | "SUNDAY")[];
             /** Format: int64 */
             version: number;
         };
@@ -1141,6 +1174,7 @@ export interface components {
             /** Format: int64 */
             precio: number;
             tarifas: components["schemas"]["TarifaAdmitida"][];
+            dias: ("MONDAY" | "TUESDAY" | "WEDNESDAY" | "THURSDAY" | "FRIDAY" | "SATURDAY" | "SUNDAY")[];
             activo: boolean;
             /** Format: int64 */
             version: number;
@@ -1441,6 +1475,8 @@ export interface components {
         Cotizar: {
             /** Format: int64 */
             comboId?: number;
+            /** @enum {string} */
+            dia?: "MONDAY" | "TUESDAY" | "WEDNESDAY" | "THURSDAY" | "FRIDAY" | "SATURDAY" | "SUNDAY";
             lineas: components["schemas"]["LineaACotizar"][];
         };
         LineaACotizar: {
@@ -1491,6 +1527,7 @@ export interface components {
             /** Format: int64 */
             precio?: number;
             tarifaIds: number[];
+            dias?: ("MONDAY" | "TUESDAY" | "WEDNESDAY" | "THURSDAY" | "FRIDAY" | "SATURDAY" | "SUNDAY")[];
         };
         MovimientoVista: {
             /** Format: int64 */
@@ -1507,7 +1544,7 @@ export interface components {
             /** @enum {string} */
             tipo: "INGRESO" | "EGRESO";
             /** @enum {string} */
-            origen: "COMPRA" | "ANULACION_COMPRA" | "CORRECCION_COMPRA" | "EGRESO_MANUAL" | "AJUSTE" | "PRODUCCION" | "INGRESO_MANUAL" | "CONSUMO_PRODUCCION" | "PEDIDO" | "PRODUCCION_PEDIDO" | "CANCELACION_PEDIDO";
+            origen: "COMPRA" | "ANULACION_COMPRA" | "CORRECCION_COMPRA" | "EGRESO_MANUAL" | "AJUSTE" | "PRODUCCION" | "INGRESO_MANUAL" | "CONSUMO_PRODUCCION" | "PEDIDO" | "PRODUCCION_PEDIDO" | "CANCELACION_PEDIDO" | "AGREGADO_PEDIDO";
             cantidad: number;
             solicitada?: number;
             saldo: number;
@@ -1518,6 +1555,7 @@ export interface components {
             loteId?: number;
             motivo?: string;
             usuario: string;
+            costoUnitario?: number;
         };
         PaginaMovimientoVista: {
             contenido: components["schemas"]["MovimientoVista"][];
@@ -2492,6 +2530,56 @@ export interface operations {
             };
         };
     };
+    volver: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description UUID chosen by the client per submission: the same key and request run once (24 h); a retry answers the first result */
+                "Idempotency-Key": string;
+            };
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PedidoVista"];
+                };
+            };
+        };
+    };
+    preparar: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description UUID chosen by the client per submission: the same key and request run once (24 h); a retry answers the first result */
+                "Idempotency-Key": string;
+            };
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PedidoVista"];
+                };
+            };
+        };
+    };
     retirado: {
         parameters: {
             query?: never;
@@ -3289,7 +3377,7 @@ export interface operations {
                 itemId?: number;
                 /** @description INGRESO or EGRESO */
                 movimiento?: "INGRESO" | "EGRESO";
-                origen?: "COMPRA" | "ANULACION_COMPRA" | "CORRECCION_COMPRA" | "EGRESO_MANUAL" | "AJUSTE" | "PRODUCCION" | "INGRESO_MANUAL" | "CONSUMO_PRODUCCION" | "PEDIDO" | "PRODUCCION_PEDIDO" | "CANCELACION_PEDIDO";
+                origen?: "COMPRA" | "ANULACION_COMPRA" | "CORRECCION_COMPRA" | "EGRESO_MANUAL" | "AJUSTE" | "PRODUCCION" | "INGRESO_MANUAL" | "CONSUMO_PRODUCCION" | "PEDIDO" | "PRODUCCION_PEDIDO" | "CANCELACION_PEDIDO" | "AGREGADO_PEDIDO";
                 /**
                  * @description <campo>,<asc|desc>; campo: fecha, tipo, origen, cantidad, saldo
                  * @example fecha,desc

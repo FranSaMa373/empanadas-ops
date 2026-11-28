@@ -84,11 +84,12 @@ class Produccion {
 
     /**
      * The same production for an order's shortfall (S3), but it never blocks: a supply that does
-     * not cover its share goes down only to 0, its movement keeping what was needed
-     * ({@code solicitada}), and is returned so the order can warn about it.
+     * not cover its share is first topped up with exactly what it lacks (origin AGREGADO_PEDIDO,
+     * valued at its last price, linked to the batch), then the full share is spent, so it ends at
+     * 0. No purchase is recorded.
      *
      * @param contexto the empanadas' context (origin PRODUCCION_PEDIDO, pointing to the order)
-     * @return the supplies that stopped at 0, ascending supply id; empty when all of them covered it
+     * @return the supplies that were topped up, ascending supply id; empty when all of them covered it
      */
     List<InsumoFaltantePedido> producirSinBloquear(ItemDeLinea producto, BigDecimal cantidad,
                                                    Map<Long, BigDecimal> necesarios, Stock stockProducto,
@@ -96,14 +97,18 @@ class Produccion {
                                                    ContextoMovimiento contexto) {
         Movimiento ingreso = movimientos.save(stockProducto.ingresar(cantidad, contexto));
         ContextoMovimiento consumo = consumoDe(ingreso, MensajesStock.lote(cantidad, producto.nombre()), contexto);
+        ContextoMovimiento agregado = new ContextoMovimiento(OrigenMovimiento.AGREGADO_PEDIDO, consumo.referencia(),
+                consumo.motivo(), contexto.usuarioId(), contexto.instante());
         List<InsumoFaltantePedido> faltantes = new ArrayList<>();
         necesarios.forEach((insumoId, necesario) -> {
-            Movimiento gasto = movimientos.save(stocksInsumos.get(insumoId).egresarHastaCero(necesario, consumo));
-            if (gasto.getSolicitada() != null) {
-                CostoInsumo insumo = insumoDeReceta(datosInsumos, insumoId);
+            Stock stock = stocksInsumos.get(insumoId);
+            CostoInsumo insumo = insumoDeReceta(datosInsumos, insumoId);
+            stock.completarHasta(necesario, agregado, insumo.costoUnitario()).ifPresent(m -> {
+                movimientos.save(m);
                 faltantes.add(new InsumoFaltantePedido(insumoId, insumo.nombre(), MensajesStock.unidad(insumo.unidadBase()),
-                        necesario, gasto.getCantidad().negate()));
-            }
+                        necesario, m.getCantidad(), insumo.costoUnitario()));
+            });
+            movimientos.save(stock.egresar(necesario, consumo));
         });
         return faltantes;
     }

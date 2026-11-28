@@ -1,5 +1,6 @@
 package com.sanmartin.empanadas_backend.pedidos;
 
+import com.jayway.jsonpath.JsonPath;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.ResultActions;
@@ -7,6 +8,7 @@ import org.springframework.test.web.servlet.ResultActions;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.UUID;
 import java.util.concurrent.Callable;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
@@ -79,13 +81,46 @@ class PedidosApiTest extends PedidosApiSoporte {
                 .andExpect(jsonPath("$.ahora").value("20:02"))
                 .andExpect(jsonPath("$.jornada[0].desde").value("19:00"))
                 .andExpect(jsonPath("$.jornada[0].hasta").value("23:00"))
-                .andExpect(jsonPath("$.horarios", hasSize(12)))
-                .andExpect(jsonPath("$.horarios[0]").value("20:15"))
-                .andExpect(jsonPath("$.horarios[11]").value("23:00"))
+                .andExpect(jsonPath("$.horarios", hasSize(36)))
+                .andExpect(jsonPath("$.horarios[0]").value("20:05"))
+                .andExpect(jsonPath("$.horarios[35]").value("23:00"))
                 .andExpect(jsonPath("$.proximoNumero").value(1))
                 .andExpect(jsonPath("$.productos[*].id", contains((int) carne, (int) pollo)))
                 .andExpect(jsonPath("$.productos[0].nombreCorto").value("Carne"))
                 .andExpect(jsonPath("$.productos[1].orden").value(2));
+    }
+
+    @Test
+    void los_horarios_de_la_toma_van_cada_5_minutos_despues_de_ahora_hasta_el_cierre() throws Exception {
+        consultar(empleado, PEDIDOS + "/toma")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.ahora").value("20:02"))
+                .andExpect(jsonPath("$.horarios", hasSize(36)))
+                .andExpect(jsonPath("$.horarios[0]").value("20:05"))
+                .andExpect(jsonPath("$.horarios[1]").value("20:10"))
+                .andExpect(jsonPath("$.horarios[2]").value("20:15"))
+                .andExpect(jsonPath("$.horarios[34]").value("22:55"))
+                .andExpect(jsonPath("$.horarios[35]").value("23:00"));
+    }
+
+    @Test
+    void retirar_a_las_20_05_se_toma_y_a_las_20_07_da_400_sin_guardar_nada() throws Exception {
+        preciarComun(PRECIO_UNIDAD);
+        long carne = crearProducto("Carne");
+
+        crearPedido(empleado, "20:07", null, null, linea(carne, 1, 0))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.detail").value("La hora de retiro tiene que ser cada 5 minutos (por ejemplo 20:05)"));
+        assertThat(pedidosGuardados()).isZero();
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM pedido_numero_dia", Long.class)).isZero();
+
+        crearPedido(empleado, "20:05", null, null, linea(carne, 1, 0))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.numero").value(1))
+                .andExpect(jsonPath("$.retiraA").value("20:05"));
+        consultar(empleado, PEDIDOS)
+                .andExpect(jsonPath("$", hasSize(1)))
+                .andExpect(jsonPath("$[0].retiraA").value("20:05"));
     }
 
     @Test
@@ -144,12 +179,55 @@ class PedidosApiTest extends PedidosApiSoporte {
                 .andExpect(jsonPath("$.cantidadEmpanadas").value(24))
                 .andExpect(jsonPath("$.horno").value(10))
                 .andExpect(jsonPath("$.fritas").value(14))
-                .andExpect(jsonPath("$.avisosStock", empty()))
+                .andExpect(jsonPath("$.avisosStock", contains(
+                        "Carne no tiene receta: se sumaron 14 para el pedido sin descontar insumos",
+                        "Pollo no tiene receta: se sumaron 10 para el pedido sin descontar insumos")))
                 .andExpect(jsonPath("$.impresoEn").value(nullValue())), "$.id");
 
         consultar(empleado, PEDIDOS + "/cola-impresion")
                 .andExpect(jsonPath("$[*].pedido.id", contains((int) id)));
-        assertThat(movimientos()).as("taking an order does not touch the stock").isZero();
+        assertThat(movimientos()).as("taking an order takes its stock: produced and taken, per product").isEqualTo(4);
+    }
+
+    /** Ajustes S12: only the combos of the order's business day (Buenos Aires) apply, without a warning. */
+    @Test
+    void el_pedido_usa_solo_los_combos_de_su_dia_de_negocio() throws Exception {
+        preciarComun(PRECIO_UNIDAD);
+        long viernes = leer(enviar(post("/api/catalogo/combos"),
+                "{\"nombre\":\"Docena viernes\",\"cantidad\":12,\"precio\":2000000,\"tarifaIds\":[%d],\"dias\":[\"FRIDAY\"]}"
+                        .formatted(comunId())).andExpect(status().isCreated()), "$.id");
+        long sabado = leer(enviar(post("/api/catalogo/combos"),
+                "{\"nombre\":\"Docena sábado\",\"cantidad\":12,\"precio\":1800000,\"tarifaIds\":[%d],\"dias\":[\"SATURDAY\"]}"
+                        .formatted(comunId())).andExpect(status().isCreated()), "$.id");
+        long carne = crearProducto("Carne");
+
+        // Friday 22:30 in Buenos Aires is already Saturday in UTC: the business day is still Friday.
+        reloj.poner(LocalDateTime.of(2026, 11, 20, 22, 30));
+        enviar(empleado, post(PEDIDOS + "/cotizacion"), "{\"lineas\":[%s],\"usarCombos\":true}".formatted(linea(carne, 12, 0)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.total").value(2_000_000L))
+                .andExpect(jsonPath("$.combos[*].comboId", contains((int) viernes)));
+        crearPedido(empleado, null, null, null, linea(carne, 12, 0))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.fecha").value("2026-11-20"))
+                .andExpect(jsonPath("$.total").value(2_000_000L))
+                .andExpect(jsonPath("$.combos[*].comboId", contains((int) viernes)));
+
+        reloj.poner(LocalDateTime.of(2026, 11, 21, 20, 2));
+        crearPedido(empleado, null, null, null, linea(carne, 12, 0))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.fecha").value("2026-11-21"))
+                .andExpect(jsonPath("$.total").value(1_800_000L))
+                .andExpect(jsonPath("$.combos[*].comboId", contains((int) sabado)));
+
+        // Sunday: neither applies, by unit and no warning.
+        reloj.poner(LocalDateTime.of(2026, 11, 22, 20, 2));
+        crearPedido(empleado, null, null, null, linea(carne, 12, 0))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.total").value(12 * PRECIO_UNIDAD))
+                .andExpect(jsonPath("$.combos", empty()))
+                .andExpect(jsonPath("$.avisosStock", contains(
+                        "Carne no tiene receta: se sumaron 12 para el pedido sin descontar insumos")));
     }
 
     @Test
@@ -223,9 +301,9 @@ class PedidosApiTest extends PedidosApiSoporte {
         crearPedido(duenio, "23:15", null, null, linea(carne, 1, 0))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.detail").value("A esa hora no se toman pedidos: hoy se atiende de 19:00 a 23:00"));
-        crearPedido(duenio, "20:20", null, null, linea(carne, 1, 0))
+        crearPedido(duenio, "20:22", null, null, linea(carne, 1, 0))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.detail").value("La hora de retiro tiene que ser cada 15 minutos (por ejemplo 20:15)"));
+                .andExpect(jsonPath("$.detail").value("La hora de retiro tiene que ser cada 5 minutos (por ejemplo 20:05)"));
         crearPedido(duenio, null, null, null)
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.detail").value("El pedido no tiene empanadas"));
@@ -335,7 +413,36 @@ class PedidosApiTest extends PedidosApiSoporte {
     }
 
     @Test
-    void imprimir_descuenta_el_stock_una_vez_y_avisa_lo_que_faltaba_sin_bloquear() throws Exception {
+    void tomar_con_stock_descuenta_al_tomarlo_e_imprimir_no_mueve_nada() throws Exception {
+        preciarComun(PRECIO_UNIDAD);
+        long tapas = crearInsumo("Tapas", "UNIDAD");
+        long carne = crearProducto("Carne");
+        definirReceta(carne, ing(tapas, "1"));
+        cargarStock("productos", carne, "10");
+        long antes = movimientos();
+
+        long id = leer(crearPedido(empleado, null, null, null, linea(carne, 3, 1))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.estado").value("TOMADO"))
+                .andExpect(jsonPath("$.avisosStock", empty())), "$.id");
+        saldoProducto(carne).andExpect(jsonPath("$[0].cantidad").value(6.0));
+        assertThat(movimientos()).as("only the PEDIDO egress").isEqualTo(antes + 1);
+        assertThat(jdbc.queryForObject("SELECT origen FROM movimiento_stock WHERE pedido_id = ?", String.class, id))
+                .isEqualTo("PEDIDO");
+        long tomado = movimientos();
+
+        accion(empleado, id, "impreso").andExpect(status().isOk())
+                .andExpect(jsonPath("$.estado").value("EN_PREPARACION"))
+                .andExpect(jsonPath("$.avisosStock", empty()));
+        accion(empleado, id, "impreso").andExpect(status().isOk());
+        accion(empleado, id, "listo").andExpect(status().isOk());
+        accion(empleado, id, "retirado").andExpect(status().isOk());
+        assertThat(movimientos()).as("printing, reprinting and moving states move nothing").isEqualTo(tomado);
+        saldoProducto(carne).andExpect(jsonPath("$[0].cantidad").value(6.0));
+    }
+
+    @Test
+    void tomar_produce_el_faltante_al_tomarlo_y_imprimir_o_reimprimir_no_mueve_mas() throws Exception {
         preciarComun(PRECIO_UNIDAD);
         long queso = crearInsumo("Queso", "GRAMO");
         long tapas = crearInsumo("Tapas", "UNIDAD");
@@ -343,34 +450,64 @@ class PedidosApiTest extends PedidosApiSoporte {
         long carne = crearProducto("Carne");
         definirReceta(carne, ing(queso, "100"), ing(tapas, "1"));
         cargarStock("productos", carne, "2");
-        long id = pedido("20:30", "María", linea(carne, 3, 2));
         long antes = movimientos();
+
+        long id = leer(crearPedido(duenio, "20:30", "María", null, linea(carne, 3, 2))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.estado").value("TOMADO"))
+                .andExpect(jsonPath("$.impresoEn").value(nullValue()))
+                .andExpect(jsonPath("$.avisosStock", contains(
+                        "Carne: se produjeron 3 para el pedido y se agregaron insumos sin precio (nunca se compraron): "
+                                + "Queso 200 g; Tapas 3 u"))), "$.id");
+        saldoProducto(carne).andExpect(jsonPath("$[0].cantidad").value(0.0));
+        // PRODUCCION_PEDIDO + PEDIDO on Carne; per supply AGREGADO_PEDIDO + CONSUMO_PRODUCCION.
+        assertThat(movimientos()).isEqualTo(antes + 6);
+        assertThat(jdbc.queryForList("SELECT saldo FROM movimiento_stock WHERE origen = 'CONSUMO_PRODUCCION'",
+                java.math.BigDecimal.class)).allSatisfy(s -> assertThat(s).isEqualByComparingTo("0"));
+        long despues = movimientos();
 
         accion(empleado, id, "impreso")
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.estado").value("EN_PREPARACION"))
                 .andExpect(jsonPath("$.impresoEn").value(not(nullValue())))
-                .andExpect(jsonPath("$.avisosStock", hasSize(1)))
-                .andExpect(jsonPath("$.avisosStock[0]").value(org.hamcrest.Matchers.startsWith(
-                        "Carne: se produjeron 3 para el pedido y no alcanzaron los insumos")));
-        saldoProducto(carne).andExpect(jsonPath("$[0].cantidad").value(0.0));
-        long despues = movimientos();
-        assertThat(despues).isGreaterThan(antes);
-
+                .andExpect(jsonPath("$.avisosStock", hasSize(1)));
         accion(empleado, id, "impreso")
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.estado").value("EN_PREPARACION"))
                 .andExpect(jsonPath("$.avisosStock", hasSize(1)));
-        assertThat(movimientos()).as("printing again moves nothing").isEqualTo(despues);
+        assertThat(movimientos()).as("printing and reprinting move nothing").isEqualTo(despues);
         saldoProducto(carne).andExpect(jsonPath("$[0].cantidad").value(0.0));
         consultar(PEDIDOS + "/cola-impresion").andExpect(jsonPath("$", empty()));
         consultar(PEDIDOS + "/{id}", id).andExpect(jsonPath("$.avisosStock", hasSize(1)));
     }
 
     @Test
-    void cancelar_un_pedido_impreso_devuelve_sus_empanadas_y_uno_sin_imprimir_no_mueve_stock() throws Exception {
+    void un_pedido_tomado_antes_del_cambio_descuenta_una_vez_al_imprimirlo() throws Exception {
         preciarComun(PRECIO_UNIDAD);
         long tapas = crearInsumo("Tapas", "UNIDAD");
+        long carne = crearProducto("Carne");
+        definirReceta(carne, ing(tapas, "1"));
+        long id = pedido(null, null, linea(carne, 4, 0));
+        // As if it had been taken before stock moved at creation: no movement points to it.
+        jdbc.update("DELETE FROM movimiento_stock");
+        jdbc.update("DELETE FROM saldo_stock");
+        cargarStock("productos", carne, "10");
+        long antes = movimientos();
+
+        accion(id, "impreso").andExpect(status().isOk()).andExpect(jsonPath("$.avisosStock", empty()));
+        saldoProducto(carne).andExpect(jsonPath("$[0].cantidad").value(6.0));
+        assertThat(movimientos()).isEqualTo(antes + 1);
+
+        accion(id, "impreso").andExpect(status().isOk());
+        assertThat(movimientos()).as("a reprint does not discount again").isEqualTo(antes + 1);
+        saldoProducto(carne).andExpect(jsonPath("$[0].cantidad").value(6.0));
+    }
+
+    @Test
+    void cancelar_devuelve_una_vez_las_empanadas_impreso_o_no_y_la_produccion_queda() throws Exception {
+        preciarComun(PRECIO_UNIDAD);
+        long tapas = crearInsumo("Tapas", "UNIDAD");
+        cargarStock("insumos", tapas, "100");
         long carne = crearProducto("Carne");
         definirReceta(carne, ing(tapas, "1"));
         cargarStock("productos", carne, "10");
@@ -384,13 +521,26 @@ class PedidosApiTest extends PedidosApiSoporte {
                 .andExpect(jsonPath("$.canceladoEn").value(not(nullValue())));
         saldoProducto(carne).andExpect(jsonPath("$[0].cantidad").value(10.0));
 
+        // Not printed, but discounted when taken: cancelling gives it back, once.
         long tomado = pedido(null, null, linea(carne, 2, 0));
+        saldoProducto(carne).andExpect(jsonPath("$[0].cantidad").value(8.0));
         long antes = movimientos();
         accion(tomado, "cancelar").andExpect(status().isOk()).andExpect(jsonPath("$.estado").value("CANCELADO"));
-        assertThat(movimientos()).isEqualTo(antes);
+        saldoProducto(carne).andExpect(jsonPath("$[0].cantidad").value(10.0));
+        assertThat(movimientos()).as("one CANCELACION_PEDIDO").isEqualTo(antes + 1);
+        accion(tomado, "cancelar").andExpect(status().isConflict());
         accion(tomado, "impreso").andExpect(status().isConflict())
                 .andExpect(jsonPath("$.detail").value("El pedido N° 2 está cancelado"));
-        assertThat(movimientos()).isEqualTo(antes);
+        assertThat(movimientos()).isEqualTo(antes + 1);
+        saldoProducto(carne).andExpect(jsonPath("$[0].cantidad").value(10.0));
+
+        // A shortfall produced when taking stays after cancelling: only what the order took comes back.
+        long grande = pedido(null, null, linea(carne, 12, 0));
+        saldoProducto(carne).andExpect(jsonPath("$[0].cantidad").value(0.0));
+        accion(grande, "cancelar").andExpect(status().isOk());
+        saldoProducto(carne).andExpect(jsonPath("$[0].cantidad").value(12.0));
+        assertThat(jdbc.queryForObject("SELECT cantidad FROM saldo_stock WHERE tipo_item = 'INSUMO' AND item_id = ?",
+                java.math.BigDecimal.class, tapas)).isEqualByComparingTo("98");
     }
 
     // ---------- states and payment (S4) ----------
@@ -460,6 +610,141 @@ class PedidosApiTest extends PedidosApiSoporte {
         accion(empleado, id, "listo").andExpect(status().isOk());
         accion(empleado, id, "retirado").andExpect(status().isOk())
                 .andExpect(jsonPath("$.estado").value("RETIRADO"));
+    }
+
+    // ---------- backward moves and the no-print forward move (S2) ----------
+
+    @Test
+    void empleado_vuelve_un_paso_atras_hasta_pendiente_sin_mover_stock_ni_reimprimir_solo() throws Exception {
+        preciarComun(PRECIO_UNIDAD);
+        long tapas = crearInsumo("Tapas", "UNIDAD");
+        long carne = crearProducto("Carne");
+        definirReceta(carne, ing(tapas, "1"));
+        cargarStock("productos", carne, "10");
+        long id = pedido(null, null, linea(carne, 3, 0));
+        String impresoEn = texto(accion(empleado, id, "impreso").andExpect(status().isOk()), "$.impresoEn");
+        accion(empleado, id, "listo").andExpect(status().isOk());
+        long antes = movimientos();
+
+        accion(empleado, id, "volver")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(id))
+                .andExpect(jsonPath("$.estado").value("EN_PREPARACION"))
+                .andExpect(jsonPath("$.impresoEn").value(impresoEn));
+        accion(empleado, id, "volver")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.estado").value("TOMADO"))
+                .andExpect(jsonPath("$.impresoEn").value(impresoEn));
+        accion(empleado, id, "volver").andExpect(status().isConflict())
+                .andExpect(jsonPath("$.detail").value("El pedido N° 1 ya está pendiente"));
+        consultar(PEDIDOS + "/{id}", id).andExpect(jsonPath("$.estado").value("TOMADO"));
+
+        consultar(empleado, PEDIDOS + "/cola-impresion")
+                .andExpect(jsonPath("$", empty()));
+        assertThat(movimientos()).as("going back moves no stock").isEqualTo(antes);
+        saldoProducto(carne).andExpect(jsonPath("$[0].cantidad").value(7.0));
+    }
+
+    @Test
+    void preparar_sin_imprimir_solo_si_ya_se_imprimio_y_reimprimir_no_mueve_nada() throws Exception {
+        preciarComun(PRECIO_UNIDAD);
+        long tapas = crearInsumo("Tapas", "UNIDAD");
+        long carne = crearProducto("Carne");
+        definirReceta(carne, ing(tapas, "1"));
+        cargarStock("productos", carne, "10");
+        long id = pedido(null, null, linea(carne, 3, 0));
+        long antes = movimientos();
+
+        accion(empleado, id, "preparar").andExpect(status().isConflict())
+                .andExpect(jsonPath("$.detail").value("El pedido N° 1 todavía no se imprimió: imprimilo para prepararlo"));
+        consultar(PEDIDOS + "/{id}", id)
+                .andExpect(jsonPath("$.estado").value("TOMADO"))
+                .andExpect(jsonPath("$.impresoEn").value(nullValue()));
+
+        String impresoEn = texto(accion(empleado, id, "impreso").andExpect(status().isOk()), "$.impresoEn");
+        accion(empleado, id, "preparar").andExpect(status().isConflict())
+                .andExpect(jsonPath("$.detail").value("El pedido N° 1 ya está en preparación"));
+        accion(empleado, id, "volver").andExpect(status().isOk());
+
+        // A reprint from Pendiente never moves it nor the stock.
+        accion(empleado, id, "impreso")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.estado").value("TOMADO"))
+                .andExpect(jsonPath("$.impresoEn").value(impresoEn));
+        accion(empleado, id, "listo").andExpect(status().isConflict())
+                .andExpect(jsonPath("$.detail").value("El pedido N° 1 está pendiente: primero pasalo a En preparación"));
+
+        accion(empleado, id, "preparar")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(id))
+                .andExpect(jsonPath("$.estado").value("EN_PREPARACION"))
+                .andExpect(jsonPath("$.impresoEn").value(impresoEn));
+        accion(empleado, id, "listo").andExpect(status().isOk()).andExpect(jsonPath("$.estado").value("PARA_RETIRAR"));
+        assertThat(movimientos()).as("preparar, volver and reprinting move no stock").isEqualTo(antes);
+        saldoProducto(carne).andExpect(jsonPath("$[0].cantidad").value(7.0));
+    }
+
+    @Test
+    void volver_o_preparar_desde_entregado_o_cancelado_da_409_y_no_cambia_nada() throws Exception {
+        preciarComun(PRECIO_UNIDAD);
+        long carne = crearProducto("Carne");
+        long retirado = pedido(null, null, linea(carne, 1, 0));
+        accion(retirado, "impreso").andExpect(status().isOk());
+        accion(retirado, "listo").andExpect(status().isOk());
+        accion(retirado, "retirado").andExpect(status().isOk());
+        long cancelado = pedido(null, null, linea(carne, 1, 0));
+        accion(cancelado, "impreso").andExpect(status().isOk());
+        accion(cancelado, "cancelar").andExpect(status().isOk());
+        long antes = movimientos();
+
+        for (String accion : List.of("volver", "preparar")) {
+            accion(empleado, retirado, accion).andExpect(status().isConflict())
+                    .andExpect(jsonPath("$.detail").value("El pedido N° 1 ya fue retirado"));
+            accion(empleado, cancelado, accion).andExpect(status().isConflict())
+                    .andExpect(jsonPath("$.detail").value("El pedido N° 2 está cancelado"));
+        }
+        consultar(PEDIDOS + "/{id}", retirado).andExpect(jsonPath("$.estado").value("RETIRADO"));
+        consultar(PEDIDOS + "/{id}", cancelado).andExpect(jsonPath("$.estado").value("CANCELADO"));
+        assertThat(movimientos()).isEqualTo(antes);
+        accion(999_999L, "volver").andExpect(status().isNotFound());
+        accion(999_999L, "preparar").andExpect(status().isNotFound());
+    }
+
+    @Test
+    void volver_y_preparar_repetidos_con_la_misma_clave_se_aplican_una_vez() throws Exception {
+        preciarComun(PRECIO_UNIDAD);
+        long carne = crearProducto("Carne");
+        long id = pedido(null, null, linea(carne, 1, 0));
+        accion(id, "impreso").andExpect(status().isOk());
+        accion(id, "listo").andExpect(status().isOk());
+
+        UUID volver = UUID.randomUUID();
+        accionConClave(id, "volver", volver).andExpect(status().isOk())
+                .andExpect(jsonPath("$.estado").value("EN_PREPARACION"));
+        accionConClave(id, "volver", volver).andExpect(status().isOk())
+                .andExpect(jsonPath("$.estado").value("EN_PREPARACION"));
+        consultar(PEDIDOS + "/{id}", id).andExpect(jsonPath("$.estado").value("EN_PREPARACION"));
+
+        accion(id, "volver").andExpect(status().isOk()).andExpect(jsonPath("$.estado").value("TOMADO"));
+        UUID preparar = UUID.randomUUID();
+        accionConClave(id, "preparar", preparar).andExpect(status().isOk())
+                .andExpect(jsonPath("$.estado").value("EN_PREPARACION"));
+        accionConClave(id, "preparar", preparar).andExpect(status().isOk())
+                .andExpect(jsonPath("$.estado").value("EN_PREPARACION"));
+        consultar(PEDIDOS + "/{id}", id).andExpect(jsonPath("$.estado").value("EN_PREPARACION"));
+
+        mvc.perform(post(PEDIDOS + "/{id}/volver", id).with(empleado).with(csrf()))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.detail").value("Falta el encabezado Idempotency-Key"));
+    }
+
+    private ResultActions accionConClave(long pedidoId, String accion, UUID clave) throws Exception {
+        return mvc.perform(post(PEDIDOS + "/{id}/" + accion, pedidoId).with(empleado).with(csrf())
+                .header("Idempotency-Key", clave.toString()).contentType(MediaType.APPLICATION_JSON).content(""));
+    }
+
+    private static String texto(ResultActions result, String path) throws Exception {
+        return JsonPath.read(result.andReturn().getResponse().getContentAsString(), path);
     }
 
     // ---------- tonight's orders (S5) ----------

@@ -21,13 +21,13 @@ const variants: Record<Variant, string> = {
 
 /**
  * One class string for buttons and for links that look like buttons.
- * 44px touch targets at every width; `icono` makes it a 44×44 square for icon-only
- * controls, which must carry an aria-label (and, when it helps, a <Tooltip>).
+ * 36px with a mouse, 44px touch targets on coarse pointers (phones, tablets); `icono` makes it
+ * a square for icon-only controls, which must carry an aria-label (and, when it helps, a <Tooltip>).
  */
 export function botonClases(variant: Variant = 'primary', className?: string, icono = false) {
   return cn(
-    'inline-flex min-h-11 items-center justify-center gap-1.5 rounded-control text-base font-semibold select-none',
-    icono ? 'min-w-11 px-0' : 'px-3.5 py-1.5',
+    'inline-flex min-h-9 items-center justify-center gap-1.5 rounded-control text-base font-semibold select-none pointer-coarse:min-h-11',
+    icono ? 'min-w-9 px-0 pointer-coarse:min-w-11' : 'px-3 py-1',
     'transition-colors duration-150',
     'disabled:cursor-not-allowed disabled:opacity-50 aria-disabled:cursor-not-allowed aria-disabled:opacity-50',
     variants[variant],

@@ -96,8 +96,8 @@ class JornadaApiTest extends PedidosApiSoporte {
         String[][] casos = {
                 {semana(cambios("MARTES", List.of("12:00-14:00", "13:00-15:00"))),
                         "Martes: los horarios de 12:00 a 14:00 y de 13:00 a 15:00 se superponen"},
-                {semana(cambios("MIERCOLES", List.of("12:10-14:00"))),
-                        "Miércoles: los horarios tienen que ser cada 15 minutos (12:10 no lo es)"},
+                {semana(cambios("MIERCOLES", List.of("12:07-14:00"))),
+                        "Miércoles: los horarios tienen que ser cada 5 minutos (12:07 no lo es)"},
                 {semana(cambios("SABADO", List.of("14:00-12:00"))),
                         "Sábado: el horario de 14:00 a 12:00 tiene que empezar antes de terminar"},
                 {semana(cambios("DOMINGO", List.of("19:00-19:00"))),
@@ -140,19 +140,32 @@ class JornadaApiTest extends PedidosApiSoporte {
                 .andExpect(jsonPath("$.ahora").value("13:20"))
                 .andExpect(jsonPath("$.jornada[*].desde", contains("12:00", "19:00")))
                 .andExpect(jsonPath("$.jornada[*].hasta", contains("14:00", "20:00")))
-                .andExpect(jsonPath("$.horarios", contains("13:30", "13:45", "14:00",
-                        "19:00", "19:15", "19:30", "19:45", "20:00")));
+                .andExpect(jsonPath("$.horarios", contains("13:25", "13:30", "13:35", "13:40", "13:45", "13:50",
+                        "13:55", "14:00", "19:00", "19:05", "19:10", "19:15", "19:20", "19:25", "19:30", "19:35",
+                        "19:40", "19:45", "19:50", "19:55", "20:00")));
 
         reloj.poner(LocalDateTime.of(2026, 11, 20, 9, 0));
         consultar(empleado, PEDIDOS + "/toma")
-                .andExpect(jsonPath("$.horarios", hasSize(14)))
+                .andExpect(jsonPath("$.horarios", hasSize(38)))
                 .andExpect(jsonPath("$.horarios[0]").value("12:00"));
 
         reloj.poner(LocalDateTime.of(2026, 11, 20, 19, 45));
-        consultar(empleado, PEDIDOS + "/toma").andExpect(jsonPath("$.horarios", contains("20:00")));
+        consultar(empleado, PEDIDOS + "/toma").andExpect(jsonPath("$.horarios", contains("19:50", "19:55", "20:00")));
 
         reloj.poner(LocalDateTime.of(2026, 11, 20, 20, 0));
         consultar(empleado, PEDIDOS + "/toma").andExpect(jsonPath("$.horarios", empty()));
+    }
+
+    @Test
+    void los_extremos_de_la_jornada_pueden_ir_cada_5_minutos_y_los_turnos_tambien() throws Exception {
+        guardarSemana("VIERNES", List.of("12:05-12:25"));
+        reloj.poner(LocalDateTime.of(2026, 11, 20, 12, 7));
+
+        consultar(CONFIGURACION).andExpect(status().isOk())
+                .andExpect(jsonPath("$.dias[4].intervalos[0].desde").value("12:05"))
+                .andExpect(jsonPath("$.dias[4].intervalos[0].hasta").value("12:25"));
+        consultar(empleado, PEDIDOS + "/toma").andExpect(status().isOk())
+                .andExpect(jsonPath("$.horarios", contains("12:10", "12:15", "12:20", "12:25")));
     }
 
     @Test
@@ -162,7 +175,7 @@ class JornadaApiTest extends PedidosApiSoporte {
         guardarSemana("VIERNES", List.of("19:00-22:00", "12:00-14:00"));
         reloj.poner(LocalDateTime.of(2026, 11, 20, 13, 20));
 
-        for (String hora : List.of("16:00", "14:15", "18:45", "22:15")) {
+        for (String hora : List.of("16:00", "14:05", "18:55", "22:05")) {
             crearPedido(empleado, hora, null, null, linea(carne, 1, 0))
                     .andExpect(status().isBadRequest())
                     .andExpect(jsonPath("$.detail").value(

@@ -24,7 +24,7 @@ import { KpisDeEjemplo } from './KpisCompras'
 import { ListaComprasMovil } from './ListaComprasMovil'
 import { useAnularCompra, useCompras } from './queries'
 import { TablaCompras } from './TablaCompras'
-import { AccionPrincipal, BarraHerramientas, CampoBuscar, Segmentado } from '../stock/Herramientas'
+import { AccionPrincipal, BarraHerramientas, CampoBuscar, Segmentado } from '../../shared/ui/BarraHerramientas'
 
 /** URL query keys: filters and the page (1-based in the URL, 0-based for the API). */
 const CLAVES_FILTRO = ['q', 'desde', 'hasta', 'estado']
@@ -121,7 +121,7 @@ export function ComprasPage() {
   function handleAnular(compra: CompraResumen) {
     const ok = window.confirm(
       `¿Anular la compra ${compra.codigoVisible} del ${formatFecha(compra.fecha)} por ${formatPesos(compra.totalCentavos)}?\n` +
-        'No se borra: queda registrada como anulada y el costo de sus insumos se recalcula.',
+        'Queda como anulada y se recalcula el costo de sus insumos.',
     )
     if (ok) anular.mutate(compra.id)
   }
@@ -138,10 +138,7 @@ export function ComprasPage() {
 
   return (
     <>
-      <PageHeader
-        title="Compras"
-        description="Cada ticket cargado, con su total y sus ítems."
-      />
+      <PageHeader title="Compras" />
 
       {anular.isError && <Alert className="mb-4">{mensajeDeError(anular.error)}</Alert>}
 
@@ -185,8 +182,7 @@ export function ComprasPage() {
         <ErrorState error={compras.error} title="No se pudieron cargar las compras" onRetry={() => void compras.refetch()} />
       ) : sinCompras ? (
         <EmptyState title="Todavía no hay compras cargadas" icon={<IconoCompras className="size-7" />} action={nuevaCompra}>
-          Copiá el ticket del mayorista, un ítem por insumo. El costo de cada insumo se actualiza solo. Si anulaste
-          alguna, la ves con el estado “Anuladas” o “Todas”.
+          Un ítem por insumo, como en el ticket.
         </EmptyState>
       ) : datos.total === 0 ? (
         <EmptyState
@@ -196,9 +192,7 @@ export function ComprasPage() {
               Limpiar filtros
             </Button>
           }
-        >
-          Probá con otro texto, otras fechas o el estado “Todas”.
-        </EmptyState>
+        />
       ) : (
         <div ref={inicioTabla} className="scroll-mt-16">
           {activos > 0 && (

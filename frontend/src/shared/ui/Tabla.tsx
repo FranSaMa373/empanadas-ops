@@ -82,7 +82,7 @@ export function Cabecera({ lado = 'derecha', className, ...props }: CabeceraProp
       role="columnheader"
       scope="col"
       className={cn(
-        'border-b border-line bg-panel px-4 py-2.5 text-xs font-semibold whitespace-nowrap text-soft',
+        'border-b border-line bg-panel px-3.5 py-2 text-xs font-semibold whitespace-nowrap text-soft',
         claseLado(lado),
         className,
       )}
@@ -109,14 +109,14 @@ export function CabeceraOrdenable({ direccion, onOrdenar, lado = 'derecha', clas
     <Cabecera
       aria-sort={direccion === 'desc' ? 'descending' : direccion === 'asc' ? 'ascending' : 'none'}
       lado={lado}
-      className={cn('py-1', className)}
+      className={cn('py-0.5', className)}
       {...props}
     >
       <button
         type="button"
         onClick={onOrdenar}
         className={cn(
-          'relative inline-flex min-h-8 items-center gap-1 rounded-sm font-semibold',
+          'relative inline-flex min-h-7 items-center gap-1 rounded-sm font-semibold',
           // The arrow is always after the label. In a right-aligned column it is taken out of the
           // flow and hangs into the gap between columns, so the label ends exactly where the values end.
           lado === 'derecha' ? '-ml-1.5 pl-1.5' : '-mx-1.5 px-1.5',
@@ -150,7 +150,7 @@ export function Celda({ etiqueta, lado = 'derecha', className, children, ...prop
       role="cell"
       data-label={etiqueta}
       className={cn(
-        'px-4 py-2 align-middle sm:h-13',
+        'px-3.5 py-1.5 align-middle sm:h-11 sm:pointer-coarse:h-13',
         claseLado(lado),
         // cn() does not merge classes: only default to nowrap when the caller did not choose.
         lado === 'derecha' && !className?.includes('whitespace-') && 'sm:whitespace-nowrap',

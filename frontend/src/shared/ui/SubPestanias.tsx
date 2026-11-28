@@ -21,13 +21,18 @@ type Props = {
  * Sub-tabs of one sidebar section ("Insumos | Movimientos"). Each tab is a route, so they are
  * links in a <nav>, not an ARIA tablist: the current one carries aria-current="page" and a
  * Bordo underline. The list's filters are not carried over; each tab keeps its own URL query.
+ * If the tabs ever overflow (a narrow phone) they scroll sideways with no visible scrollbar.
  */
 export function SubPestanias({ etiqueta, pestanias }: Props) {
   const { pathname } = useLocation()
 
   return (
-    <nav aria-label={etiqueta} className="mb-4 overflow-x-auto border-b border-line sm:mb-5">
-      <ul className="-mb-px flex gap-1">
+    <nav
+      aria-label={etiqueta}
+      className="mb-3 overflow-x-auto overflow-y-hidden [scrollbar-width:none] sm:mb-4 [&::-webkit-scrollbar]:hidden"
+    >
+      {/* The baseline is an inset shadow under the tabs, so nothing pokes out and makes the nav scroll. */}
+      <ul className="flex w-max min-w-full gap-1 shadow-[inset_0_-1px_0_var(--color-line)]">
         {pestanias.map((pestania) => {
           const actual = pestania.activa ? pestania.activa(pathname) : pathname === pestania.to
           return (
@@ -36,7 +41,7 @@ export function SubPestanias({ etiqueta, pestanias }: Props) {
                 to={pestania.to}
                 aria-current={actual ? 'page' : undefined}
                 className={cn(
-                  'inline-flex min-h-11 items-center border-b-2 px-3 text-base font-semibold whitespace-nowrap transition-colors duration-150 focus-visible:-outline-offset-2',
+                  'inline-flex min-h-9 items-center border-b-2 px-2.5 text-base pointer-coarse:min-h-11 pointer-coarse:px-3 font-semibold whitespace-nowrap transition-colors duration-150 focus-visible:-outline-offset-2',
                   actual
                     ? 'border-bordo text-ink'
                     : 'border-transparent text-soft hover:border-line-strong hover:text-ink',

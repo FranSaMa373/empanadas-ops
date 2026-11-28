@@ -5,7 +5,7 @@ import { mensajeDeError } from '../../shared/lib/errores'
 import { useCerrarModal } from '../../shared/lib/useCerrarModal'
 import { Alert } from '../../shared/ui/Alert'
 import { Button } from '../../shared/ui/Button'
-import { CuerpoDialog, Dialog, PieDialog } from '../../shared/ui/Dialog'
+import { AccionesDialog, CuerpoDialog, Dialog, PieDialog, SoloCerrar } from '../../shared/ui/Dialog'
 import { EmptyState } from '../../shared/ui/EmptyState'
 import { ErrorState } from '../../shared/ui/ErrorState'
 import { Field } from '../../shared/ui/Field'
@@ -20,20 +20,6 @@ import { useProducto } from './queries'
 
 const LISTA = '/productos'
 const MOTIVO_MAXIMO = 200
-
-function SoloCerrar({ onCerrar, children }: { onCerrar: () => void; children: ReactNode }) {
-  return (
-    <>
-      <CuerpoDialog>{children}</CuerpoDialog>
-      <PieDialog>
-        <span />
-        <Button variant="secondary" onClick={onCerrar}>
-          Cerrar
-        </Button>
-      </PieDialog>
-    </>
-  )
-}
 
 /** The product and its balance, loaded together; renders the form only when both are here. */
 function useProductoConStock(id: number) {
@@ -54,7 +40,7 @@ function ConProductoYStock({ id, onCerrar, hijo }: CargaProps) {
   if (!Number.isInteger(id) || id <= 0) {
     return (
       <SoloCerrar onCerrar={onCerrar}>
-        <EmptyState title="Ese producto no existe">Volvé a la lista y elegí otro.</EmptyState>
+        <EmptyState title="Ese producto no existe" />
       </SoloCerrar>
     )
   }
@@ -93,7 +79,6 @@ export function IngresarProductoDialogo() {
   return (
     <Dialog
       titulo={producto.data ? `Ingresar ${producto.data.nombre}` : 'Ingresar stock'}
-      descripcion="Empanadas listas para vender. Queda anotado en Movimientos."
       onCerrar={cerrar}
     >
       <ConProductoYStock
@@ -106,8 +91,7 @@ export function IngresarProductoDialogo() {
             // The list disables the action; this covers a typed URL or a recipe removed meanwhile.
             <SoloCerrar onCerrar={cerrar}>
               <EmptyState title="Sin receta" icon={<IconoProductos className="size-7" />}>
-                No se puede agregar stock a un producto sin receta. Cargale la receta desde sus detalles y volvé a
-                intentar.
+                Cargale la receta primero.
               </EmptyState>
             </SoloCerrar>
           )
@@ -126,7 +110,6 @@ export function EgresarProductoDialogo() {
   return (
     <Dialog
       titulo={producto.data ? `Egresar ${producto.data.nombre}` : 'Egresar stock'}
-      descripcion="Empanadas que salieron del stock. Queda anotado en Movimientos."
       onCerrar={cerrar}
     >
       <ConProductoYStock
@@ -164,8 +147,8 @@ function EgresarForm({ producto, stock }: { producto: ProductoDetalle; stock: nu
   return (
     <form onSubmit={handleSubmit} className="flex min-h-0 flex-1 flex-col">
       <CuerpoDialog className="space-y-4">
-        <p className="text-base">
-          Hay <span className="dinero font-semibold">{formatStock(stock, null)}</span>.
+        <p className="text-sm text-soft">
+          Hay <span className="dinero font-semibold text-ink">{formatStock(stock, null)}</span>
         </p>
         <Field
           label="Cantidad (empanadas)"
@@ -197,14 +180,14 @@ function EgresarForm({ producto, stock }: { producto: ProductoDetalle; stock: nu
 
       <PieDialog>
         <span />
-        <div className="flex flex-col-reverse gap-2 sm:flex-row">
+        <AccionesDialog>
           <Button variant="secondary" onClick={solicitarCierre}>
             Cancelar
           </Button>
           <Button type="submit" disabled={egresar.isPending}>
             {egresar.isPending ? 'Egresando…' : 'Egresar'}
           </Button>
-        </div>
+        </AccionesDialog>
       </PieDialog>
     </form>
   )

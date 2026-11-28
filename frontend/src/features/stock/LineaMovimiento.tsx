@@ -1,7 +1,6 @@
-import { Button } from '../../shared/ui/Button'
+import { AccionFila } from '../../shared/ui/AccionFila'
 import { Input } from '../../shared/ui/Input'
 import { Select } from '../../shared/ui/Select'
-import { Tooltip } from '../../shared/ui/Tooltip'
 import { IconoQuitar } from '../../shared/ui/icons'
 import type { UnidadBase } from '../abastecimiento/abastecimientoApi'
 import { nombreUnidad } from '../abastecimiento/unidades'
@@ -76,7 +75,7 @@ export function LineaMovimiento({
   const nombreFila = item?.nombre ?? `${nombreItem} ${indice + 1}`
 
   return (
-    <div className="space-y-2 rounded-control border border-line p-3">
+    <div className="space-y-2 py-3">
       <div className="grid grid-cols-[1fr_auto] items-start gap-2 sm:grid-cols-[1fr_10rem_auto]">
         <div className="col-span-2 space-y-1 sm:col-span-1">
           <label htmlFor={`item-${fila.clave}`} className="sr-only">
@@ -121,17 +120,15 @@ export function LineaMovimiento({
             {unidad}
           </span>
         </div>
-        <Tooltip texto={puedeQuitar ? 'Quitar' : 'Hace falta al menos una línea'}>
-          <Button
-            variant="danger-quiet"
-            icono
-            aria-label={`Quitar ${nombreFila}`}
-            disabled={!puedeQuitar}
-            onClick={onQuitar}
-          >
-            <IconoQuitar className="size-4.5" />
-          </Button>
-        </Tooltip>
+        <AccionFila
+          peligro
+          alinear="fin"
+          pista={puedeQuitar ? 'Quitar' : 'Hace falta al menos una línea'}
+          nombre={`Quitar ${nombreFila}`}
+          icono={<IconoQuitar className="size-4.5" />}
+          disabled={!puedeQuitar}
+          onClick={onQuitar}
+        />
       </div>
 
       {!ajuste && (
@@ -142,7 +139,7 @@ export function LineaMovimiento({
           <Input
             id={`motivo-${fila.clave}`}
             maxLength={MOTIVO_MAXIMO}
-            placeholder={operacion === 'INGRESO' ? 'Motivo (opcional)' : 'Motivo (opcional), ej: se echó a perder'}
+            placeholder="Motivo (opcional)"
             value={fila.motivo}
             onChange={(e) => onCambiar({ motivo: e.target.value })}
           />
@@ -154,16 +151,16 @@ export function LineaMovimiento({
           <input
             id={`usar-insumos-${fila.clave}`}
             type="checkbox"
-            className="mt-0.5 size-5 shrink-0 cursor-pointer"
+            className="mt-0.5 size-4.5 shrink-0 cursor-pointer accent-bordo"
             checked={fila.usarInsumos}
             onChange={(e) => onCambiar({ usarInsumos: e.target.checked })}
           />
           <label htmlFor={`usar-insumos-${fila.clave}`} className="min-w-0 cursor-pointer text-base">
-            <span className="block font-semibold">Usar insumos actuales</span>
+            <span className="block font-medium">Usar insumos actuales</span>
             <span className="block text-sm text-soft">
               {fila.usarInsumos
-                ? 'Descuenta de cada insumo lo que lleva la receta. Si alguno no alcanza, no se guarda nada.'
-                : 'Sin el tilde, las empanadas entran sin descontar insumos.'}
+                ? 'Descuenta los insumos de la receta; si alguno no alcanza, no se guarda.'
+                : 'Entran sin descontar insumos.'}
             </span>
           </label>
         </div>

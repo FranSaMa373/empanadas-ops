@@ -145,7 +145,7 @@ public class CatalogoService {
         if (cmd.nombre() != null && combos.existsByNombreIgnoreCase(cmd.nombre().strip())) {
             throw comboDuplicado(cmd.nombre());
         }
-        Combo combo = new Combo(cmd.nombre(), cmd.cantidad(), cmd.precio(), tarifaIds);
+        Combo combo = new Combo(cmd.nombre(), cmd.cantidad(), cmd.precio(), tarifaIds, cmd.dias());
         return vistaDe(guardar(combo), tarifasPorId());
     }
 
@@ -160,7 +160,7 @@ public class CatalogoService {
         if (cmd.nombre() != null && combos.existsByNombreIgnoreCaseAndIdNot(cmd.nombre().strip(), comboId)) {
             throw comboDuplicado(cmd.nombre());
         }
-        combo.update(cmd.nombre(), cmd.cantidad(), cmd.precio(), tarifaIds);
+        combo.update(cmd.nombre(), cmd.cantidad(), cmd.precio(), tarifaIds, cmd.dias());
         return vistaDe(guardar(combo), tarifasPorId());
     }
 
@@ -247,8 +247,8 @@ public class CatalogoService {
                         : a.getNombre().compareToIgnoreCase(b.getNombre()))
                 .map(t -> new ComboVista.TarifaAdmitida(t.getId(), t.getNombre()))
                 .toList();
-        return new ComboVista(c.getId(), c.getNombre(), c.getCantidad(), c.getPrecio(), admitidas, c.isActivo(),
-                c.getVersion());
+        return new ComboVista(c.getId(), c.getNombre(), c.getCantidad(), c.getPrecio(), admitidas,
+                c.getDias().stream().sorted().toList(), c.isActivo(), c.getVersion());
     }
 
     private static ConflictoException tarifaDuplicada(String nombre) {

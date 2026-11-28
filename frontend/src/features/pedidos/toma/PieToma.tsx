@@ -1,127 +1,96 @@
 import { formatPesos } from '../../../shared/lib/dinero'
-import { cn } from '../../../shared/lib/cn'
+import { AccionFila } from '../../../shared/ui/AccionFila'
+import { Button } from '../../../shared/ui/Button'
+import { IconoCerrar, IconoReactivar } from '../../../shared/ui/icons'
 import type { CotizacionPedido } from '../pedidosApi'
 import { IconoSiguiente, IconoTilde } from './iconos'
-import { nombresCombos, plural, totalCobrado } from './tomaPedido'
+import { nombresCombos, totalCobrado } from './tomaPedido'
 
 type Props = {
   cantidad: number
-  horno: number
-  fritas: number
   cotizacion: CotizacionPedido | undefined
   cotizacionFallo: boolean
   sinCombo: boolean
   onSinCombo: (sinCombo: boolean) => void
   /** What still blocks going on to step 2; '' = ready. */
   falta: string
-  denso: boolean
   onSiguiente: () => void
 }
 
-const botonChico =
-  'inline-flex min-h-12 flex-none items-center justify-center rounded-control border border-line-strong bg-panel px-3 text-[16px] font-semibold transition-colors duration-150 hover:bg-wash'
-
 /**
- * Footer of step 1 (S1, S12, L14): total, the automatic combo with "Quitar combo", and "Siguiente"
- * (blocked until there is at least one empanada). Always visible below the flavour grid (S11).
+ * Footer of step 1 (S1, S12, L14): total, the automatic combo with its quiet "Quitar combo" toggle,
+ * and "Siguiente" (blocked until there is at least one empanada). Always visible below the grid (S11).
  */
 export function PieToma(props: Props) {
-  const { cantidad, horno, fritas, cotizacion, sinCombo, falta, denso, onSiguiente } = props
+  const { cantidad, cotizacion, sinCombo, falta, onSiguiente } = props
   const total = totalCobrado(cantidad, cotizacion, sinCombo)
   const bloqueado = falta !== ''
   return (
-    <div data-pie-toma className={cn('mt-auto flex items-center gap-5 border-t-2 border-ink', denso ? 'pt-1' : 'pt-2')}>
-      <div className="min-w-57">
-        <span className="text-[16px] font-semibold text-soft">Total</span>
-        <strong aria-live="polite" className={cn('dinero block leading-[1.05] font-extrabold', denso ? 'text-[34px]' : 'text-[40px]')}>
+    <div data-pie-toma className="mt-auto flex flex-wrap items-center gap-x-5 gap-y-2 border-t border-line pt-2.5">
+      <div>
+        <span className="block text-xs font-semibold text-soft">Total</span>
+        <strong aria-live="polite" className="dinero block text-3xl leading-tight font-bold tracking-tight">
           {formatPesos(total)}
         </strong>
-        <p className="dinero text-[15px] text-soft">
-          {cantidad
-            ? `${plural(cantidad, 'empanada')} · ${horno} al horno, ${plural(fritas, 'frita')}`
-            : 'El precio sale del catálogo'}
-        </p>
       </div>
-      <div className="flex min-h-16 flex-1 items-center gap-3 border-l border-line-strong pl-4">
+      <div className="flex min-w-0 flex-1 items-center gap-1 text-sm">
         <Combo {...props} />
       </div>
-      <div className="flex items-center gap-3">
+      {/* S14 of ajustes-pedidos: why it is blocked shows on phones too, one short line above the button. */}
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 max-sm:basis-full">
         {falta && (
-          <p id="toma-falta" className="max-w-57 text-[16px] font-semibold text-accent">
+          <p id="toma-falta" className="min-w-0 truncate text-sm text-soft max-sm:basis-full">
             {falta}
           </p>
         )}
-        <button
-          type="button"
+        <Button
           aria-disabled={bloqueado}
           aria-describedby={falta ? 'toma-falta' : undefined}
           onClick={() => !bloqueado && onSiguiente()}
-          className={cn(
-            'inline-flex min-w-56 items-center justify-center gap-2 rounded-control bg-bordo px-5.5 text-[22px] font-semibold text-white transition-colors duration-150 hover:bg-bordo-strong aria-disabled:cursor-not-allowed aria-disabled:opacity-50',
-            denso ? 'min-h-14' : 'min-h-17',
-          )}
+          className="px-4 max-sm:flex-1"
         >
           Siguiente
-          <IconoSiguiente />
-        </button>
+          <IconoSiguiente className="size-4.5" />
+        </Button>
       </div>
     </div>
   )
 }
 
 function Combo({ cantidad, cotizacion, cotizacionFallo, sinCombo, onSinCombo }: Props) {
-  if (cantidad === 0) {
-    return (
-      <Texto l1="Combo automático: se cobra el precio más barato solo" l2="Si un combo conviene, se aplica sin que lo pidan." />
-    )
-  }
-  if (cotizacionFallo && !cotizacion) {
-    return <Texto l1="No se pudo calcular el precio" l2="Se calcula igual al guardar el pedido." />
-  }
-  if (!cotizacion) return <Texto l1="Calculando el precio…" l2="" />
+  if (cantidad === 0) return null
+  if (cotizacionFallo && !cotizacion) return <p className="text-soft">Sin precio: se calcula al guardar.</p>
+  if (!cotizacion) return <p className="text-soft">Calculando…</p>
+  if (cotizacion.limiteSuperado || cotizacion.combos.length === 0) return <p className="text-soft">Sin combo</p>
   const nombres = nombresCombos(cotizacion)
-  if (cotizacion.limiteSuperado) {
-    return (
-      <Texto
-        l1="Sin combo: se cobra por unidad"
-        l2="El pedido es demasiado grande para buscar combos: se calculó por unidad."
-      />
-    )
-  }
-  if (cotizacion.combos.length === 0) {
-    return <Texto l1="Sin combo: se cobra por unidad" l2="Ningún combo sale más barato para este pedido." />
-  }
   if (!sinCombo) {
     return (
       <>
-        <div className="flex-1">
-          <p className="dinero flex items-center gap-1.5 font-bold text-ok">
-            <IconoTilde />
-            Se aplicó: {nombres} · ahorra {formatPesos(cotizacion.ahorro)}
-          </p>
-          <p className="dinero text-[16px] text-soft">Por unidad saldría {formatPesos(cotizacion.totalPorUnidad)}</p>
-        </div>
-        <button type="button" className={botonChico} onClick={() => onSinCombo(true)}>
-          Quitar combo
-        </button>
+        <p className="dinero min-w-0">
+          <span className="flex items-center gap-1 font-semibold text-ok">
+            <IconoTilde className="size-4" />
+            {nombres} · ahorra {formatPesos(cotizacion.ahorro)}
+          </span>
+          <span className="text-soft">Por unidad {formatPesos(cotizacion.totalPorUnidad)}</span>
+        </p>
+        <AccionFila pista="Quitar combo" nombre="Quitar combo" icono={<IconoCerrar className="size-4.5" />} onClick={() => onSinCombo(true)} />
       </>
     )
   }
   return (
     <>
-      <Texto l1="Cobrando por unidad (sacaste el combo)" l2={`Con ${nombres} sería ${formatPesos(cotizacion.total)}`} />
-      <button type="button" className={botonChico} onClick={() => onSinCombo(false)}>
-        Volver a aplicar combo
-      </button>
+      <p className="dinero min-w-0">
+        <span className="block font-semibold">Por unidad, sin combo</span>
+        <span className="text-soft">
+          Con {nombres}: {formatPesos(cotizacion.total)}
+        </span>
+      </p>
+      <AccionFila
+        pista="Volver a aplicar combo"
+        nombre="Volver a aplicar combo"
+        icono={<IconoReactivar className="size-4.5" />}
+        onClick={() => onSinCombo(false)}
+      />
     </>
-  )
-}
-
-function Texto({ l1, l2 }: { l1: string; l2: string }) {
-  return (
-    <div className="flex-1">
-      <p className={cn('dinero font-bold')}>{l1}</p>
-      {l2 && <p className="dinero text-[16px] text-soft">{l2}</p>}
-    </div>
   )
 }

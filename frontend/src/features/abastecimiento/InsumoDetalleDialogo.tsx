@@ -1,9 +1,8 @@
-import type { ReactNode } from 'react'
 import { useLocation, useParams } from 'react-router'
 import { formatInstante } from '../../shared/lib/fechas'
 import { estadoModal, useCerrarModal } from '../../shared/lib/useCerrarModal'
 import { Button, ButtonLink } from '../../shared/ui/Button'
-import { CuerpoDialog, Dialog, PieDialog } from '../../shared/ui/Dialog'
+import { AccionesDialog, CuerpoDialog, Dato, Datos, Dialog, PieDialog, SoloCerrar } from '../../shared/ui/Dialog'
 import { EmptyState } from '../../shared/ui/EmptyState'
 import { ErrorState } from '../../shared/ui/ErrorState'
 import { Insignia } from '../../shared/ui/Insignia'
@@ -45,7 +44,7 @@ export function InsumoDetalleDialogo() {
         </SoloCerrar>
       ) : !insumo ? (
         <SoloCerrar onCerrar={cerrar}>
-          <EmptyState title="Ese insumo no existe">Volvé a la lista y elegí otro insumo.</EmptyState>
+          <EmptyState title="Ese insumo no existe" />
         </SoloCerrar>
       ) : saldos.isError ? (
         <SoloCerrar onCerrar={cerrar}>
@@ -58,20 +57,6 @@ export function InsumoDetalleDialogo() {
   )
 }
 
-function SoloCerrar({ onCerrar, children }: { onCerrar: () => void; children: ReactNode }) {
-  return (
-    <>
-      <CuerpoDialog>{children}</CuerpoDialog>
-      <PieDialog>
-        <span />
-        <Button variant="secondary" onClick={onCerrar}>
-          Cerrar
-        </Button>
-      </PieDialog>
-    </>
-  )
-}
-
 function Detalle({ insumo, stock, onCerrar }: { insumo: Insumo; stock: number; onCerrar: () => void }) {
   const location = useLocation()
   // The API sends null (not undefined) before the first purchase: `== null` covers both.
@@ -80,7 +65,7 @@ function Detalle({ insumo, stock, onCerrar }: { insumo: Insumo; stock: number; o
   return (
     <>
       <CuerpoDialog>
-        <dl className="grid grid-cols-2 gap-x-4 gap-y-3 rounded-control bg-page p-3 sm:gap-x-6">
+        <Datos>
           <Dato etiqueta="Se mide en">{etiquetaUnidadBase[insumo.unidadBase]}</Dato>
           <Dato etiqueta="Stock">
             <span className="dinero font-semibold">{formatStock(stock, insumo.unidadBase)}</span>
@@ -92,25 +77,25 @@ function Detalle({ insumo, stock, onCerrar }: { insumo: Insumo; stock: number; o
                 {costo.detalle && <span className="dinero block text-xs text-soft">{costo.detalle}</span>}
               </>
             ) : (
-              <span className="text-soft">Sin costo todavía</span>
+              <span className="text-soft">Sin compras</span>
             )}
           </Dato>
-          <Dato etiqueta="Costo actualizado">
+          <Dato etiqueta="Actualizado">
             {insumo.costoActualizadoEn ? (
               <span className="dinero">{formatInstante(insumo.costoActualizadoEn)}</span>
             ) : (
-              <span className="text-soft">Sin compras</span>
+              <span className="text-soft">—</span>
             )}
           </Dato>
           <Dato etiqueta="Estado">
             {insumo.activo ? <Insignia tono="ok">Activo</Insignia> : <Insignia tono="apagada">Inactivo</Insignia>}
           </Dato>
-        </dl>
+        </Datos>
       </CuerpoDialog>
 
       <PieDialog>
         <span />
-        <div className="flex flex-col-reverse gap-2 sm:flex-row">
+        <AccionesDialog>
           <Button variant="secondary" onClick={onCerrar} data-autofocus>
             Cerrar
           </Button>
@@ -119,17 +104,8 @@ function Detalle({ insumo, stock, onCerrar }: { insumo: Insumo; stock: number; o
             <IconoEditar className="size-4" />
             Editar
           </ButtonLink>
-        </div>
+        </AccionesDialog>
       </PieDialog>
     </>
-  )
-}
-
-function Dato({ etiqueta, children }: { etiqueta: string; children: ReactNode }) {
-  return (
-    <div className="min-w-0">
-      <dt className="text-xs font-medium text-soft">{etiqueta}</dt>
-      <dd className="mt-0.5 break-words">{children}</dd>
-    </div>
   )
 }

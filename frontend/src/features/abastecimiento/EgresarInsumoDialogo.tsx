@@ -1,11 +1,11 @@
 import { useState } from 'react'
-import type { FormEvent, ReactNode } from 'react'
+import type { FormEvent } from 'react'
 import { useParams } from 'react-router'
 import { mensajeDeError } from '../../shared/lib/errores'
 import { useCerrarModal } from '../../shared/lib/useCerrarModal'
 import { Alert } from '../../shared/ui/Alert'
 import { Button } from '../../shared/ui/Button'
-import { CuerpoDialog, Dialog, PieDialog } from '../../shared/ui/Dialog'
+import { AccionesDialog, CuerpoDialog, Dialog, PieDialog, SoloCerrar } from '../../shared/ui/Dialog'
 import { EmptyState } from '../../shared/ui/EmptyState'
 import { ErrorState } from '../../shared/ui/ErrorState'
 import { Field } from '../../shared/ui/Field'
@@ -31,7 +31,6 @@ export function EgresarInsumoDialogo() {
   return (
     <Dialog
       titulo={insumo ? `Egresar ${insumo.nombre}` : 'Egresar insumo'}
-      descripcion="Lo que se usó, se tiró o se perdió. Queda anotado en Movimientos."
       onCerrar={cerrar}
     >
       {insumos.isPending || saldos.isPending ? (
@@ -46,7 +45,7 @@ export function EgresarInsumoDialogo() {
         </SoloCerrar>
       ) : !insumo ? (
         <SoloCerrar onCerrar={cerrar}>
-          <EmptyState title="Ese insumo no existe">Volvé a la lista y elegí otro insumo.</EmptyState>
+          <EmptyState title="Ese insumo no existe" />
         </SoloCerrar>
       ) : saldos.isError ? (
         <SoloCerrar onCerrar={cerrar}>
@@ -56,20 +55,6 @@ export function EgresarInsumoDialogo() {
         <EgresarInsumoForm insumo={insumo} stock={cantidadDe(saldos.data, insumo.id)} />
       )}
     </Dialog>
-  )
-}
-
-function SoloCerrar({ onCerrar, children }: { onCerrar: () => void; children: ReactNode }) {
-  return (
-    <>
-      <CuerpoDialog>{children}</CuerpoDialog>
-      <PieDialog>
-        <span />
-        <Button variant="secondary" onClick={onCerrar}>
-          Cerrar
-        </Button>
-      </PieDialog>
-    </>
   )
 }
 
@@ -103,8 +88,8 @@ function EgresarInsumoForm({ insumo, stock }: { insumo: Insumo; stock: number })
   return (
     <form onSubmit={handleSubmit} className="flex min-h-0 flex-1 flex-col">
       <CuerpoDialog className="space-y-4">
-        <p className="text-base">
-          Hay <span className="dinero font-semibold">{formatStock(stock, insumo.unidadBase)}</span>.
+        <p className="text-sm text-soft">
+          Hay <span className="dinero font-semibold text-ink">{formatStock(stock, insumo.unidadBase)}</span>
         </p>
         <Field
           label={`Cantidad (${simbolo})`}
@@ -136,14 +121,14 @@ function EgresarInsumoForm({ insumo, stock }: { insumo: Insumo; stock: number })
 
       <PieDialog>
         <span />
-        <div className="flex flex-col-reverse gap-2 sm:flex-row">
+        <AccionesDialog>
           <Button variant="secondary" onClick={solicitarCierre}>
             Cancelar
           </Button>
           <Button type="submit" disabled={egresar.isPending}>
             {egresar.isPending ? 'Egresando…' : 'Egresar'}
           </Button>
-        </div>
+        </AccionesDialog>
       </PieDialog>
     </form>
   )

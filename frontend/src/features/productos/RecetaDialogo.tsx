@@ -1,17 +1,17 @@
-import { useRef, useState } from 'react'
+import { useId, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { useParams } from 'react-router'
 import { mensajeDeError } from '../../shared/lib/errores'
 import { useCerrarModal } from '../../shared/lib/useCerrarModal'
 import { Alert } from '../../shared/ui/Alert'
 import { Button } from '../../shared/ui/Button'
-import { CuerpoDialog, Dialog, PieDialog } from '../../shared/ui/Dialog'
+import { AccionesDialog, CuerpoDialog, Dialog, PieCerrar, PieDialog } from '../../shared/ui/Dialog'
 import { ErrorState } from '../../shared/ui/ErrorState'
 import { Field } from '../../shared/ui/Field'
 import { Input } from '../../shared/ui/Input'
 import { Select } from '../../shared/ui/Select'
 import { Cargando, Esqueleto } from '../../shared/ui/Skeleton'
-import { Tooltip } from '../../shared/ui/Tooltip'
+import { AccionFila } from '../../shared/ui/AccionFila'
 import { useDialogo } from '../../shared/ui/useDialogo'
 import { IconoMas, IconoQuitar } from '../../shared/ui/icons'
 import type { Insumo } from '../abastecimiento/abastecimientoApi'
@@ -35,18 +35,20 @@ export function RecetaDialogo() {
   return (
     <Dialog
       titulo={producto.data ? `${tieneReceta ? 'Editar' : 'Agregar'} receta de ${producto.data.nombre}` : 'Receta'}
-      descripcion="Cantidades tal como salen de la bolsa, en la unidad del insumo."
       onCerrar={cerrar}
       ancho="lg"
     >
       {producto.isError || insumos.isError ? (
-        <CuerpoDialog>
-          <ErrorState
-            error={producto.error ?? insumos.error}
-            title="No se pudo cargar la receta"
-            onRetry={() => void Promise.all([producto.refetch(), insumos.refetch()])}
-          />
-        </CuerpoDialog>
+        <>
+          <CuerpoDialog>
+            <ErrorState
+              error={producto.error ?? insumos.error}
+              title="No se pudo cargar la receta"
+              onRetry={() => void Promise.all([producto.refetch(), insumos.refetch()])}
+            />
+          </CuerpoDialog>
+          <PieCerrar onCerrar={cerrar} />
+        </>
       ) : !producto.data || !insumos.data ? (
         <CuerpoDialog>
           <Cargando etiqueta="Cargando…">
@@ -72,6 +74,7 @@ function filasIniciales(producto: ProductoDetalle): FilaReceta[] {
 
 function RecetaForm({ producto, insumos }: { producto: ProductoDetalle; insumos: Insumo[] }) {
   const { marcarSucio, estaSucio, solicitarCierre, cerrar } = useDialogo()
+  const idPorTanda = useId()
   const definir = useDefinirReceta(producto.id)
   const [rinde, setRinde] = useState(String(producto.receta?.rinde ?? 1))
   const [filas, setFilas] = useState<FilaReceta[]>(() => filasIniciales(producto))
@@ -137,7 +140,7 @@ function RecetaForm({ producto, insumos }: { producto: ProductoDetalle; insumos:
             inputMode="numeric"
             required
             value={rinde}
-            hint="1 si cargás por empanada; si cargás una tanda, cuántas salen."
+            hint="Cuántas salen de esta receta."
             error={intentado && rindeValido == null ? 'Un número entero, 1 o más' : undefined}
             onChange={(e) => {
               marcarSucio()
@@ -146,8 +149,12 @@ function RecetaForm({ producto, insumos }: { producto: ProductoDetalle; insumos:
           />
         </div>
 
-        <fieldset className="space-y-3">
-          <legend className="mb-2 text-sm font-semibold">Ingredientes</legend>
+        <fieldset className="space-y-2">
+          <legend className="text-sm font-semibold">Ingredientes</legend>
+          {/* S14 of ajustes-pedidos: each quantity is for the whole batch, not per empanada. */}
+          <p id={idPorTanda} className="mb-1.5 text-sm text-soft">
+            Cantidad por tanda.
+          </p>
           {filas.map((fila, indice) => {
             const insumo = porId.get(fila.insumoId)
             const error = intentado ? errores[indice] : null
@@ -181,7 +188,8 @@ function RecetaForm({ producto, insumos }: { producto: ProductoDetalle; insumos:
                   <Input
                     id={`cantidad-${fila.clave}`}
                     inputMode="decimal"
-                    placeholder="Cantidad"
+                    placeholder="Por tanda"
+                    aria-describedby={idPorTanda}
                     value={fila.cantidad}
                     onChange={(e) => cambiarFila(fila.clave, { cantidad: e.target.value })}
                     className="pr-9"
@@ -190,17 +198,15 @@ function RecetaForm({ producto, insumos }: { producto: ProductoDetalle; insumos:
                     {insumo ? simboloUnidadBase[insumo.unidadBase] : ''}
                   </span>
                 </div>
-                <Tooltip texto={filas.length === 1 ? 'La receta necesita al menos un ingrediente' : 'Quitar'}>
-                  <Button
-                    variant="danger-quiet"
-                    icono
-                    aria-label={`Quitar ${insumo?.nombre ?? `ingrediente ${indice + 1}`}`}
-                    disabled={filas.length === 1}
-                    onClick={() => quitarFila(fila.clave)}
-                  >
-                    <IconoQuitar className="size-4.5" />
-                  </Button>
-                </Tooltip>
+                <AccionFila
+                  peligro
+                  alinear="fin"
+                  pista={filas.length === 1 ? 'La receta necesita al menos un ingrediente' : 'Quitar'}
+                  nombre={`Quitar ${insumo?.nombre ?? `ingrediente ${indice + 1}`}`}
+                  icono={<IconoQuitar className="size-4.5" />}
+                  disabled={filas.length === 1}
+                  onClick={() => quitarFila(fila.clave)}
+                />
               </div>
             )
           })}
@@ -210,7 +216,7 @@ function RecetaForm({ producto, insumos }: { producto: ProductoDetalle; insumos:
               Agregar ingrediente
             </Button>
             {sinInsumosLibres && (
-              <span className="text-sm text-soft">Ya están todos los insumos activos. Creá uno nuevo en Insumos.</span>
+              <span className="text-sm text-soft">No quedan insumos activos por agregar.</span>
             )}
           </div>
         </fieldset>
@@ -220,14 +226,14 @@ function RecetaForm({ producto, insumos }: { producto: ProductoDetalle; insumos:
 
       <PieDialog>
         <span />
-        <div className="flex flex-col-reverse gap-2 sm:flex-row">
+        <AccionesDialog>
           <Button variant="secondary" onClick={solicitarCierre}>
             Cancelar
           </Button>
           <Button type="submit" disabled={definir.isPending}>
-            {definir.isPending ? 'Guardando…' : 'Guardar receta'}
+            {definir.isPending ? 'Guardando…' : 'Guardar'}
           </Button>
-        </div>
+        </AccionesDialog>
       </PieDialog>
     </form>
   )

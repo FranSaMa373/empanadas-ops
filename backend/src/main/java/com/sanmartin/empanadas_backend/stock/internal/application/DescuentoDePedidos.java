@@ -38,7 +38,7 @@ import java.util.stream.Collectors;
 
 /**
  * {@link StockDePedidos}: an order's empanadas out, going over the stock by producing the shortfall
- * on the spot (S3), and back in on cancellation (D2).
+ * on the spot (S3) and topping up any short supply at its last price, and back in on cancellation (D2).
  *
  * <p>Idempotency: every movement of an order carries its id (column pedido_id). The check runs
  * after the stock locks are taken, so a second call for the same order (a retry, or the same call
@@ -104,8 +104,10 @@ class DescuentoDePedidos implements StockDePedidos {
                     insumosFaltantes = produccion.producirSinBloquear(item, faltante,
                             Produccion.necesariosPara(item.producto(), faltante), stock, bloqueados.insumos(),
                             datosInsumos, produccionPedido);
-                    if (!insumosFaltantes.isEmpty()) {
-                        avisos.add(MensajesStock.avisoInsumosFaltantes(item.nombre(), faltante, insumosFaltantes));
+                    List<InsumoFaltantePedido> sinPrecio = insumosFaltantes.stream()
+                            .filter(f -> f.costoUnitario() == null).toList();
+                    if (!sinPrecio.isEmpty()) {
+                        avisos.add(MensajesStock.avisoInsumosSinPrecio(item.nombre(), faltante, sinPrecio));
                     }
                 } else {
                     sinReceta = true;
@@ -129,7 +131,7 @@ class DescuentoDePedidos implements StockDePedidos {
         movimientos.deUnPedido(pedidoId, List.of(OrigenMovimiento.PEDIDO))
                 .forEach(m -> tomadas.merge(m.getItem().getItemId(), m.getCantidad().negate(), BigDecimal::add));
         if (tomadas.isEmpty()) {
-            return; // never printed: it took nothing
+            return; // it never took stock (an order taken before stock moved at creation, never printed)
         }
         Map<Long, Stock> stocks = bloqueo.bloquear(tomadas.keySet(), Set.of()).productos();
         if (movimientos.existsByPedidoIdAndOrigen(pedidoId, OrigenMovimiento.CANCELACION_PEDIDO)) {

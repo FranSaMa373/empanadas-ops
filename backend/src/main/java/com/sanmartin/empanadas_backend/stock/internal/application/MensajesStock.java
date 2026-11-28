@@ -75,15 +75,14 @@ public final class MensajesStock {
     }
 
     /**
-     * "Carne: se produjeron 3 para el pedido y no alcanzaron los insumos: Queso (se necesitaban
-     * 300 g, se descontaron 100 g)".
+     * "Carne: se produjeron 3 para el pedido y se agregaron insumos sin precio (nunca se
+     * compraron): Queso 200 g; Tapas 3 u". A supply added at its last price needs no warning.
      */
-    static String avisoInsumosFaltantes(String producto, BigDecimal producidas, List<InsumoFaltantePedido> faltantes) {
-        String detalle = faltantes.stream()
-                .map(f -> "%s (se necesitaban %s, se descontaron %s)".formatted(f.insumo(),
-                        formato(f.necesario(), f.unidad()), formato(f.descontado(), f.unidad())))
+    static String avisoInsumosSinPrecio(String producto, BigDecimal producidas, List<InsumoFaltantePedido> sinPrecio) {
+        String detalle = sinPrecio.stream()
+                .map(f -> "%s %s".formatted(f.insumo(), formato(f.agregado(), f.unidad())))
                 .collect(Collectors.joining("; "));
-        return "%s: se produjeron %s para el pedido y no alcanzaron los insumos: %s"
+        return "%s: se produjeron %s para el pedido y se agregaron insumos sin precio (nunca se compraron): %s"
                 .formatted(producto, producidas.stripTrailingZeros().toPlainString(), detalle);
     }
 

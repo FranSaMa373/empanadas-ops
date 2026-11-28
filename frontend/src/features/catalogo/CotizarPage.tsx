@@ -11,9 +11,10 @@ import { PageHeader } from '../../shared/ui/PageHeader'
 import { Select } from '../../shared/ui/Select'
 import { Cargando, Esqueleto } from '../../shared/ui/Skeleton'
 import { Cabecera, CabeceraTabla, Celda, Fila, GrupoFilas, Tabla } from '../../shared/ui/Tabla'
-import { Tooltip } from '../../shared/ui/Tooltip'
+import { AccionFila } from '../../shared/ui/AccionFila'
 import { IconoMas, IconoQuitar } from '../../shared/ui/icons'
 import type { Cotizacion } from './catalogoApi'
+import { DIAS, type DiaSemana } from './diasCombo'
 import { PestaniasCatalogo } from './PestaniasCatalogo'
 import { useCombos, useCotizar, useMargenes } from './queries'
 
@@ -25,7 +26,9 @@ const lineaVacia = (): Linea => ({ clave: siguienteClave++, productoId: '', cant
 /**
  * Route /catalogo/cotizar: try prices before orders exist. Without a chosen combo the backend
  * applies the cheapest mix of active combos and unit prices (S12; by unit when nothing fits); with
- * one, the combo's price if the empanadas fit it. Nothing is stored.
+ * one, the combo's price if the empanadas fit it. The automatic price only uses the combos of the
+ * simulated weekday: today's business day unless another day is picked (like an order taken now).
+ * Nothing is stored.
  */
 export function CotizarPage() {
   const margenes = useMargenes() // active products with their tarifa and price
@@ -33,6 +36,7 @@ export function CotizarPage() {
   const cotizar = useCotizar()
   const id = useId()
   const [comboId, setComboId] = useState('')
+  const [dia, setDia] = useState<DiaSemana | ''>('')
   const [lineas, setLineas] = useState<Linea[]>(() => [lineaVacia()])
   const [error, setError] = useState<string | null>(null)
 
@@ -60,13 +64,14 @@ export function CotizarPage() {
     }
     cotizar.mutate({
       comboId: combo?.id,
+      dia: dia || undefined,
       lineas: completas.map((l) => ({ productoId: Number(l.productoId), cantidad: Number(l.cantidad) })),
     })
   }
 
   return (
     <>
-      <PageHeader title="Catálogo" description="Probá cuánto sale un pedido: los combos que convienen se aplican solos, o elegí uno. No se guarda nada." />
+      <PageHeader title="Catálogo" description="Simulá un pedido. No se guarda." />
       <PestaniasCatalogo />
 
       {margenes.isPending || combos.isPending ? (
@@ -83,7 +88,7 @@ export function CotizarPage() {
         <div className="grid gap-4 lg:grid-cols-2 lg:items-start">
           <Card>
             <form onSubmit={handleSubmit} className="space-y-4">
-              <h2 className="text-lg font-semibold">Pedido de prueba</h2>
+              <h2 className="text-base font-semibold">Pedido de prueba</h2>
               <div className="space-y-1.5">
                 <label htmlFor={`${id}-combo`} className="block text-sm font-semibold">
                   Combo
@@ -97,6 +102,25 @@ export function CotizarPage() {
                   ))}
                 </Select>
               </div>
+              {!combo && (
+                <div className="space-y-1.5">
+                  <label htmlFor={`${id}-dia`} className="block text-sm font-semibold">
+                    Día
+                  </label>
+                  <Select
+                    id={`${id}-dia`}
+                    value={dia}
+                    onChange={(e) => cambiar(() => setDia(e.target.value as DiaSemana | ''))}
+                  >
+                    <option value="">Hoy</option>
+                    {DIAS.map((d) => (
+                      <option key={d.valor} value={d.valor}>
+                        {d.nombre.charAt(0).toUpperCase() + d.nombre.slice(1)}
+                      </option>
+                    ))}
+                  </Select>
+                </div>
+              )}
 
               <fieldset className="space-y-2">
                 <legend className="text-sm font-semibold">Empanadas</legend>
@@ -132,17 +156,15 @@ export function CotizarPage() {
                         )
                       }
                     />
-                    <Tooltip texto="Quitar">
-                      <Button
-                        variant="ghost"
-                        icono
-                        aria-label={`Quitar el ítem ${i + 1}`}
-                        disabled={lineas.length === 1}
-                        onClick={() => cambiar(() => setLineas((ls) => ls.filter((l) => l.clave !== linea.clave)))}
-                      >
-                        <IconoQuitar className="size-4.5" />
-                      </Button>
-                    </Tooltip>
+                    <AccionFila
+                      peligro
+                      alinear="fin"
+                      pista="Quitar"
+                      nombre={`Quitar el ítem ${i + 1}`}
+                      icono={<IconoQuitar className="size-4.5" />}
+                      disabled={lineas.length === 1}
+                      onClick={() => cambiar(() => setLineas((ls) => ls.filter((l) => l.clave !== linea.clave)))}
+                    />
                   </div>
                 ))}
                 <Button variant="ghost" className="-ml-1" onClick={() => cambiar(() => setLineas((ls) => [...ls, lineaVacia()]))}>
@@ -231,7 +253,7 @@ function Resultado({ cotizacion }: { cotizacion: Cotizacion }) {
         {automaticos && <p className="dinero text-sm text-soft">Por unidad saldría {formatPesos(cotizacion.totalSinCombo)}</p>}
         {cotizacion.limiteSuperado && (
           <p className="text-sm text-soft">
-            El pedido es demasiado grande para buscar combos: se calculó por unidad. Elegí un combo si querés probar uno.
+            Demasiado grande para buscar combos: se calculó por unidad.
           </p>
         )}
       </Card>

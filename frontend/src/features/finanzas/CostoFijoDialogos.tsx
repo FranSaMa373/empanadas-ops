@@ -6,8 +6,7 @@ import { mensajeDeError } from '../../shared/lib/errores'
 import { hoyIso } from '../../shared/lib/fechas'
 import { useCerrarModal } from '../../shared/lib/useCerrarModal'
 import { Alert } from '../../shared/ui/Alert'
-import { Button } from '../../shared/ui/Button'
-import { CuerpoDialog, Dialog, PieDialog } from '../../shared/ui/Dialog'
+import { CuerpoDialog, Dialog, SoloCerrar } from '../../shared/ui/Dialog'
 import { ErrorState } from '../../shared/ui/ErrorState'
 import { Field } from '../../shared/ui/Field'
 import { Cargando, Esqueleto } from '../../shared/ui/Skeleton'
@@ -28,11 +27,7 @@ const LISTA = '/configuracion/costos-fijos'
 export function NuevoCostoFijoDialogo() {
   const cerrar = useCerrarModal(LISTA)
   return (
-    <Dialog
-      titulo="Nuevo costo fijo"
-      descripcion="Un gasto que pagás vendas o no. Los sueldos van uno por persona, en Sueldos."
-      onCerrar={cerrar}
-    >
+    <Dialog titulo="Nuevo costo fijo" descripcion="Sueldos: uno por persona." onCerrar={cerrar}>
       <NuevoForm />
     </Dialog>
   )
@@ -73,7 +68,7 @@ function NuevoForm() {
 
   return (
     <form onSubmit={handleSubmit} className="flex min-h-0 flex-1 flex-col">
-      <CuerpoFormulario enviando={crear.isPending} accion="Crear costo fijo">
+      <CuerpoFormulario enviando={crear.isPending} accion="Crear">
         <Field
           label="Concepto"
           required
@@ -92,7 +87,7 @@ function NuevoForm() {
           centavos={monto}
           frecuencia={frecuencia}
           error={errorMonto}
-          ayuda="Como te llega: si la luz viene cada dos meses, la factura bimestral entera."
+          ayuda="La factura entera."
           onChange={(texto) => {
             setErrorMonto(null)
             cambiar(setMontoTexto)(texto)
@@ -113,7 +108,7 @@ export function EditarCostoFijoDialogo() {
   return (
     <Dialog
       titulo={costo.data ? `Editar ${costo.data.concepto}` : 'Editar costo fijo'}
-      descripcion="El monto no se edita acá: usá “Cambiar monto”, así el anterior queda en el historial."
+      descripcion="El monto, desde “Cambiar monto”."
       onCerrar={cerrar}
     >
       <ConCosto id={id} costo={costo} onCerrar={cerrar}>
@@ -170,7 +165,6 @@ function EditarForm({ costo }: { costo: CostoFijoDetalle }) {
           label="Frecuencia"
           value={frecuencia}
           opciones={etiquetaFrecuencia}
-          hint="Cambiarla cambia cómo se lee el monto actual (por pago) y los totales por semana y mes."
           onChange={(v) => {
             marcarSucio()
             setFrecuencia(v)
@@ -193,21 +187,13 @@ type ConCostoProps = {
 export function ConCosto({ id, costo, onCerrar, children }: ConCostoProps) {
   if (costo.isError || !Number.isInteger(id)) {
     return (
-      <>
-        <CuerpoDialog>
-          <ErrorState
-            error={costo.error ?? new Error('No existe ese costo fijo')}
-            title="No se pudo cargar el costo fijo"
-            onRetry={() => void costo.refetch()}
-          />
-        </CuerpoDialog>
-        <PieDialog>
-          <span />
-          <Button variant="secondary" onClick={onCerrar}>
-            Cerrar
-          </Button>
-        </PieDialog>
-      </>
+      <SoloCerrar onCerrar={onCerrar}>
+        <ErrorState
+          error={costo.error ?? new Error('No existe ese costo fijo')}
+          title="No se pudo cargar el costo fijo"
+          onRetry={() => void costo.refetch()}
+        />
+      </SoloCerrar>
     )
   }
   if (!costo.data) {

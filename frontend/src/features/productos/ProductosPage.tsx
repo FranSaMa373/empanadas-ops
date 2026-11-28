@@ -7,28 +7,25 @@ import { estadoModal } from '../../shared/lib/useCerrarModal'
 import { useFiltrosUrl } from '../../shared/lib/useFiltrosUrl'
 import { useOrdenUrl } from '../../shared/lib/useOrdenUrl'
 import { Alert } from '../../shared/ui/Alert'
+import { AccionPrincipal, BarraHerramientas, CampoBuscar, Segmentado } from '../../shared/ui/BarraHerramientas'
 import { Button, ButtonLink } from '../../shared/ui/Button'
 import { EmptyState } from '../../shared/ui/EmptyState'
 import { ErrorState } from '../../shared/ui/ErrorState'
-import { claseControl } from '../../shared/ui/controlClases'
 import { Paginador } from '../../shared/ui/Paginador'
 import { Cargando, Esqueleto } from '../../shared/ui/Skeleton'
-import { IconoBuscar, IconoMas, IconoOrden, IconoProductos } from '../../shared/ui/icons'
+import { IconoMas, IconoOrden, IconoProductos } from '../../shared/ui/icons'
 import { useSaldosDe } from '../stock/queries'
 import type { Acciones } from './AccionesProducto'
-import { DetalleProductoPanel } from './DetalleProductoPanel'
 import { ListaProductosMovil } from './ListaProductosMovil'
 import { PestaniasProductos } from './MovimientosProductosPage'
 import { OrdenComandaDialogo } from './OrdenComandaDialogo'
 import { TAMANIO_PAGINA, type EstadoProductos, type FiltrosProductos, type ProductoResumen } from './productosApi'
 import { useDesactivarProducto, useProductos, useReactivarProducto } from './queries'
 import { TablaProductos } from './TablaProductos'
-import { useEscritorio } from './useEscritorio'
 
-/** URL query keys: filters, the page (1-based in the URL, 0-based for the API) and the side panel's product. */
+/** URL query keys: filters and the page (1-based in the URL, 0-based for the API). */
 const CLAVES_FILTRO = ['q', 'estado']
 const PAGINA = 'pagina'
-const SELECCION = 'sel'
 const ESPERA_BUSQUEDA_MS = 300
 
 type EstadoFiltro = 'activos' | 'inactivos' | 'todos'
@@ -65,7 +62,6 @@ export function ProductosPage() {
   const location = useLocation()
   const idFiltros = useId()
   const inicioTabla = useRef<HTMLDivElement>(null)
-  const escritorio = useEscritorio()
 
   const estadoUrl = leer('estado')
   const q = leer('q')
@@ -119,7 +115,7 @@ export function ProductosPage() {
   function handleDesactivar(producto: ProductoResumen) {
     const ok = window.confirm(
       `¿Desactivar el producto ${producto.nombre}?\n` +
-        'No se borra: conserva su receta y lo podés reactivar desde Filtros, con el estado “Inactivos”.',
+        'Conserva su receta; se reactiva desde “Inactivos”.',
     )
     if (ok) desactivar.mutate(producto.id)
   }
@@ -134,61 +130,32 @@ export function ProductosPage() {
   }
   const errorAccion = desactivar.error ?? reactivar.error
 
-  // The side panel's product (desktop): `?sel=` survives reload and back; without it, the first row.
-  const sel = Number(leer(SELECCION))
-  const selValido = Number.isInteger(sel) && sel > 0
-  const seleccionadoId = escritorio ? (selValido ? sel : (datos?.contenido[0]?.id ?? null)) : null
-
-  function destino(producto: ProductoResumen) {
-    if (!escritorio) return { to: { pathname: `/productos/${producto.id}`, search: location.search }, modal: true }
-    const params = new URLSearchParams(location.search)
-    params.set(SELECCION, String(producto.id))
-    return { to: { pathname: '/productos', search: `?${params}` }, modal: false }
-  }
-
   const nuevoProducto = (
     <ButtonLink to={{ pathname: '/productos/nuevo', search: location.search }} state={estadoModal}>
       <IconoMas className="size-4" />
       Nuevo producto
     </ButtonLink>
   )
-  const conLista = datos != null && datos.total > 0
 
   return (
     <>
       <h1 className="sr-only">Productos</h1>
       <PestaniasProductos />
 
-      <div className="mb-4 flex flex-wrap items-center gap-2 sm:gap-3">
-        <label className={cn(claseControl, 'flex items-center gap-2 focus-within:border-accent max-sm:basis-full sm:w-64')}>
-          <IconoBuscar className="size-4.5 shrink-0 text-soft" />
-          <span className="sr-only">Buscar producto</span>
-          <input
-            type="search"
-            placeholder="Buscar producto"
-            value={texto}
-            onChange={(e) => setTexto(e.target.value)}
-            className="min-w-0 flex-1 bg-transparent text-input outline-none placeholder:text-soft"
-          />
-        </label>
-        <fieldset className="m-0 inline-flex gap-0.5 rounded-control border border-line-strong bg-panel p-[3px] max-sm:basis-full">
-          <legend className="sr-only">Estado</legend>
-          {ESTADOS.map(({ valor, etiqueta }) => (
-            <label key={valor} className="relative max-sm:flex-1">
-              <input
-                type="radio"
-                name={`${idFiltros}-estado`}
-                value={valor}
-                checked={estado === valor}
-                onChange={() => fijar('estado', valor === 'activos' ? '' : valor, [PAGINA])}
-                className="peer absolute inset-0 m-0 cursor-pointer opacity-0"
-              />
-              <span className="flex min-h-9 items-center justify-center rounded-sm px-3 font-medium text-soft transition-colors duration-150 peer-checked:bg-wash peer-checked:font-semibold peer-checked:text-ink peer-focus-visible:outline-2 peer-focus-visible:outline-offset-1 peer-focus-visible:outline-focus peer-hover:text-ink">
-                {etiqueta}
-              </span>
-            </label>
-          ))}
-        </fieldset>
+      <BarraHerramientas>
+        <CampoBuscar
+          etiqueta="Buscar producto"
+          placeholder="Buscar producto"
+          value={texto}
+          onChange={(e) => setTexto(e.target.value)}
+        />
+        <Segmentado
+          leyenda="Estado"
+          nombre={`${idFiltros}-estado`}
+          opciones={ESTADOS}
+          valor={estado}
+          onCambiar={(valor) => fijar('estado', valor === 'activos' ? '' : valor, [PAGINA])}
+        />
         <Button
           variant="secondary"
           className="max-sm:flex-1"
@@ -198,21 +165,11 @@ export function ProductosPage() {
           <span className="sr-only">Ordenado por nombre, </span>
           {orden.direccion === 'asc' ? 'Nombre A–Z' : 'Nombre Z–A'}
         </Button>
-        {/* On phones these join the sort button's row and the next one; from 640px they sit on the right. */}
-        <div className="max-sm:contents sm:ml-auto sm:flex sm:items-center sm:gap-2">
-          <Button variant="secondary" className="max-sm:flex-1" onClick={() => setOrdenComanda(true)}>
-            Orden en la comanda
-          </Button>
-          <ButtonLink
-            to={{ pathname: '/productos/nuevo', search: location.search }}
-            state={estadoModal}
-            className="max-sm:basis-full"
-          >
-            <IconoMas className="size-4" />
-            Nuevo producto
-          </ButtonLink>
-        </div>
-      </div>
+        <Button variant="secondary" className="max-sm:flex-1" onClick={() => setOrdenComanda(true)}>
+          Orden en la comanda
+        </Button>
+        <AccionPrincipal className="max-sm:basis-full">{nuevoProducto}</AccionPrincipal>
+      </BarraHerramientas>
 
       {errorAccion != null && <Alert className="mb-4">{mensajeDeError(errorAccion)}</Alert>}
       {saldos.isError && (
@@ -221,73 +178,57 @@ export function ProductosPage() {
         </div>
       )}
 
-      <div
-        className={cn(
-          conLista && seleccionadoId != null && 'lg:grid lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-start lg:gap-6 xl:grid-cols-[minmax(0,1fr)_28rem]',
-        )}
-      >
-        <section aria-label="Lista de productos" className="min-w-0">
-          {productos.isPending ? (
-            <Cargando etiqueta="Cargando productos…">
-              <Esqueleto className="h-64 w-full" />
-            </Cargando>
-          ) : productos.isError ? (
-            <ErrorState error={productos.error} title="No se pudieron cargar los productos" onRetry={() => void productos.refetch()} />
-          ) : datos!.total === 0 && activos === 0 ? (
-            <EmptyState title="Todavía no hay productos" icon={<IconoProductos className="size-7" />} action={nuevoProducto}>
-              Un producto es una empanada: carne, jamón y queso, humita. Creá el primero y cargale la receta para ver cuánto
-              cuesta hacerla.
-            </EmptyState>
-          ) : datos!.total === 0 ? (
-            <EmptyState
-              title="Ningún producto coincide con los filtros"
-              action={
-                <Button variant="secondary" onClick={limpiarFiltros}>
-                  Limpiar filtros
-                </Button>
-              }
+      <section aria-label="Lista de productos" className="min-w-0">
+        {productos.isPending ? (
+          <Cargando etiqueta="Cargando productos…">
+            <Esqueleto className="h-64 w-full" />
+          </Cargando>
+        ) : productos.isError ? (
+          <ErrorState error={productos.error} title="No se pudieron cargar los productos" onRetry={() => void productos.refetch()} />
+        ) : datos!.total === 0 && activos === 0 ? (
+          <EmptyState title="Todavía no hay productos" icon={<IconoProductos className="size-7" />} action={nuevoProducto}>
+            Cada gusto de empanada, con su receta.
+          </EmptyState>
+        ) : datos!.total === 0 ? (
+          <EmptyState
+            title="Ningún producto coincide con los filtros"
+            action={
+              <Button variant="secondary" onClick={limpiarFiltros}>
+                Limpiar filtros
+              </Button>
+            }
+          />
+        ) : (
+          <div ref={inicioTabla} className="scroll-mt-4">
+            <div
+              aria-busy={productos.isPlaceholderData}
+              className={cn('transition-opacity duration-150', productos.isPlaceholderData && 'opacity-60')}
             >
-              Probá con otro nombre u otro estado.
-            </EmptyState>
-          ) : (
-            <div ref={inicioTabla} className="scroll-mt-4">
-              <div
-                aria-busy={productos.isPlaceholderData}
-                className={cn('transition-opacity duration-150', productos.isPlaceholderData && 'opacity-60')}
-              >
-                <TablaProductos
-                  lista={datos!.contenido}
-                  acciones={acciones}
-                  orden={orden}
-                  onOrdenar={() => ordenarPor('nombre')}
-                  seleccionadoId={seleccionadoId}
-                  destino={destino}
-                />
-                <ListaProductosMovil lista={datos!.contenido} acciones={acciones} />
-              </div>
-              {datos!.totalPaginas <= 1 && (
-                <p role="status" className="mt-3 text-sm text-soft">
-                  <span className="dinero">{datos!.total}</span> {datos!.total === 1 ? 'producto' : 'productos'}
-                </p>
-              )}
-              <Paginador
-                pagina={datos!.pagina}
-                totalPaginas={datos!.totalPaginas}
-                tamanio={datos!.tamanio || TAMANIO_PAGINA}
-                total={datos!.total}
-                unidad={['producto', 'productos']}
-                etiqueta="Paginación de productos"
-                onCambiar={cambiarPagina}
+              <TablaProductos
+                lista={datos!.contenido}
+                acciones={acciones}
+                orden={orden}
+                onOrdenar={() => ordenarPor('nombre')}
               />
+              <ListaProductosMovil lista={datos!.contenido} acciones={acciones} />
             </div>
-          )}
-        </section>
-
-        {/* Desktop only: below 1024px a row opens /productos/:id, the detail dialog. */}
-        {escritorio && conLista && seleccionadoId != null && (
-          <DetalleProductoPanel id={seleccionadoId} acciones={acciones} />
+            {datos!.totalPaginas <= 1 && (
+              <p role="status" className="mt-3 text-sm text-soft">
+                <span className="dinero">{datos!.total}</span> {datos!.total === 1 ? 'producto' : 'productos'}
+              </p>
+            )}
+            <Paginador
+              pagina={datos!.pagina}
+              totalPaginas={datos!.totalPaginas}
+              tamanio={datos!.tamanio || TAMANIO_PAGINA}
+              total={datos!.total}
+              unidad={['producto', 'productos']}
+              etiqueta="Paginación de productos"
+              onCambiar={cambiarPagina}
+            />
+          </div>
         )}
-      </div>
+      </section>
 
       {/* /productos/nuevo, /:id, /:id/editar, /:id/receta, /:id/ingresar and /:id/egresar render their dialog here. */}
       <Outlet />

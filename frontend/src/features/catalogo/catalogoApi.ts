@@ -22,7 +22,14 @@ export type Cotizacion = components['schemas']['Cotizacion'] & {
   limiteSuperado?: boolean | null
 }
 export type GuardarTarifa = components['schemas']['TarifaRequest']
-export type GuardarCombo = { nombre: string; cantidad: number; precio: number; tarifaIds: number[] }
+/** `dias`: the weekdays it applies on; empty = every day. */
+export type GuardarCombo = {
+  nombre: string
+  cantidad: number
+  precio: number
+  tarifaIds: number[]
+  dias: ComboVista['dias']
+}
 
 /** The seeded default; it always exists (V14). */
 export function tarifaComun(tarifas: readonly TarifaVista[]): TarifaVista | undefined {

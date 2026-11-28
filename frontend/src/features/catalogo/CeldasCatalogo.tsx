@@ -37,7 +37,7 @@ export function MargenDe({ producto, formato }: { producto: MargenProducto; form
   if (producto.precioUnidad == null) return <span className="text-soft">Sin precio</span>
   if (producto.estadoCosto === 'SIN_RECETA') return <span className="text-soft">Sin receta</span>
   return (
-    <Tooltip alinear="fin" texto="Algún insumo de la receta nunca se compró: cargá una compra para calcularlo">
+    <Tooltip alinear="fin" texto="Hay insumos sin compra">
       <span tabIndex={0} className="rounded-full">
         <Insignia tono="aviso">Incompleto</Insignia>
       </span>

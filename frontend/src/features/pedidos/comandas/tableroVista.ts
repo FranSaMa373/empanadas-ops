@@ -15,17 +15,45 @@ export const COLUMNAS: readonly { id: ColumnaTablero; titulo: string; tono: Tono
 ]
 
 /**
- * What dropping a card of `origen` on `destino` does, or null when that move is not allowed. Orders
- * only move one column forward, as the backend allows: Pendiente → En preparación prints the
- * comanda, En preparación → Para retirar marks it ready, Para retirar → Entregado hands it over.
+ * One step of the board, as the backend allows it (S2). Forward: Pendiente → En preparación prints the
+ * comanda the first time ('imprimir') and afterwards only moves it ('preparar'), En preparación → Para
+ * retirar marks it ready ('listo'), Para retirar → Entregado hands it over ('retirado'). Back
+ * ('volver'): Para retirar → En preparación → Pendiente.
  */
-export type Movimiento = 'imprimir' | 'listo' | 'retirado'
+export type Movimiento = 'imprimir' | 'preparar' | 'listo' | 'retirado' | 'volver'
 
-export function movimiento(origen: ColumnaTablero, destino: ColumnaTablero): Movimiento | null {
-  if (origen === 'TOMADO' && destino === 'EN_PREPARACION') return 'imprimir'
-  if (origen === 'EN_PREPARACION' && destino === 'PARA_RETIRAR') return 'listo'
-  if (origen === 'PARA_RETIRAR' && destino === 'RETIRADO') return 'retirado'
-  return null
+/** The columns a card walks through, left to right; Cancelado is reached only by its own button. */
+const CAMINO: readonly ColumnaTablero[] = ['TOMADO', 'EN_PREPARACION', 'PARA_RETIRAR', 'RETIRADO']
+
+/**
+ * What dropping a card of `origen` on `destino` does (S8, L8): the one-step moves to chain, in order,
+ * or null when that move is not allowed. Any column forward or back, e.g. En preparación → Entregado =
+ * listo, retirado; a Pendiente never printed (`impreso` false) prints first. Never out of Entregado or
+ * Cancelado, and never onto Cancelado (cancelling keeps its confirmation button).
+ */
+export function planMovimiento(origen: ColumnaTablero, destino: ColumnaTablero, impreso = false): Movimiento[] | null {
+  if (origen === 'RETIRADO' || origen === 'CANCELADO' || destino === 'CANCELADO') return null
+  const desde = CAMINO.indexOf(origen)
+  const hasta = CAMINO.indexOf(destino)
+  if (desde === hasta) return null
+  if (hasta < desde) return Array.from({ length: desde - hasta }, () => 'volver' as const)
+  return CAMINO.slice(desde, hasta).map((columna): Movimiento => {
+    if (columna === 'TOMADO') return impreso ? 'preparar' : 'imprimir'
+    return columna === 'EN_PREPARACION' ? 'listo' : 'retirado'
+  })
+}
+
+/** The state one step back (mirrors the backend's /volver), or null when the order cannot go back. */
+export function estadoAnterior(estado: EstadoPedido): EstadoPedido | null {
+  switch (estado) {
+    case 'PARA_RETIRAR':
+    case 'EN_CAMINO':
+      return 'EN_PREPARACION'
+    case 'EN_PREPARACION':
+      return 'TOMADO'
+    default:
+      return null
+  }
 }
 
 /** EN_CAMINO exists in the model but nothing moves there yet (S4): it would still be in preparation. */

@@ -15,7 +15,7 @@ type BotonProps = {
 export function BotonFiltros({ abierto, activos, controla, onClick }: BotonProps) {
   return (
     <Button variant="secondary" aria-expanded={abierto} aria-controls={controla} onClick={onClick}>
-      <IconoFiltros className="size-4.5" />
+      <IconoFiltros className="size-4" />
       Filtros
       {activos > 0 && (
         <span className="dinero grid min-w-5 place-items-center rounded-full bg-bordo px-1.5 text-xs text-white">
@@ -32,9 +32,9 @@ type PanelProps = { id: string; children: ReactNode }
 /** The filter bar: a panel with the filter controls. */
 export function PanelFiltros({ id, children }: PanelProps) {
   return (
-    <section id={id} aria-label="Filtros" className="mb-4 rounded-panel border border-line bg-panel p-4 sm:mb-5 sm:p-5">
+    <section id={id} aria-label="Filtros" className="mb-3 rounded-panel border border-line bg-panel p-3 sm:mb-4 sm:p-3.5">
       {/* "Limpiar filtros" lives in the results summary below, visible even with this panel closed. */}
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">{children}</div>
+      <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-4">{children}</div>
     </section>
   )
 }
@@ -52,7 +52,7 @@ type OrdenarPorProps<C extends string> = {
  */
 export function OrdenarPor<C extends string>({ id, columnas, orden, onCambiar }: OrdenarPorProps<C>) {
   return (
-    <div className="space-y-1.5 sm:hidden">
+    <div className="space-y-1 sm:hidden">
       <label htmlFor={id} className="block text-sm font-semibold">
         Ordenar por
       </label>

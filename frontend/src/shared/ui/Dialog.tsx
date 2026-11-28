@@ -99,12 +99,12 @@ export function Dialog({ titulo, descripcion, onCerrar, ancho = 'md', cabecera =
         {cabecera ? (
           <header
             className={cn(
-              'flex items-start justify-between gap-3 border-b border-line px-4 sm:px-6',
-              ancho === 'xl' ? 'py-1.5' : 'py-3.5 sm:py-4',
+              'flex items-start justify-between gap-3 border-b border-line px-4 sm:px-5',
+              ancho === 'xl' ? 'py-1.5' : 'py-2.5',
             )}
           >
             <div className="min-w-0">
-              <h2 id={idTitulo} className={cn('font-semibold tracking-tight', ancho === 'xl' ? 'text-lg' : 'text-xl', 'pt-2.5')}>
+              <h2 id={idTitulo} className={cn('text-lg font-semibold tracking-tight', 'pt-1.5 pointer-coarse:pt-2.5')}>
                 {titulo}
               </h2>
               {descripcion && (
@@ -122,7 +122,7 @@ export function Dialog({ titulo, descripcion, onCerrar, ancho = 'md', cabecera =
               className="-mr-2 shrink-0"
               onClick={control.solicitarCierre}
             >
-              <IconoCerrar className="size-4.5" />
+              <IconoCerrar className="size-4" />
             </Button>
           </header>
         ) : (
@@ -139,17 +139,87 @@ export function Dialog({ titulo, descripcion, onCerrar, ancho = 'md', cabecera =
 
 /** Scrollable middle of a dialog. */
 export function CuerpoDialog({ className, children }: { className?: string; children: ReactNode }) {
-  return <div className={cn('min-h-0 flex-1 overflow-y-auto px-4 py-4 sm:px-6 sm:py-5', className)}>{children}</div>
+  return <div className={cn('min-h-0 flex-1 overflow-y-auto px-4 py-3.5 sm:px-5 sm:py-4', className)}>{children}</div>
 }
 
 /**
  * Fixed foot of a dialog: actions stay visible while the body scrolls.
- * On phones the children stack in reading order: the summary (a total) first, then the actions.
+ * Two children, the same in every dialog: on the left a summary (a <TotalDialog>, or an empty
+ * <span /> when there is none), on the right the <AccionesDialog>. On phones they stack in
+ * reading order: the summary first, then the actions.
  */
 export function PieDialog({ children }: { children: ReactNode }) {
   return (
-    <footer className="flex flex-col gap-2.5 border-t border-line bg-panel px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-6">
+    <footer className="flex flex-col gap-2 border-t border-line bg-panel px-4 py-2.5 sm:flex-row sm:items-center sm:justify-between sm:px-5">
       {children}
     </footer>
+  )
+}
+
+/**
+ * The foot's actions: the secondary one (Cancelar, Cerrar, Volver) first, then the one primary.
+ * Stacked on phones with the primary on top, where the thumb reaches it.
+ */
+export function AccionesDialog({ children }: { children: ReactNode }) {
+  return <div className="flex flex-col-reverse gap-2 sm:flex-row sm:items-center">{children}</div>
+}
+
+/** The foot of a dialog with nothing to do but read (a failed load, a missing record): Cerrar alone. */
+export function PieCerrar({ onCerrar }: { onCerrar: () => void }) {
+  return (
+    <PieDialog>
+      <span />
+      <AccionesDialog>
+        <Button variant="secondary" onClick={onCerrar}>
+          Cerrar
+        </Button>
+      </AccionesDialog>
+    </PieDialog>
+  )
+}
+
+/** A body with nothing to act on (a load error, an empty state) and the Cerrar foot. */
+export function SoloCerrar({ onCerrar, children }: { onCerrar: () => void; children: ReactNode }) {
+  return (
+    <>
+      <CuerpoDialog>{children}</CuerpoDialog>
+      <PieCerrar onCerrar={onCerrar} />
+    </>
+  )
+}
+
+/** The figure that sums up a dialog (a total, a cost), at the left of its foot: a quiet label and the amount. */
+export function TotalDialog({ etiqueta, children }: { etiqueta: string; children: ReactNode }) {
+  return (
+    <p className="flex items-baseline gap-2 text-sm text-soft">
+      {etiqueta}
+      <span className="dinero text-xl font-semibold tracking-tight text-ink">{children}</span>
+    </p>
+  )
+}
+
+/** A detail's facts as quiet label/value pairs on the panel itself (no box): two columns, three from 640px. */
+export function Datos({ className, children }: { className?: string; children: ReactNode }) {
+  return <dl className={cn('grid grid-cols-2 gap-x-6 gap-y-3 sm:grid-cols-3', className)}>{children}</dl>
+}
+
+export function Dato({ etiqueta, children }: { etiqueta: string; children: ReactNode }) {
+  return (
+    <div className="min-w-0">
+      <dt className="text-xs font-medium text-soft">{etiqueta}</dt>
+      <dd className="mt-0.5 break-words">{children}</dd>
+    </div>
+  )
+}
+
+/** The small heading over a part of a dialog's body ("Ítems", "Montos"), with room for its row actions on the right. */
+export function TituloSeccion({ id, children, acciones }: { id?: string; children: ReactNode; acciones?: ReactNode }) {
+  return (
+    <div className={cn('mb-1.5 flex items-center justify-between gap-3', acciones && 'min-h-9 pointer-coarse:min-h-11')}>
+      <h3 id={id} className="text-sm font-semibold">
+        {children}
+      </h3>
+      {acciones}
+    </div>
   )
 }

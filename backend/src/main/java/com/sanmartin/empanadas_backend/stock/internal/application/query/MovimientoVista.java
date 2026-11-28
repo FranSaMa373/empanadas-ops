@@ -19,6 +19,8 @@ import java.time.Instant;
  * @param saldo      balance after this movement
  * @param loteId     the empanada ingress that caused this supply egress
  * @param usuario    name of who registered it
+ * @param costoUnitario an AGREGADO_PEDIDO's value, centavos per base unit (the supply's last price);
+ *                   null for every other origin and when the supply was never bought
  */
 public record MovimientoVista(
         @NotNull Long id,
@@ -36,4 +38,5 @@ public record MovimientoVista(
         String compraCodigo,
         Long loteId,
         String motivo,
-        @NotNull String usuario) { }
+        @NotNull String usuario,
+        BigDecimal costoUnitario) { }

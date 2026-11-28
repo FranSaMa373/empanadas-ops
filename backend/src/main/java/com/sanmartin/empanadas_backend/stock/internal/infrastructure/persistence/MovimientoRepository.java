@@ -46,7 +46,7 @@ public interface MovimientoRepository extends JpaRepository<Movimiento, Long> {
     @Query(value = """
             select new com.sanmartin.empanadas_backend.stock.internal.application.query.FilaMovimiento(
                        m.id, m.registradoEn, m.item.tipo, m.item.itemId, m.tipo, m.origen, m.cantidad, m.solicitada,
-                       m.saldo, m.compraId, m.compraCodigo, m.loteId, m.motivo, m.registradoPor)
+                       m.saldo, m.compraId, m.compraCodigo, m.loteId, m.motivo, m.registradoPor, m.costoUnitario)
             from Movimiento m
             where m.item.tipo = :tipoItem
               and m.item.itemId = coalesce(:itemId, m.item.itemId)

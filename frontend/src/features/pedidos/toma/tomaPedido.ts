@@ -41,20 +41,55 @@ export function sumar(cantidades: Cantidades, id: number, columna: Columna, delt
   return resto
 }
 
-export type NivelStock = { tono: 'mucho' | 'hay' | 'pocas' | 'apagado' | 'pasado'; texto: string }
+export type NivelStock = { tono: 'hay' | 'pocas' | 'sin' | 'pasado'; texto: string }
+
+/** Under a dozen left: the stock line turns orange (S11 of ajustes-pedidos). */
+export const POCAS = 12
 
 /**
- * Today's stock of a product minus what this order already has. Information only (S3): the manual
- * screen may go over it ("Descuenta y deja pasarse"); the shortfall is produced when it prints.
+ * Today's stock of a product minus what this order already has (S11 of ajustes-pedidos): "Stock: x",
+ * orange under a dozen, "Sin stock" at 0 and "Stock: -3" in red when the order goes over it.
+ * Information only (S3): the manual screen may go over it; the shortfall is produced on the spot.
  */
 export function nivelStock(stock: number, pedidas: number): NivelStock {
   const queda = stock - pedidas
-  if (queda < 0) return { tono: 'pasado', texto: `Te pasaste por ${-queda}` }
-  if (stock <= 0) return { tono: 'apagado', texto: 'No hay hoy' }
-  if (queda === 0) return { tono: 'apagado', texto: 'Anotaste todas' }
-  if (queda >= 30) return { tono: 'mucho', texto: `Hay mucho: ${queda}` }
-  if (queda >= 10) return { tono: 'hay', texto: `Hay: ${queda}` }
-  return { tono: 'pocas', texto: `Quedan pocas: ${queda}` }
+  if (queda < 0) return { tono: 'pasado', texto: `Stock: ${queda}` }
+  if (queda === 0) return { tono: 'sin', texto: 'Sin stock' }
+  return { tono: queda < POCAS ? 'pocas' : 'hay', texto: `Stock: ${queda}` }
+}
+
+/** Pickup times are offered every 5 minutes (S13 of ajustes-pedidos). */
+export const MINUTOS_POR_HORARIO = 5
+
+function aMinutos(hhmm: string): number {
+  const [h, m] = hhmm.split(':').map(Number)
+  return h * 60 + m
+}
+
+function aHora(minutos: number): string {
+  return `${String(Math.floor(minutos / 60)).padStart(2, '0')}:${String(minutos % 60).padStart(2, '0')}`
+}
+
+/**
+ * The pickup slots: every 5-minute mark inside today's intervals (both ends included) after now,
+ * merged with the server's list, sorted. Without a clock or intervals it keeps the server's list.
+ */
+export function horariosCada5(
+  jornada: { desde: string; hasta: string }[],
+  ahora: string | undefined,
+  delServidor: string[],
+): string[] {
+  const horarios = new Set(delServidor)
+  if (ahora) {
+    const despuesDe = aMinutos(ahora)
+    for (const { desde, hasta } of jornada) {
+      const fin = aMinutos(hasta)
+      for (let m = aMinutos(desde); m <= fin; m += MINUTOS_POR_HORARIO) {
+        if (m > despuesDe) horarios.add(aHora(m))
+      }
+    }
+  }
+  return [...horarios].sort((a, b) => aMinutos(a) - aMinutos(b))
 }
 
 /** What still blocks going on to step 2 (L14), or '' when it can. */
@@ -76,7 +111,7 @@ export function nombresCombos(cotizacion: CotizacionPedido): string {
 /** What still blocks printing (S1), or '' when it can print. */
 export function faltaParaImprimir(cantidad: number, retiro: Retiro): string {
   if (cantidad === 0) return 'Anotá al menos una empanada.'
-  if (retiro === null) return 'Falta la hora: elegila en la lista, o Mostrador.'
+  if (retiro === null) return 'Elegí la hora o Mostrador.'
   return ''
 }
 

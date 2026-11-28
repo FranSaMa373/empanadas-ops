@@ -99,7 +99,7 @@ public class ConsultasStock {
             return new MovimientoVista(f.id(), f.fecha(), f.tipoItem(), f.itemId(), item,
                     insumo == null ? null : insumo.unidadBase(), f.tipo(), f.origen(), f.cantidad(), f.solicitada(),
                     f.saldo(), f.compraId(), f.compraCodigo(), f.loteId(), f.motivo(),
-                    nombresUsuarios.getOrDefault(f.registradoPor(), desconocido(f.registradoPor())));
+                    nombresUsuarios.getOrDefault(f.registradoPor(), desconocido(f.registradoPor())), f.costoUnitario());
         }));
     }
 

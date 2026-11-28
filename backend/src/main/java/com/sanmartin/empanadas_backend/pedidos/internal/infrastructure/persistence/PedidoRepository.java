@@ -27,9 +27,14 @@ public interface PedidoRepository extends JpaRepository<Pedido, Long> {
     @Query("select p from Pedido p where p.fecha = :fecha order by p.numeroDelDia")
     List<Pedido> findDelDia(@Param("fecha") LocalDate fecha);
 
-    /** The print queue: oldest first. */
-    @Query("select p from Pedido p where p.fecha = :fecha and p.estado = :estado order by p.id")
-    List<Pedido> findDelDiaEnEstado(@Param("fecha") LocalDate fecha, @Param("estado") EstadoPedido estado);
+    /**
+     * The print queue: oldest first, never printed. An order that went back to TOMADO (S2) was
+     * already printed and does not come out again by itself.
+     */
+    @Query("""
+            select p from Pedido p where p.fecha = :fecha and p.estado = :estado and p.impresoEn is null
+            order by p.id""")
+    List<Pedido> findDelDiaSinImprimirEnEstado(@Param("fecha") LocalDate fecha, @Param("estado") EstadoPedido estado);
 
     /** What the paid orders of a day add up to by method, cancelled ones excluded. Centavos. */
     @Query("""

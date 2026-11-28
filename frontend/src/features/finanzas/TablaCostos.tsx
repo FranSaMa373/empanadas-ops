@@ -79,7 +79,7 @@ export function ListaCostosMovil({ lista, acciones }: ListaProps) {
               <ConceptoCosto costo={costo} />
             </p>
             <p className="shrink-0 text-right">
-              <Pesos centavos={costo.mensual} className="text-lg font-semibold" />
+              <Pesos centavos={costo.mensual} className="font-semibold" />
               <span className="text-sm text-soft"> /mes</span>
             </p>
           </div>

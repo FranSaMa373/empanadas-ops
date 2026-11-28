@@ -55,7 +55,7 @@ public record OrdenMovimiento(Campo campo, boolean ascendente) {
     }
 
     /**
-     * The origin as the table words it, alphabetically: Ajuste, Anulación de, Cancelación de pedido,
+     * The origin as the table words it, alphabetically: Agregado por pedido, Ajuste, Anulación de, Cancelación de pedido,
      * Compra, Corrección de, Manual (both manual origins), Pedido, Producción (the empanadas made and
      * the supplies they used), Producción por pedido. The codes' own order would put "Producción"
      * (CONSUMO_PRODUCCION) between Compra and Corrección.
@@ -64,6 +64,7 @@ public record OrdenMovimiento(Campo campo, boolean ascendente) {
      */
     private static final String ORIGEN_COMO_SE_LEE = """
             (case m.origen
+                when 'AGREGADO_PEDIDO' then 0
                 when 'AJUSTE' then 1
                 when 'ANULACION_COMPRA' then 2
                 when 'CANCELACION_PEDIDO' then 3

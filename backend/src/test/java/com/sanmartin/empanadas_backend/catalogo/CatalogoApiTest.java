@@ -190,10 +190,25 @@ class CatalogoApiTest {
                 .formatted(nombre, cantidad, precio, java.util.Arrays.toString(tarifas)));
     }
 
+    /** @param dias JSON array of weekdays, e.g. {@code ["TUESDAY"]} */
+    private ResultActions crearComboDeDias(String nombre, int cantidad, long precio, String dias, long... tarifas)
+            throws Exception {
+        return enviar("POST", "/api/catalogo/combos",
+                "{\"nombre\":\"%s\",\"cantidad\":%d,\"precio\":%d,\"tarifaIds\":%s,\"dias\":%s}"
+                        .formatted(nombre, cantidad, precio, java.util.Arrays.toString(tarifas), dias));
+    }
+
     private ResultActions cotizar(Long comboId, String lineas) throws Exception {
         return mvc.perform(post("/api/catalogo/cotizacion").with(duenio).with(csrf())
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{\"comboId\":%s,\"lineas\":[%s]}".formatted(comboId, lineas)));
+    }
+
+    /** @param dia JSON value: {@code "TUESDAY"} or {@code null} (today's business day) */
+    private ResultActions cotizarEl(String dia, String lineas) throws Exception {
+        return mvc.perform(post("/api/catalogo/cotizacion").with(duenio).with(csrf())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"dia\":%s,\"lineas\":[%s]}".formatted(dia, lineas)));
     }
 
     private static String linea(long productoId, int cantidad) {
@@ -378,6 +393,112 @@ class CatalogoApiTest {
         assertThat(jdbc.queryForObject("SELECT count(*) FROM combo", Long.class)).isEqualTo(1L);
     }
 
+    // ---------- combos by weekday (ajustes S12) ----------
+
+    @Test
+    void un_combo_se_marca_para_algunos_dias_y_sin_dias_vale_todos() throws Exception {
+        long id = leer(crearComboDeDias("Martes y miércoles", 12, 1_600_000, "[\"WEDNESDAY\",\"TUESDAY\"]", comunId())
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.dias", contains("TUESDAY", "WEDNESDAY"))), "$.id");
+        crearCombo("Siempre", 12, 1_700_000, comunId())
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.dias", hasSize(0)));
+
+        mvc.perform(get("/api/catalogo/combos").with(duenio))
+                .andExpect(jsonPath("$[0].nombre").value("Martes y miércoles"))
+                .andExpect(jsonPath("$[0].dias", contains("TUESDAY", "WEDNESDAY")))
+                .andExpect(jsonPath("$[1].dias", hasSize(0)));
+
+        enviar("PUT", "/api/catalogo/combos/{id}",
+                "{\"nombre\":\"Martes y miércoles\",\"cantidad\":12,\"precio\":1600000,\"tarifaIds\":[%d],\"dias\":[\"FRIDAY\"],\"version\":0}"
+                        .formatted(comunId()), id)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.dias", contains("FRIDAY")))
+                .andExpect(jsonPath("$.version").value(1));
+        enviar("PUT", "/api/catalogo/combos/{id}",
+                "{\"nombre\":\"Martes y miércoles\",\"cantidad\":12,\"precio\":1600000,\"tarifaIds\":[%d],\"dias\":[],\"version\":1}"
+                        .formatted(comunId()), id)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.dias", hasSize(0)));
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM combo_dia", Long.class)).isZero();
+    }
+
+    @Test
+    void un_dia_invalido_o_repetido_es_400_y_no_guarda_nada() throws Exception {
+        crearComboDeDias("Raro", 12, 1_600_000, "[\"FUNDAY\"]", comunId()).andExpect(status().isBadRequest());
+        crearComboDeDias("Doble", 12, 1_600_000, "[\"MONDAY\",\"MONDAY\"]", comunId())
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.detail").value("El lunes está repetido"));
+        crearComboDeDias("Nulo", 12, 1_600_000, "[null]", comunId()).andExpect(status().isBadRequest());
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM combo", Long.class)).isZero();
+
+        long id = leer(crearComboDeDias("Lunes", 12, 1_600_000, "[\"MONDAY\"]", comunId()), "$.id");
+        enviar("PUT", "/api/catalogo/combos/{id}",
+                "{\"nombre\":\"Lunes\",\"cantidad\":12,\"precio\":1600000,\"tarifaIds\":[%d],\"dias\":[\"MONDAY\",\"MONDAY\"],\"version\":0}"
+                        .formatted(comunId()), id)
+                .andExpect(status().isBadRequest());
+        enviar("PUT", "/api/catalogo/combos/{id}",
+                "{\"nombre\":\"Lunes\",\"cantidad\":12,\"precio\":1600000,\"tarifaIds\":[%d],\"dias\":[\"LUNES\"],\"version\":0}"
+                        .formatted(comunId()), id)
+                .andExpect(status().isBadRequest());
+        mvc.perform(get("/api/catalogo/combos").with(duenio))
+                .andExpect(jsonPath("$", hasSize(1)))
+                .andExpect(jsonPath("$[0].dias", contains("MONDAY")))
+                .andExpect(jsonPath("$[0].version").value(0));
+    }
+
+    @Test
+    void cotizar_usa_solo_los_combos_del_dia_sin_aviso() throws Exception {
+        preciarComun(COMUN);
+        long carne = crearProducto("Carne");
+        long martes = leer(crearComboDeDias("Docena martes", 12, 1_400_000, "[\"TUESDAY\"]", comunId()), "$.id");
+        long siempre = leer(crearCombo("Docena", 12, 1_600_000, comunId()), "$.id");
+
+        cotizarEl("\"TUESDAY\"", linea(carne, 12))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.total").value(1_400_000))
+                .andExpect(jsonPath("$.combos[0].comboId").value(martes))
+                .andExpect(jsonPath("$.limiteSuperado").value(false));
+        cotizarEl("\"WEDNESDAY\"", linea(carne, 12))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.total").value(1_600_000))
+                .andExpect(jsonPath("$.totalSinCombo").value(12 * COMUN))
+                .andExpect(jsonPath("$.combos", hasSize(1)))
+                .andExpect(jsonPath("$.combos[0].comboId").value(siempre))
+                .andExpect(jsonPath("$.limiteSuperado").value(false));
+        cotizarEl("\"FUNDAY\"", linea(carne, 12)).andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void cotizar_sin_dia_simula_el_dia_de_negocio_de_hoy() throws Exception {
+        preciarComun(COMUN);
+        long carne = crearProducto("Carne");
+        java.time.DayOfWeek hoy = LocalDate.now(ZoneId.of("America/Argentina/Buenos_Aires")).getDayOfWeek();
+        crearComboDeDias("Hoy", 12, 1_400_000, "[\"%s\"]".formatted(hoy), comunId()).andExpect(status().isCreated());
+        crearComboDeDias("Mañana", 12, 1_000_000, "[\"%s\"]".formatted(hoy.plus(1)), comunId())
+                .andExpect(status().isCreated());
+
+        cotizarEl("null", linea(carne, 12))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.total").value(1_400_000))
+                .andExpect(jsonPath("$.combos[0].nombre").value("Hoy"));
+    }
+
+    @Test
+    void puerto_precios_pedidos_usa_solo_los_combos_del_dia_del_pedido() throws Exception {
+        preciarComun(COMUN);
+        long carne = crearProducto("Carne");
+        long viernes = leer(crearComboDeDias("Docena viernes", 12, 1_400_000, "[\"FRIDAY\"]", comunId()), "$.id");
+        List<CantidadProducto> doce = List.of(new CantidadProducto(carne, 12));
+
+        PrecioOptimo elViernes = preciosPedidos.precioDe(doce, true, LocalDate.of(2026, 11, 20));
+        assertThat(elViernes.total()).isEqualTo(1_400_000);
+        assertThat(elViernes.combos()).containsExactly(new ComboAplicado(viernes, "Docena viernes", 12, 1_400_000L, 1));
+        PrecioOptimo elSabado = preciosPedidos.precioDe(doce, true, LocalDate.of(2026, 11, 21));
+        assertThat(elSabado.total()).isEqualTo(12 * COMUN);
+        assertThat(elSabado.combos()).isEmpty();
+    }
+
     // ---------- margins (S6) ----------
 
     @Test
@@ -548,7 +669,7 @@ class CatalogoApiTest {
         long docena = leer(crearCombo("Docena", 12, 1_600_000, comunId()), "$.id");
 
         PrecioOptimo optimo = preciosPedidos.precioDe(List.of(
-                new CantidadProducto(carne, 13), new CantidadProducto(lomoProducto, 1)), true);
+                new CantidadProducto(carne, 13), new CantidadProducto(lomoProducto, 1)), true, HOY);
         assertThat(optimo.total()).isEqualTo(1_600_000 + COMUN + LOMO);
         assertThat(optimo.totalPorUnidad()).isEqualTo(13 * COMUN + LOMO);
         assertThat(optimo.combos()).containsExactly(new ComboAplicado(docena, "Docena", 12, 1_600_000L, 1));
@@ -557,7 +678,7 @@ class CatalogoApiTest {
                 new LineaPrecioOptimo(lomoProducto, lomo, 1, 1, LOMO, LOMO));
         assertThat(optimo.limiteSuperado()).isFalse();
 
-        PrecioOptimo porUnidad = preciosPedidos.precioDe(List.of(new CantidadProducto(carne, 13)), false);
+        PrecioOptimo porUnidad = preciosPedidos.precioDe(List.of(new CantidadProducto(carne, 13)), false, HOY);
         assertThat(porUnidad.total()).isEqualTo(13 * COMUN);
         assertThat(porUnidad.combos()).isEmpty();
         assertThat(porUnidad.lineas()).containsExactly(new LineaPrecioOptimo(carne, comunId(), 13, 13, COMUN, 13 * COMUN));
@@ -567,21 +688,21 @@ class CatalogoApiTest {
     void puerto_precios_pedidos_rechaza_como_cotizar() throws Exception {
         long carne = crearProducto("Carne");
 
-        assertThatThrownBy(() -> preciosPedidos.precioDe(List.of(new CantidadProducto(carne, 1)), true))
+        assertThatThrownBy(() -> preciosPedidos.precioDe(List.of(new CantidadProducto(carne, 1)), true, HOY))
                 .isInstanceOf(ConflictoException.class)
                 .hasMessage("La tarifa 'Común' todavía no tiene precio");
         preciarComun(COMUN);
-        assertThatThrownBy(() -> preciosPedidos.precioDe(List.of(new CantidadProducto(999_999L, 1)), true))
+        assertThatThrownBy(() -> preciosPedidos.precioDe(List.of(new CantidadProducto(999_999L, 1)), true, HOY))
                 .isInstanceOf(DatoInvalidoException.class)
                 .hasMessage("No existe el producto 999999");
-        assertThatThrownBy(() -> preciosPedidos.precioDe(List.of(new CantidadProducto(carne, 0)), true))
+        assertThatThrownBy(() -> preciosPedidos.precioDe(List.of(new CantidadProducto(carne, 0)), true, HOY))
                 .isInstanceOf(DatoInvalidoException.class)
                 .hasMessage("La cantidad tiene que ser mayor a 0");
-        assertThatThrownBy(() -> preciosPedidos.precioDe(List.of(), true))
+        assertThatThrownBy(() -> preciosPedidos.precioDe(List.of(), true, HOY))
                 .isInstanceOf(DatoInvalidoException.class)
                 .hasMessage("Elegí al menos una empanada");
         enviar("POST", "/api/productos/{id}/desactivar", "", carne).andExpect(status().isNoContent());
-        assertThatThrownBy(() -> preciosPedidos.precioDe(List.of(new CantidadProducto(carne, 1)), true))
+        assertThatThrownBy(() -> preciosPedidos.precioDe(List.of(new CantidadProducto(carne, 1)), true, HOY))
                 .isInstanceOf(ConflictoException.class)
                 .hasMessage("El producto 'Carne' está inactivo");
     }

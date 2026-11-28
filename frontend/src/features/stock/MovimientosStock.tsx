@@ -47,7 +47,6 @@ export type ItemFiltro = { id: number; nombre: string }
 type Props = {
   tipo: TipoItem
   titulo: string
-  descripcion: string
   /** The section's sub-tabs, rendered under the header. */
   pestanias: ReactNode
   /** What the "Ítem" filter offers (supplies or products, every status: old movements keep their item). */
@@ -63,7 +62,7 @@ type Props = {
  * column headers (all in the URL, like the other lists). Movements are immutable: "Nuevo
  * movimiento" adds new ones, nothing edits or deletes them. Without an order, newest first.
  */
-export function MovimientosStock({ tipo, titulo, descripcion, pestanias, items, nombreItem, rutaNuevo }: Props) {
+export function MovimientosStock({ tipo, titulo, pestanias, items, nombreItem, rutaNuevo }: Props) {
   const { leer, fijar, limpiar } = useFiltrosUrl()
   const location = useLocation()
   const idFiltros = useId()
@@ -113,10 +112,7 @@ export function MovimientosStock({ tipo, titulo, descripcion, pestanias, items, 
 
   return (
     <>
-      <PageHeader
-        title={titulo}
-        description={descripcion}
-      />
+      <PageHeader title={titulo} />
       {pestanias}
 
       <BarraHerramientas>
@@ -184,8 +180,8 @@ export function MovimientosStock({ tipo, titulo, descripcion, pestanias, items, 
       ) : datos!.total === 0 && activos === 0 ? (
         <EmptyState title="Todavía no hay movimientos" action={nuevoMovimiento}>
           {nombreItem === 'insumo'
-            ? 'Cada compra, ingreso, egreso y ajuste de stock de un insumo queda anotado acá. Para cargar el stock que tenés hoy, usá “Nuevo movimiento” con un ajuste.'
-            : 'Cada ingreso, egreso y ajuste de stock de una empanada queda anotado acá. Cargalos con “Nuevo movimiento”.'}
+            ? 'Para cargar el stock de hoy, usá un ajuste.'
+            : null}
         </EmptyState>
       ) : datos!.total === 0 ? (
         <EmptyState

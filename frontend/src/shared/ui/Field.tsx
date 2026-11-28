@@ -15,7 +15,7 @@ export function Field({ label, error, hint, id, ...props }: Props) {
   const describedBy = error ? `${inputId}-error` : hint ? `${inputId}-hint` : undefined
 
   return (
-    <div className="space-y-1.5">
+    <div className="space-y-1">
       <label htmlFor={inputId} className="block text-sm font-semibold text-ink">
         {label}
       </label>
@@ -23,8 +23,8 @@ export function Field({ label, error, hint, id, ...props }: Props) {
       <Input id={inputId} aria-invalid={error ? true : undefined} aria-describedby={describedBy} {...props} />
 
       {error ? (
-        <p id={`${inputId}-error`} className="flex items-start gap-1.5 text-sm text-danger">
-          <IconoAlerta className="mt-px size-4" />
+        <p id={`${inputId}-error`} className="flex items-start gap-1 text-sm text-danger">
+          <IconoAlerta className="mt-0.5 size-3.5 shrink-0" />
           {error}
         </p>
       ) : hint ? (

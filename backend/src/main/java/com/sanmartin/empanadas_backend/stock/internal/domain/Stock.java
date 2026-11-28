@@ -51,6 +51,24 @@ public class Stock {
         return new Movimiento(this, c, null, contexto);
     }
 
+    /**
+     * Tops the stock up to {@code necesario} when it has less (an order's production, S1 of
+     * ajustes-pedidos): an INGRESO of exactly the difference, valued at {@code costoUnitario}.
+     *
+     * @param costoUnitario the supply's last price; null when it was never bought
+     * @return empty when the stock already covers it: nothing to add
+     */
+    public Optional<Movimiento> completarHasta(BigDecimal necesario, ContextoMovimiento contexto,
+                                               BigDecimal costoUnitario) {
+        exigirPositiva(necesario);
+        BigDecimal faltante = necesario.subtract(cantidad);
+        if (faltante.signum() <= 0) {
+            return Optional.empty();
+        }
+        cantidad = necesario;
+        return Optional.of(new Movimiento(this, faltante, null, contexto, costoUnitario));
+    }
+
     /** @throws StockInsuficiente when the stock does not cover {@code c}; nothing changes then */
     public Movimiento egresar(BigDecimal c, ContextoMovimiento contexto) {
         exigirPositiva(c);
@@ -63,8 +81,7 @@ public class Stock {
 
     /**
      * Removes up to {@code c}, stopping at zero. Only for undoing purchases (annul/correct), where
-     * the stock may already have been used, and for the supplies an order's automatic production
-     * spends (S3: it never blocks); the user decided the balance just stops at zero. The
+     * the stock may already have been used; the user decided the balance just stops at zero. The
      * movement records what was actually removed, and what was asked when the floor cut it.
      */
     public Movimiento egresarHastaCero(BigDecimal c, ContextoMovimiento contexto) {

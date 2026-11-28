@@ -3,6 +3,7 @@ package com.sanmartin.empanadas_backend.pedidos.internal.domain;
 import com.sanmartin.empanadas_backend.shared.exception.ConflictoException;
 import com.sanmartin.empanadas_backend.shared.exception.DatoInvalidoException;
 import org.junit.jupiter.api.Test;
+import org.springframework.test.util.ReflectionTestUtils;
 
 import java.time.Instant;
 import java.time.LocalDate;
@@ -170,6 +171,129 @@ class PedidoTest {
         assertThat(p.getEstado()).isNotEqualTo(EstadoPedido.EN_CAMINO);
     }
 
+    // ---------- backward moves and the no-print forward move (S2) ----------
+
+    private static Pedido enPreparacion() {
+        Pedido p = pedido();
+        p.marcarImpreso(AHORA);
+        return p;
+    }
+
+    private static Pedido paraRetirar() {
+        Pedido p = enPreparacion();
+        p.listo();
+        return p;
+    }
+
+    @Test
+    void volver_retrocede_un_paso_y_conserva_la_impresion() {
+        Pedido p = paraRetirar();
+
+        p.volver();
+        assertThat(p.getEstado()).isEqualTo(EstadoPedido.EN_PREPARACION);
+        assertThat(p.getImpresoEn()).isEqualTo(AHORA);
+
+        p.volver();
+        assertThat(p.getEstado()).isEqualTo(EstadoPedido.TOMADO);
+        assertThat(p.getImpresoEn()).as("it stays printed").isEqualTo(AHORA);
+    }
+
+    @Test
+    void volver_desde_en_camino_va_a_en_preparacion() {
+        // EN_CAMINO shares the "Para retirar / En camino" column; no transition reaches it yet.
+        Pedido p = enPreparacion();
+        ReflectionTestUtils.setField(p, "estado", EstadoPedido.EN_CAMINO);
+
+        p.volver();
+        assertThat(p.getEstado()).isEqualTo(EstadoPedido.EN_PREPARACION);
+        assertThat(p.getImpresoEn()).isEqualTo(AHORA);
+    }
+
+    @Test
+    void volver_desde_pendiente_entregado_o_cancelado_da_409_y_no_cambia_nada() {
+        Pedido tomado = pedido();
+        assertThatThrownBy(tomado::volver).isInstanceOf(ConflictoException.class)
+                .hasMessage("El pedido N° 41 ya está pendiente");
+        assertThat(tomado.getEstado()).isEqualTo(EstadoPedido.TOMADO);
+        assertThat(tomado.getImpresoEn()).isNull();
+
+        Pedido retirado = paraRetirar();
+        retirado.retirar(AHORA);
+        assertThatThrownBy(retirado::volver).isInstanceOf(ConflictoException.class)
+                .hasMessage("El pedido N° 41 ya fue retirado");
+        assertThat(retirado.getEstado()).isEqualTo(EstadoPedido.RETIRADO);
+        assertThat(retirado.getRetiradoEn()).isEqualTo(AHORA);
+
+        Pedido cancelado = paraRetirar();
+        cancelado.cancelar(AHORA);
+        assertThatThrownBy(cancelado::volver).isInstanceOf(ConflictoException.class)
+                .hasMessage("El pedido N° 41 está cancelado");
+        assertThat(cancelado.getEstado()).isEqualTo(EstadoPedido.CANCELADO);
+    }
+
+    @Test
+    void preparar_pasa_a_en_preparacion_sin_imprimir_solo_si_ya_se_imprimio() {
+        Pedido nuevo = pedido();
+        assertThatThrownBy(nuevo::preparar).isInstanceOf(ConflictoException.class)
+                .hasMessage("El pedido N° 41 todavía no se imprimió: imprimilo para prepararlo");
+        assertThat(nuevo.getEstado()).isEqualTo(EstadoPedido.TOMADO);
+        assertThat(nuevo.getImpresoEn()).isNull();
+
+        Pedido p = enPreparacion();
+        p.volver();
+        p.preparar();
+        assertThat(p.getEstado()).isEqualTo(EstadoPedido.EN_PREPARACION);
+        assertThat(p.getImpresoEn()).as("the first print stays").isEqualTo(AHORA);
+    }
+
+    @Test
+    void preparar_fuera_de_pendiente_da_409_y_no_cambia_nada() {
+        Pedido enPreparacion = enPreparacion();
+        assertThatThrownBy(enPreparacion::preparar).isInstanceOf(ConflictoException.class)
+                .hasMessage("El pedido N° 41 ya está en preparación");
+        assertThat(enPreparacion.getEstado()).isEqualTo(EstadoPedido.EN_PREPARACION);
+
+        Pedido paraRetirar = paraRetirar();
+        assertThatThrownBy(paraRetirar::preparar).isInstanceOf(ConflictoException.class)
+                .hasMessage("El pedido N° 41 ya está para retirar");
+        assertThat(paraRetirar.getEstado()).isEqualTo(EstadoPedido.PARA_RETIRAR);
+
+        Pedido retirado = paraRetirar();
+        retirado.retirar(AHORA);
+        assertThatThrownBy(retirado::preparar).isInstanceOf(ConflictoException.class)
+                .hasMessage("El pedido N° 41 ya fue retirado");
+        assertThat(retirado.getEstado()).isEqualTo(EstadoPedido.RETIRADO);
+
+        Pedido cancelado = enPreparacion();
+        cancelado.volver();
+        cancelado.cancelar(AHORA);
+        assertThatThrownBy(cancelado::preparar).isInstanceOf(ConflictoException.class)
+                .hasMessage("El pedido N° 41 está cancelado");
+        assertThat(cancelado.getEstado()).isEqualTo(EstadoPedido.CANCELADO);
+    }
+
+    @Test
+    void reimprimir_un_pedido_que_volvio_a_pendiente_no_cambia_nada() {
+        Pedido p = enPreparacion();
+        p.volver();
+
+        assertThat(p.marcarImpreso(AHORA.plusSeconds(60))).as("a reprint, never a first print").isFalse();
+        assertThat(p.getEstado()).as("reprinting never moves it").isEqualTo(EstadoPedido.TOMADO);
+        assertThat(p.getImpresoEn()).isEqualTo(AHORA);
+    }
+
+    @Test
+    void listo_desde_un_pendiente_ya_impreso_da_409_y_pide_prepararlo() {
+        Pedido p = enPreparacion();
+        p.volver();
+
+        assertThatThrownBy(p::listo).isInstanceOf(ConflictoException.class)
+                .hasMessage("El pedido N° 41 está pendiente: primero pasalo a En preparación");
+        assertThatThrownBy(() -> p.retirar(AHORA)).isInstanceOf(ConflictoException.class)
+                .hasMessage("El pedido N° 41 está pendiente: primero pasalo a En preparación");
+        assertThat(p.getEstado()).isEqualTo(EstadoPedido.TOMADO);
+    }
+
     @Test
     void cobrar_es_independiente_de_la_preparacion() {
         Pedido p = pedido();
@@ -194,15 +318,17 @@ class PedidoTest {
     }
 
     @Test
-    void cancelar_informa_si_habia_tomado_stock_y_un_pedido_cobrado_no_se_cancela() {
+    void cancelar_vale_impreso_o_no_y_un_pedido_cobrado_no_se_cancela() {
+        // Whether stock comes back is the stock port's call (what the order took), not the print.
         Pedido sinImprimir = pedido();
-        assertThat(sinImprimir.cancelar(AHORA)).isFalse();
+        sinImprimir.cancelar(AHORA);
+        assertThat(sinImprimir.getEstado()).isEqualTo(EstadoPedido.CANCELADO);
         assertThat(sinImprimir.getCanceladoEn()).isEqualTo(AHORA);
 
         Pedido impreso = pedido();
         impreso.marcarImpreso(AHORA);
         impreso.listo();
-        assertThat(impreso.cancelar(AHORA)).as("its empanadas must come back").isTrue();
+        impreso.cancelar(AHORA);
         assertThat(impreso.getEstado()).isEqualTo(EstadoPedido.CANCELADO);
 
         Pedido cobrado = pedido();

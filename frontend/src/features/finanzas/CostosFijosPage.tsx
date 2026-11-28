@@ -10,6 +10,7 @@ import { Button, ButtonLink } from '../../shared/ui/Button'
 import { EmptyState } from '../../shared/ui/EmptyState'
 import { ErrorState } from '../../shared/ui/ErrorState'
 import { BotonFiltros, ResumenFiltrado } from '../../shared/ui/Filtros'
+import { AccionPrincipal, BarraHerramientas, CampoBuscar, Segmentado } from '../../shared/ui/BarraHerramientas'
 import { PageHeader } from '../../shared/ui/PageHeader'
 import { Cargando, Esqueleto } from '../../shared/ui/Skeleton'
 import { IconoCalendario, IconoMas } from '../../shared/ui/icons'
@@ -34,6 +35,12 @@ import { ResumenCostos } from './ResumenCostos'
 import { ListaCostosMovil, TablaCostos } from './TablaCostos'
 
 const ESPERA_BUSQUEDA_MS = 300
+
+const OPCIONES_ESTADO = [
+  { valor: '', etiqueta: 'Activos' },
+  { valor: 'inactivos', etiqueta: 'Inactivos' },
+  { valor: 'todos', etiqueta: 'Todos' },
+] as const satisfies readonly { valor: FiltrosCostos['estado']; etiqueta: string }[]
 const CAMPOS_ORDEN = COLUMNAS_ORDEN_COSTOS.map((c) => c.campo)
 
 /**
@@ -62,7 +69,9 @@ export function CostosFijosPage() {
     estado: esEstadoCostos(estadoUrl) ? estadoUrl : '',
   }
   const activos = filtrosActivos(filtros)
-  const [abierto, setAbierto] = useState(activos > 0)
+  // Search and status sit in the toolbar; the "Filtros" button counts only what its panel holds.
+  const activosPanel = (filtros.categoria ? 1 : 0) + (filtros.frecuencia ? 1 : 0)
+  const [abierto, setAbierto] = useState(activosPanel > 0)
 
   // What the person types; it reaches the URL only after a short pause.
   const [texto, setTexto] = useState(q)
@@ -108,22 +117,48 @@ export function CostosFijosPage() {
 
   return (
     <>
-      <PageHeader
-        title="Configuración"
-        description="Costos fijos: lo que pagás vendas o no, cada uno con su frecuencia. El sistema lo pasa a semana y a mes."
-        actions={
-          <>
-            <BotonFiltros abierto={abierto} activos={activos} controla={idFiltros} onClick={() => setAbierto((v) => !v)} />
-            {nuevo}
-          </>
-        }
-      />
+      <PageHeader title="Configuración" />
       <PestaniasConfiguracion />
       {error && <Alert className="mb-4">{mensajeDeError(error)}</Alert>}
 
+      {/* The cards are always the totals of every active cost, whatever the filters show; only with data. */}
+      {costos.isSuccess &&
+        cantidadActivos > 0 &&
+        (resumen.isError ? (
+          <Alert className="mb-4">{mensajeDeError(resumen.error, 'No se pudieron calcular los totales.')}</Alert>
+        ) : resumen.data ? (
+          <ResumenCostos resumen={resumen.data} />
+        ) : (
+          <Esqueleto className="mb-4 h-24 w-full" />
+        ))}
+
+      {/* Same toolbar as Insumos, always mounted: visible while loading, on error and with no costs,
+          and it keeps focus across filter changes. Category, frequency and order live in "Filtros". */}
+      <BarraHerramientas>
+        <CampoBuscar
+          etiqueta="Buscar costo fijo"
+          placeholder="Buscar concepto"
+          value={texto}
+          onChange={(e) => setTexto(e.target.value)}
+        />
+        <Segmentado
+          leyenda="Estado"
+          nombre={`${idFiltros}-estado`}
+          opciones={OPCIONES_ESTADO}
+          valor={filtros.estado}
+          onCambiar={(valor) => fijar('estado', valor)}
+        />
+        <BotonFiltros abierto={abierto} activos={activosPanel} controla={idFiltros} onClick={() => setAbierto((v) => !v)} />
+        <AccionPrincipal>{nuevo}</AccionPrincipal>
+      </BarraHerramientas>
+
+      {abierto && (
+        <FiltrosCostosPanel id={idFiltros} filtros={filtros} fijar={fijar} orden={orden} onCambiarOrden={fijarOrden} />
+      )}
+
+      {/* Only the list area changes with the query's state. */}
       {costos.isPending ? (
         <Cargando etiqueta="Cargando costos fijos…">
-          <Esqueleto className="mb-4 h-24 w-full" />
           <Esqueleto className="h-40 w-full" />
         </Cargando>
       ) : costos.isError ? (
@@ -138,33 +173,10 @@ export function CostosFijosPage() {
             </ButtonLink>
           }
         >
-          Son los gastos que pagás aunque no vendas una empanada: el alquiler, la luz, el gas, los sueldos (una línea por
-          persona, en Sueldos). Cargá cada uno con el monto como te llega y cada cuánto lo pagás.
+          Alquiler, luz, gas, sueldos: lo que pagás vendas o no.
         </EmptyState>
       ) : (
         <>
-          {/* The cards are always the totals of every active cost, whatever the filters show. */}
-          {cantidadActivos > 0 &&
-            (resumen.isError ? (
-              <Alert className="mb-4">{mensajeDeError(resumen.error, 'No se pudieron calcular los totales.')}</Alert>
-            ) : resumen.data ? (
-              <ResumenCostos resumen={resumen.data} />
-            ) : (
-              <Esqueleto className="mb-4 h-24 w-full" />
-            ))}
-
-          {abierto && (
-            <FiltrosCostosPanel
-              id={idFiltros}
-              filtros={filtros}
-              texto={texto}
-              onTexto={setTexto}
-              fijar={fijar}
-              orden={orden}
-              onCambiarOrden={fijarOrden}
-            />
-          )}
-
           {activos > 0 && lista.length > 0 && (
             <>
               <ResumenFiltrado
@@ -186,8 +198,7 @@ export function CostosFijosPage() {
           {lista.length === 0 && activos === 0 ? (
             // Only inactive costs exist: the default view (active ones) is empty.
             <EmptyState title="No hay costos fijos activos" icon={<IconoCalendario className="size-5" />} action={nuevo}>
-              Los desactivados no cuentan en los totales ni en el equilibrio. Los ves en Filtros, con el estado
-              “Inactivos”, y desde ahí los podés reactivar.
+              Los desactivados no cuentan en los totales; están en “Inactivos”.
             </EmptyState>
           ) : lista.length === 0 ? (
             <EmptyState
@@ -197,9 +208,7 @@ export function CostosFijosPage() {
                   Limpiar filtros
                 </Button>
               }
-            >
-              Probá con otro concepto, otra categoría, otra frecuencia u otro estado.
-            </EmptyState>
+            />
           ) : (
             <>
               <TablaCostos lista={lista} acciones={acciones} orden={orden} onOrdenar={ordenarPor} />

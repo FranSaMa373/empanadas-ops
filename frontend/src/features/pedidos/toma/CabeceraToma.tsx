@@ -1,6 +1,8 @@
 import type { ReactNode, Ref } from 'react'
 import { cn } from '../../../shared/lib/cn'
+import { Button } from '../../../shared/ui/Button'
 import { IconoCerrar } from '../../../shared/ui/icons'
+import { Tooltip } from '../../../shared/ui/Tooltip'
 import { MOSTRADOR, plural, type Retiro } from './tomaPedido'
 
 export type Paso = 1 | 2
@@ -13,66 +15,54 @@ type Props = {
   retiro: Retiro
   horno: number
   fritas: number
-  denso: boolean
   /** The step's heading: focus lands on it when the step changes. */
   tituloRef: Ref<HTMLHeadingElement>
   /** The dialog's close control (the X, icon only), at the top right end of the row. */
   cerrar: ReactNode
 }
 
-const rotulo = 'text-[16px] font-semibold text-soft'
+const rotulo = 'block text-xs font-semibold text-soft'
 
 /**
- * Head of the comanda (S1, S9, L14): the order number, then what this step is about — step 1 the
- * running count ("¿cuántas voy?"), step 2 the big Retira box — the step indicator and the X.
+ * Head of the comanda (S1, S9, L14, S10 of ajustes-pedidos): the order number, then what this step is
+ * about — step 1 the running count ("¿cuántas voy?"), step 2 the pickup time — the step and the X.
+ * Tone steps (wash), no heavy boxes.
  */
 export function CabeceraToma(props: Props) {
-  const { paso, numero, retiro, horno, fritas, denso, tituloRef, cerrar } = props
+  const { paso, numero, retiro, horno, fritas, tituloRef, cerrar } = props
   const cantidad = horno + fritas
   const falta = retiro === null
   return (
-    <div className="flex items-start gap-4">
-      <div className="flex min-w-22 flex-col self-end">
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-2 sm:gap-x-4">
+      <div className="flex flex-col">
         <span className={rotulo}>Pedido N°</span>
-        <strong className="dinero text-[34px] leading-[1.1] font-bold">{numero ?? '—'}</strong>
+        <strong className="dinero text-2xl leading-tight font-semibold tracking-tight">{numero ?? '—'}</strong>
       </div>
       {paso === 1 ? (
-        // What she answers when the customer asks "¿cuántas voy?" (L11, L13 of pedidos-comanda).
-        <div role="status" className="min-w-67 self-end rounded-panel border-2 border-wash bg-wash px-3.5 pt-0.5 pb-1">
-          <p
+        // What is answered when the customer asks "¿cuántas voy?" (L11, L13 of pedidos-comanda), in
+        // few words (S11 of ajustes-pedidos): "Empanadas: 12", then "9 horno · 3 fritas".
+        <div role="status" className="flex flex-col rounded-panel bg-wash px-3 py-1">
+          <strong
+            data-cuenta-empanadas
             className={cn(
-              'dinero flex items-baseline gap-2 text-[22px] leading-[1.05] font-bold',
-              cantidad === 0 && 'text-soft',
+              'dinero text-2xl leading-tight font-bold tracking-tight',
+              cantidad === 0 && 'font-semibold text-soft',
             )}
           >
-            Cantidad empanadas:{' '}
-            <strong
-              className={cn(
-                'tracking-tight',
-                denso ? 'text-[42px]' : 'text-[48px]',
-                cantidad ? 'font-extrabold' : 'font-semibold',
-              )}
-            >
-              {cantidad}
-            </strong>
-          </p>
-          <p className="dinero text-[15px] text-soft">
-            {horno} al horno · {plural(fritas, 'frita')}
-          </p>
+            Empanadas: {cantidad}
+          </strong>
+          <span className="dinero text-sm text-soft">
+            {horno} horno · {plural(fritas, 'frita')}
+          </span>
         </div>
       ) : (
-        <div
-          className={cn(
-            'min-w-59 self-end rounded-panel border-2 px-3.5 pt-0.5 pb-1',
-            falta ? 'border-dashed border-accent' : 'border-ink',
-          )}
-        >
+        <div className={cn('flex items-center gap-3 rounded-panel px-3 py-1', falta ? 'bg-accent-wash' : 'bg-wash')}>
           <span className={rotulo}>Retira</span>
           <strong
             aria-live="polite"
             className={cn(
-              'dinero block leading-[1.05] font-extrabold tracking-tight',
-              falta ? 'py-2 text-[22px] text-accent' : retiro === MOSTRADOR ? 'text-[36px] leading-[1.35]' : 'text-[48px]',
+              'dinero leading-none font-bold tracking-tight',
+              falta ? 'text-lg text-accent' : retiro === MOSTRADOR ? 'text-xl' : 'text-[2rem]',
             )}
           >
             {falta ? 'Falta la hora' : retiro === MOSTRADOR ? 'MOSTRADOR' : retiro}
@@ -83,29 +73,25 @@ export function CabeceraToma(props: Props) {
         ref={tituloRef}
         tabIndex={-1}
         data-paso-titulo
-        className="ml-auto self-center rounded-full bg-wash px-3.5 py-1 text-[16px] font-semibold text-soft focus-visible:outline-none"
+        className="ml-auto text-sm font-semibold text-soft focus-visible:outline-none max-sm:order-last max-sm:basis-full"
       >
         Paso {paso} de 2 · <span className="text-ink">{NOMBRE_PASO[paso]}</span>
       </h2>
-      {cerrar}
+      <div className="max-sm:ml-auto">{cerrar}</div>
     </div>
   )
 }
 
 /**
- * The dialog's only close control (S11): the universal X alone, no visible label (aria-label and the
- * native tooltip). It asks first if something is written; Esc does the same.
+ * The dialog's only close control (S11): the universal X alone with its tooltip and aria-label. It
+ * asks first if something is written; Esc does the same.
  */
 export function BotonCerrar({ onCerrar }: { onCerrar: () => void }) {
   return (
-    <button
-      type="button"
-      onClick={onCerrar}
-      aria-label="Cerrar"
-      title="Cerrar"
-      className="grid size-12 flex-none place-items-center self-start rounded-control text-soft transition-colors duration-150 hover:bg-wash hover:text-ink"
-    >
-      <IconoCerrar className="size-6" />
-    </button>
+    <Tooltip texto="Cerrar" alinear="fin">
+      <Button variant="ghost" icono aria-label="Cerrar" onClick={onCerrar} className="text-soft hover:text-ink">
+        <IconoCerrar className="size-5" />
+      </Button>
+    </Tooltip>
   )
 }

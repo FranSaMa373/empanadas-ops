@@ -32,7 +32,7 @@ export function Paginador({ pagina, totalPaginas, tamanio, total, unidad, etique
   return (
     <nav
       aria-label={etiqueta}
-      className="mt-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-sm text-soft"
+      className="mt-2.5 flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-sm text-soft"
     >
       <p aria-live="polite">
         Mostrando{' '}
@@ -54,7 +54,7 @@ export function Paginador({ pagina, totalPaginas, tamanio, total, unidad, etique
             aria-disabled={primera}
             onClick={() => !primera && onCambiar(pagina - 1)}
           >
-            <IconoIzquierda className="size-4.5" />
+            <IconoIzquierda className="size-4" />
           </Button>
         </Tooltip>
         <Tooltip texto="Página siguiente" alinear="fin">
@@ -65,7 +65,7 @@ export function Paginador({ pagina, totalPaginas, tamanio, total, unidad, etique
             aria-disabled={ultima}
             onClick={() => !ultima && onCambiar(pagina + 1)}
           >
-            <IconoFlecha className="size-4.5" />
+            <IconoFlecha className="size-4" />
           </Button>
         </Tooltip>
       </div>

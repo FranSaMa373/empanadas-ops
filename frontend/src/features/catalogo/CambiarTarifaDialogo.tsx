@@ -5,7 +5,7 @@ import { mensajeDeError } from '../../shared/lib/errores'
 import { useCerrarModal } from '../../shared/lib/useCerrarModal'
 import { Alert } from '../../shared/ui/Alert'
 import { Button } from '../../shared/ui/Button'
-import { CuerpoDialog, Dialog, PieDialog } from '../../shared/ui/Dialog'
+import { AccionesDialog, CuerpoDialog, Dialog, PieCerrar, PieDialog } from '../../shared/ui/Dialog'
 import { ErrorState } from '../../shared/ui/ErrorState'
 import { Cargando, Esqueleto } from '../../shared/ui/Skeleton'
 import { useDialogo } from '../../shared/ui/useDialogo'
@@ -22,7 +22,7 @@ export function CambiarTarifaDialogo() {
   const error = actual.error ?? tarifas.error
 
   return (
-    <Dialog titulo="Cambiar tarifa" descripcion="El precio de la empanada sale de su tarifa." onCerrar={cerrar}>
+    <Dialog titulo="Cambiar tarifa" onCerrar={cerrar}>
       {error || !Number.isInteger(id) ? (
         <>
           <CuerpoDialog>
@@ -32,12 +32,7 @@ export function CambiarTarifaDialogo() {
               onRetry={() => void Promise.all([actual.refetch(), tarifas.refetch()])}
             />
           </CuerpoDialog>
-          <PieDialog>
-            <span />
-            <Button variant="secondary" onClick={cerrar}>
-              Cerrar
-            </Button>
-          </PieDialog>
+          <PieCerrar onCerrar={cerrar} />
         </>
       ) : !actual.data || !tarifas.data ? (
         <CuerpoDialog>
@@ -87,14 +82,14 @@ function CambiarTarifaForm({ actual, tarifas }: { actual: TarifaDeProducto; tari
       </CuerpoDialog>
       <PieDialog>
         <span />
-        <div className="flex flex-col-reverse gap-2 sm:flex-row">
+        <AccionesDialog>
           <Button variant="secondary" onClick={solicitarCierre}>
             Cancelar
           </Button>
           <Button type="submit" disabled={asignar.isPending}>
             {asignar.isPending ? 'Guardando…' : 'Guardar'}
           </Button>
-        </div>
+        </AccionesDialog>
       </PieDialog>
     </form>
   )

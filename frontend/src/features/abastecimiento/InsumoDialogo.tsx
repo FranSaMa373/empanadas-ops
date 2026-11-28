@@ -1,11 +1,11 @@
 import { useState } from 'react'
-import type { FormEvent, ReactNode } from 'react'
+import type { FormEvent } from 'react'
 import { useParams } from 'react-router'
 import { mensajeDeError } from '../../shared/lib/errores'
 import { useCerrarModal } from '../../shared/lib/useCerrarModal'
 import { Alert } from '../../shared/ui/Alert'
 import { Button } from '../../shared/ui/Button'
-import { CuerpoDialog, Dialog, PieDialog } from '../../shared/ui/Dialog'
+import { AccionesDialog, CuerpoDialog, Dialog, PieDialog, SoloCerrar } from '../../shared/ui/Dialog'
 import { EmptyState } from '../../shared/ui/EmptyState'
 import { ErrorState } from '../../shared/ui/ErrorState'
 import { Field } from '../../shared/ui/Field'
@@ -25,7 +25,7 @@ export function NuevoInsumoDialogo() {
   const cerrar = useCerrarModal(LISTA)
 
   return (
-    <Dialog titulo="Nuevo insumo" descripcion="Algo que comprás para cocinar: harina, queso, aceite." onCerrar={cerrar}>
+    <Dialog titulo="Nuevo insumo" onCerrar={cerrar}>
       <NuevoInsumoForm />
     </Dialog>
   )
@@ -87,30 +87,16 @@ function NuevoInsumoForm() {
 
       <PieDialog>
         <span />
-        <div className="flex flex-col-reverse gap-2 sm:flex-row">
+        <AccionesDialog>
           <Button variant="secondary" onClick={solicitarCierre}>
             Cancelar
           </Button>
           <Button type="submit" disabled={crear.isPending}>
-            {crear.isPending ? 'Guardando…' : 'Crear insumo'}
+            {crear.isPending ? 'Guardando…' : 'Crear'}
           </Button>
-        </div>
+        </AccionesDialog>
       </PieDialog>
     </form>
-  )
-}
-
-function SoloCerrar({ onCerrar, children }: { onCerrar: () => void; children: ReactNode }) {
-  return (
-    <>
-      <CuerpoDialog>{children}</CuerpoDialog>
-      <PieDialog>
-        <span />
-        <Button variant="secondary" onClick={onCerrar}>
-          Cerrar
-        </Button>
-      </PieDialog>
-    </>
   )
 }
 
@@ -127,7 +113,6 @@ export function EditarInsumoDialogo() {
   return (
     <Dialog
       titulo={insumo ? `Editar insumo ${insumo.nombre}` : 'Editar insumo'}
-      descripcion="Las compras pasadas muestran el nombre nuevo: son del mismo insumo."
       onCerrar={cerrar}
     >
       {insumos.isPending || saldos.isPending ? (
@@ -142,7 +127,7 @@ export function EditarInsumoDialogo() {
         </SoloCerrar>
       ) : !insumo ? (
         <SoloCerrar onCerrar={cerrar}>
-          <EmptyState title="Ese insumo no existe">Volvé a la lista y elegí otro insumo.</EmptyState>
+          <EmptyState title="Ese insumo no existe" />
         </SoloCerrar>
       ) : saldos.isError ? (
         <SoloCerrar onCerrar={cerrar}>

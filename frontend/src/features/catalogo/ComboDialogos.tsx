@@ -1,27 +1,32 @@
 import { useState } from 'react'
 import type { FormEvent, ReactNode } from 'react'
 import { useParams } from 'react-router'
+import { cn } from '../../shared/lib/cn'
 import { parsePesos, pesosParaEditar } from '../../shared/lib/dinero'
 import { mensajeDeError } from '../../shared/lib/errores'
 import { useCerrarModal } from '../../shared/lib/useCerrarModal'
 import { Alert } from '../../shared/ui/Alert'
 import { Button } from '../../shared/ui/Button'
-import { CuerpoDialog, Dialog, PieDialog } from '../../shared/ui/Dialog'
+import { botonClases } from '../../shared/ui/botonClases'
+import { AccionesDialog, CuerpoDialog, Dialog, PieDialog, SoloCerrar } from '../../shared/ui/Dialog'
 import { ErrorState } from '../../shared/ui/ErrorState'
 import { Field } from '../../shared/ui/Field'
 import { Cargando, Esqueleto } from '../../shared/ui/Skeleton'
 import { useDialogo } from '../../shared/ui/useDialogo'
+import { IconoAlerta } from '../../shared/ui/icons'
 import type { ComboVista, TarifaVista } from './catalogoApi'
+import { DIAS, ordenarDias, type DiaSemana } from './diasCombo'
 import { useActualizarCombo, useCombos, useCrearCombo, useTarifas } from './queries'
 
 const LISTA = '/catalogo/combos'
+const ELEGIDO = 'border-bordo bg-wash text-ink hover:bg-wash'
 
 /** Route /catalogo/combos/nuevo. */
 export function NuevoComboDialogo() {
   const cerrar = useCerrarModal(LISTA)
   const tarifas = useTarifas()
   return (
-    <Dialog titulo="Nuevo combo" descripcion="Una cantidad fija de empanadas a un precio fijo." onCerrar={cerrar}>
+    <Dialog titulo="Nuevo combo" onCerrar={cerrar}>
       <ConDatos tarifas={tarifas.data} error={tarifas.error} onReintentar={() => void tarifas.refetch()} onCerrar={cerrar}>
         {(lista) => <ComboForm tarifas={lista} />}
       </ConDatos>
@@ -63,17 +68,9 @@ type ConDatosProps = {
 function ConDatos({ tarifas, error, onReintentar, onCerrar, children }: ConDatosProps) {
   if (error) {
     return (
-      <>
-        <CuerpoDialog>
-          <ErrorState error={error} title="No se pudo cargar" onRetry={onReintentar} />
-        </CuerpoDialog>
-        <PieDialog>
-          <span />
-          <Button variant="secondary" onClick={onCerrar}>
-            Cerrar
-          </Button>
-        </PieDialog>
-      </>
+      <SoloCerrar onCerrar={onCerrar}>
+        <ErrorState error={error} title="No se pudo cargar" onRetry={onReintentar} />
+      </SoloCerrar>
     )
   }
   if (!tarifas) {
@@ -88,7 +85,10 @@ function ConDatos({ tarifas, error, onReintentar, onCerrar, children }: ConDatos
   return children(tarifas)
 }
 
-/** Name, how many empanadas, the price and which tarifas can go in ("con lomo" = Común + Lomo). */
+/**
+ * Name, how many empanadas, the price, which tarifas can go in ("con lomo" = Común + Lomo) and the
+ * weekdays it applies on (none = every day; on other days the automatic price skips it).
+ */
 function ComboForm({ tarifas, combo }: { tarifas: TarifaVista[]; combo?: ComboVista }) {
   const { marcarSucio, estaSucio, solicitarCierre, cerrar } = useDialogo()
   const crear = useCrearCombo()
@@ -101,6 +101,7 @@ function ComboForm({ tarifas, combo }: { tarifas: TarifaVista[]; combo?: ComboVi
   const [elegidas, setElegidas] = useState<number[]>(
     combo ? combo.tarifas.map((t) => t.id) : comun ? [comun.id] : [],
   )
+  const [dias, setDias] = useState<DiaSemana[]>(combo?.dias ?? [])
   const [errores, setErrores] = useState<{ cantidad?: string; precio?: string; tarifas?: string }>({})
   // Active tarifas, plus any inactive one the combo still lists (so it can be unticked).
   const opciones = tarifas.filter((t) => t.activo || elegidas.includes(t.id))
@@ -121,7 +122,7 @@ function ComboForm({ tarifas, combo }: { tarifas: TarifaVista[]; combo?: ComboVi
     setErrores(nuevos)
     if (nuevos.cantidad || nuevos.precio || nuevos.tarifas) return
     try {
-      const datos = { nombre: nombre.trim(), cantidad, precio: precio!, tarifaIds: elegidas }
+      const datos = { nombre: nombre.trim(), cantidad, precio: precio!, tarifaIds: elegidas, dias: ordenarDias(dias) }
       if (combo) await actualizar.mutateAsync({ ...datos, version: combo.version })
       else await crear.mutateAsync(datos)
       cerrar()
@@ -134,6 +135,11 @@ function ComboForm({ tarifas, combo }: { tarifas: TarifaVista[]; combo?: ComboVi
     marcarSucio()
     setErrores((e) => ({ ...e, tarifas: undefined }))
     setElegidas((actual) => (actual.includes(id) ? actual.filter((x) => x !== id) : [...actual, id]))
+  }
+
+  function alternarDia(dia: DiaSemana) {
+    marcarSucio()
+    setDias((actual) => (actual.includes(dia) ? actual.filter((d) => d !== dia) : [...actual, dia]))
   }
 
   return (
@@ -180,31 +186,61 @@ function ComboForm({ tarifas, combo }: { tarifas: TarifaVista[]; combo?: ComboVi
             }}
           />
         </div>
-        <fieldset className="space-y-2">
-          <legend className="text-sm font-semibold">Tarifas que admite</legend>
+        <fieldset aria-describedby={`combo-ayuda-tarifas${errores.tarifas ? ' combo-error-tarifas' : ''}`}>
+          <legend className="text-sm font-semibold">Tarifas</legend>
+          <p id="combo-ayuda-tarifas" className="mb-1 text-sm text-soft">
+            Solo empanadas de estas tarifas.
+          </p>
           {opciones.map((t) => (
-            <label key={t.id} className="flex min-h-11 items-center gap-2.5 text-base sm:min-h-0">
+            <label key={t.id} className="flex min-h-9 items-center gap-2.5 text-base pointer-coarse:min-h-11">
               <input type="checkbox" className="size-4.5 accent-bordo" checked={elegidas.includes(t.id)} onChange={() => alternar(t.id)} />
               {t.nombre}
               {!t.activo && <span className="text-sm text-soft">(inactiva)</span>}
             </label>
           ))}
-          <p className={errores.tarifas ? 'text-sm text-danger' : 'text-sm text-soft'}>
-            {errores.tarifas ?? 'Solo pueden ir empanadas de estas tarifas. Para un combo sin lomo, dejá solo Común.'}
+          {errores.tarifas && (
+            <p id="combo-error-tarifas" className="flex items-start gap-1 text-sm text-danger">
+              <IconoAlerta className="mt-0.5 size-3.5 shrink-0" />
+              {errores.tarifas}
+            </p>
+          )}
+        </fieldset>
+        <fieldset aria-describedby="combo-ayuda-dias">
+          <legend className="mb-1 text-sm font-semibold">Días</legend>
+          <div className="flex flex-wrap gap-1.5">
+            {DIAS.map((d) => {
+              const marcado = dias.includes(d.valor)
+              return (
+                <button
+                  key={d.valor}
+                  type="button"
+                  aria-label={d.nombre}
+                  aria-pressed={marcado}
+                  title={d.nombre}
+                  onClick={() => alternarDia(d.valor)}
+                  className={cn(botonClases('secondary', undefined, true), marcado && ELEGIDO)}
+                >
+                  {d.letra}
+                </button>
+              )
+            })}
+          </div>
+          <p id="combo-ayuda-dias" className="mt-1 text-sm text-soft">
+            {dias.length === 0 ? 'Ninguno marcado: todos los días.' : 'Solo los días marcados.'}
           </p>
         </fieldset>
         {mutacion.isError && <Alert>{mensajeDeError(mutacion.error)}</Alert>}
       </CuerpoDialog>
       <PieDialog>
         <span />
-        <div className="flex flex-col-reverse gap-2 sm:flex-row">
+        <AccionesDialog>
           <Button variant="secondary" onClick={solicitarCierre}>
             Cancelar
           </Button>
           <Button type="submit" disabled={mutacion.isPending}>
-            {mutacion.isPending ? 'Guardando…' : combo ? 'Guardar cambios' : 'Crear combo'}
+            {mutacion.isPending ? 'Guardando…' : combo ? 'Guardar cambios' : 'Crear'}
           </Button>
-        </div>
+        </AccionesDialog>
       </PieDialog>
     </form>
   )

@@ -10,10 +10,15 @@ export type PaginaMovimientos = components['schemas']['PaginaMovimientoVista']
 export type TipoItem = Movimiento['tipoItem']
 export type TipoMovimiento = Movimiento['tipo']
 /**
- * The order origins (PEDIDO, PRODUCCION_PEDIDO, CANCELACION_PEDIDO) are added by hand until
- * schema.d.ts is regenerated with the pedidos module; afterwards the union just repeats them.
+ * The order origins (PEDIDO, PRODUCCION_PEDIDO, CANCELACION_PEDIDO, AGREGADO_PEDIDO) are added by
+ * hand until schema.d.ts is regenerated with the pedidos module; afterwards the union just repeats them.
  */
-export type OrigenMovimiento = Movimiento['origen'] | 'PEDIDO' | 'PRODUCCION_PEDIDO' | 'CANCELACION_PEDIDO'
+export type OrigenMovimiento =
+  | Movimiento['origen']
+  | 'PEDIDO'
+  | 'PRODUCCION_PEDIDO'
+  | 'CANCELACION_PEDIDO'
+  | 'AGREGADO_PEDIDO'
 /** "Gasté X": a positive quantity and an optional reason. */
 export type Egreso = components['schemas']['EgresoRequest']
 /** Editing the stock number: what was counted and the balance seen when the edit started. */

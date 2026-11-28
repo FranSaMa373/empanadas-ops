@@ -4,9 +4,10 @@ import { formatPesos } from '../../shared/lib/dinero'
 import { mensajeDeError } from '../../shared/lib/errores'
 import { formatInstante } from '../../shared/lib/fechas'
 import { estadoModal, useCerrarModal } from '../../shared/lib/useCerrarModal'
+import { AccionFila } from '../../shared/ui/AccionFila'
 import { Alert } from '../../shared/ui/Alert'
 import { Button, ButtonLink } from '../../shared/ui/Button'
-import { CuerpoDialog, Dialog, PieDialog } from '../../shared/ui/Dialog'
+import { AccionesDialog, CuerpoDialog, Dialog, PieDialog, SoloCerrar, TituloSeccion, TotalDialog } from '../../shared/ui/Dialog'
 import { EmptyState } from '../../shared/ui/EmptyState'
 import { ErrorState } from '../../shared/ui/ErrorState'
 import { Insignia } from '../../shared/ui/Insignia'
@@ -16,7 +17,7 @@ import { IconoEditar, IconoMas, IconoProductos, IconoQuitar } from '../../shared
 import { formatCostoUnitario } from '../abastecimiento/unidades'
 import { CostoProducto } from './CostoProducto'
 import type { ProductoDetalle } from './productosApi'
-import { formatCantidadBase, formatRinde, formatSinCompra } from './productosVista'
+import { formatCantidadBase, formatRinde } from './productosVista'
 import { useProducto, useQuitarReceta } from './queries'
 
 const LISTA = '/productos'
@@ -32,10 +33,10 @@ export function ProductoDetalleDialogo() {
     <Dialog
       titulo={detalle ? detalle.nombre : 'Producto'}
       descripcion={
-        detalle
-          ? detalle.recetaActualizadaEn
-            ? `Receta actualizada ${formatInstante(detalle.recetaActualizadaEn)}.`
-            : 'Todavía no tiene receta.'
+        detalle?.receta
+          ? `Rinde ${formatRinde(detalle.receta.rinde)}${
+              detalle.recetaActualizadaEn ? ` · actualizada ${formatInstante(detalle.recetaActualizadaEn)}` : ''
+            }`
           : undefined
       }
       ancho="lg"
@@ -43,7 +44,7 @@ export function ProductoDetalleDialogo() {
     >
       {!Number.isInteger(id) || id <= 0 ? (
         <SoloCerrar onCerrar={cerrar}>
-          <EmptyState title="Ese producto no existe">Volvé a la lista y elegí otro.</EmptyState>
+          <EmptyState title="Ese producto no existe" />
         </SoloCerrar>
       ) : producto.isError ? (
         <SoloCerrar onCerrar={cerrar}>
@@ -62,20 +63,6 @@ export function ProductoDetalleDialogo() {
   )
 }
 
-function SoloCerrar({ onCerrar, children }: { onCerrar: () => void; children: React.ReactNode }) {
-  return (
-    <>
-      <CuerpoDialog>{children}</CuerpoDialog>
-      <PieDialog>
-        <span />
-        <Button variant="secondary" onClick={onCerrar}>
-          Cerrar
-        </Button>
-      </PieDialog>
-    </>
-  )
-}
-
 function Detalle({ producto, onCerrar }: { producto: ProductoDetalle; onCerrar: () => void }) {
   const location = useLocation()
   const quitar = useQuitarReceta(producto.id)
@@ -88,36 +75,43 @@ function Detalle({ producto, onCerrar }: { producto: ProductoDetalle; onCerrar: 
     if (ok) quitar.mutate(producto.version)
   }
 
-  // Pushed (not replaced): closing the editor comes back to these details.
-  const editarReceta = producto.activo && (
-    <ButtonLink to={{ pathname: `/productos/${producto.id}/receta`, search: location.search }} state={estadoModal}>
-      {receta ? <IconoEditar className="size-4" /> : <IconoMas className="size-4" />}
-      {receta ? 'Editar receta' : 'Agregar receta'}
-    </ButtonLink>
-  )
-
   return (
     <>
       <CuerpoDialog className="space-y-4">
         {!producto.activo && (
-          <Alert>
-            <Insignia tono="apagada">Inactivo</Insignia> Reactivalo desde la lista para cambiar su receta.
-          </Alert>
+          <p className="flex flex-wrap items-center gap-2 text-sm text-soft">
+            <Insignia tono="apagada">Inactivo</Insignia> Reactivalo para cambiar su receta.
+          </p>
         )}
         {quitar.isError && <Alert>{mensajeDeError(quitar.error)}</Alert>}
 
         {!receta ? (
-          <EmptyState title="Sin receta" icon={<IconoProductos className="size-7" />}>
-            Cargá lo que lleva una empanada (una tapa, 100 g de queso…) o una tanda entera y cuántas salen.
-          </EmptyState>
+          <EmptyState title="Sin receta" icon={<IconoProductos className="size-7" />} />
         ) : (
-          <>
-            <p className="text-sm text-soft">Rinde {formatRinde(receta.rinde)}</p>
-            <Tabla aria-label="Receta">
+          <section aria-labelledby="titulo-receta">
+            <TituloSeccion
+              id="titulo-receta"
+              acciones={
+                producto.activo && (
+                  <AccionFila
+                    peligro
+                    alinear="fin"
+                    pista={quitar.isPending ? 'Quitando…' : 'Quitar receta'}
+                    nombre={`Quitar la receta de ${producto.nombre}`}
+                    icono={<IconoQuitar className="size-4.5" />}
+                    disabled={quitar.isPending}
+                    onClick={handleQuitar}
+                  />
+                )
+              }
+            >
+              Ingredientes ({receta.ingredientes.length})
+            </TituloSeccion>
+            <Tabla aria-labelledby="titulo-receta">
               <CabeceraTabla>
                 <Fila>
                   <Cabecera lado="principal">Ingrediente</Cabecera>
-                  <Cabecera>Cantidad{receta.rinde > 1 ? ' (por tanda)' : ''}</Cabecera>
+                  <Cabecera>Cantidad</Cabecera>
                   <Cabecera>Costo unitario</Cabecera>
                   <Cabecera>Subtotal</Cabecera>
                 </Fila>
@@ -130,7 +124,7 @@ function Detalle({ producto, onCerrar }: { producto: ProductoDetalle; onCerrar: 
                 return (
                   <GrupoFilas key={ingrediente.insumoId} className={cn(!ingrediente.insumoActivo && 'bg-page')}>
                     <Fila>
-                      <Celda etiqueta="Ingrediente" lado="principal" className="font-semibold">
+                      <Celda etiqueta="Ingrediente" lado="principal" className="font-medium">
                         <span className="inline-flex flex-wrap items-center gap-x-2 gap-y-1">
                           {ingrediente.nombre}
                           {!ingrediente.insumoActivo && <Insignia tono="aviso">Inactivo</Insignia>}
@@ -158,44 +152,36 @@ function Detalle({ producto, onCerrar }: { producto: ProductoDetalle; onCerrar: 
               })}
             </Tabla>
             {receta.ingredientes.some((i) => !i.insumoActivo) && (
-              <p className="text-sm text-soft">Un ingrediente inactivo hay que reemplazarlo al editar la receta.</p>
+              <p className="mt-2 text-sm text-soft">Reemplazá los inactivos al editar la receta.</p>
             )}
-          </>
+          </section>
         )}
       </CuerpoDialog>
 
       <PieDialog>
-        <div className="text-sm font-semibold">
-          {receta ? (
-            <p className="flex items-baseline gap-3">
-              Costo unitario
-              <span className="text-3xl tracking-tight">
-                <CostoProducto
-                  estado={producto.estadoCosto}
-                  costoCentavos={producto.costoCentavos}
-                  insumosSinCosto={producto.insumosSinCosto}
-                />
-              </span>
-            </p>
-          ) : (
-            <span />
-          )}
-          {producto.estadoCosto === 'INCOMPLETO' && (
-            <p className="font-normal text-soft">{formatSinCompra(producto.insumosSinCosto)}: cargá una compra.</p>
-          )}
-        </div>
-        <div className="flex flex-col-reverse gap-2 sm:flex-row">
+        {receta ? (
+          <TotalDialog etiqueta="Costo unitario">
+            <CostoProducto
+              estado={producto.estadoCosto}
+              costoCentavos={producto.costoCentavos}
+              insumosSinCosto={producto.insumosSinCosto}
+            />
+          </TotalDialog>
+        ) : (
+          <span />
+        )}
+        <AccionesDialog>
           <Button variant="secondary" onClick={onCerrar} data-autofocus>
             Cerrar
           </Button>
-          {receta && producto.activo && (
-            <Button variant="danger-quiet" onClick={handleQuitar} disabled={quitar.isPending}>
-              <IconoQuitar className="size-4" />
-              {quitar.isPending ? 'Quitando…' : 'Quitar receta'}
-            </Button>
+          {producto.activo && (
+            // Pushed (not replaced): closing the editor comes back to these details.
+            <ButtonLink to={{ pathname: `/productos/${producto.id}/receta`, search: location.search }} state={estadoModal}>
+              {receta ? <IconoEditar className="size-4" /> : <IconoMas className="size-4" />}
+              {receta ? 'Editar receta' : 'Agregar receta'}
+            </ButtonLink>
           )}
-          {editarReceta}
-        </div>
+        </AccionesDialog>
       </PieDialog>
     </>
   )

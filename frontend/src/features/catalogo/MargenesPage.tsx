@@ -1,5 +1,6 @@
 import { Outlet, useLocation } from 'react-router'
 import { estadoModal } from '../../shared/lib/useCerrarModal'
+import { AccionFilaLink, AccionesFila } from '../../shared/ui/AccionFila'
 import { ButtonLink } from '../../shared/ui/Button'
 import { EmptyState } from '../../shared/ui/EmptyState'
 import { ErrorState } from '../../shared/ui/ErrorState'
@@ -7,7 +8,6 @@ import { ListaMovil, ItemMovil } from '../../shared/ui/ListaMovil'
 import { PageHeader } from '../../shared/ui/PageHeader'
 import { Cargando, Esqueleto } from '../../shared/ui/Skeleton'
 import { Cabecera, CabeceraTabla, Celda, Fila, GrupoFilas, Tabla } from '../../shared/ui/Tabla'
-import { Tooltip } from '../../shared/ui/Tooltip'
 import { IconoAlerta, IconoEditar, IconoMoneda, IconoProductos } from '../../shared/ui/icons'
 import { tarifaComun, type MargenProducto } from './catalogoApi'
 import { CostoDe, MargenDe, Precio } from './CeldasCatalogo'
@@ -25,16 +25,16 @@ export function MargenesPage() {
     <>
       <PageHeader
         title="Catálogo"
-        description="Precio y margen de cada empanada. El margen es precio menos costo de insumos: los gastos fijos van aparte."
+        description="Margen: precio menos costo de insumos."
       />
       <PestaniasCatalogo />
 
       {comun && comun.precioUnidad == null && (
-        <div className="mb-4 flex flex-col gap-3 rounded-panel border border-accent/30 bg-accent-wash px-3.5 py-3 text-accent sm:mb-5 sm:flex-row sm:items-center sm:justify-between">
-          <p className="flex items-start gap-2.5 text-base">
-            <IconoAlerta className="mt-0.5 size-4.5 shrink-0" />
+        <div className="mb-3 flex flex-col gap-2 rounded-panel border border-accent/25 bg-accent-wash px-3 py-2 text-accent sm:mb-4 sm:flex-row sm:items-center sm:justify-between">
+          <p className="flex items-start gap-2 text-sm">
+            <IconoAlerta className="mt-0.5 size-4 shrink-0" />
             <span>
-              La tarifa <strong>Común</strong> todavía no tiene precio: sin él no hay márgenes ni cotizaciones.
+              La tarifa <strong>Común</strong> no tiene precio: sin él no hay márgenes.
             </span>
           </p>
           <ButtonLink to={`/catalogo/tarifas/${comun.id}/editar`} state={estadoModal} variant="secondary" className="shrink-0">
@@ -59,10 +59,7 @@ export function MargenesPage() {
               Crear producto
             </ButtonLink>
           }
-        >
-          Cada empanada usa la tarifa Común salvo que le asignes otra. Creá un producto y cargale la receta para ver
-          cuánto deja.
-        </EmptyState>
+        />
       ) : (
         <>
           <TablaMargenes lista={margenes.data.productos} search={search} />
@@ -80,17 +77,15 @@ type ListaProps = { lista: MargenProducto[]; search: string }
 
 function CambiarTarifa({ producto, search }: { producto: MargenProducto; search: string }) {
   return (
-    <Tooltip texto="Cambiar tarifa">
-      <ButtonLink
+    <AccionesFila>
+      <AccionFilaLink
         to={{ pathname: `/catalogo/productos/${producto.productoId}/tarifa`, search }}
         state={estadoModal}
-        variant="secondary"
-        icono
-        aria-label={`Cambiar la tarifa de ${producto.nombre}`}
-      >
-        <IconoEditar className="size-4.5" />
-      </ButtonLink>
-    </Tooltip>
+        pista="Cambiar tarifa"
+        nombre={`Cambiar la tarifa de ${producto.nombre}`}
+        icono={<IconoEditar className="size-4.5" />}
+      />
+    </AccionesFila>
   )
 }
 
@@ -128,9 +123,7 @@ function TablaMargenes({ lista, search }: ListaProps) {
               <MargenDe producto={producto} formato="docena" />
             </Celda>
             <Celda className="py-1">
-              <div className="flex justify-end">
-                <CambiarTarifa producto={producto} search={search} />
-              </div>
+              <CambiarTarifa producto={producto} search={search} />
             </Celda>
           </Fila>
         </GrupoFilas>

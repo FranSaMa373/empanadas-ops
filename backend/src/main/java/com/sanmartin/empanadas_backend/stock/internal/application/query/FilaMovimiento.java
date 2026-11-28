@@ -10,4 +10,5 @@ import java.time.Instant;
 /** One movement as the database returns it, before item and user names are added. */
 public record FilaMovimiento(Long id, Instant fecha, TipoItem tipoItem, Long itemId, TipoMovimiento tipo,
                              OrigenMovimiento origen, BigDecimal cantidad, BigDecimal solicitada, BigDecimal saldo,
-                             Long compraId, String compraCodigo, Long loteId, String motivo, Long registradoPor) { }
+                             Long compraId, String compraCodigo, Long loteId, String motivo, Long registradoPor,
+                             BigDecimal costoUnitario) { }
