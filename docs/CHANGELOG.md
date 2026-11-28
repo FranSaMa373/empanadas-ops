@@ -5,6 +5,27 @@ Las entradas más nuevas van arriba.
 
 ---
 
+## [0.1.0-alpha.1] - 2026-11-26
+
+Primer release alpha, para empezar a probarlo en el local con el sistema en internet. Junta todo lo de R1 que está en las entradas de abajo, más lo necesario para publicarlo.
+
+### Qué trae
+
+- **Operación:** insumos con unidades y conversiones, compras, productos con receta y costo por empanada, y stock de insumos y empanadas como libro de movimientos.
+- **Catálogo:** tarifas, combos (que pueden limitarse a algunos días de la semana), márgenes y cotizador con el combo más barato aplicado solo.
+- **Finanzas:** costos fijos con historial, punto de equilibrio y cierre de caja por día.
+- **Pedidos:** Tomar pedido igual a la comanda de papel, comanda impresa de 80 mm con cola de impresión, tablero kanban de Comandas (arrastrar entre columnas, volver un estado atrás) y horario de la semana en tramos cada 5 minutos.
+- **Rediseño dirección B:** shell claro, un solo estilo de acciones por fila y diálogos de detalle y edición más livianos en todas las pantallas.
+
+### Para publicarlo
+
+- **Perfil `prod`** (`SPRING_PROFILES_ACTIVE=prod`): cookie `Secure`, Swagger y OpenAPI apagados, actuator solo `/actuator/health`, `Cache-Control: no-store` en `/api` y la IP del cliente desde el `X-Forwarded-For` del proxy. Sin perfil, el desarrollo queda como antes.
+- **Límite de login:** 5 intentos fallidos por IP cada 15 minutos; después 429 con `Retry-After`.
+- **Deploy en un VPS** con Docker Compose y Caddy (HTTPS automático, `/api` en el mismo origen), Postgres sin puerto público y backups diarios con `pg_dump`. Guía en [deploy.md](deploy.md).
+- **Versión** `0.1.0-alpha.1` en el `pom.xml` y el `package.json`.
+
+---
+
 ## 2026-11-21 — Horario de la semana con intervalos y sección Finanzas
 
 Para el dueño: en **Configuración > Negocio** el horario ahora se carga **por día y en tramos**, por ejemplo el martes de 12:00 a 14:00 y de 19:00 a 22:00. Cada día muestra sus horarios con un "+" para agregar otro y un tacho para quitarlo; un día sin horarios queda **Cerrado** (solo se toma por Mostrador). Abajo se ve "Abre N días por semana" y un solo **Guardar** guarda la semana entera. En Tomar pedido, la lista de horas de retiro sale de los tramos de hoy. El campo "Días que abre" desaparece: **se calcula solo** con los días que tienen horario, y Equilibrio lo usa. **Cierre de caja** y **Equilibrio** se juntan en una entrada nueva del menú, **Finanzas**, con dos pestañas; las direcciones viejas siguen funcionando.

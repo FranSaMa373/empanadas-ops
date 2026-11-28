@@ -47,5 +47,8 @@ class OpenApiDocsTest {
         mvc.perform(get("/swagger-ui/index.html"))
                 .andExpect(status().isOk())
                 .andExpect(content().contentTypeCompatibleWith(MediaType.TEXT_HTML));
+        // The prod profile turns these off (PerfilProdTest); without a profile they stay.
+        mvc.perform(get("/webjars/swagger-ui/index.html"))
+                .andExpect(status().isOk());
     }
 }

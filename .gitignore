@@ -16,6 +16,10 @@ out/
 
 # Environment / local secrets
 .env
+.env.prod
+
+# Production Postgres dumps written by the backup service (deploy/compose.prod.yml)
+deploy/backups/
 
 # OS
 .DS_Store

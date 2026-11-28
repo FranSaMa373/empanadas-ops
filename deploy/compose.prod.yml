@@ -1,0 +1,121 @@
+# Production stack for a single VPS: Postgres + backend + Caddy (HTTPS, frontend) + daily backups.
+# Guide: docs/deploy.md. Settings: copy env.prod.example to .env.prod. Run from deploy/:
+#   docker compose --env-file .env.prod -f compose.prod.yml up -d --build
+# (--env-file feeds DOMAIN to Caddy; the services read .env.prod themselves.
+#  ENV_FILE=<file> swaps that file, e.g. for a local smoke test.)
+# The dev stack (only Postgres, published on 5432) stays in docker-compose.yml.
+
+# Own project name: docker-compose.yml (dev) lives in the same folder and must not share volumes.
+name: empanadas-prod
+
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+services:
+  postgres:
+    image: postgres:18
+    restart: unless-stopped
+    env_file:
+      - path: ${ENV_FILE:-.env.prod}
+        required: false
+    environment:
+      TZ: America/Argentina/Buenos_Aires
+    # No published port: only reachable from the internal "db" network.
+    volumes:
+      - pgdata:/var/lib/postgresql
+    networks:
+      - db
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$${POSTGRES_USER}\" -d \"$${POSTGRES_DB}\""]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 20s
+    logging: *logging
+
+  backend:
+    build:
+      context: ../backend
+    image: empanadas-backend:prod
+    restart: unless-stopped
+    env_file:
+      - path: ${ENV_FILE:-.env.prod}
+        required: false
+    environment:
+      SPRING_PROFILES_ACTIVE: prod
+    # Internal only (8080 on the Docker networks); Caddy is the single entry point.
+    expose:
+      - "8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - db
+      - edge
+    deploy:
+      resources:
+        limits:
+          memory: 768M
+    logging: *logging
+
+  caddy:
+    build:
+      context: ../frontend
+    image: empanadas-frontend:prod
+    restart: unless-stopped
+    environment:
+      DOMAIN: ${DOMAIN:-localhost}
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      # ",z" only matters on SELinux hosts (Fedora/RHEL); ignored elsewhere.
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro,z
+      - caddy_data:/data
+      - caddy_config:/config
+    # Wait for the backend's healthcheck (Dockerfile HEALTHCHECK on /actuator/health).
+    depends_on:
+      backend:
+        condition: service_healthy
+    networks:
+      - edge
+    logging: *logging
+
+  backup:
+    image: postgres:18
+    restart: unless-stopped
+    env_file:
+      - path: ${ENV_FILE:-.env.prod}
+        required: false
+    environment:
+      PGHOST: postgres
+      TZ: America/Argentina/Buenos_Aires
+      BACKUP_DIR: /backups
+      BACKUP_KEEP: "14"
+      BACKUP_AT: "03:30"
+    volumes:
+      - ./backup.sh:/usr/local/bin/backup.sh:ro,z
+      - ./backups:/backups:z
+    entrypoint: ["bash", "/usr/local/bin/backup.sh"]
+    command: ["loop"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - db
+    logging: *logging
+
+networks:
+  # Postgres lives only here; no route from Caddy or the outside.
+  db:
+    internal: true
+  edge: {}
+
+volumes:
+  pgdata:
+  caddy_data:
+  caddy_config:
