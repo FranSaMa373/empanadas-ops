@@ -36,6 +36,8 @@ import org.springframework.validation.annotation.Validated;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.Clock;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -64,29 +66,40 @@ public class ProductosService {
 
     // ---------- commands ----------
 
+    /**
+     * The new product goes last in the comanda. Two creations at the same time may get the same
+     * position: harmless, ties sort by name, and the next reorder renumbers them.
+     *
+     * @param nombreCorto abbreviation for the comanda; null or blank = none
+     */
     @Transactional
-    public ProductoDetalle crearProducto(@NotBlank(message = "El nombre es obligatorio") String nombre) {
+    public ProductoDetalle crearProducto(@NotBlank(message = "El nombre es obligatorio") String nombre, String nombreCorto) {
         if (productos.existsByNombreIgnoreCase(nombre.strip())) {
             throw nombreDuplicado(nombre);
         }
+        Producto producto = new Producto(nombre, nombreCorto, productos.nextOrdenComanda());
         try {
-            return detalleDe(productos.saveAndFlush(new Producto(nombre)));
+            return detalleDe(productos.saveAndFlush(producto));
         } catch (DataIntegrityViolationException e) {
             // Two requests passed the exists check at the same time; the unique index stopped this one.
             throw nombreDuplicado(nombre);
         }
     }
 
-    /** @param version the version the client read; a different one means someone else changed it (409) */
+    /**
+     * @param nombreCorto replaces the current one; null or blank = none (the comanda prints the name)
+     * @param version     the version the client read; a different one means someone else changed it (409)
+     */
     @Transactional
     public ProductoDetalle renameProducto(@NotNull Long productoId,
                                           @NotBlank(message = "El nombre es obligatorio") String nombre,
+                                          String nombreCorto,
                                           @NotNull(message = "Falta la versión") Long version) {
         Producto producto = cargar(productoId, version);
         if (productos.existsByNombreIgnoreCaseAndIdNot(nombre.strip(), productoId)) {
             throw nombreDuplicado(nombre);
         }
-        producto.rename(nombre);
+        producto.rename(nombre, nombreCorto);
         try {
             return detalleDe(productos.saveAndFlush(producto));
         } catch (DataIntegrityViolationException e) {
@@ -102,6 +115,44 @@ public class ProductosService {
     @Transactional
     public void reactivarProducto(@NotNull Long productoId) {
         cargar(productoId).activate();
+    }
+
+    /**
+     * The whole comanda order: every active product exactly once, first to last (400 otherwise,
+     * nothing changes). Inactive products are numbered after them, keeping their relative order,
+     * so a reactivated product shows up last. Only products whose position changes get a new version.
+     */
+    @Transactional
+    public void ordenarComanda(@NotNull(message = "Faltan los productos") List<@NotNull Long> ids) {
+        List<Producto> todos = productos.findAllEnOrdenDeComanda();
+        Map<Long, Producto> activos = new LinkedHashMap<>();
+        todos.stream().filter(Producto::isActivo).forEach(p -> activos.put(p.getId(), p));
+        Set<Long> vistos = new HashSet<>();
+        for (Long id : ids) {
+            if (!vistos.add(id)) {
+                throw new DatoInvalidoException("El producto %d aparece más de una vez".formatted(id));
+            }
+        }
+        for (Long id : ids) {
+            if (!activos.containsKey(id)) {
+                throw new DatoInvalidoException("El producto %d no existe o está inactivo".formatted(id));
+            }
+        }
+        for (Producto activo : activos.values()) {
+            if (!vistos.contains(activo.getId())) {
+                throw new DatoInvalidoException(
+                        "Falta el producto '%s' en el orden de la comanda".formatted(activo.getNombre()));
+            }
+        }
+        int orden = 1;
+        for (Long id : ids) {
+            activos.get(id).moveInComanda(orden++);
+        }
+        for (Producto producto : todos) {
+            if (!producto.isActivo()) {
+                producto.moveInComanda(orden++);
+            }
+        }
     }
 
     /**
@@ -190,7 +241,7 @@ public class ProductosService {
 
     private static ProductoResumen resumenDe(FilaProducto fila, List<LineaCosto> lineas, Map<Long, CostoInsumo> insumos) {
         CostoReceta costo = CalculoCostos.costoDe(lineas, insumos);
-        return new ProductoResumen(fila.id(), fila.nombre(), fila.activo(), lineas.size(),
+        return new ProductoResumen(fila.id(), fila.nombre(), fila.nombreCorto(), fila.ordenComanda(), fila.activo(), lineas.size(),
                 costo.estado(), costo.centavosPorUnidad(), costo.insumosSinCosto());
     }
 
@@ -198,7 +249,8 @@ public class ProductosService {
         Receta receta = producto.getReceta().orElse(null);
         if (receta == null) {
             CostoReceta sin = CostoReceta.sinReceta();
-            return new ProductoDetalle(producto.getId(), producto.getNombre(), producto.isActivo(), producto.getVersion(),
+            return new ProductoDetalle(producto.getId(), producto.getNombre(), producto.getNombreCorto(),
+                    producto.getOrdenComanda(), producto.isActivo(), producto.getVersion(),
                     null, producto.getRecetaActualizadaEn(), sin.estado(), sin.centavosPorUnidad(), sin.insumosSinCosto());
         }
         List<IngredienteReceta> ingredientes = receta.getIngredientes();
@@ -210,7 +262,8 @@ public class ProductosService {
         List<ProductoDetalle.Ingrediente> lineas = ingredientes.stream()
                 .map(i -> ingredienteDe(i, insumos.get(i.getInsumoId())))
                 .toList();
-        return new ProductoDetalle(producto.getId(), producto.getNombre(), producto.isActivo(), producto.getVersion(),
+        return new ProductoDetalle(producto.getId(), producto.getNombre(), producto.getNombreCorto(),
+                producto.getOrdenComanda(), producto.isActivo(), producto.getVersion(),
                 new ProductoDetalle.Receta(receta.getRinde(), lineas), producto.getRecetaActualizadaEn(),
                 costo.estado(), costo.centavosPorUnidad(), costo.insumosSinCosto());
     }

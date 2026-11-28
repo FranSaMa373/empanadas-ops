@@ -29,6 +29,14 @@ public class Producto extends Auditable {
     @Column(nullable = false)
     private String nombre;
 
+    /** Abbreviation printed in the comanda ("JyQ"); null = the comanda uses {@link #nombre}. */
+    @Column(name = "nombre_corto")
+    private String nombreCorto;
+
+    /** Position of the product's row in the comanda, from 1. Ties (concurrent creations) sort by name. */
+    @Column(name = "orden_comanda", nullable = false)
+    private int ordenComanda;
+
     @Column(nullable = false)
     private boolean activo = true;
 
@@ -52,17 +60,34 @@ public class Producto extends Auditable {
     @OneToOne(mappedBy = "producto", cascade = CascadeType.ALL, orphanRemoval = true)
     private Receta receta;
 
-    public Producto(String nombre) {
+    /** Most letters of a short name: it must fit a cell of the 80 mm comanda grid (D6). */
+    public static final int NOMBRE_CORTO_MAXIMO = 12;
+
+    /** @param ordenComanda where it goes in the comanda; the service puts new products last */
+    public Producto(String nombre, String nombreCorto, int ordenComanda) {
         this.nombre = normalizar(nombre);
+        this.nombreCorto = normalizarCorto(nombreCorto);
+        this.ordenComanda = exigirOrden(ordenComanda);
     }
 
     public Optional<Receta> getReceta() {
         return Optional.ofNullable(receta);
     }
 
-    /** Uniqueness needs the database and is checked by the service. */
-    public void rename(String nombre) {
-        this.nombre = normalizar(nombre);
+    /**
+     * Both names at once: either both are valid and change, or nothing changes.
+     * Uniqueness of the name needs the database and is checked by the service.
+     */
+    public void rename(String nombre, String nombreCorto) {
+        String nuevo = normalizar(nombre);
+        String nuevoCorto = normalizarCorto(nombreCorto);
+        this.nombre = nuevo;
+        this.nombreCorto = nuevoCorto;
+    }
+
+    /** Puts the product's row at this position of the comanda (the service renumbers all of them). */
+    public void moveInComanda(int orden) {
+        this.ordenComanda = exigirOrden(orden);
     }
 
     /** Soft delete: kept with its recipe, hidden from the list unless asked for. */
@@ -111,5 +136,24 @@ public class Producto extends Auditable {
             throw new DatoInvalidoException("El nombre es obligatorio");
         }
         return nombre.strip();
+    }
+
+    /** Trimmed; blank = no short name. Counts letters (code points), like the database's char_length. */
+    private static String normalizarCorto(String nombreCorto) {
+        if (nombreCorto == null || nombreCorto.isBlank()) {
+            return null;
+        }
+        String corto = nombreCorto.strip();
+        if (corto.codePointCount(0, corto.length()) > NOMBRE_CORTO_MAXIMO) {
+            throw new DatoInvalidoException("El nombre corto puede tener hasta %d letras".formatted(NOMBRE_CORTO_MAXIMO));
+        }
+        return corto;
+    }
+
+    private static int exigirOrden(int orden) {
+        if (orden < 1) {
+            throw new DatoInvalidoException("El orden en la comanda debe ser al menos 1");
+        }
+        return orden;
     }
 }

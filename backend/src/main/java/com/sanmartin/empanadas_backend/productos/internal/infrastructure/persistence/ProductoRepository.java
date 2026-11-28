@@ -25,7 +25,7 @@ public interface ProductoRepository extends JpaRepository<Producto, Long> {
      */
     @Query(value = """
             select new com.sanmartin.empanadas_backend.productos.internal.application.query.FilaProducto(
-                       p.id, p.nombre, p.activo)
+                       p.id, p.nombre, p.nombreCorto, p.ordenComanda, p.activo)
             from Producto p
             where p.activo = coalesce(:activo, p.activo)
               and (:patron is null or lower(p.nombre) like :patron escape '\\')
@@ -41,7 +41,7 @@ public interface ProductoRepository extends JpaRepository<Producto, Long> {
     /** Id, name and status of the given products (names for other modules), no recipe loaded. */
     @Query("""
             select new com.sanmartin.empanadas_backend.productos.internal.application.query.FilaProducto(
-                       p.id, p.nombre, p.activo)
+                       p.id, p.nombre, p.nombreCorto, p.ordenComanda, p.activo)
             from Producto p
             where p.id in :ids
             """)
@@ -50,12 +50,30 @@ public interface ProductoRepository extends JpaRepository<Producto, Long> {
     /** Id, name and status of every active product, by name (the catalog lists all of them). */
     @Query("""
             select new com.sanmartin.empanadas_backend.productos.internal.application.query.FilaProducto(
-                       p.id, p.nombre, p.activo)
+                       p.id, p.nombre, p.nombreCorto, p.ordenComanda, p.activo)
             from Producto p
             where p.activo = true
             order by lower(p.nombre), p.id
             """)
     List<FilaProducto> findActivas();
+
+    /** The rows of the comanda: active products in comanda order (ties, from concurrent creations, by name). */
+    @Query("""
+            select new com.sanmartin.empanadas_backend.productos.internal.application.query.FilaProducto(
+                       p.id, p.nombre, p.nombreCorto, p.ordenComanda, p.activo)
+            from Producto p
+            where p.activo = true
+            order by p.ordenComanda, lower(p.nombre), p.id
+            """)
+    List<FilaProducto> findComanda();
+
+    /** Every product, active first and each group in comanda order: what a reorder renumbers. */
+    @Query("select p from Producto p order by p.activo desc, p.ordenComanda, lower(p.nombre), p.id")
+    List<Producto> findAllEnOrdenDeComanda();
+
+    /** Where a new product goes: after every other one, active or not. */
+    @Query("select coalesce(max(p.ordenComanda), 0) + 1 from Producto p")
+    int nextOrdenComanda();
 
     /** The ingredients of a page of products, only what the cost needs: one query for the whole page. */
     @Query("""

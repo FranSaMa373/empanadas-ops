@@ -68,6 +68,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/productos/orden-comanda": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ordenComanda"];
+        put: operations["ordenarComanda"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/insumos/{id}": {
         parameters: {
             query?: never;
@@ -723,6 +739,7 @@ export interface components {
         };
         RenombrarProductoRequest: {
             nombre: string;
+            nombreCorto?: string;
             /** Format: int64 */
             version: number;
         };
@@ -742,6 +759,9 @@ export interface components {
             /** Format: int64 */
             id: number;
             nombre: string;
+            nombreCorto?: string;
+            /** Format: int32 */
+            ordenComanda: number;
             activo: boolean;
             /** Format: int64 */
             version: number;
@@ -766,6 +786,9 @@ export interface components {
             ingredientes: components["schemas"]["Ingrediente"][];
             /** Format: int64 */
             version: number;
+        };
+        OrdenComandaRequest: {
+            ids: number[];
         };
         ActualizarInsumoRequest: {
             nombre: string;
@@ -937,6 +960,7 @@ export interface components {
         };
         CrearProductoRequest: {
             nombre: string;
+            nombreCorto?: string;
         };
         CrearInsumoRequest: {
             nombre: string;
@@ -1103,6 +1127,9 @@ export interface components {
             /** Format: int64 */
             id: number;
             nombre: string;
+            nombreCorto?: string;
+            /** Format: int32 */
+            ordenComanda: number;
             activo: boolean;
             /** Format: int32 */
             cantidadIngredientes: number;
@@ -1112,6 +1139,14 @@ export interface components {
             costoCentavos?: number;
             /** Format: int32 */
             insumosSinCosto: number;
+        };
+        ProductoDeComanda: {
+            /** Format: int64 */
+            id: number;
+            nombre: string;
+            nombreCorto: string;
+            /** Format: int32 */
+            orden: number;
         };
         MeResponse: {
             nombre: string;
@@ -1423,6 +1458,48 @@ export interface operations {
                 content: {
                     "*/*": components["schemas"]["ProductoDetalle"];
                 };
+            };
+        };
+    };
+    ordenComanda: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ProductoDeComanda"][];
+                };
+            };
+        };
+    };
+    ordenarComanda: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OrdenComandaRequest"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

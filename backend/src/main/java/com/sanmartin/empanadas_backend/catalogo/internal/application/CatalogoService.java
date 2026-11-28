@@ -1,5 +1,9 @@
 package com.sanmartin.empanadas_backend.catalogo.internal.application;
 
+import com.sanmartin.empanadas_backend.catalogo.CantidadProducto;
+import com.sanmartin.empanadas_backend.catalogo.ComboAplicado;
+import com.sanmartin.empanadas_backend.catalogo.LineaPrecioOptimo;
+import com.sanmartin.empanadas_backend.catalogo.PrecioOptimo;
 import com.sanmartin.empanadas_backend.catalogo.internal.application.command.Cotizar;
 import com.sanmartin.empanadas_backend.catalogo.internal.application.command.GuardarCombo;
 import com.sanmartin.empanadas_backend.catalogo.internal.application.query.ComboVista;
@@ -8,10 +12,14 @@ import com.sanmartin.empanadas_backend.catalogo.internal.application.query.Marge
 import com.sanmartin.empanadas_backend.catalogo.internal.application.query.TarifaDeProducto;
 import com.sanmartin.empanadas_backend.catalogo.internal.application.query.TarifaVista;
 import com.sanmartin.empanadas_backend.catalogo.internal.domain.AsignacionTarifa;
+import com.sanmartin.empanadas_backend.catalogo.internal.domain.CalculadoraCombos;
 import com.sanmartin.empanadas_backend.catalogo.internal.domain.CalculadoraPrecios;
 import com.sanmartin.empanadas_backend.catalogo.internal.domain.Combo;
 import com.sanmartin.empanadas_backend.catalogo.internal.domain.LineaPrecio;
+import com.sanmartin.empanadas_backend.catalogo.internal.domain.LineaTarifada;
 import com.sanmartin.empanadas_backend.catalogo.internal.domain.MargenFormatos;
+import com.sanmartin.empanadas_backend.catalogo.internal.domain.OpcionCombo;
+import com.sanmartin.empanadas_backend.catalogo.internal.domain.PrecioConCombos;
 import com.sanmartin.empanadas_backend.catalogo.internal.domain.PrecioPedido;
 import com.sanmartin.empanadas_backend.catalogo.internal.domain.RangoMargen;
 import com.sanmartin.empanadas_backend.catalogo.internal.domain.Subtotal;
@@ -217,28 +225,16 @@ public class CatalogoService {
     }
 
     /**
-     * What a set of empanadas costs: by unit with each product's tarifa ("internamente son todas
-     * surtidas"), or the combo's price when one is chosen and the empanadas fit it.
+     * What a set of empanadas costs. With a chosen combo: the combo's price when the empanadas fit it.
+     * Without one: the cheapest mix of active combos plus the rest by unit, each product with its
+     * tarifa ("internamente son todas surtidas"), so an offer that covers the order is never missed.
      */
     @Transactional(readOnly = true)
     public Cotizacion cotizar(@Valid @NotNull Cotizar cmd) {
         Set<Long> ids = cmd.lineas().stream().map(Cotizar.LineaACotizar::productoId).collect(Collectors.toSet());
         Map<Long, CostoProducto> estados = productos.costosDe(ids);
         Function<Long, Tarifa> tarifaDe = tarifaDeProducto(tarifasPorId());
-
-        for (Long id : ids) {
-            CostoProducto producto = estados.get(id);
-            if (producto == null) {
-                throw new DatoInvalidoException("No existe el producto %d".formatted(id));
-            }
-            if (!producto.activo()) {
-                throw new ConflictoException("El producto '%s' está inactivo".formatted(producto.nombre()));
-            }
-            Tarifa tarifa = tarifaDe.apply(id);
-            if (tarifa.getPrecioUnidad() == null) {
-                throw new ConflictoException("La tarifa '%s' todavía no tiene precio".formatted(tarifa.getNombre()));
-            }
-        }
+        exigirCotizables(ids, estados, tarifaDe);
 
         PrecioPedido precio = CalculadoraPrecios.precioDe(cmd.lineas().stream()
                 .map(l -> new LineaPrecio(l.productoId(), l.cantidad(), tarifaDe.apply(l.productoId()).getPrecioUnidad()))
@@ -248,7 +244,10 @@ public class CatalogoService {
                 .toList();
 
         if (cmd.comboId() == null) {
-            return new Cotizacion(precio.total(), precio.total(), null, null, lineas);
+            PrecioOptimo optimo = optimoDe(cmd.lineas().stream()
+                    .map(l -> new CantidadProducto(l.productoId(), l.cantidad())).toList(), tarifaDe, true);
+            return new Cotizacion(optimo.total(), optimo.totalPorUnidad(), null, null, lineas, optimo.combos(),
+                    optimo.limiteSuperado());
         }
         Combo combo = combos.findById(cmd.comboId())
                 .orElseThrow(() -> new DatoInvalidoException("No existe el combo %d".formatted(cmd.comboId())));
@@ -267,7 +266,83 @@ public class CatalogoService {
                         .formatted(combo.getNombre(), tarifa.getNombre(), estados.get(id).nombre()));
             }
         }
-        return new Cotizacion(combo.getPrecio(), precio.total(), combo.getId(), combo.getNombre(), lineas);
+        return new Cotizacion(combo.getPrecio(), precio.total(), combo.getId(), combo.getNombre(), lineas,
+                List.of(new ComboAplicado(combo.getId(), combo.getNombre(), combo.getCantidad(), combo.getPrecio(), 1)),
+                false);
+    }
+
+    /**
+     * The price of an order for other modules ({@code PreciosPedidos}): the cheapest mix of active
+     * combos plus the rest by unit, or everything by unit when {@code usarCombos} is false.
+     * Rejects like {@link #cotizar}: 400 for an empty order, a bad quantity or an unknown product,
+     * 409 for an inactive product or a tarifa without price.
+     */
+    @Transactional(readOnly = true)
+    public PrecioOptimo precioOptimo(List<CantidadProducto> cantidades, boolean usarCombos) {
+        if (cantidades == null || cantidades.isEmpty()) {
+            throw new DatoInvalidoException("Elegí al menos una empanada");
+        }
+        for (CantidadProducto c : cantidades) {
+            if (c == null || c.productoId() == null) {
+                throw new DatoInvalidoException("Falta el producto");
+            }
+            if (c.cantidad() == null) {
+                throw new DatoInvalidoException("Falta la cantidad");
+            }
+            if (c.cantidad() < 1) {
+                throw new DatoInvalidoException("La cantidad tiene que ser mayor a 0");
+            }
+        }
+        Set<Long> ids = cantidades.stream().map(CantidadProducto::productoId).collect(Collectors.toSet());
+        Function<Long, Tarifa> tarifaDe = tarifaDeProducto(tarifasPorId());
+        exigirCotizables(ids, productos.costosDe(ids), tarifaDe);
+        return optimoDe(cantidades, tarifaDe, usarCombos);
+    }
+
+    /** The products must exist, be active and have a priced tarifa. */
+    private static void exigirCotizables(Set<Long> ids, Map<Long, CostoProducto> estados,
+                                         Function<Long, Tarifa> tarifaDe) {
+        for (Long id : ids) {
+            CostoProducto producto = estados.get(id);
+            if (producto == null) {
+                throw new DatoInvalidoException("No existe el producto %d".formatted(id));
+            }
+            if (!producto.activo()) {
+                throw new ConflictoException("El producto '%s' está inactivo".formatted(producto.nombre()));
+            }
+            Tarifa tarifa = tarifaDe.apply(id);
+            if (tarifa.getPrecioUnidad() == null) {
+                throw new ConflictoException("La tarifa '%s' todavía no tiene precio".formatted(tarifa.getNombre()));
+            }
+        }
+    }
+
+    /** Runs {@link CalculadoraCombos} over the active combos; products already checked. */
+    private PrecioOptimo optimoDe(List<CantidadProducto> cantidades, Function<Long, Tarifa> tarifaDe, boolean usarCombos) {
+        List<LineaTarifada> lineas = cantidades.stream().map(c -> {
+            Tarifa tarifa = tarifaDe.apply(c.productoId());
+            return new LineaTarifada(c.productoId(), tarifa.getId(), c.cantidad(), tarifa.getPrecioUnidad());
+        }).toList();
+        Map<Long, Combo> activos = usarCombos
+                ? combos.findAllConTarifas().stream().filter(Combo::isActivo)
+                        .collect(Collectors.toMap(Combo::getId, Function.identity(), (a, b) -> a))
+                : Map.of();
+        PrecioConCombos precio = CalculadoraCombos.optimo(lineas, activos.values().stream()
+                .map(c -> new OpcionCombo(c.getId(), c.getCantidad(), c.getPrecio(), c.getTarifaIds()))
+                .toList(), usarCombos);
+
+        Map<Long, Long> tarifaDeProducto = lineas.stream()
+                .collect(Collectors.toMap(LineaTarifada::productoId, LineaTarifada::tarifaId, (a, b) -> a));
+        return new PrecioOptimo(precio.total(), precio.totalPorUnidad(),
+                precio.combos().stream().map(u -> {
+                    Combo c = activos.get(u.comboId());
+                    return new ComboAplicado(c.getId(), c.getNombre(), c.getCantidad(), c.getPrecio(), u.veces());
+                }).toList(),
+                precio.productos().stream()
+                        .map(p -> new LineaPrecioOptimo(p.productoId(), tarifaDeProducto.get(p.productoId()), p.cantidad(),
+                                p.sueltas(), p.precioUnidad(), p.subtotalSueltas()))
+                        .toList(),
+                precio.limiteSuperado());
     }
 
     // ---------- helpers ----------

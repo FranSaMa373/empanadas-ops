@@ -1,0 +1,383 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=1366">
+<title>Tomar pedido · 05 La comanda en pantalla</title>
+<!--
+  Direction 05 (T3, after the owner's review L6–L8): the screen is the preprinted paper comanda.
+  The 12 fixed flavours in the paper's order, two columns of 6, each with an H counter and an F counter
+  on the same row ("3 de pollo al horno y 3 fritas" = one row). Circle = AL HORNO (L8): the H count
+  sits inside a circle, the F count is plain. Time is required and big. Combos apply automatically:
+  the cheapest mix of combos plus loose units (S12), with "Quitar combo" to charge by unit.
+  Colours and font family only from design/system.md. Sizes are the justified exception already used
+  in 03 for this counter screen (older staff): body 18px, targets 56px, figures 26–48px.
+  T4 (owner review L11): plain "Horno" / "Frita" column headers; current time shown big next to the time
+  buttons; every 15-minute slot from opening to closing is drawn like the kitchen wall, past ones struck
+  and disabled ("ya pasó"); the running count "Van N empanadas" sits in the header, next to Retira.
+  T5 (owner review L13): "Cantidad empanadas: N"; the current time reads "Hora: 20:02" on its own, separated
+  from the pickup question; pickup = "Mostrador / ahora" button + a dropdown to its right listing only the
+  15-minute slots after the current time up to closing (past times are not options at all).
+-->
+<style>
+  :root {
+    --color-page:#faf0e2; --color-panel:#fffcf7; --color-wash:#f6e3c8; --color-pastel:#f0d2a8;
+    --color-ink:#2b1910; --color-soft:#6a5244; --color-bordo:#7a1c08; --color-bordo-strong:#541203;
+    --color-accent:#9a3412; --color-accent-wash:#f9e3d8; --color-line:#ebdcc6; --color-line-strong:#9c8170;
+    --color-ok:#2e6a2c; --color-ok-wash:#e5efda; --color-focus:#9a3412;
+    --font-sans:"Inter Variable", ui-sans-serif, system-ui, sans-serif;
+    --radius-panel:0.5rem; --radius-control:0.375rem;
+  }
+  * { box-sizing:border-box; }
+  html, body { margin:0; }
+  body { width:1366px; height:768px; overflow:hidden; padding:12px; background:var(--color-page); color:var(--color-ink); font-family:var(--font-sans); font-size:18px; line-height:1.35; }
+  :focus-visible { outline:3px solid var(--color-focus); outline-offset:2px; }
+  button { font:inherit; color:inherit; cursor:pointer; }
+  button[aria-disabled="true"] { cursor:not-allowed; opacity:.5; }
+  p { margin:0; }
+  .num { font-variant-numeric:tabular-nums; }
+  svg.i { width:22px; height:22px; flex:none; }
+  .grow { flex:1; }
+  .sr { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; }
+  .btn { display:inline-flex; align-items:center; justify-content:center; gap:6px; min-height:56px; padding:6px 16px; border-radius:var(--radius-control); font-weight:600; border:1px solid var(--color-line-strong); background:var(--color-panel); transition:background-color 150ms; }
+  .btn:hover { background:var(--color-wash); }
+  .btn.primary, .btn.sel { background:var(--color-bordo); border-color:var(--color-bordo); color:#ffffff; }
+  .btn.primary:hover, .btn.sel:hover { background:var(--color-bordo-strong); }
+  .btn.chico { min-height:48px; font-size:16px; padding:4px 12px; }
+  kbd { font:inherit; font-size:14px; border:1px solid currentColor; border-radius:4px; padding:0 4px; }
+  .pill { display:inline-flex; align-items:center; border-radius:9999px; padding:2px 10px; font-size:14px; font-weight:600; background:var(--color-pastel); color:var(--color-bordo); white-space:nowrap; }
+
+  .hoja { height:744px; background:var(--color-panel); border:1px solid var(--color-line-strong); border-radius:var(--radius-panel); padding:10px 16px; display:flex; flex-direction:column; gap:8px; }
+
+  /* Head of the comanda: number, time, name, phone */
+  .cab { display:flex; align-items:flex-end; gap:16px; }
+  .nro { display:flex; flex-direction:column; min-width:88px; }
+  .rot { font-size:16px; font-weight:600; color:var(--color-soft); }
+  .nro strong { font-size:34px; font-weight:700; line-height:1.1; }
+  .retira { min-width:236px; padding:2px 14px 4px; border:2px solid var(--color-ink); border-radius:var(--radius-panel); }
+  .retira strong { display:block; font-size:48px; font-weight:800; line-height:1.05; letter-spacing:-0.02em; }
+  .retira strong.most { font-size:36px; line-height:1.35; }
+  .retira.falta { border-style:dashed; border-color:var(--color-accent); }
+  .retira.falta strong { font-size:22px; line-height:1.3; color:var(--color-accent); padding:8px 0 7px; }
+  /* Running count: what she answers when the customer asks "¿cuántas voy?" */
+  .van { min-width:268px; padding:2px 14px 4px; border-radius:var(--radius-panel); background:var(--color-wash); border:2px solid var(--color-wash); }
+  .van .l1 { display:flex; align-items:baseline; gap:8px; font-size:22px; font-weight:700; line-height:1.05; }
+  .van .l1 strong { font-size:48px; font-weight:800; letter-spacing:-0.02em; }
+  .van .l2 { font-size:15px; color:var(--color-soft); }
+  .van.cero .l1 { color:var(--color-soft); }
+  .van.cero .l1 strong { font-weight:600; }
+  label { display:block; font-size:16px; font-weight:600; margin-bottom:2px; }
+  label span { font-weight:400; color:var(--color-soft); }
+  input { font:inherit; font-size:20px; width:100%; min-height:56px; padding:0 12px; border:1px solid var(--color-line-strong); border-radius:var(--radius-control); background:var(--color-panel); color:var(--color-ink); }
+  input:hover { border-color:var(--color-soft); } input:focus-visible { border-color:var(--color-accent); }
+  .campo { flex:1; }
+  /* Artboard-only control (S13 demo): dashed, small, outside the real UI */
+  .demo { align-self:stretch; width:150px; border:2px dashed var(--color-line-strong); border-radius:var(--radius-control); padding:4px 8px; font-size:13px; line-height:1.3; color:var(--color-soft); display:flex; flex-direction:column; gap:4px; }
+  .demo div { display:flex; gap:6px; }
+  .dbtn { flex:1; min-height:28px; font-size:14px; font-weight:600; border:1px solid var(--color-line-strong); border-radius:var(--radius-control); background:var(--color-panel); }
+  .dbtn[aria-pressed="true"] { background:var(--color-ink); border-color:var(--color-ink); color:#ffffff; }
+
+  /* Time row: current time on its own, then the pickup question (Mostrador or a later 15-min slot) */
+  .horas { display:flex; align-items:center; gap:14px; padding:8px 0; border-top:2px solid var(--color-ink); border-bottom:1px solid var(--color-line-strong); }
+  .reloj { flex:none; display:flex; align-items:baseline; gap:8px; padding:4px 16px; border-radius:var(--radius-panel); background:var(--color-wash); }
+  .reloj span { font-size:20px; font-weight:700; color:var(--color-soft); }
+  .reloj strong { font-size:34px; font-weight:800; letter-spacing:-0.02em; line-height:1.1; }
+  .sep { flex:none; width:2px; align-self:stretch; background:var(--color-line-strong); margin:0 6px; }
+  .horas h2 { font-size:22px; margin:0; line-height:1.2; flex:none; }
+  .horas .ya { flex:none; min-width:200px; font-size:20px; }
+  .horas label.sr { margin:0; }
+  select { font:inherit; font-size:22px; font-weight:600; min-height:56px; min-width:250px; padding:0 12px; border:1px solid var(--color-line-strong); border-radius:var(--radius-control); background:var(--color-panel); color:var(--color-ink); cursor:pointer; }
+  select:hover { border-color:var(--color-soft); }
+  select.sel { background:var(--color-bordo); border-color:var(--color-bordo); color:#ffffff; }
+  select option { background:var(--color-panel); color:var(--color-ink); font-weight:400; }
+  .horas .ayuda { flex:1; font-size:16px; color:var(--color-soft); }
+
+  /* The 12 flavours, as on the paper */
+  .zona { flex:1; min-height:0; display:flex; }
+  .gustos { flex:1; display:grid; grid-template-columns:1fr 1fr; gap:0 36px; }
+  .col { display:flex; flex-direction:column; }
+  .colh, .fila { display:grid; grid-template-columns:1fr 176px 176px; gap:12px; align-items:center; }
+  .colh { padding:0 0 3px; border-bottom:2px solid var(--color-ink); }
+  .colh .g { font-size:14px; font-weight:600; text-transform:uppercase; letter-spacing:0.05em; color:var(--color-soft); }
+  .colh .hf { text-align:center; font-size:20px; font-weight:800; line-height:1.15; }
+  .fila { min-height:60px; padding:2px 0; border-bottom:1px solid var(--color-line); }
+  .fila.en { background:var(--color-page); box-shadow:-8px 0 0 var(--color-page), 8px 0 0 var(--color-page); }
+  .nom { display:flex; align-items:baseline; gap:8px; }
+  .nom b { font-size:24px; font-weight:700; line-height:1.15; }
+  .nom small { font-size:15px; color:var(--color-soft); }
+  .st { font-size:15px; display:flex; align-items:center; gap:4px; }
+  .st strong { font-weight:600; }
+  .lv-mucho { color:var(--color-ok); } .lv-hay { color:var(--color-soft); } .lv-pocas { color:var(--color-accent); } .lv-no, .lv-ya { color:var(--color-soft); }
+  .ctl { display:flex; align-items:center; justify-content:center; gap:4px; }
+  .ctl .btn { min-width:56px; width:56px; padding:0; }
+  .q { width:52px; height:52px; display:grid; place-items:center; font-size:26px; font-weight:700; border:3px solid transparent; border-radius:9999px; }
+  .q.horno { border-color:var(--color-ink); }
+  .q.horno.cero { border-color:var(--color-line-strong); border-width:2px; }
+  .q.cero { color:var(--color-soft); font-weight:400; }
+  .nohay { grid-column:2 / 4; font-size:16px; color:var(--color-soft); display:flex; align-items:center; justify-content:center; gap:6px; border:1px dashed var(--color-line-strong); border-radius:var(--radius-control); min-height:56px; }
+
+  /* Notice line: what just happened + the catalogue combos */
+  .aviso { display:flex; align-items:center; gap:16px; min-height:30px; font-size:16px; }
+  #estado { flex:1; font-weight:600; }
+  #estado.falta { color:var(--color-accent); }
+
+  /* Footer: total, automatic combo, print */
+  .pie { display:flex; align-items:center; gap:20px; border-top:2px solid var(--color-ink); padding-top:8px; margin-top:auto; }
+  .tot { min-width:230px; }
+  .tot strong { display:block; font-size:40px; font-weight:800; line-height:1.05; }
+  .tot p { font-size:15px; color:var(--color-soft); }
+  .combo { flex:1; display:flex; align-items:center; gap:12px; border-left:1px solid var(--color-line-strong); padding-left:16px; min-height:64px; }
+  .combo .txt { flex:1; }
+  .combo .l1 { font-weight:700; display:flex; align-items:center; gap:6px; }
+  .combo .l1.ok { color:var(--color-ok); }
+  .combo .l2 { font-size:16px; color:var(--color-soft); }
+  .derecha { display:flex; align-items:center; gap:12px; }
+  .faltan { color:var(--color-accent); font-weight:600; font-size:16px; max-width:230px; }
+  .ok-msg { background:var(--color-ok-wash); color:var(--color-ok); border-radius:var(--radius-control); padding:6px 10px; font-weight:600; font-size:16px; max-width:260px; }
+  .print { min-height:68px; font-size:22px; padding:0 22px; }
+  /* More products (S13): rows tighten, targets stay ≥48px */
+  .denso .fila { min-height:0; padding:0; }
+  .denso .horas .btn, .denso input, .denso select { min-height:48px; }
+  .denso .van .l1 strong { font-size:42px; }
+  .denso .retira strong { font-size:42px; }
+  .denso .aviso { min-height:24px; }
+  .denso .ctl .btn { min-height:48px; height:48px; }
+  .denso .q { width:46px; height:46px; font-size:24px; }
+  .denso .nom b { font-size:21px; }
+  .denso .nohay { min-height:48px; }
+  .denso .hoja { gap:4px; }
+  @media (prefers-reduced-motion: reduce) { * { transition-duration:0.01ms !important; } }
+</style>
+</head>
+<body>
+<main class="hoja" aria-labelledby="h-hoja">
+  <h1 id="h-hoja" class="sr">Comanda nueva</h1>
+
+  <div class="cab">
+    <div class="nro"><span class="rot">Pedido N°</span><strong class="num" id="nro"></strong></div>
+    <div class="retira" id="retira-box"><span class="rot">Retira</span><strong class="num" id="retira" aria-live="polite"></strong></div>
+    <div class="van" id="van" role="status"><p class="l1 num">Cantidad empanadas: <strong id="van-n"></strong></p><p class="l2 num" id="van-hf"></p></div>
+    <div class="campo"><label for="nom">Nombre <span>(opcional)</span></label><input id="nom" autocomplete="off" placeholder="Ej.: María"></div>
+    <div class="campo"><label for="tel">Teléfono <span>(opcional)</span></label><input id="tel" inputmode="tel" autocomplete="off" placeholder="Ej.: 351 555-1234"></div>
+    <div class="demo" role="group" aria-labelledby="h-demo">
+      <p id="h-demo"><strong>Boceto</strong> (no es pantalla): productos</p>
+      <div><button class="dbtn" data-k="d-12" data-n="12">12</button><button class="dbtn" data-k="d-16" data-n="16">16</button></div>
+    </div>
+  </div>
+
+  <section class="horas" aria-labelledby="h-horas">
+    <p class="reloj num" id="reloj"><span>Hora:</span> <strong id="ahora"></strong></p>
+    <span class="sep" aria-hidden="true"></span>
+    <h2 id="h-horas">¿A qué hora retira?</h2>
+    <button class="btn ya" id="ya" data-k="s-ya" aria-pressed="false">Mostrador / ahora</button>
+    <label class="sr" for="hora-sel">Hora de retiro (cada 15 minutos, desde ahora hasta el cierre)</label>
+    <select id="hora-sel" class="num" data-k="s-sel"></select>
+    <p class="ayuda" id="ayuda-hora"></p>
+  </section>
+
+  <section class="zona" aria-labelledby="h-gustos">
+    <h2 id="h-gustos" class="sr">Gustos: columna Horno (con redondel) y columna Frita</h2>
+    <div class="gustos" id="gustos"></div>
+  </section>
+
+  <div class="aviso">
+    <p id="estado" aria-live="polite"></p>
+    <span class="pill">Stock, precios y combos: datos de ejemplo</span>
+  </div>
+
+  <div class="pie">
+    <div class="tot"><span class="rot">Total</span><strong class="num" id="total" aria-live="polite"></strong><p class="num" id="cuenta"></p></div>
+    <div class="combo" id="combo"></div>
+    <div class="derecha">
+      <div id="falta"></div>
+      <button class="btn primary print" id="print" data-k="print">
+        <svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 9V3h10v6"/><rect x="3" y="9" width="18" height="8" rx="1.5"/><path d="M7 14h10v7H7z"/></svg>
+        Imprimir comanda <kbd>Ctrl+P</kbd>
+      </button>
+    </div>
+  </div>
+</main>
+<script>
+/* Tarifas and combos: Datos de ejemplo (the real ones come from the catalogue). */
+const PRECIO = { comun:1500, lomo:2000 };
+const COMBOS = [
+  { id:'media',  n:'Media docena',          c:6,  p:8500,  t:['comun'] },
+  { id:'docena', n:'Docena',                c:12, p:16000, t:['comun'] },
+  { id:'d25s',   n:'2,5 docenas sin lomo',  c:30, p:35000, t:['comun'] },
+  { id:'d25c',   n:'2,5 docenas con lomo',  c:30, p:40000, t:['comun','lomo'] },
+];
+/* S13: the rows come from the ACTIVE PRODUCTS, each with a configurable order and short name
+   (draft order and abbreviations: "después lo cambiaremos"). Columns = ceil(n/2), left top-down, then right.
+   [id, short name printed on the comanda, full name, stock today, tarifa, order] */
+const CATALOGO = [
+  ['jyq','JyQ','Jamón y queso',24,'comun',1], ['csuave','C. suave','Carne suave',46,'comun',2], ['cpicante','C. picante','Carne picante',31,'comun',3],
+  ['pollo','Pollo','',38,'comun',4], ['humita','Humita','',8,'comun',5], ['cyq','CyQ','Cebolla y queso',27,'comun',6],
+  ['caprese','Caprese','',15,'comun',7], ['verdura','Verdura','',12,'comun',8], ['roque','Roque','Roquefort',5,'comun',9],
+  ['arabe','Árabe','',19,'comun',10], ['atun','Atún','',0,'comun',11], ['lomo','Lomo','',9,'lomo',12],
+  /* Extra products, active only in the 16-product demo */
+  ['cuchillo','Cuchillo','Carne a cuchillo',22,'comun',3.5,true], ['ppicante','P. picante','Pollo picante',14,'comun',4.5,true],
+  ['espinaca','Espinaca','',17,'comun',8.5,true], ['calabaza','Calabaza','',11,'comun',9.5,true],
+].map(([id, a, n, s, t, o, extra]) => ({ id, a, n: n || a, full: n, s, t, o, extra: !!extra }));
+let GUSTOS = [];
+function activos(cuantos) { GUSTOS = CATALOGO.filter(g => cuantos > 12 || !g.extra).sort((x, y) => x.o - y.o); }
+activos(12);
+/* Opening hours (draft) and the demo clock. Change AHORA (or open the file with ?ahora=21:40) to see
+   other times; in the real app it is the PC clock. Slots every 15 minutes, like the kitchen wall. */
+const APERTURA = '19:00', CIERRE = '23:00', CADA = 15;
+const AHORA = new URLSearchParams(location.search).get('ahora') || '20:02';
+const min = t => { const [h, m] = t.split(':').map(Number); return h * 60 + m; };
+const hhmm = m => String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0');
+const SLOTS = [];
+for (let m = min(APERTURA); m <= min(CIERRE); m += CADA) SLOTS.push(hhmm(m));
+/* Only the slots after the current time: past times are not options at all (L13). */
+const LIBRES = SLOTS.filter(s => min(s) > min(AHORA));
+const S = { h:{}, f:{}, slot:null, num:37, sinCombo:false, msg:'', aviso:'' };
+const $ = id => document.getElementById(id);
+const plata = n => '$ ' + n.toLocaleString('es-AR');
+const ICO = (d, w = 2) => `<svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+const CHECK = ICO('<path d="m5 12.5 4.5 4.5L19 7"/>');
+const MAS = ICO('<path d="M12 5v14M5 12h14"/>', 2.25);
+const MENOS = ICO('<path d="M5 12h14"/>', 2.25);
+const BAN = ICO('<circle cx="12" cy="12" r="9"/><path d="m5.6 5.6 12.8 12.8"/>', 1.75);
+
+const pedidas = g => (S.h[g.id] || 0) + (S.f[g.id] || 0);
+const queda = g => g.s - pedidas(g);
+const total = k => GUSTOS.reduce((a, g) => a + (S[k][g.id] || 0), 0);
+const cant = () => total('h') + total('f');
+const nivel = g => { const r = queda(g); return g.s === 0 ? ['no','No hay hoy',''] : r <= 0 ? ['ya','Anotaste todas',''] : r >= 30 ? ['mucho','Hay mucho:', r] : r >= 10 ? ['hay','Hay:', r] : ['pocas','Quedan pocas:', r]; };
+function motivoNo(g) {
+  if (g.s === 0) return 'no hay hoy, no se puede anotar';
+  if (queda(g) <= 0) return `ya anotaste las ${g.s} que hay`;
+  return '';
+}
+
+/* Cheapest price that covers the order: combos (each filled only with admitted tarifas) plus loose units.
+   Exhaustive DP over (común left, lomo left); orders are well under 100 empanadas. */
+function cotizar(c, l) {
+  const W = l + 1, best = new Float64Array((c + 1) * W), pick = new Array((c + 1) * W);
+  for (let cc = 0; cc <= c; cc++) for (let ll = 0; ll <= l; ll++) {
+    let b = cc * PRECIO.comun + ll * PRECIO.lomo, ch = null;
+    for (const k of COMBOS) {
+      const okC = k.t.includes('comun'), okL = k.t.includes('lomo');
+      for (let x = okL ? Math.min(k.c, ll) : 0; x >= 0; x--) {
+        const y = k.c - x;
+        if (y > cc || (y > 0 && !okC)) continue;
+        const v = k.p + best[(cc - y) * W + (ll - x)];
+        if (v < b) { b = v; ch = [k, y, x]; }
+      }
+    }
+    best[cc * W + ll] = b; pick[cc * W + ll] = ch;
+  }
+  const usados = []; let cc = c, ll = l;
+  while (pick[cc * W + ll]) { const [k, y, x] = pick[cc * W + ll]; const u = usados.find(z => z.k === k); u ? u.n++ : usados.push({ k, n:1 }); cc -= y; ll -= x; }
+  return { total: best[c * W + l], unidad: c * PRECIO.comun + l * PRECIO.lomo, usados, sueltasC: cc, sueltasL: ll };
+}
+function cuenta() {
+  let c = 0, l = 0;
+  GUSTOS.forEach(g => { if (g.t === 'lomo') l += pedidas(g); else c += pedidas(g); });
+  return cotizar(c, l);
+}
+
+let avisoT;
+function sumar(id, k, d) {
+  const g = GUSTOS.find(x => x.id === id), tipo = k === 'h' ? 'al horno' : 'fritas';
+  if (d > 0 && motivoNo(g)) { S.aviso = `${g.n}: ${motivoNo(g)}.`; clearTimeout(avisoT); avisoT = setTimeout(() => { S.aviso = ''; render(); }, 3000); render(); return; }
+  if (d < 0 && !(S[k][id] > 0)) return;
+  const v = (S[k][id] || 0) + d;
+  if (v) S[k][id] = v; else delete S[k][id];
+  S.msg = ''; S.aviso = '';
+  S.ultimo = `${g.n}: ${S.h[id] || 0} al horno, ${S.f[id] || 0} fritas.`;
+  render();
+}
+function contador(g, k) {
+  const q = S[k][g.id] || 0, no = motivoNo(g), h = k === 'h', palabra = h ? 'al horno' : 'frita';
+  return `<div class="ctl" role="group" aria-label="${g.n} ${h ? 'al horno' : 'fritas'}">
+    <button class="btn" data-k="${k}m-${g.id}" aria-label="Quitar una de ${g.n} ${palabra}" aria-disabled="${q ? 'false' : 'true'}" onclick="sumar('${g.id}','${k}',-1)">${MENOS}</button>
+    <span class="q num ${h ? 'horno' : ''} ${q ? '' : 'cero'}" aria-hidden="true">${q}</span>
+    <button class="btn" data-k="${k}p-${g.id}" aria-label="Sumar una de ${g.n} ${palabra}, van ${q}" aria-disabled="${no ? 'true' : 'false'}" ${no ? `aria-description="${no}" title="${g.n}: ${no}"` : ''} onclick="sumar('${g.id}','${k}',1)">${MAS}</button>
+  </div>`;
+}
+function fila(g) {
+  const [lv, txt, r] = nivel(g), en = pedidas(g) > 0;
+  const nom = `<div><p class="nom"><b>${g.a}</b>${g.full ? `<small>${g.full}</small>` : ''}</p><p class="st lv-${lv} num"><strong>${txt}</strong>${r !== '' ? ' ' + r : ''}</p></div>`;
+  if (!g.s) return `<div class="fila" role="group" aria-label="${g.n}">${nom}<p class="nohay">${BAN}No hay hoy: no se puede anotar</p></div>`;
+  return `<div class="fila ${en ? 'en' : ''}" role="group" aria-label="${g.n}">${nom}${contador(g, 'h')}${contador(g, 'f')}</div>`;
+}
+function render() {
+  const foco = document.activeElement && document.activeElement.dataset && document.activeElement.dataset.k;
+  $('nro').textContent = S.num;
+
+  const rb = $('retira-box');
+  rb.className = 'retira' + (S.slot === null ? ' falta' : '');
+  $('retira').textContent = S.slot === null ? 'Falta la hora' : S.slot === 'ya' ? 'MOSTRADOR' : S.slot;
+  $('retira').className = 'num' + (S.slot === 'ya' ? ' most' : '');
+  $('ahora').textContent = AHORA;
+  const ya = S.slot === 'ya', enSel = S.slot !== null && !ya;
+  $('ya').classList.toggle('sel', ya);
+  $('ya').setAttribute('aria-pressed', String(ya));
+  $('hora-sel').value = enSel ? S.slot : '';
+  $('hora-sel').classList.toggle('sel', enSel);
+  $('ayuda-hora').textContent = LIBRES.length ? `Desde ${LIBRES[0]} hasta ${LIBRES[LIBRES.length - 1]}, cada 15 min` : 'Ya no quedan horarios hoy: solo Mostrador';
+
+  const head = '<div class="colh" aria-hidden="true"><span class="g">Gusto · lo que hay</span><span class="hf">Horno</span><span class="hf">Frita</span></div>';
+  const mitad = Math.ceil(GUSTOS.length / 2);
+  document.body.classList.toggle('denso', mitad > 6);
+  document.querySelectorAll('.dbtn').forEach(b => b.setAttribute('aria-pressed', String(+b.dataset.n === GUSTOS.length)));
+  $('gustos').innerHTML = `<div class="col">${head}${GUSTOS.slice(0, mitad).map(fila).join('')}</div><div class="col">${head}${GUSTOS.slice(mitad).map(fila).join('')}</div>`;
+
+  const n = cant(), nh = total('h'), nf = total('f');
+  $('van').className = 'van' + (n ? '' : ' cero');
+  $('van-n').textContent = n;
+  $('van-hf').textContent = `${nh} al horno · ${nf} frita${nf === 1 ? '' : 's'}`;
+  $('estado').textContent = S.aviso || (n ? (S.ultimo || '') : 'Anotá cada gusto en su columna: Horno o Frita. Si piden de las dos, van en la misma fila.');
+  $('estado').className = S.aviso ? 'falta' : '';
+
+  const q = cuenta(), conCombo = q.usados.length > 0, usa = conCombo && !S.sinCombo;
+  const tot = usa ? q.total : q.unidad;
+  $('total').textContent = n ? plata(tot) : '$ 0';
+  $('cuenta').textContent = n ? `${n} empanada${n === 1 ? '' : 's'} · ${nh} al horno, ${nf} frita${nf === 1 ? '' : 's'}` : 'Común $ 1.500 · Lomo $ 2.000 c/u';
+
+  const nombres = q.usados.map(u => u.n > 1 ? `${u.k.n} ×${u.n}` : u.k.n).join(' + ');
+  const sueltas = [q.sueltasC ? `${q.sueltasC} común × $ 1.500` : '', q.sueltasL ? `${q.sueltasL} Lomo × $ 2.000` : ''].filter(Boolean).join(' + ');
+  let html;
+  if (!n) html = `<div class="txt"><p class="l1">Combo automático: se cobra el precio más barato solo</p><p class="l2 num">Media docena $ 8.500 · Docena $ 16.000 · 2,5 doc. sin lomo $ 35.000 · 2,5 doc. con lomo $ 40.000</p></div>`;
+  else if (!conCombo) html = `<div class="txt"><p class="l1">Sin combo: se cobra por unidad</p><p class="l2 num">Ningún combo sale más barato para este pedido.</p></div>`;
+  else if (usa) html = `<div class="txt"><p class="l1 ok num" id="combo-aplicado">${CHECK}Se aplicó: ${nombres} · ahorra ${plata(q.unidad - q.total)}</p><p class="l2 num" id="por-unidad">${sueltas ? 'Más ' + sueltas + '. ' : ''}Por unidad saldría ${plata(q.unidad)}</p></div><button class="btn chico" data-k="quitar" id="quitar" onclick="S.sinCombo=true;render()">Quitar combo</button>`;
+  else html = `<div class="txt"><p class="l1 num" id="combo-aplicado">Cobrando por unidad (sacaste el combo)</p><p class="l2 num">Con ${nombres} sería ${plata(q.total)}</p></div><button class="btn chico" data-k="poner" id="poner" onclick="S.sinCombo=false;render()">Volver a aplicar combo</button>`;
+  $('combo').innerHTML = html;
+
+  const f = faltan();
+  $('falta').innerHTML = S.msg ? `<p class="ok-msg" role="status">${S.msg}</p>` : f ? `<p class="faltan" id="falta1">${f}</p>` : '';
+  $('print').setAttribute('aria-disabled', f ? 'true' : 'false');
+  if (f) $('print').setAttribute('aria-describedby', 'falta1'); else $('print').removeAttribute('aria-describedby');
+  if (foco) { const el = document.querySelector(`[data-k="${foco}"]`); if (el) el.focus(); }
+}
+function faltan() {
+  if (!cant()) return 'Anotá al menos una empanada.';
+  if (S.slot === null) return 'Falta la hora: elegila en la lista, o Mostrador.';
+  return '';
+}
+function imprimir() {
+  if (faltan()) return;
+  const hecho = S.num, quien = $('nom').value.trim();
+  Object.assign(S, { h:{}, f:{}, slot:null, num:S.num + 1, sinCombo:false, ultimo:'' });
+  $('nom').value = ''; $('tel').value = '';
+  S.msg = `Se imprimió la N° ${hecho}${quien ? ' de ' + quien : ''} (local y cocina).`;
+  render(); $('nom').focus();
+}
+$('print').onclick = imprimir;
+$('hora-sel').innerHTML = `<option value="" disabled>${LIBRES.length ? 'Elegí la hora…' : 'No quedan horarios'}</option>` + LIBRES.map(s => `<option value="${s}">${s}</option>`).join('');
+$('hora-sel').onchange = e => { S.slot = e.target.value || null; S.msg = ''; render(); };
+$('ya').onclick = () => { S.slot = 'ya'; S.msg = ''; render(); };
+document.querySelectorAll('.dbtn').forEach(b => b.onclick = () => {
+  activos(+b.dataset.n);
+  CATALOGO.forEach(g => { if (!GUSTOS.includes(g)) { delete S.h[g.id]; delete S.f[g.id]; } });
+  render();
+});
+document.addEventListener('keydown', e => {
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'p') { e.preventDefault(); imprimir(); }
+});
+render();
+</script>
+</body>
+</html>

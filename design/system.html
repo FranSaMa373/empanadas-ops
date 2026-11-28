@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=1440">
+<title>Sistema de diseño · La Casa de las Empanadas</title>
+<style>
+  :root {
+    --color-page:#faf0e2; --color-panel:#fffcf7; --color-wash:#f6e3c8; --color-pastel:#f0d2a8;
+    --color-ink:#2b1910; --color-soft:#6a5244; --color-bordo:#7a1c08; --color-bordo-strong:#541203;
+    --color-accent:#9a3412; --color-accent-wash:#f9e3d8; --color-rail:#541203; --color-rail-ink:#fbefe2;
+    --color-rail-soft:#e6c3ab; --color-rail-line:#7d3220; --color-rail-active:#74230f;
+    --color-line:#ebdcc6; --color-line-strong:#9c8170; --color-ok:#2e6a2c; --color-ok-wash:#e5efda;
+    --color-danger:#c8241c; --color-danger-wash:#fde7e2; --color-tan:#b07f5b; --color-mark:#ffe48a; --color-focus:#9a3412;
+    --font-sans:"Inter Variable", ui-sans-serif, system-ui, sans-serif;
+    --radius-panel:0.5rem; --radius-control:0.375rem;
+    --shadow-popover:0 4px 12px -2px rgb(43 25 16 / 0.22);
+    --shadow-dialog:0 24px 48px -12px rgb(43 25 16 / 0.4);
+  }
+  * { box-sizing:border-box; }
+  body { margin:0; width:1440px; background:var(--color-page); color:var(--color-ink); font-family:var(--font-sans); font-size:0.875rem; line-height:1.5; }
+  :focus-visible { outline:2px solid var(--color-focus); outline-offset:2px; }
+  main { padding:32px; }
+  h1 { font-size:1.375rem; font-weight:600; letter-spacing:-0.025em; margin:0 0 4px; }
+  h2 { font-size:1rem; font-weight:600; margin:0 0 12px; }
+  .sub { color:var(--color-soft); font-size:0.8125rem; margin:0 0 24px; }
+  section { background:var(--color-panel); border:1px solid var(--color-line); border-radius:var(--radius-panel); padding:16px; margin-bottom:12px; }
+  .src { color:var(--color-soft); font-size:0.75rem; }
+  .swatches { display:grid; grid-template-columns:repeat(8,1fr); gap:12px; }
+  .sw { border:1px solid var(--color-line); border-radius:var(--radius-control); overflow:hidden; background:var(--color-panel); }
+  .sw div { height:56px; border-bottom:1px solid var(--color-line); }
+  .sw p { margin:0; padding:6px 8px; font-size:0.75rem; line-height:1.4; }
+  .sw code { font-variant-numeric:tabular-nums; color:var(--color-soft); }
+  .type p { margin:0 0 8px; }
+  .row { display:flex; gap:12px; align-items:center; flex-wrap:wrap; }
+  .grid2 { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+  .space div { background:var(--color-pastel); height:16px; }
+  .rad { width:96px; height:56px; background:var(--color-wash); border:1px solid var(--color-line-strong); display:grid; place-items:center; font-size:0.75rem; }
+  .sh { width:200px; height:72px; background:var(--color-panel); border-radius:var(--radius-panel); display:grid; place-items:center; font-size:0.75rem; }
+  .btn { display:inline-flex; align-items:center; gap:6px; min-height:36px; padding:6px 14px; border-radius:var(--radius-control); font:inherit; font-weight:600; font-size:0.875rem; border:1px solid transparent; cursor:pointer; transition:background-color 150ms; }
+  .btn svg { width:16px; height:16px; }
+  .primary { background:var(--color-bordo); color:#ffffff; } .primary:hover { background:var(--color-bordo-strong); }
+  .secondary { background:var(--color-panel); color:var(--color-ink); border-color:var(--color-line-strong); } .secondary:hover { background:var(--color-wash); }
+  .ghost { background:transparent; color:var(--color-ink); } .ghost:hover { background:var(--color-wash); }
+  .danger { background:var(--color-panel); color:var(--color-danger); border-color:var(--color-danger); } .danger:hover { background:var(--color-danger-wash); }
+  .dq { background:var(--color-panel); color:var(--color-danger); border-color:var(--color-line-strong); }
+  .rail { background:transparent; color:var(--color-rail-ink); border-color:var(--color-rail-line); }
+  .btn[disabled] { opacity:.5; cursor:not-allowed; }
+  .railbox { background:var(--color-rail); padding:12px; border-radius:var(--radius-panel); display:flex; gap:12px; align-items:center; }
+  .railbox :focus-visible { outline-color:var(--color-rail-ink); }
+  .nav { color:var(--color-rail-soft); padding:0 10px; min-height:36px; display:flex; align-items:center; border-radius:var(--radius-control); }
+  .nav.on { background:var(--color-rail-active); color:#ffffff; font-weight:600; box-shadow:inset 3px 0 0 var(--color-pastel); }
+  label { display:block; font-size:0.8125rem; font-weight:600; margin-bottom:4px; }
+  input { font:inherit; font-size:1rem; min-height:38px; width:100%; padding:0 12px; border:1px solid var(--color-line-strong); border-radius:var(--radius-control); background:var(--color-panel); color:var(--color-ink); }
+  input:hover { border-color:var(--color-soft); } input:focus-visible { border-color:var(--color-accent); }
+  .hint { color:var(--color-soft); font-size:0.8125rem; margin:4px 0 0; } .err { color:var(--color-danger); font-size:0.8125rem; margin:4px 0 0; }
+  .pill { display:inline-flex; align-items:center; gap:6px; border-radius:9999px; padding:2px 8px; font-size:0.75rem; font-weight:600; }
+  .pill i { width:6px; height:6px; border-radius:9999px; background:currentColor; }
+  .ok { background:var(--color-ok-wash); color:var(--color-ok); } .off { background:var(--color-wash); color:var(--color-soft); } .aviso { background:var(--color-accent-wash); color:var(--color-accent); } .ej { background:var(--color-pastel); color:var(--color-bordo); }
+  .alert { display:flex; gap:10px; background:var(--color-danger-wash); border:1px solid var(--color-danger); color:var(--color-danger); border-radius:var(--radius-control); padding:10px 12px; }
+  .alert svg { width:18px; height:18px; flex:none; margin-top:2px; }
+  table { border-collapse:collapse; width:100%; }
+  th { background:var(--color-pastel); color:var(--color-soft); font-size:0.75rem; text-transform:uppercase; letter-spacing:0.05em; text-align:left; padding:8px 12px; }
+  td { padding:12px; border-top:1px solid var(--color-line); }
+  .num { text-align:right; font-variant-numeric:tabular-nums; }
+  .empty { border:1px dashed var(--color-line-strong); border-radius:var(--radius-panel); padding:24px; text-align:center; }
+  @media (prefers-reduced-motion: reduce) { * { transition-duration:0.01ms !important; } }
+</style>
+</head>
+<body>
+<main>
+  <h1>Sistema de diseño · La Casa de las Empanadas</h1>
+  <p class="sub">Leído de <code>frontend/src/index.css</code>, <code>DESIGN.md</code> y <code>frontend/src/shared/ui/*</code> el 20/11/2026. Solo valores encontrados en esas fuentes.</p>
+
+  <section aria-labelledby="c">
+    <h2 id="c">Colores <span class="src">frontend/src/index.css · @theme (24)</span></h2>
+    <div class="swatches" id="sw"></div>
+  </section>
+
+  <div class="grid2">
+    <section aria-labelledby="t" class="type">
+      <h2 id="t">Tipografía <span class="src">--font-sans · Inter Variable, ui-sans-serif, system-ui</span></h2>
+      <p style="font-size:1.5rem;font-weight:600;letter-spacing:-0.025em;line-height:1.25;font-variant-numeric:tabular-nums">3xl 24px · $ 35.000</p>
+      <p style="font-size:1.375rem;font-weight:600;letter-spacing:-0.025em;line-height:1.3">2xl 22px · Título de página</p>
+      <p style="font-size:1.125rem;font-weight:600;line-height:1.35">xl 18px · Título de diálogo</p>
+      <p style="font-size:1rem;font-weight:600;line-height:1.4">lg 16px · Título de panel</p>
+      <p style="font-size:0.875rem;line-height:1.5">base 14px · Texto, celdas y botones</p>
+      <p style="font-size:0.8125rem;line-height:1.45;color:var(--color-soft)">sm 13px · Texto secundario, ayudas</p>
+      <p style="font-size:0.75rem;font-weight:600;letter-spacing:0.05em;text-transform:uppercase;color:var(--color-soft)">xs 12px · Encabezado de columna</p>
+      <p style="font-size:1rem;line-height:1.4">input 16px · Campos de formulario</p>
+    </section>
+    <section aria-labelledby="sp">
+      <h2 id="sp">Espaciado, radios y sombras <span class="src">DESIGN.md · index.css</span></h2>
+      <div class="space" style="display:grid;gap:6px;margin-bottom:16px">
+        <div style="width:4px"></div><div style="width:8px"></div><div style="width:12px"></div><div style="width:16px"></div><div style="width:24px"></div>
+        <p class="src" style="margin:0">xs 4 · sm 8 · md 12 · lg 16 · xl 24</p>
+      </div>
+      <div class="row" style="margin-bottom:16px">
+        <div class="rad" style="border-radius:0.375rem">control 6px</div>
+        <div class="rad" style="border-radius:0.5rem">panel 8px</div>
+        <div class="rad" style="border-radius:9999px">full</div>
+      </div>
+      <div class="row">
+        <div class="sh" style="box-shadow:var(--shadow-popover)">--shadow-popover</div>
+        <div class="sh" style="box-shadow:var(--shadow-dialog)">--shadow-dialog</div>
+      </div>
+    </section>
+  </div>
+
+  <section aria-labelledby="b">
+    <h2 id="b">Botones <span class="src">shared/ui/botonClases.ts</span></h2>
+    <div class="row">
+      <button class="btn primary"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Nueva compra</button>
+      <button class="btn secondary">Filtros</button>
+      <button class="btn ghost">Limpiar filtros</button>
+      <button class="btn danger">Anular</button>
+      <button class="btn dq" aria-label="Anular compra CO-12"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m5.6 5.6 12.8 12.8"/></svg></button>
+      <button class="btn primary" disabled>Guardando…</button>
+      <div class="railbox" data-rail>
+        <span class="nav on">Compras</span><span class="nav">Insumos</span>
+        <button class="btn rail">Salir</button>
+      </div>
+    </div>
+  </section>
+
+  <div class="grid2">
+    <section aria-labelledby="f">
+      <h2 id="f">Campos, estados y alertas <span class="src">controlClases.ts · Field.tsx · Insignia.tsx · Alert.tsx</span></h2>
+      <div class="grid2">
+        <div><label for="a">Proveedor</label><input id="a" value="Molino San José"><p class="hint">Escribí el nombre como figura en la factura.</p></div>
+        <div><label for="b2">Cantidad</label><input id="b2" aria-invalid="true" style="border-color:var(--color-danger)" value="0"><p class="err">Escribí una cantidad mayor a 0.</p></div>
+      </div>
+      <div class="row" style="margin:12px 0">
+        <span class="pill ok"><i></i>Vigente</span><span class="pill off"><i></i>Anulada</span><span class="pill aviso"><i></i>Incompleto</span><span class="pill ej">Datos de ejemplo</span>
+      </div>
+      <div class="alert" role="alert"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" aria-hidden="true"><path d="M12 3.5 2.5 20h19L12 3.5Z"/><path d="M12 10v4.5M12 17.5h.01"/></svg><div>No se guardó la compra. Revisá la conexión y tocá “Reintentar”.</div></div>
+    </section>
+    <section aria-labelledby="tb">
+      <h2 id="tb">Tabla y estado vacío <span class="src">DESIGN.md · EmptyState.tsx</span></h2>
+      <table><thead><tr><th>Producto</th><th class="num">Stock</th><th class="num">Precio</th></tr></thead>
+        <tbody><tr><td>Carne suave</td><td class="num">46 u</td><td class="num">$ 1.500</td></tr><tr><td>Lomo</td><td class="num">0 u</td><td class="num">$ 2.000</td></tr></tbody></table>
+      <div class="empty" style="margin-top:12px"><p style="font-size:1rem;font-weight:600;margin:0">Todavía no hay compras</p><p style="color:var(--color-soft);margin:4px 0 0">Cargá la primera compra para ver el gasto del mes.</p></div>
+    </section>
+  </div>
+</main>
+<script>
+  const t=[["page","#faf0e2"],["panel","#fffcf7"],["wash","#f6e3c8"],["pastel","#f0d2a8"],["ink","#2b1910"],["soft","#6a5244"],["bordo","#7a1c08"],["bordo-strong","#541203"],["accent","#9a3412"],["accent-wash","#f9e3d8"],["rail","#541203"],["rail-ink","#fbefe2"],["rail-soft","#e6c3ab"],["rail-line","#7d3220"],["rail-active","#74230f"],["line","#ebdcc6"],["line-strong","#9c8170"],["ok","#2e6a2c"],["ok-wash","#e5efda"],["danger","#c8241c"],["danger-wash","#fde7e2"],["tan","#b07f5b"],["mark","#ffe48a"],["focus","#9a3412"]];
+  document.getElementById('sw').innerHTML=t.map(([n,v])=>`<div class="sw"><div style="background:${v}"></div><p><strong>--color-${n}</strong><br><code>${v}</code></p></div>`).join('');
+</script>
+</body>
+</html>

@@ -21,6 +21,7 @@ import { useSaldosDe } from '../stock/queries'
 import type { Acciones } from './AccionesProducto'
 import { ListaProductosMovil } from './ListaProductosMovil'
 import { PestaniasProductos } from './MovimientosProductosPage'
+import { OrdenComandaDialogo } from './OrdenComandaDialogo'
 import { TAMANIO_PAGINA, type EstadoProductos, type FiltrosProductos, type ProductoResumen } from './productosApi'
 import { useDesactivarProducto, useProductos, useReactivarProducto } from './queries'
 import { TablaProductos } from './TablaProductos'
@@ -69,6 +70,8 @@ export function ProductosPage() {
   const { orden, fijarOrden, ordenarPor } = useOrdenUrl(CAMPOS_ORDEN, ORDEN_POR_DEFECTO, [PAGINA])
   const activos = (q ? 1 : 0) + (estado !== 'activos' ? 1 : 0)
   const [abierto, setAbierto] = useState(activos > 0)
+  // Not a route: the dialog only lives on this page (pedidos S13).
+  const [ordenComanda, setOrdenComanda] = useState(false)
 
   // What the person types; it reaches the URL (and the API) only after a short pause.
   const [texto, setTexto] = useState(q)
@@ -142,6 +145,9 @@ export function ProductosPage() {
         actions={
           <>
             <BotonFiltros abierto={abierto} activos={activos} controla={idFiltros} onClick={() => setAbierto((v) => !v)} />
+            <Button variant="secondary" onClick={() => setOrdenComanda(true)}>
+              Orden en la comanda
+            </Button>
             {nuevoProducto}
           </>
         }
@@ -226,6 +232,7 @@ export function ProductosPage() {
 
       {/* /productos/nuevo, /:id, /:id/editar, /:id/receta, /:id/ingresar and /:id/egresar render their dialog here. */}
       <Outlet />
+      {ordenComanda && <OrdenComandaDialogo onCerrar={() => setOrdenComanda(false)} />}
     </>
   )
 }

@@ -5,6 +5,7 @@ import com.sanmartin.empanadas_backend.abastecimiento.CostoInsumo;
 import com.sanmartin.empanadas_backend.abastecimiento.CostosInsumos;
 import com.sanmartin.empanadas_backend.productos.CostoProducto;
 import com.sanmartin.empanadas_backend.productos.ProductoConReceta;
+import com.sanmartin.empanadas_backend.productos.ProductoDeComanda;
 import com.sanmartin.empanadas_backend.productos.RecetasProductos;
 import com.sanmartin.empanadas_backend.productos.internal.application.query.FilaProducto;
 import com.sanmartin.empanadas_backend.productos.internal.application.query.LineaCosto;
@@ -22,6 +23,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
+import java.util.stream.IntStream;
 
 /**
  * Serves products and recipes to other modules (like ConsultaCostosInsumos in abastecimiento).
@@ -60,6 +62,17 @@ class ConsultaRecetasProductos implements RecetasProductos {
     @Override
     public List<CostoProducto> activosConCosto() {
         return costosDe(productos.findActivas());
+    }
+
+    /** One query; {@code orden} is the position in this list, so it is 1..n even when the stored values have gaps. */
+    @Override
+    public List<ProductoDeComanda> productosDeComanda() {
+        List<FilaProducto> filas = productos.findComanda();
+        return IntStream.range(0, filas.size()).mapToObj(i -> {
+            FilaProducto fila = filas.get(i);
+            String corto = fila.nombreCorto() == null ? fila.nombre() : fila.nombreCorto();
+            return new ProductoDeComanda(fila.id(), fila.nombre(), corto, i + 1);
+        }).toList();
     }
 
     /** Same three queries as the product list: rows, their cost lines, one batch of supply costs. */

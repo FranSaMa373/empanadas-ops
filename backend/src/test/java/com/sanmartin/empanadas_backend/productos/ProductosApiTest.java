@@ -46,6 +46,7 @@ class ProductosApiTest {
     @Autowired MockMvc mvc;
     @Autowired UsuarioRepository usuarios;
     @Autowired JdbcTemplate jdbc;
+    @Autowired RecetasProductos recetasProductos;
 
     private final RequestPostProcessor duenio = user(DUENIO_EMAIL).roles("DUENIO");
     private final RequestPostProcessor empleado = user("empleado@productos.test").roles("EMPLEADO");
@@ -133,6 +134,29 @@ class ProductosApiTest {
         return mvc.perform(post("/api/productos").with(duenio).with(csrf()).with(nuevaClave())
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{\"nombre\":\"%s\"}".formatted(nombre)));
+    }
+
+    private ResultActions crearProducto(String nombre, String nombreCorto) throws Exception {
+        return mvc.perform(post("/api/productos").with(duenio).with(csrf()).with(nuevaClave())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"nombre\":\"%s\",\"nombreCorto\":\"%s\"}".formatted(nombre, nombreCorto)));
+    }
+
+    private ResultActions editar(long productoId, String cuerpo) throws Exception {
+        return mvc.perform(put("/api/productos/{id}", productoId).with(duenio).with(csrf())
+                .contentType(MediaType.APPLICATION_JSON).content(cuerpo));
+    }
+
+    /** PUT /api/productos/orden-comanda: no Idempotency-Key, like the other PUTs it is idempotent by nature. */
+    private ResultActions ordenarComanda(Long... ids) throws Exception {
+        return mvc.perform(put("/api/productos/orden-comanda").with(duenio).with(csrf())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"ids\":[%s]}".formatted(java.util.Arrays.stream(ids).map(String::valueOf)
+                        .collect(java.util.stream.Collectors.joining(",")))));
+    }
+
+    private ResultActions comanda() throws Exception {
+        return mvc.perform(get("/api/productos/orden-comanda").with(duenio));
     }
 
     /** {@code ingredientes} as JSON pairs, e.g. {@code {"insumoId":1,"cantidad":100}}. */
@@ -406,5 +430,126 @@ class ProductosApiTest {
                     .andExpect(status().isBadRequest())
                     .andExpect(jsonPath("$.detail").value(org.hamcrest.Matchers.containsString("orden")));
         }
+    }
+
+    // ---------- pedidos S13, D6: short name and order of the comanda ----------
+
+    @Test
+    void crear_con_nombre_corto_y_va_ultimo_en_la_comanda() throws Exception {
+        crearProducto("Pollo").andExpect(status().isCreated())
+                .andExpect(jsonPath("$.nombreCorto").value(nullValue()))
+                .andExpect(jsonPath("$.ordenComanda").value(1));
+        crearProducto("Jamón y queso", "  JyQ ").andExpect(status().isCreated())
+                .andExpect(jsonPath("$.nombre").value("Jamón y queso"))
+                .andExpect(jsonPath("$.nombreCorto").value("JyQ"))
+                .andExpect(jsonPath("$.ordenComanda").value(2));
+        crearProducto("Carne", "   ").andExpect(status().isCreated())
+                .andExpect(jsonPath("$.nombreCorto").value(nullValue()))
+                .andExpect(jsonPath("$.ordenComanda").value(3));
+
+        crearProducto("Carne picante", "Carne picante").andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.detail").value("El nombre corto puede tener hasta 12 letras"));
+
+        mvc.perform(get("/api/productos").with(duenio))
+                .andExpect(jsonPath("$.total").value(3))
+                .andExpect(jsonPath("$.contenido[*].nombre", contains("Carne", "Jamón y queso", "Pollo")))
+                .andExpect(jsonPath("$.contenido[1].nombreCorto").value("JyQ"))
+                .andExpect(jsonPath("$.contenido[*].ordenComanda", contains(3, 2, 1)));
+    }
+
+    @Test
+    void editar_cambia_el_nombre_corto_con_control_de_version() throws Exception {
+        long jyq = idDe(crearProducto("Jamón y queso"));
+        long version = versionDe(jyq);
+
+        editar(jyq, "{\"nombre\":\"Jamón y queso\",\"nombreCorto\":\"JyQ\",\"version\":%d}".formatted(version + 3))
+                .andExpect(status().isConflict());
+        editar(jyq, "{\"nombre\":\"Jamón y queso\",\"nombreCorto\":\"Jamón y queso\",\"version\":%d}".formatted(version))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.detail").value("El nombre corto puede tener hasta 12 letras"));
+        detalle(jyq).andExpect(jsonPath("$.version").value(version))
+                .andExpect(jsonPath("$.nombreCorto").value(nullValue()));
+
+        editar(jyq, "{\"nombre\":\"Jamón y queso\",\"nombreCorto\":\" JyQ \",\"version\":%d}".formatted(version))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.nombreCorto").value("JyQ"))
+                .andExpect(jsonPath("$.ordenComanda").value(1))
+                .andExpect(jsonPath("$.version").value(version + 1));
+
+        // PUT replaces: without nombreCorto the comanda goes back to the full name.
+        editar(jyq, "{\"nombre\":\"Jamón y queso\",\"version\":%d}".formatted(version + 1))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.nombreCorto").value(nullValue()));
+    }
+
+    @Test
+    void reordenar_la_comanda() throws Exception {
+        long pollo = idDe(crearProducto("Pollo"));
+        long jyq = idDe(crearProducto("Jamón y queso", "JyQ"));
+        long carne = idDe(crearProducto("Carne"));
+        long humita = idDe(crearProducto("Humita"));
+        mvc.perform(post("/api/productos/{id}/desactivar", humita).with(duenio).with(csrf()).with(nuevaClave()))
+                .andExpect(status().isNoContent());
+
+        ordenarComanda(jyq, carne, pollo).andExpect(status().isNoContent());
+        ordenarComanda(jyq, carne, pollo).andExpect(status().isNoContent()); // idempotent
+
+        comanda().andExpect(status().isOk())
+                .andExpect(jsonPath("$[*].id", contains((int) jyq, (int) carne, (int) pollo)))
+                .andExpect(jsonPath("$[*].nombreCorto", contains("JyQ", "Carne", "Pollo")))
+                .andExpect(jsonPath("$[*].nombre", contains("Jamón y queso", "Carne", "Pollo")))
+                .andExpect(jsonPath("$[*].orden", contains(1, 2, 3)));
+        detalle(pollo).andExpect(jsonPath("$.ordenComanda").value(3));
+
+        // A new product goes after every other one.
+        long verdura = idDe(crearProducto("Verdura"));
+        comanda().andExpect(jsonPath("$[*].id", contains((int) jyq, (int) carne, (int) pollo, (int) verdura)));
+    }
+
+    @Test
+    void reordenar_exige_cada_producto_activo_una_vez_y_si_no_es_400_sin_cambiar_nada() throws Exception {
+        long pollo = idDe(crearProducto("Pollo"));
+        long carne = idDe(crearProducto("Carne"));
+        long humita = idDe(crearProducto("Humita"));
+        mvc.perform(post("/api/productos/{id}/desactivar", humita).with(duenio).with(csrf()).with(nuevaClave()))
+                .andExpect(status().isNoContent());
+        long versionPollo = versionDe(pollo);
+
+        ordenarComanda(carne).andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.detail").value("Falta el producto 'Pollo' en el orden de la comanda"));
+        ordenarComanda(carne, pollo, 999_999L).andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.detail").value("El producto 999999 no existe o está inactivo"));
+        ordenarComanda(carne, pollo, humita).andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.detail").value("El producto %d no existe o está inactivo".formatted(humita)));
+        ordenarComanda(carne, pollo, carne).andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.detail").value("El producto %d aparece más de una vez".formatted(carne)));
+        mvc.perform(put("/api/productos/orden-comanda").with(duenio).with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON).content("{}"))
+                .andExpect(status().isBadRequest());
+
+        comanda().andExpect(jsonPath("$[*].id", contains((int) pollo, (int) carne)));
+        detalle(pollo).andExpect(jsonPath("$.version").value(versionPollo));
+    }
+
+    @Test
+    void ordenar_la_comanda_es_del_duenio() throws Exception {
+        mvc.perform(get("/api/productos/orden-comanda").with(empleado)).andExpect(status().isForbidden());
+        mvc.perform(put("/api/productos/orden-comanda").with(empleado).with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"ids\":[]}"))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void el_puerto_da_los_activos_en_orden_de_comanda_con_el_nombre_si_no_hay_corto() throws Exception {
+        long pollo = idDe(crearProducto("Pollo"));
+        long jyq = idDe(crearProducto("Jamón y queso", "JyQ"));
+        long carne = idDe(crearProducto("Carne"));
+        mvc.perform(post("/api/productos/{id}/desactivar", carne).with(duenio).with(csrf()).with(nuevaClave()))
+                .andExpect(status().isNoContent());
+        ordenarComanda(jyq, pollo).andExpect(status().isNoContent());
+
+        assertThat(recetasProductos.productosDeComanda()).containsExactly(
+                new ProductoDeComanda(jyq, "Jamón y queso", "JyQ", 1),
+                new ProductoDeComanda(pollo, "Pollo", "Pollo", 2));
     }
 }

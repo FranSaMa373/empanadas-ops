@@ -58,7 +58,7 @@ public class Movimiento {
     @Column(nullable = false, precision = 18, scale = 4)
     private BigDecimal saldo;
 
-    // The three columns of the Referencia: at most one kind is filled, see referencia().
+    // The columns of the Referencia: at most one kind is filled, see referencia().
     @Column(name = "compra_id")
     private Long compraId;
 
@@ -67,6 +67,9 @@ public class Movimiento {
 
     @Column(name = "lote_id")
     private Long loteId;
+
+    @Column(name = "pedido_id")
+    private Long pedidoId;
 
     private String motivo;
 
@@ -101,6 +104,7 @@ public class Movimiento {
                 this.compraCodigo = compra.codigo();
             }
             case Referencia.DeLote lote -> this.loteId = lote.loteId();
+            case Referencia.DePedido pedido -> this.pedidoId = pedido.pedidoId();
             case Referencia.Ninguna ninguna -> { }
         }
     }
@@ -108,6 +112,9 @@ public class Movimiento {
     public Referencia referencia() {
         if (compraId != null) {
             return new Referencia.DeCompra(compraId, compraCodigo);
+        }
+        if (pedidoId != null) {
+            return new Referencia.DePedido(pedidoId);
         }
         return loteId != null ? new Referencia.DeLote(loteId) : Referencia.NINGUNA;
     }
