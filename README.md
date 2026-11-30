@@ -165,7 +165,10 @@ La comanda se imprime desde el navegador en una impresora térmica de 80 mm:
 
 ### Producción
 
-El deploy en un VPS con Docker Compose y Caddy (HTTPS automático, perfil `prod`, backups diarios de Postgres) está en la [guía de deploy](docs/deploy.md).
+La [guía de deploy](docs/deploy.md) tiene dos caminos:
+
+- **Deploy gratis para la etapa de prueba:** frontend en Vercel, backend en Render (Docker, plan free) y Postgres en Neon (`render.yaml`, `frontend/vercel.json`). Costo cero; el backend se duerme a los 15 minutos sin uso y tarda unos minutos en despertar.
+- **VPS** con Docker Compose y Caddy (HTTPS automático, perfil `prod`, backups diarios de Postgres), con la migración de los datos desde Neon.
 
 ### Tipos de la API
 
@@ -195,7 +198,7 @@ cd frontend && npm run lint && npm run build # lint + typecheck + build
 
 - [Arquitectura y estructura](docs/arquitectura.md)
 - [Changelog: decisiones e implementación por feature](docs/CHANGELOG.md)
-- [Deploy en un VPS](docs/deploy.md)
+- [Deploy: gratis (Vercel + Render + Neon) y en un VPS](docs/deploy.md)
 
 ## Licencia y autor
 

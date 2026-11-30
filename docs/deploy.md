@@ -1,3 +1,179 @@
+# Deploy
+
+Dos formas de poner Empanadas Ops en internet:
+
+- **[Deploy gratis (etapa de prueba): Vercel + Render + Neon](#deploy-gratis-etapa-de-prueba-vercel--render--neon)**: costo cero, pensado para un solo usuario mientras se prueba el sistema. El backend se duerme cuando no se usa.
+- **[Deploy en un VPS](#deploy-en-un-vps)**: Docker Compose + Caddy en un servidor propio. Es el destino cuando el local empiece a usarlo en serio; [más abajo](#migrar-al-vps) está cómo pasar los datos.
+
+# Deploy gratis (etapa de prueba): Vercel + Render + Neon
+
+```
+Navegador ──HTTPS──▶ Vercel (frontend, SPA) ──/api/*, /actuator/health──▶ Render (backend, Docker) ──TLS──▶ Neon (Postgres)
+             un solo origen: https://<proyecto>.vercel.app                  free: 512 MB, se duerme        free: 1 GB, se suspende
+```
+
+El navegador solo habla con Vercel: Vercel reenvía (rewrite) `/api/*` y `/actuator/health` a Render. Así todo es **un solo origen** y la cookie de sesión (`SameSite=Lax`, `Secure`) y la cookie CSRF funcionan igual que detrás de Caddy, sin CORS. El frontend ya usa rutas relativas (`/api/...`) en todos lados.
+
+| Pieza | Servicio | Archivo |
+|---|---|---|
+| Frontend | Vercel Hobby (gratis) | `frontend/vercel.json` |
+| Backend | Render, web service **Free** con Docker | `render.yaml`, `backend/Dockerfile` |
+| Base | Neon **Free** | (connection string en las variables de Render) |
+
+Por qué Neon y no la Postgres de Render: la Postgres gratis de Render **se borra a los 30 días** (https://render.com/docs/free).
+
+## 1. Cuentas
+
+Crear cuenta (gratis, se puede entrar con GitHub) en:
+
+1. **Neon**: https://neon.com
+2. **Render**: https://render.com
+3. **Vercel**: https://vercel.com (plan Hobby)
+
+Render y Vercel tienen que poder leer el repo de GitHub (se autoriza al conectar el repo).
+
+## 2. Base en Neon
+
+1. **New project**: nombre `empanadas`, región **AWS US East 1 (N. Virginia)** (la misma región que el backend en Render, `virginia` en `render.yaml`; cada pedido consulta la base y la distancia se nota), Postgres **18** si lo ofrece (el compose del VPS usa 18; 17 también anda).
+2. En **Connect** elegir la base (`neondb`) y el rol, y **desactivar "Connection pooling"**: hace falta la conexión **directa** (el host **sin** `-pooler`). Flyway toma un *advisory lock* de sesión para migrar, y Neon recomienda la directa para migraciones y `pg_dump`; el pooler (PgBouncer en modo transacción) no mantiene estado de sesión. Con un solo usuario y un pool de 5 conexiones no hace falta el pooler.
+3. Neon muestra algo así:
+
+   ```
+   postgresql://neondb_owner:CLAVE@ep-cool-darkness-123456.us-east-1.aws.neon.tech/neondb?sslmode=require&channel_binding=require
+   ```
+
+   Spring (pgJDBC) **no acepta** ese formato: usuario y clave van aparte, y `channel_binding` se llama `channelBinding`. Queda así:
+
+   | Variable | Valor |
+   |---|---|
+   | `DB_URL` | `jdbc:postgresql://ep-cool-darkness-123456.us-east-1.aws.neon.tech/neondb?sslmode=require&channelBinding=require` |
+   | `DB_USERNAME` | `neondb_owner` |
+   | `DB_PASSWORD` | `CLAVE` |
+
+   - `sslmode=require` es obligatorio: Neon rechaza conexiones sin TLS.
+   - `channelBinding=require` ata la autenticación a esa conexión TLS (protege contra un intermediario aunque `require` no verifique el certificado). Si pgJDBC escribiera `channel_binding` lo **ignoraría sin avisar**.
+   - Sin puerto: es el 5432 por defecto.
+   - Si la clave tiene caracteres raros no importa: va en su propia variable, no dentro de la URL.
+
+Flyway crea todas las tablas (incluidas las de Spring Session) en el primer arranque del backend; no hay que correr nada a mano en Neon.
+
+## 3. Backend en Render (Blueprint)
+
+`render.yaml` (raíz del repo) define un único web service:
+
+- Docker con `backend/Dockerfile` (`rootDir: backend`: solo los cambios dentro de `backend/` disparan un deploy), plan `free`, región `virginia`.
+- Auto-deploy en cada commit a **`main`** (`autoDeployTrigger: commit`). Lo que está en `dev` no se publica hasta mergearlo a `main`.
+- Health check en `/actuator/health`; `SPRING_PROFILES_ACTIVE=prod` (cookie `Secure`, sin Swagger, actuator solo health, rate limit del login, `no-store`).
+- `PORT` lo pone Render (10000) y el perfil `prod` escucha ahí (`server.port=${PORT:8080}`; en el VPS no hay `PORT` y sigue en 8080).
+- Memoria: las opciones de la JVM vienen del `Dockerfile` (heap al 50 %, SerialGC, solo C1, compact object headers, `MALLOC_ARENA_MAX=2`), Tomcat con 20 hilos y Hikari con 5 conexiones (`application-prod.properties`). Medido con `docker run -m 512m`: ~380 MiB después de miles de pedidos HTTP, sin presión de memoria. Para cambiarlo: variable `JAVA_TOOL_OPTIONS` (valor completo), `SERVER_TOMCAT_THREADS_MAX` o `SPRING_DATASOURCE_HIKARI_MAXIMUMPOOLSIZE` en Render.
+
+Pasos:
+
+1. En Render: **New → Blueprint**, elegir el repo y la rama `main`. Render lee `render.yaml`.
+2. Completar las variables marcadas `sync: false` (Render las pide **solo esta vez**; después se cambian en *Environment* del servicio):
+   - `DB_URL`, `DB_USERNAME`, `DB_PASSWORD`: los del paso 2.
+   - `BOOTSTRAP_OWNER_EMAIL`, `BOOTSTRAP_OWNER_PASSWORD`: el primer dueño. Contraseña fuerte, por ejemplo `openssl rand -base64 48 | tr -dc 'A-Za-z0-9' | cut -c1-32`. Con `CHANGE_ME` el backend no arranca (lo mismo que en el VPS).
+3. **Apply**. El primer build tarda varios minutos (Maven baja dependencias) y el arranque también: la instancia free tiene **0,1 CPU**. Render espera hasta 15 minutos a que el health check dé OK.
+4. Anotar la URL del servicio (arriba en el dashboard): `https://empanadas-backend.onrender.com` si el nombre estaba libre, si no algo como `https://empanadas-backend-xxxx.onrender.com`.
+5. Probar: `curl https://<url-de-render>/actuator/health` → `{"groups":["liveness","readiness"],"status":"UP"}`.
+
+## 4. Frontend en Vercel
+
+1. **Si la URL de Render no es exactamente `https://empanadas-backend.onrender.com`**: cambiarla en `frontend/vercel.json`, en los dos `destination` de `rewrites` (`/api/:path*` y `/actuator/health`), commitear y pushear. Es el **único** lugar donde está la URL del backend.
+2. En Vercel: **Add New → Project**, importar el repo y configurar:
+   - **Root Directory**: `frontend`
+   - **Framework Preset**: Vite
+   - **Build Command**: `npm run build`
+   - **Output Directory**: `dist`
+   - **Production Branch** (Settings → Git): `main`, igual que Render.
+   (Build y output ya están en `vercel.json`; el Root Directory se elige en el dashboard.) No hace falta ninguna variable de entorno.
+3. **Deploy**. La app queda en `https://<proyecto>.vercel.app`.
+
+Qué hace `frontend/vercel.json`:
+
+- `/api/:path*` y `/actuator/health` → backend en Render (rewrite: la URL del navegador no cambia). Con `x-vercel-enable-rewrite-caching: 0` Vercel **nunca** cachea esas respuestas (son datos de la sesión); el backend además manda `no-store`.
+- Todo lo demás que no sea un archivo del build → `index.html` (rutas de la SPA). El resto de `/actuator/*` no se reenvía.
+- `/assets/*` (con hash de Vite) se cachea un año; mismos headers de seguridad que el `Caddyfile`. El HTTPS lo pone Vercel.
+
+## 5. Primer ingreso
+
+1. Abrir `https://<proyecto>.vercel.app/actuator/health` y esperar `UP` (si el backend dormía, ver sección 6).
+2. Abrir `https://<proyecto>.vercel.app` y entrar con `BOOTSTRAP_OWNER_EMAIL` / `BOOTSTRAP_OWNER_PASSWORD`.
+3. **Cambiar la contraseña** desde la app. Después se puede borrar `BOOTSTRAP_OWNER_PASSWORD` en Render (*Environment*): ya no se usa porque la tabla `usuario` tiene datos.
+4. Para la PC del mostrador vale lo mismo que en el VPS ([sección 9](#9-pc-del-mostrador)) con la URL de Vercel en `--app=`.
+
+## 6. Arranque en frío
+
+- Render **duerme** el servicio free después de **15 minutos sin pedidos HTTP** y lo despierta con el siguiente pedido; Render dice que despertar tarda "about one minute" (https://render.com/docs/free), pero después la JVM tiene que arrancar con 0,1 CPU: **medido localmente con `--cpus 0.1`, ~4 minutos** hasta `UP`. Con más CPU arranca en ~15 s.
+- Vercel corta un rewrite si el backend no contesta en **120 s** (`ROUTER_EXTERNAL_TARGET_ERROR`, https://vercel.com/docs/limits). Así que **los primeros pedidos después de una siesta pueden fallar** con error de conexión: esperar y recargar. Para no sufrirlo en el mostrador: abrir `https://<proyecto>.vercel.app/actuator/health` (o la app) **unos 5 minutos antes de abrir** el local.
+- Mientras la app está abierta no se duerme: la cola de impresión consulta el backend cada 5 segundos (también con la pestaña en segundo plano).
+- Neon suspende la base después de 5 minutos sin actividad y la despierta en unos cientos de milisegundos: no se nota.
+- Al dormirse, Render pierde el disco local (no importa: todo está en Neon) y el contador del rate limit del login, que vive en memoria.
+
+## 7. Rate limit del login detrás de Vercel + Render
+
+El backend cuenta los intentos fallidos por IP del cliente (5 cada 15 minutos). En el perfil `prod` toma esa IP de `X-Forwarded-For` y **solo confía en proxies con IP interna** (red privada), para que nadie pueda inventarse una IP. Vercel manda la IP real del visitante en `X-Forwarded-For` (https://vercel.com/docs/rewrites), pero el pedido llega a Render **desde una IP pública de Vercel**, que no es interna: Tomcat se queda con **la IP de salida de Vercel**, no con la del visitante. En la práctica todos los que entran por `*.vercel.app` comparten el contador (o unos pocos, si Vercel sale por varias IPs).
+
+- **Qué implica:** con un solo usuario es aceptable. El riesgo es de molestia, no de acceso: alguien que conozca la URL puede fallar 5 veces y **bloquear el login por 15 minutos** para todos. Las sesiones ya abiertas (duran 30 días) siguen funcionando. La fuerza bruta sigue limitada a 5 intentos cada 15 minutos por IP de Vercel.
+- **Quien vaya directo a `*.onrender.com`** salteando Vercel queda contado por su propia IP (lo que agregue al principio de `X-Forwarded-For` no cuenta: Tomcat toma la última IP no interna).
+- **Qué no hacer:** no confiar en IPs de Vercel ni en `X-Real-IP` sin más: el backend también es accesible directo en `onrender.com` y cualquiera podría mandar ese header falso y saltearse el límite.
+- **Si hace falta (más usuarios):** que Vercel agregue un header secreto a cada rewrite y que el backend solo crea en `X-Forwarded-For` cuando el header coincide (https://vercel.com/docs/rewrites, "Restricting your origin to Vercel traffic"). Requiere código en el backend; en el VPS no pasa porque Caddy está en la red interna de Docker.
+- Para comprobarlo una vez deployado: fallar 5 veces desde los datos del celular y probar desde el wifi; si también dice "Demasiados intentos", el contador es compartido.
+
+## 8. Backups
+
+Neon free solo guarda **6 horas** de historial para restaurar (*instant restore*) y 1 snapshot manual (https://neon.com/docs/introduction/plans). No hay backups diarios automáticos como en el VPS: hacer un `pg_dump` a mano, por ejemplo una vez por semana y antes de cada cambio grande. Con Docker no hace falta instalar Postgres; usar la conexión **directa** en formato `postgresql://` (el de Neon, no el JDBC):
+
+```bash
+mkdir -p backups-empanadas && chmod 700 backups-empanadas
+read -rs PGPASSWORD && export PGPASSWORD      # pegar la clave de Neon (no queda en el historial)
+docker run --rm -e PGPASSWORD -v "$PWD/backups-empanadas:/out" postgres:18 \
+  pg_dump "postgresql://neondb_owner@ep-cool-darkness-123456.us-east-1.aws.neon.tech/neondb?sslmode=require" \
+  -Fc --no-owner --no-acl -f "/out/neon-$(date +%Y%m%d-%H%M%S).dump"
+ls -lh backups-empanadas/
+```
+
+`pg_dump` tiene que ser de la misma versión mayor que la base o más nuevo: `postgres:18` sirve para Neon 17 y 18. Los dumps tienen todos los datos (hashes de contraseñas, sueldos): guardarlos en un lugar privado.
+
+## 9. Límites del plan gratis
+
+| | Límite | Qué pasa |
+|---|---|---|
+| Render | 512 MB RAM, 0,1 CPU | Arranque lento (sección 6). |
+| Render | Se duerme a los 15 min sin pedidos | Arranque en frío. |
+| Render | 750 horas de instancia por mes | Un solo servicio despierto todo el mes son ~720 h: alcanza. Si se terminan, Render suspende el servicio hasta el mes siguiente. |
+| Neon | 1 GB de datos | Sobra para la etapa de prueba. |
+| Neon | 100 CU-horas por mes (~400 h con el compute mínimo de 0,25 CU) | La base solo está activa mientras el backend está despierto (uso + 15 min). Usarla ~10 h por día entra; dejar la app abierta las 24 h no. Ver *Usage* en Neon. |
+| Neon | 5 GB de transferencia por mes | Sobra para un usuario. |
+| Vercel | 120 s por rewrite | Ver sección 6. |
+
+No usar servicios de "ping" para que Render no se duerma: con el backend despierto todo el día la base tampoco se suspende y se terminan las CU-horas de Neon.
+
+## 10. Actualizar
+
+Mergear a `main` y pushear: Render reconstruye el backend (si cambió algo en `backend/`) y Vercel el frontend. Las migraciones nuevas de Flyway se aplican solas al arrancar. Antes de una actualización con migraciones, hacer un `pg_dump` (sección 8).
+
+## Migrar al VPS
+
+Cuando el local empiece a usarlo en serio, se pasan los datos de Neon al compose del VPS:
+
+1. Preparar el VPS con la [guía de abajo](#deploy-en-un-vps), pasos 1 a 3, y el `.env.prod` del paso 4, **sin** levantar el stack completo todavía.
+2. Dejar de usar la app y hacer un `pg_dump` final de Neon (sección 8). Copiarlo al VPS, por ejemplo con `scp neon-AAAAMMDD-HHMMSS.dump usuario@IP-DEL-VPS:`.
+3. En el VPS, desde `deploy/`, levantar solo la base y restaurar (el `-T` y el `<` pasan el archivo por la entrada estándar):
+
+   ```bash
+   dc up -d postgres backup
+   dc exec -T backup bash -c '
+     export PGUSER=$POSTGRES_USER PGPASSWORD=$POSTGRES_PASSWORD
+     dropdb --force --if-exists "$POSTGRES_DB" &&
+     createdb "$POSTGRES_DB" &&
+     pg_restore --no-owner --no-acl -d "$POSTGRES_DB"' < ~/neon-AAAAMMDD-HHMMSS.dump
+   ```
+
+   `--no-owner --no-acl` descarta los roles de Neon (`neondb_owner`, `neon_superuser`): las tablas quedan del usuario del compose.
+4. Levantar todo: `dc up -d --build`. Flyway ve las migraciones ya aplicadas y sigue; los usuarios y contraseñas son los mismos que en Neon (el `BOOTSTRAP_OWNER_*` no se usa porque la tabla `usuario` tiene datos). Las sesiones viajan en el dump, pero el dominio cambia: hay que volver a iniciar sesión.
+5. Cambiar el acceso directo de la PC del mostrador al dominio nuevo. Después se pueden borrar el servicio de Render, el proyecto de Vercel y el de Neon (guardar antes el último dump).
+
 # Deploy en un VPS
 
 Guía para poner Empanadas Ops en internet en **un solo VPS** con Docker Compose y Caddy.
