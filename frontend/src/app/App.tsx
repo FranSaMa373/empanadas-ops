@@ -5,16 +5,9 @@ import { Cargando, Esqueleto } from '../shared/ui/Skeleton'
 import { IconoAlerta, IconoReintentar } from '../shared/ui/icons'
 import { AppRoutes } from './AppRoutes'
 import { leerPlegada } from './menuLateral'
-import { queryClient } from './queryClient'
 
 export default function App() {
   const { estado, iniciarSesion, cerrarSesion, reintentar } = useSesion()
-
-  async function salir() {
-    await cerrarSesion()
-    // Another person may log in on the same tablet: drop everything cached for this user.
-    queryClient.clear()
-  }
 
   if (estado.fase === 'cargando') {
     // The shell's outline (light sidebar at its remembered width, phone bar, 48px top bar) while the session loads.
@@ -67,5 +60,5 @@ export default function App() {
     return <LoginPage onLogin={iniciarSesion} />
   }
 
-  return <AppRoutes usuario={estado.usuario} onLogout={salir} />
+  return <AppRoutes usuario={estado.usuario} onLogout={cerrarSesion} />
 }

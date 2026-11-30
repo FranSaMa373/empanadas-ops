@@ -12,6 +12,7 @@ npm run preview      # servir dist/ localmente
 npm run lint         # oxlint
 npm run typecheck    # solo TypeScript
 npm run api:types    # regenerar tipos desde el backend (requiere :8080 arriba)
+npm run sin-conexion # chequeo sin conexión con Playwright (requiere npm run preview arriba)
 ```
 
 ## Cómo se conecta con el backend
@@ -69,3 +70,22 @@ colores sueltos. Así un rediseño se hace en `index.css` y `shared/ui`.
 - **Sin `crypto.randomUUID()`:** solo existe en HTTPS o localhost, y la tablet
   abre la app por HTTP en la LAN.
 
+
+## Sin conexión (S4, S6)
+
+- **Lo cargado se guarda en `localStorage`** (`empanadas-ops:consultas`, con
+  `@tanstack/react-query-persist-client` y `@tanstack/query-async-storage-persister`,
+  versiones fijas): dura 24 h y se descarta cuando cambia la versión de
+  `package.json` (buster). Si cambia la forma de una respuesta, subí la versión.
+  No se guardan la cola de impresión (reimprimiría), los datos de la toma ni la
+  cotización. Salir o un 401 de `/api/me` borran todo lo guardado.
+- **Sin conexión** las consultas quedan en pausa con sus datos (sin pantallas de
+  error), arriba aparece "Sin conexión, datos de HH:MM" y `apiFetch` rechaza todo
+  pedido con un mensaje claro (`src/api/conexion.ts`): no se envía nada. Al volver,
+  la pastilla se va y se vuelve a pedir. Abrir la app sin conexión usa el último
+  usuario guardado y se confirma con el servidor apenas vuelve.
+- **Service worker** (`sw/sw.js`, lo arma un plugin en `vite.config.ts` solo en
+  `vite build`): guarda `index.html` y los archivos del build para abrir la app
+  sin conexión; nunca toca `/api`. Las páginas van primero a la red, y una versión
+  nueva toma el control al instante. No es instalable: no hay manifest. En
+  `npm run dev` no se registra.

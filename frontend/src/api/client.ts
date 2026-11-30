@@ -1,3 +1,4 @@
+import { exigirConexion } from './conexion'
 import { claveDe, ENCABEZADO_IDEMPOTENCIA, olvidarClave } from './idempotencia'
 import type { components } from './schema'
 
@@ -72,6 +73,9 @@ export async function apiFetch<T>(
   path: string,
   { json, form, headers, idempotente, ...init }: Opciones = {},
 ): Promise<T> {
+  // Offline nothing is sent (S4): a clear refusal instead of a fetch that fails halfway.
+  exigirConexion()
+
   const method = (init.method ?? 'GET').toUpperCase()
   const modifica = method !== 'GET' && method !== 'HEAD'
 
