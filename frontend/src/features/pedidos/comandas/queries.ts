@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { mensajeDeError } from '../../../shared/lib/errores'
+import { useRefrescoPedidos } from '../enVivo/tableroEnVivo'
 import { imprimirComanda } from '../impresion/impresora'
 import { getComanda } from '../pedidosApi'
 import {
@@ -24,15 +25,19 @@ export const clavesComandas = {
   noche: [...PEDIDOS, 'comandas', 'noche'] as const,
 }
 
-/** Refresh period of the counter screen: orders arrive from the order screen (and later the bot). */
+/**
+ * Refresh period of the counter screen while the live stream is down: orders arrive from the order
+ * screen (and later the bot). While it is up, each change refetches at once and this slows down (S2).
+ */
 export const REFRESCO_MS = 10_000
 
 export function usePedidosDeLaNoche() {
+  const refetchInterval = useRefrescoPedidos(REFRESCO_MS)
   return useQuery({
     queryKey: clavesComandas.noche,
     queryFn: listarPedidosDeLaNoche,
     staleTime: 0,
-    refetchInterval: REFRESCO_MS,
+    refetchInterval,
   })
 }
 

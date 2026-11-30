@@ -77,6 +77,7 @@ export function migas(pathname: string): string[] {
   if (pathname.startsWith('/finanzas/equilibrio')) return ['Gestión', 'Finanzas', 'Equilibrio']
   if (pathname.startsWith('/finanzas')) return ['Gestión', 'Finanzas', 'Cierre de caja']
   if (pathname.startsWith('/configuracion/costos-fijos')) return ['Configuración', 'Costos fijos']
+  if (pathname.startsWith('/configuracion/pedidos')) return ['Configuración', 'Pedidos']
   if (pathname.startsWith('/configuracion')) return ['Configuración', 'Negocio']
   if (pathname.startsWith('/productos')) return ['Gestión', 'Productos']
   return ['Inicio']

@@ -1,4 +1,6 @@
+import { useQueryClient } from '@tanstack/react-query'
 import { useState, type ReactNode } from 'react'
+import { enLinea } from '../../../api/conexion'
 import { cn } from '../../../shared/lib/cn'
 import { mensajeDeError } from '../../../shared/lib/errores'
 import { Alert } from '../../../shared/ui/Alert'
@@ -8,6 +10,7 @@ import { IconoCancelar, IconoCobrar, IconoIzquierda, IconoReactivar, IconoReimpr
 import { Tooltip } from '../../../shared/ui/Tooltip'
 import type { PedidoVista } from './comandasApi'
 import { tituloPedido } from './comandasVista'
+import { encolarMovimiento, hayQueEncolar, MENSAJE_PRIMERA_IMPRESION } from './movimientosPendientes'
 import { useAccionPedido, type AccionPedido } from './queries'
 import { COLUMNAS, columnaDe, estadoAnterior } from './tableroVista'
 
@@ -62,10 +65,13 @@ function AccionIcono(props: {
  * when it was already printed and went back: no second print), "Está listo" in preparation,
  * "Entregado" only from Para retirar / En camino (S13 c, L16, L17). Dragging the card to the next
  * column does the same. "Volver a …" (one column back, S2), Cobrar (or Anular cobro), Reimprimir and
- * Cancelar are icon buttons.
+ * Cancelar are icon buttons. Offline, the state moves are queued and sent when the connection
+ * returns (S5); the first "Imprimir" is not (it says why), and the rest stays refused (S4).
  */
 export function AccionesPedido({ pedido, onImprimir }: Props) {
   const accion = useAccionPedido(pedido.id)
+  const queryClient = useQueryClient()
+  const [aviso, setAviso] = useState<string | null>(null)
   const [eligiendoMedio, setEligiendoMedio] = useState(false)
   const [confirmandoCancelar, setConfirmandoCancelar] = useState(false)
 
@@ -74,7 +80,22 @@ export function AccionesPedido({ pedido, onImprimir }: Props) {
   const ocupado = accion.isPending
 
   function hacer(a: AccionPedido, despues?: () => void) {
+    setAviso(null)
+    const esMovimiento = a.tipo === 'listo' || a.tipo === 'retirado' || a.tipo === 'volver' || a.tipo === 'preparar'
+    if (esMovimiento && hayQueEncolar()) {
+      accion.reset()
+      encolarMovimiento(pedido, [a.tipo], queryClient)
+      return despues?.()
+    }
     accion.mutate(a, { onSuccess: () => despues?.() })
+  }
+
+  function imprimir(imprimirAhora: (pedidoId: number) => void) {
+    accion.reset()
+    if (enLinea()) {
+      setAviso(null)
+      imprimirAhora(pedido.id)
+    } else setAviso(MENSAJE_PRIMERA_IMPRESION)
   }
 
   if (estado === 'CANCELADO') return null
@@ -84,7 +105,7 @@ export function AccionesPedido({ pedido, onImprimir }: Props) {
       ? pedido.impresoEn
         ? { texto: 'A preparación', hacer: () => hacer({ tipo: 'preparar' }) }
         : onImprimir
-          ? { texto: 'Imprimir', hacer: () => onImprimir(pedido.id) }
+          ? { texto: 'Imprimir', hacer: () => imprimir(onImprimir) }
           : null
       : estado === 'EN_PREPARACION' || estado === 'EN_CAMINO'
         ? { texto: 'Está listo', hacer: () => hacer({ tipo: 'listo' }) }
@@ -198,6 +219,7 @@ export function AccionesPedido({ pedido, onImprimir }: Props) {
           Guardando…
         </p>
       )}
+      {aviso && <Alert className="text-sm">{aviso}</Alert>}
       {accion.isError && !confirmandoCancelar && <Alert className="text-sm">{mensajeDeError(accion.error)}</Alert>}
 
       {confirmandoCancelar && (

@@ -20,6 +20,7 @@ import { CostosFijosPage } from '../features/finanzas/CostosFijosPage'
 import { EquilibrioPage } from '../features/finanzas/EquilibrioPage'
 import { CambiarMontoDialogo, CostoFijoDetalleDialogo } from '../features/finanzas/MontoDialogos'
 import { NegocioPage } from '../features/configuracion/NegocioPage'
+import { PedidosConfigPage } from '../features/configuracion/PedidosConfigPage'
 import { HomePage } from '../features/inicio/HomePage'
 import { AreaImpresion } from '../features/pedidos/impresion/AreaImpresion'
 import { AvisosRechazo } from '../features/pedidos/impresion/AvisosRechazo'
@@ -144,8 +145,9 @@ export function AppRoutes({ usuario, onLogout }: Props) {
           <Route path="finanzas" element={<Redirigir a="/finanzas/cierre" />} />
           <Route path="finanzas/cierre" element={<CierreCajaPage />} />
           <Route path="finanzas/equilibrio" element={<EquilibrioPage />} />
-          {/* Configuración (S9): Negocio, and Costos fijos with its dialogs. */}
+          {/* Configuración (S9): Negocio, Pedidos (this device's sound reminder, S3), and Costos fijos with its dialogs. */}
           <Route path="configuracion" element={<NegocioPage />} />
+          <Route path="configuracion/pedidos" element={<PedidosConfigPage />} />
           <Route path="configuracion/costos-fijos" element={<CostosFijosPage />}>
             <Route path="nuevo" element={<NuevoCostoFijoDialogo />} />
             <Route path=":id" element={<CostoFijoDetalleDialogo />} />

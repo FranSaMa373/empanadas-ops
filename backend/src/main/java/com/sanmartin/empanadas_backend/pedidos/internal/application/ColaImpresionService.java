@@ -1,5 +1,6 @@
 package com.sanmartin.empanadas_backend.pedidos.internal.application;
 
+import com.sanmartin.empanadas_backend.pedidos.PedidoCambiado;
 import com.sanmartin.empanadas_backend.pedidos.internal.application.query.ComandaImpresion;
 import com.sanmartin.empanadas_backend.pedidos.internal.application.query.PedidoVista;
 import com.sanmartin.empanadas_backend.pedidos.internal.domain.DiaDeNegocio;
@@ -12,6 +13,7 @@ import com.sanmartin.empanadas_backend.stock.ResultadoPedidoStock;
 import com.sanmartin.empanadas_backend.stock.StockDePedidos;
 import jakarta.validation.constraints.NotNull;
 import lombok.RequiredArgsConstructor;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.validation.annotation.Validated;
@@ -33,6 +35,7 @@ public class ColaImpresionService {
     private final RecetasProductos productos;
     private final StockDePedidos stock;
     private final Clock clock;
+    private final ApplicationEventPublisher eventos;
 
     /**
      * Today's orders in TOMADO never printed, oldest first, with the full grid. The counter app prints
@@ -60,18 +63,24 @@ public class ColaImpresionService {
      * only on the first print of an order taken before that rule (no PEDIDO movement yet) the
      * idempotent discount runs here, with the order row locked, and its warnings are stored.
      * Reprinting, also of an order that went back to TOMADO, never moves stock nor the state and
-     * answers the stored warnings. 409 when cancelled.
+     * answers the stored warnings. 409 when cancelled. Only the first print publishes
+     * {@link PedidoCambiado.Tipo#IMPRESO} (S2): a reprint changed nothing.
      */
     @Transactional
-    public PedidoVista marcarImpreso(@NotNull Long id, @NotNull Long usuarioId) {
+    public PedidoVista marcarImpreso(@NotNull Long id, @NotNull Long usuarioId, String origen) {
         Pedido p = pedidos.lockById(id).orElseThrow(() -> PedidosService.noExiste(id));
-        if (p.marcarImpreso(clock.instant())) {
+        boolean primeraVez = p.marcarImpreso(clock.instant());
+        if (primeraVez) {
             ResultadoPedidoStock r = stock.descontarPedido(p.getId(), p.getNumeroDelDia(),
                     PedidosService.cantidadesStock(p), usuarioId);
             if (!r.yaDescontado()) {
                 p.registrarAvisosStock(r.avisos());
             }
         }
-        return PedidosVistas.vista(pedidos.saveAndFlush(p));
+        Pedido guardado = pedidos.saveAndFlush(p);
+        if (primeraVez) {
+            eventos.publishEvent(PedidosService.cambio(PedidoCambiado.Tipo.IMPRESO, guardado, origen));
+        }
+        return PedidosVistas.vista(guardado);
     }
 }

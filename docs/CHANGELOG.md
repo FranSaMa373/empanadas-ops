@@ -5,6 +5,23 @@ Las entradas más nuevas van arriba.
 
 ---
 
+## [0.2.0-alpha.1] - 2026-11-30
+
+Cierra R1: la cocina en tiempo real, el uso sin conexión y un deploy gratis para la etapa de prueba.
+
+### Qué trae
+
+- **Tablero en vivo:** el kanban, Comandas y la cola de impresión se actualizan solos cuando otra pestaña o equipo cambia un pedido (SSE en `GET /api/pedidos/eventos`, módulo `tablero`). Con la conexión en vivo arriba, el chequeo periódico baja a cada 30 segundos.
+- **Sonido:** suena al entrar un pedido tomado en otra pestaña o equipo y antes de la hora de retiro (15 minutos por defecto, se cambia por equipo en Configuración › Pedidos; un pedido tomado dentro de esa ventana no avisa). Se puede silenciar y pide "Activar sonido" hasta el primer toque.
+- **Sin conexión:** se sigue viendo lo cargado y se puede pasar de una pestaña a otra, con el aviso "Sin conexión, datos de HH:MM"; la app abre aunque se recargue sin internet. Lo único que se puede hacer es mover pedidos de estado: quedan como "N cambios por enviar" y se mandan en orden al volver (con la misma clave de idempotencia si se reintenta). Pasar un pedido a En preparación por primera vez imprime la comanda y necesita conexión.
+
+### Deploy
+
+- **Deploy gratis (etapa de prueba):** frontend en Vercel (reenvía `/api` al backend, así el navegador ve un solo origen), backend en Render gratis (Docker, `render.yaml`, JVM ajustada a 512 MB) y Postgres en Neon. El arranque en frío tarda unos minutos. Guía en [deploy.md](deploy.md); el VPS con Docker Compose y Caddy sigue disponible para después.
+- **Versión** `0.2.0-alpha.1` en el `pom.xml` y el `package.json`.
+
+---
+
 ## [0.1.0-alpha.1] - 2026-11-26
 
 Primer release alpha, para empezar a probarlo en el local con el sistema en internet. Junta todo lo de R1 que está en las entradas de abajo, más lo necesario para publicarlo.

@@ -390,3 +390,19 @@ export const IconoEncendido = (p: P) => (
     <path d="M6.5 6.8a7.5 7.5 0 1 0 11 0" />
   </Icono>
 )
+
+/** A speaker with sound waves: the alert sounds are on. */
+export const IconoSonido = (p: P) => (
+  <Icono {...p}>
+    <path d="M4 9.5h3l4.5-4v13L7 14.5H4a.5.5 0 0 1-.5-.5v-4a.5.5 0 0 1 .5-.5z" />
+    <path d="M15 9a4 4 0 0 1 0 6M17.5 6.5a7.5 7.5 0 0 1 0 11" />
+  </Icono>
+)
+
+/** A speaker crossed out: the alert sounds are muted on this device. */
+export const IconoSilencio = (p: P) => (
+  <Icono {...p}>
+    <path d="M4 9.5h3l4.5-4v13L7 14.5H4a.5.5 0 0 1-.5-.5v-4a.5.5 0 0 1 .5-.5z" />
+    <path d="m15.5 9.5 5 5M20.5 9.5l-5 5" />
+  </Icono>
+)
