@@ -3,6 +3,7 @@ package com.sanmartin.empanadas_backend.tablero;
 import com.jayway.jsonpath.JsonPath;
 import com.sanmartin.empanadas_backend.TestcontainersConfiguration;
 import com.sanmartin.empanadas_backend.pedidos.PedidoCambiado;
+import com.sanmartin.empanadas_backend.tablero.ClienteTablero.Suscripcion;
 import com.sanmartin.empanadas_backend.tablero.internal.RegistroEmisores;
 import com.sanmartin.empanadas_backend.usuarios.Rol;
 import com.sanmartin.empanadas_backend.usuarios.internal.domain.Usuario;
@@ -26,11 +27,10 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
 import org.springframework.transaction.support.TransactionTemplate;
 
-import java.io.BufferedReader;
 import java.io.InputStream;
-import java.io.InputStreamReader;
+import java.net.InetSocketAddress;
+import java.net.Socket;
 import java.net.URI;
-import java.net.URLEncoder;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
@@ -39,9 +39,6 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
-import java.util.concurrent.BlockingQueue;
-import java.util.concurrent.CountDownLatch;
-import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -55,11 +52,12 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 /**
  * The live board stream (S2) over a real HTTP connection: the session comes from a real login, the
  * orders change through the API (MockMvc, same application), and the stream is read line by line.
- * The heartbeat is short here so a closed client is noticed fast; at most 2 streams per user.
+ * The heartbeat is short here so a closed client is noticed fast; at most 2 streams per user and 2 in total.
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = {
         "app.tablero.latido=200ms",
-        "app.tablero.maximo-por-usuario=2"})
+        "app.tablero.maximo-por-usuario=2",
+        "app.tablero.maximo-total=2"})
 @AutoConfigureMockMvc
 @Import(TestcontainersConfiguration.class)
 class EventosTableroApiTest {
@@ -67,8 +65,8 @@ class EventosTableroApiTest {
     static final String DUENIO_EMAIL = "duenio@tablero.test";
     static final String EMPLEADO_EMAIL = "empleado@tablero.test";
     static final String PASSWORD = "una-clave-de-prueba";
-    static final String EVENTOS = "/api/pedidos/eventos";
-    static final Duration ESPERA = Duration.ofSeconds(5);
+    static final String EVENTOS = ClienteTablero.EVENTOS;
+    static final Duration ESPERA = ClienteTablero.ESPERA;
 
     @LocalServerPort int puerto;
     @Autowired MockMvc mvc;
@@ -245,12 +243,93 @@ class EventosTableroApiTest {
         Suscripcion otra = suscribir(EMPLEADO_EMAIL);
         Suscripcion nueva = suscribir(EMPLEADO_EMAIL);
 
-        assertThat(vieja.fin.await(ESPERA.toMillis(), TimeUnit.MILLISECONDS)).as("oldest stream ended").isTrue();
+        assertThat(vieja.termino()).as("oldest stream ended").isTrue();
         assertThat(registro.conectados()).isEqualTo(2);
         long id = leer(enviar(duenio, post("/api/pedidos"), pedidoMostrador(), null)
                 .andExpect(status().isCreated()), "$.id");
         assertThat(otra.siguienteEvento()).contains("\"pedidoId\":" + id);
         assertThat(nueva.siguienteEvento()).contains("\"pedidoId\":" + id);
+    }
+
+    @Test
+    void pasado_el_total_responde_503_con_problem_detail_y_al_cerrarse_uno_se_puede_abrir_otro() throws Exception {
+        Suscripcion primera = suscribir(DUENIO_EMAIL);
+        Suscripcion segunda = suscribir(EMPLEADO_EMAIL);
+
+        HttpResponse<InputStream> tercera = cliente().abrir(cliente().iniciarSesion(DUENIO_EMAIL, PASSWORD));
+        assertThat(tercera.statusCode()).isEqualTo(503);
+        assertThat(tercera.headers().firstValue("Content-Type")).hasValueSatisfying(
+                v -> assertThat(v).startsWith("application/problem+json"));
+        String cuerpo;
+        try (InputStream in = tercera.body()) {
+            cuerpo = new String(in.readAllBytes(), StandardCharsets.UTF_8);
+        }
+        assertThat(cuerpo).contains("\"status\":503")
+                .contains("Demasiadas pantallas conectadas; se actualiza cada unos segundos");
+        assertThat(registro.conectados()).isEqualTo(2);
+        // The two open ones are untouched.
+        long id = leer(enviar(duenio, post("/api/pedidos"), pedidoMostrador(), null)
+                .andExpect(status().isCreated()), "$.id");
+        assertThat(primera.siguienteEvento()).contains("\"pedidoId\":" + id);
+        assertThat(segunda.siguienteEvento()).contains("\"pedidoId\":" + id);
+
+        primera.close();
+        await().atMost(ESPERA).until(() -> registro.conectados() == 1);
+        Suscripcion otra = suscribir(DUENIO_EMAIL);
+        assertThat(otra.respuesta.statusCode()).isEqualTo(200);
+        assertThat(registro.conectados()).isEqualTo(2);
+    }
+
+    @Test
+    void cerrar_sesion_cierra_los_streams_de_ese_usuario_y_no_los_de_otro() throws Exception {
+        Suscripcion suya = suscribir(EMPLEADO_EMAIL);
+        Suscripcion otra = suscribir(DUENIO_EMAIL);
+        assertThat(registro.conectados(EMPLEADO_EMAIL)).isEqualTo(1);
+
+        assertThat(cliente().cerrarSesion(suya.sesion)).isEqualTo(204);
+
+        await().atMost(ESPERA).until(() -> registro.conectados(EMPLEADO_EMAIL) == 0);
+        assertThat(suya.termino()).as("the logged-out stream ended").isTrue();
+        assertThat(registro.conectados()).isEqualTo(1);
+        long id = leer(enviar(duenio, post("/api/pedidos"), pedidoMostrador(), null)
+                .andExpect(status().isCreated()), "$.id");
+        assertThat(otra.siguienteEvento()).contains("\"pedidoId\":" + id);
+        // Its session is gone: reconnecting is a 401.
+        assertThat(cliente().abrir(suya.sesion).statusCode()).isEqualTo(401);
+    }
+
+    @Test
+    void un_cliente_que_no_lee_no_demora_a_los_demas_y_se_cierra_solo() throws Exception {
+        ClienteTablero.Sesion sesionLenta = cliente().iniciarSesion(EMPLEADO_EMAIL, PASSWORD);
+        try (Socket lento = new Socket()) {
+            // A tiny receive window and nobody reading: the server's writes to it block soon.
+            lento.setReceiveBufferSize(1024);
+            lento.connect(new InetSocketAddress("localhost", puerto));
+            lento.getOutputStream().write(("GET " + EVENTOS + " HTTP/1.1\r\nHost: localhost:" + puerto
+                    + "\r\nAccept: text/event-stream\r\nCookie: SESSION=" + sesionLenta.cookie() + "\r\n\r\n")
+                    .getBytes(StandardCharsets.US_ASCII));
+            lento.getOutputStream().flush();
+            await().atMost(ESPERA).until(() -> registro.conectados(EMPLEADO_EMAIL) == 1);
+            Suscripcion normal = suscribir(DUENIO_EMAIL);
+
+            // 200 big events (~64 KB each, ~13 MB): far more than the socket buffers of the slow one hold.
+            String relleno = "x".repeat(64 * 1024);
+            int total = 200;
+            long desde = System.nanoTime();
+            transacciones.executeWithoutResult(tx -> {
+                for (int i = 1; i <= total; i++) {
+                    eventos.publishEvent(new PedidoCambiado(PedidoCambiado.Tipo.TOMADO, (long) i, i, "TOMADO", relleno));
+                }
+            });
+
+            for (int i = 1; i <= total; i++) {
+                assertThat(normal.siguienteEvento()).as("event %d", i).contains("\"pedidoId\":" + i + ",");
+            }
+            assertThat(Duration.ofNanos(System.nanoTime() - desde)).isLessThan(ESPERA);
+            // The slow one was closed and left the registry; the normal one stays.
+            await().atMost(ESPERA).until(() -> registro.conectados(EMPLEADO_EMAIL) == 0);
+            assertThat(registro.conectados(DUENIO_EMAIL)).isEqualTo(1);
+        }
     }
 
     // ---------- helpers ----------
@@ -320,95 +399,13 @@ class EventosTableroApiTest {
         };
     }
 
-    /** Logs in over HTTP and opens the stream with that session; returns once the first frame arrived. */
     Suscripcion suscribir(String email) throws Exception {
-        HttpClient http = HttpClient.newHttpClient();
-        HttpResponse<String> csrf = http.send(HttpRequest.newBuilder(uri("/api/auth/csrf")).GET().build(),
-                HttpResponse.BodyHandlers.ofString());
-        String xsrf = cookie(csrf, "XSRF-TOKEN");
-        String form = "email=" + URLEncoder.encode(email, StandardCharsets.UTF_8) + "&password=" + PASSWORD;
-        HttpResponse<String> login = http.send(HttpRequest.newBuilder(uri("/api/auth/login"))
-                .header("Content-Type", "application/x-www-form-urlencoded")
-                .header("Cookie", "XSRF-TOKEN=" + xsrf).header("X-XSRF-TOKEN", xsrf)
-                .POST(HttpRequest.BodyPublishers.ofString(form)).build(), HttpResponse.BodyHandlers.ofString());
-        assertThat(login.statusCode()).as("login").isEqualTo(204);
-        String sesion = cookie(login, "SESSION");
-
-        HttpResponse<InputStream> r = http.send(HttpRequest.newBuilder(uri(EVENTOS))
-                .header("Accept", "text/event-stream").header("Cookie", "SESSION=" + sesion).GET().build(),
-                HttpResponse.BodyHandlers.ofInputStream());
-        Suscripcion s = new Suscripcion(http, r);
+        Suscripcion s = cliente().suscribir(email, PASSWORD);
         abiertas.add(s);
         return s;
     }
 
-    static String cookie(HttpResponse<?> r, String nombre) {
-        return r.headers().allValues("Set-Cookie").stream()
-                .filter(c -> c.startsWith(nombre + "="))
-                .map(c -> c.substring(nombre.length() + 1, c.contains(";") ? c.indexOf(';') : c.length()))
-                .findFirst().orElseThrow(() -> new AssertionError("no cookie " + nombre));
-    }
-
-    /** One open stream: a thread splits it into frames; comments (heartbeats) and events are kept apart. */
-    static final class Suscripcion implements AutoCloseable {
-
-        final HttpClient http;
-        final HttpResponse<InputStream> respuesta;
-        final String primero;
-        final BlockingQueue<String> eventos = new LinkedBlockingQueue<>();
-        final CountDownLatch latido = new CountDownLatch(1);
-        final CountDownLatch fin = new CountDownLatch(1);
-        private final BlockingQueue<String> primeros = new LinkedBlockingQueue<>();
-
-        Suscripcion(HttpClient http, HttpResponse<InputStream> respuesta) throws InterruptedException {
-            this.http = http;
-            this.respuesta = respuesta;
-            Thread lector = Thread.ofVirtual().start(this::leer);
-            String inicial = respuesta.statusCode() == 200 ? primeros.poll(ESPERA.toMillis(), TimeUnit.MILLISECONDS) : null;
-            if (respuesta.statusCode() == 200 && inicial == null) {
-                lector.interrupt();
-                throw new AssertionError("the stream sent nothing");
-            }
-            this.primero = inicial;
-        }
-
-        private void leer() {
-            try (BufferedReader in = new BufferedReader(new InputStreamReader(respuesta.body(), StandardCharsets.UTF_8))) {
-                StringBuilder marco = new StringBuilder();
-                boolean primerMarco = true;
-                for (String linea = in.readLine(); linea != null; linea = in.readLine()) {
-                    if (!linea.isEmpty()) {
-                        marco.append(marco.isEmpty() ? "" : "\n").append(linea);
-                        continue;
-                    }
-                    String texto = marco.toString();
-                    marco.setLength(0);
-                    if (primerMarco) {
-                        primerMarco = false;
-                        primeros.add(texto);
-                    } else if (texto.equals(":latido")) {
-                        latido.countDown();
-                    } else {
-                        eventos.add(texto);
-                    }
-                }
-            } catch (Exception ignored) {
-                // closed by the test
-            } finally {
-                fin.countDown();
-            }
-        }
-
-        String siguienteEvento() throws InterruptedException {
-            String e = eventos.poll(ESPERA.toMillis(), TimeUnit.MILLISECONDS);
-            assertThat(e).as("an event within %s", ESPERA).isNotNull();
-            return e;
-        }
-
-        /** The client goes away: its connections are dropped. */
-        @Override
-        public void close() {
-            http.shutdownNow();
-        }
+    ClienteTablero cliente() {
+        return new ClienteTablero(puerto);
     }
 }

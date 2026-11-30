@@ -10,7 +10,8 @@ import org.springframework.transaction.event.TransactionalEventListener;
  * nothing). A plain transactional listener on purpose, not {@code @ApplicationModuleListener}: a lost live
  * notification is harmless (screens refetch on reconnect and poll slowly), so it is not stored in the
  * event publication registry ({@code spring.modulith.events.registry-trigger-annotation}). It only hands
- * the event to the registry's thread, so a slow client never delays the request that made the change.
+ * the event to each stream's queue (never blocks), so a slow client never delays the request that made the
+ * change.
  */
 @Component
 @RequiredArgsConstructor
