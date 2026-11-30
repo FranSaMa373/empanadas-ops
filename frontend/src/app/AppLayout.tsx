@@ -3,7 +3,9 @@ import { NavLink, Outlet, useLocation } from 'react-router'
 import type { Me } from '../api/client'
 import { cn } from '../shared/lib/cn'
 import { IconoCerrar, IconoEngranaje, IconoMenu, IconoSalir } from '../shared/ui/icons'
+import { useAlertasPedidos } from '../features/pedidos/alertas/useAlertasPedidos'
 import { AvisoSinConexion } from './AvisoSinConexion'
+import { ControlSonido } from './ControlSonido'
 import { IrA, type Destino } from './IrA'
 import { consultaEscritorio, guardarPlegada, leerPlegada } from './menuLateral'
 import { configuracion, grupos, migas, type Enlace } from './navegacion'
@@ -97,6 +99,8 @@ export function AppLayout({ usuario, onLogout }: Props) {
   const [saliendo, setSaliendo] = useState(false)
   // Logging out needs the server (S4): offline it would leave the session open there.
   const enLinea = useEnLinea()
+  // Sound alerts for new orders and close pickups (S3), on every screen of the session.
+  useAlertasPedidos()
   const [abierto, setAbierto] = useState(false)
   const [colapsada, setColapsada] = useState(leerPlegada)
   const escritorio = useSyncExternalStore(suscribirEscritorio, esEscritorioAhora, () => true)
@@ -209,6 +213,7 @@ export function AppLayout({ usuario, onLogout }: Props) {
         </button>
         <Producto />
         <AvisoSinConexion />
+        <ControlSonido />
       </header>
 
       {/* From 1024px: a slim 48px bar with the breadcrumb and "Ir a…" (the Pedidos board's height counts on it). */}
@@ -242,6 +247,7 @@ export function AppLayout({ usuario, onLogout }: Props) {
         </nav>
         <div className="ml-auto flex items-center gap-3">
           <AvisoSinConexion />
+          <ControlSonido />
           <IrA destinos={destinos} />
         </div>
       </header>
