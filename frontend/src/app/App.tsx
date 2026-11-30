@@ -1,4 +1,5 @@
 import { LoginPage } from '../features/auth/LoginPage'
+import { useTableroEnVivo } from '../features/pedidos/enVivo/tableroEnVivo'
 import { useSesion } from '../features/auth/useSesion'
 import { Button } from '../shared/ui/Button'
 import { Cargando, Esqueleto } from '../shared/ui/Skeleton'
@@ -60,5 +61,16 @@ export default function App() {
     return <LoginPage onLogin={iniciarSesion} />
   }
 
-  return <AppRoutes usuario={estado.usuario} onLogout={cerrarSesion} />
+  return (
+    <>
+      <TableroEnVivo />
+      <AppRoutes usuario={estado.usuario} onLogout={cerrarSesion} />
+    </>
+  )
+}
+
+/** The live board's one subscription (S2): mounted only with a session, so logging out closes it. */
+function TableroEnVivo() {
+  useTableroEnVivo()
+  return null
 }

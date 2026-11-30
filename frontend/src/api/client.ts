@@ -1,5 +1,6 @@
 import { exigirConexion } from './conexion'
 import { claveDe, ENCABEZADO_IDEMPOTENCIA, olvidarClave } from './idempotencia'
+import { ENCABEZADO_ORIGEN, idDePestania, llevaOrigen } from './origen'
 import type { components } from './schema'
 
 /** Respuesta de GET /api/me, generada desde el OpenAPI del backend. */
@@ -85,6 +86,8 @@ export async function apiFetch<T>(
   if (modifica) {
     const { token, headerName } = await obtenerCsrf()
     finalHeaders.set(headerName, token)
+    // The live stream echoes it, so this tab can tell its own changes apart (./origen).
+    if (llevaOrigen(path)) finalHeaders.set(ENCABEZADO_ORIGEN, idDePestania())
   }
 
   let body: BodyInit | undefined
