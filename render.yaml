@@ -1,0 +1,38 @@
+# Render Blueprint: free test deploy of the backend (guide: docs/deploy.md,
+# "Deploy gratis (etapa de prueba): Vercel + Render + Neon").
+# Frontend on Vercel (frontend/vercel.json proxies /api and /actuator/health here),
+# Postgres on Neon free. Spec: https://render.com/docs/blueprint-spec
+services:
+  - type: web
+    # The public URL is https://<name>.onrender.com when the name is free; otherwise Render
+    # adds a suffix. Whatever it ends up being goes into frontend/vercel.json.
+    name: empanadas-backend
+    runtime: docker
+    plan: free
+    # Same AWS region as the Neon project (AWS US East 1, N. Virginia): every request hits the DB.
+    region: virginia
+    branch: main
+    autoDeployTrigger: commit
+    # Only changes under backend/ trigger a deploy; the Dockerfile builds from there.
+    rootDir: backend
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    healthCheckPath: /actuator/health
+    envVars:
+      - key: SPRING_PROFILES_ACTIVE
+        value: prod
+      # PORT is injected by Render (10000); the prod profile listens on it.
+      # JVM memory flags come from the Dockerfile defaults (fit in the 512 MB of the free plan).
+      # Secrets: asked once when the Blueprint is created, never stored in this file.
+      # DB_URL = Neon *direct* endpoint (no -pooler) in JDBC form, e.g.
+      #   jdbc:postgresql://ep-xxx-123456.us-east-1.aws.neon.tech/neondb?sslmode=require&channelBinding=require
+      - key: DB_URL
+        sync: false
+      - key: DB_USERNAME
+        sync: false
+      - key: DB_PASSWORD
+        sync: false
+      - key: BOOTSTRAP_OWNER_EMAIL
+        sync: false
+      - key: BOOTSTRAP_OWNER_PASSWORD
+        sync: false
