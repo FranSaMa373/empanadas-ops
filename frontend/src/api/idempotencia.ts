@@ -33,7 +33,7 @@ export function olvidarClave(method: string, path: string, body: string | undefi
   clavesPendientes.delete(huella(method, path, body))
 }
 
-function nuevoUuid(): string {
+export function nuevoUuid(): string {
   if (typeof crypto.randomUUID === 'function') return crypto.randomUUID()
   // Plain http on the local network is not a secure context: randomUUID is missing there,
   // getRandomValues is not. Version 4 UUID by hand.

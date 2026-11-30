@@ -23,6 +23,7 @@ import {
   type DiaJornada,
   type MedioPago,
 } from './pedidosApi'
+import { useRefrescoPedidos } from './enVivo/tableroEnVivo'
 
 const PEDIDOS = ['pedidos'] as const
 
@@ -75,13 +76,17 @@ export function useComanda(id: number) {
   return useQuery({ queryKey: clavesPedidos.comanda(id), queryFn: () => getComanda(id), enabled: Number.isInteger(id) && id > 0 })
 }
 
-/** The print queue, polled (S6). Used by useColaImpresion; prefer that hook, it also prints. */
+/**
+ * The print queue, polled (S6); slower while the live stream is up, which refetches it on every
+ * change (S2). Used by useColaImpresion; prefer that hook, it also prints.
+ */
 export function useColaImpresionQuery(activa = true, cadaMs = 5_000) {
+  const refetchInterval = useRefrescoPedidos(cadaMs)
   return useQuery({
     queryKey: clavesPedidos.cola,
     queryFn: getColaImpresion,
     enabled: activa,
-    refetchInterval: activa ? cadaMs : false,
+    refetchInterval: activa ? refetchInterval : false,
     refetchIntervalInBackground: true,
     staleTime: 0,
   })

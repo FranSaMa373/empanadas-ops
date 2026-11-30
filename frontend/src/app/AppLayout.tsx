@@ -3,10 +3,15 @@ import { NavLink, Outlet, useLocation } from 'react-router'
 import type { Me } from '../api/client'
 import { cn } from '../shared/lib/cn'
 import { IconoCerrar, IconoEngranaje, IconoMenu, IconoSalir } from '../shared/ui/icons'
+import { useAlertasPedidos } from '../features/pedidos/alertas/useAlertasPedidos'
+import { cantidadPendiente } from '../features/pedidos/comandas/movimientosPendientes'
+import { AvisoSinConexion } from './AvisoSinConexion'
+import { ControlSonido } from './ControlSonido'
 import { IrA, type Destino } from './IrA'
 import { consultaEscritorio, guardarPlegada, leerPlegada } from './menuLateral'
 import { configuracion, grupos, migas, type Enlace } from './navegacion'
 import { PistaLateral } from './PistaLateral'
+import { useEnLinea } from './useConexion'
 
 type Props = {
   usuario: Me
@@ -93,6 +98,10 @@ const esEscritorioAhora = () => window.matchMedia(consultaEscritorio).matches
 
 export function AppLayout({ usuario, onLogout }: Props) {
   const [saliendo, setSaliendo] = useState(false)
+  // Logging out needs the server (S4): offline it would leave the session open there.
+  const enLinea = useEnLinea()
+  // Sound alerts for new orders and close pickups (S3), on every screen of the session.
+  useAlertasPedidos()
   const [abierto, setAbierto] = useState(false)
   const [colapsada, setColapsada] = useState(leerPlegada)
   const escritorio = useSyncExternalStore(suscribirEscritorio, esEscritorioAhora, () => true)
@@ -171,6 +180,13 @@ export function AppLayout({ usuario, onLogout }: Props) {
   }, [modal])
 
   async function handleLogout() {
+    // Moves made offline that did not reach the server yet are dropped on logout (S5): say so first.
+    const pendientes = cantidadPendiente()
+    const aviso =
+      pendientes === 1
+        ? 'Hay 1 cambio de estado sin enviar. Si salís, se pierde. ¿Salir igual?'
+        : `Hay ${pendientes} cambios de estado sin enviar. Si salís, se pierden. ¿Salir igual?`
+    if (pendientes > 0 && !window.confirm(aviso)) return
     setSaliendo(true)
     try {
       await onLogout()
@@ -179,7 +195,7 @@ export function AppLayout({ usuario, onLogout }: Props) {
     }
   }
 
-  const nombreSalir = saliendo ? 'Saliendo…' : 'Salir'
+  const nombreSalir = saliendo ? 'Saliendo…' : enLinea ? 'Salir' : 'Salir (sin conexión, esperá a que vuelva)'
 
   return (
     <div className="min-h-dvh">
@@ -204,6 +220,8 @@ export function AppLayout({ usuario, onLogout }: Props) {
           <IconoMenu className="size-5" />
         </button>
         <Producto />
+        <AvisoSinConexion />
+        <ControlSonido />
       </header>
 
       {/* From 1024px: a slim 48px bar with the breadcrumb and "Ir a…" (the Pedidos board's height counts on it). */}
@@ -235,7 +253,9 @@ export function AppLayout({ usuario, onLogout }: Props) {
             })}
           </ol>
         </nav>
-        <div className="ml-auto">
+        <div className="ml-auto flex items-center gap-3">
+          <AvisoSinConexion />
+          <ControlSonido />
           <IrA destinos={destinos} />
         </div>
       </header>
@@ -349,7 +369,7 @@ export function AppLayout({ usuario, onLogout }: Props) {
               </PistaLateral>
             )}
             <PistaLateral texto={nombreSalir} className="inline-flex">
-              <button type="button" className={iconoBoton} aria-label={nombreSalir} onClick={handleLogout} disabled={saliendo}>
+              <button type="button" className={iconoBoton} aria-label={nombreSalir} onClick={handleLogout} disabled={saliendo || !enLinea}>
                 <IconoSalir className="size-4.5" />
               </button>
             </PistaLateral>

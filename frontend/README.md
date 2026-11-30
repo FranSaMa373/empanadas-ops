@@ -12,6 +12,9 @@ npm run preview      # servir dist/ localmente
 npm run lint         # oxlint
 npm run typecheck    # solo TypeScript
 npm run api:types    # regenerar tipos desde el backend (requiere :8080 arriba)
+npm run sin-conexion # chequeo sin conexión con Playwright (requiere npm run preview arriba)
+node scripts/tablero-en-vivo.mjs  # tablero en vivo (SSE) con Playwright, sobre dist/ (requiere npm run build)
+node scripts/alertas-sonido.mjs   # avisos sonoros con Playwright, sobre dist/ (requiere npm run build)
 ```
 
 ## Cómo se conecta con el backend
@@ -69,3 +72,45 @@ colores sueltos. Así un rediseño se hace en `index.css` y `shared/ui`.
 - **Sin `crypto.randomUUID()`:** solo existe en HTTPS o localhost, y la tablet
   abre la app por HTTP en la LAN.
 
+
+## Sin conexión (S4, S6)
+
+- **Lo cargado se guarda en `localStorage`** (`empanadas-ops:consultas`, con
+  `@tanstack/react-query-persist-client` y `@tanstack/query-async-storage-persister`,
+  versiones fijas): dura 24 h y se descarta cuando cambia la versión de
+  `package.json` (buster). Si cambia la forma de una respuesta, subí la versión.
+  No se guardan la cola de impresión (reimprimiría), los datos de la toma ni la
+  cotización. Salir o un 401 de `/api/me` borran todo lo guardado.
+- **Sin conexión** las consultas quedan en pausa con sus datos (sin pantallas de
+  error), arriba aparece "Sin conexión, datos de HH:MM" y `apiFetch` rechaza todo
+  pedido con un mensaje claro (`src/api/conexion.ts`): no se envía nada. Al volver,
+  la pastilla se va y se vuelve a pedir. Abrir la app sin conexión usa el último
+  usuario guardado y se confirma con el servidor apenas vuelve.
+- **Service worker** (`sw/sw.js`, lo arma un plugin en `vite.config.ts` solo en
+  `vite build`): guarda `index.html` y los archivos del build para abrir la app
+  sin conexión; nunca toca `/api`. Las páginas van primero a la red, y una versión
+  nueva toma el control al instante. No es instalable: no hay manifest. En
+  `npm run dev` no se registra.
+
+## Tablero en vivo y sonido (S2, S3)
+
+- **Una sola suscripción** (`features/pedidos/enVivo/tableroEnVivo.ts`, montada en
+  `App.tsx` con sesión): `EventSource` a `/api/pedidos/eventos` (mismo origen, con
+  la cookie). Cada evento invalida todo `pedidos` (cola de impresión incluida),
+  agrupando ráfagas en una sola recarga; al (re)conectar vuelve a pedir una vez,
+  porque SSE no es la fuente de verdad. Sin conexión o al salir se cierra; al
+  volver se abre. Si el navegador deja de reintentar (401, 503), reintenta con
+  espera creciente hasta 60 s.
+- **Polling de respaldo:** con el stream arriba, el tablero y la cola de impresión
+  bajan a 30 s (`useRefrescoPedidos`); caído más de 6 s, vuelven a 10 s y 5 s.
+- **`X-Origen`:** cada cambio a `/api/pedidos` lleva el id de la pestaña
+  (`src/api/origen.ts`, en `sessionStorage`); el evento lo devuelve y así un pedido
+  tomado acá no suena acá.
+- **Sonido** (`features/pedidos/alertas/`, con Web Audio, sin archivos): pedido
+  nuevo de otra pestaña o equipo, y retiro cerca (N minutos antes de `retiraA`,
+  15 por defecto, pedido Pendiente o En preparación, una vez por pedido y día en
+  este equipo). Nunca suena por datos restaurados sin conexión. El silencio y los
+  minutos (Configuración › Pedidos, 5–60) se guardan en `localStorage` de este
+  equipo. Hasta el primer toque el navegador bloquea el audio: arriba aparece
+  "Activar sonido". Cada sonido emite `empanadas:sonido` en `window` (lo usan los
+  chequeos). `avisarPedidoPorConfirmar` queda listo para los pedidos del bot (R3).

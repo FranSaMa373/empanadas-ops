@@ -11,6 +11,8 @@ type Props = {
    * 'fin': always the right edge, for controls at the end of a line.
    */
   alinear?: 'auto' | 'fin'
+  /** 'abajo' for controls at the top of the screen (the shell's top bar), where above is cut off. */
+  lado?: 'arriba' | 'abajo'
   children: ReactNode
 }
 
@@ -19,7 +21,7 @@ type Props = {
  * focus. It repeats the control's accessible name, so it is hidden from
  * assistive tech. Esc dismisses it; the pointer can move over it (WCAG 1.4.13).
  */
-export function Tooltip({ texto, alinear = 'auto', children }: Props) {
+export function Tooltip({ texto, alinear = 'auto', lado = 'arriba', children }: Props) {
   const [oculto, setOculto] = useState(false)
 
   return (
@@ -37,7 +39,8 @@ export function Tooltip({ texto, alinear = 'auto', children }: Props) {
         className={cn(
           // w-max keeps short hints on one line; the max width wraps long ones instead of
           // pushing the page sideways on a phone (an invisible hint still counts for scroll width).
-          'absolute bottom-full z-10 mb-1.5 w-max max-w-[min(18rem,calc(100vw-2rem))] rounded-control bg-ink px-2 py-1 text-xs font-semibold text-white shadow-popover',
+          'absolute z-10 w-max max-w-[min(18rem,calc(100vw-2rem))] rounded-control bg-ink px-2 py-1 text-xs font-semibold text-white shadow-popover',
+          lado === 'abajo' ? 'top-full mt-1.5' : 'bottom-full mb-1.5',
           alinear === 'fin' ? 'right-0' : 'left-0 sm:right-0 sm:left-auto',
           'invisible opacity-0 transition-opacity duration-150',
           'group-hover:visible group-hover:opacity-100 group-has-focus-visible:visible group-has-focus-visible:opacity-100',

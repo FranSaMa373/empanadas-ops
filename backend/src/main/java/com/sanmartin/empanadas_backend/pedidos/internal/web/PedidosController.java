@@ -28,7 +28,9 @@ import java.util.List;
 /**
  * Orders of the counter. Staff and owner (D5) take, print, move and charge them; the week's opening hours
  * ({@code /configuracion}) and the cash close ({@code /cierre}) are owner only (SecurityConfig).
- * Bodies are validated by the services, so their messages reach the screen.
+ * Bodies are validated by the services, so their messages reach the screen. Every change takes an optional
+ * {@code X-Origen} header (the client's tab id, {@link Origen}) that the live events echo; the stream of those
+ * events is {@code GET /api/pedidos/eventos}, in {@code tablero}.
  */
 @RestController
 @RequestMapping("/api/pedidos")
@@ -60,9 +62,9 @@ public class PedidosController {
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     @Idempotente
-    public PedidoVista crear(@RequestBody CrearPedidoRequest request) {
+    public PedidoVista crear(@RequestBody CrearPedidoRequest request, @RequestHeader(name = Origen.HEADER, required = false) String origen) {
         return service.tomar(lineas(request.lineas()), request.retiraA(), request.nombre(), request.telefono(),
-                request.usarCombos(), usuarioId());
+                request.usarCombos(), usuarioId(), Origen.de(origen));
     }
 
     // ---------- reading ----------
@@ -98,52 +100,53 @@ public class PedidosController {
      */
     @PostMapping("/{id}/impreso")
     @Idempotente
-    public PedidoVista impreso(@PathVariable Long id) {
-        return cola.marcarImpreso(id, usuarioId());
+    public PedidoVista impreso(@PathVariable Long id, @RequestHeader(name = Origen.HEADER, required = false) String origen) {
+        return cola.marcarImpreso(id, usuarioId(), Origen.de(origen));
     }
 
     @PostMapping("/{id}/listo")
     @Idempotente
-    public PedidoVista listo(@PathVariable Long id) {
-        return service.listo(id);
+    public PedidoVista listo(@PathVariable Long id, @RequestHeader(name = Origen.HEADER, required = false) String origen) {
+        return service.listo(id, Origen.de(origen));
     }
 
     /** One column back (S2): Para retirar/En camino → En preparación → Pendiente; 409 from Retirado or Cancelado. */
     @PostMapping("/{id}/volver")
     @Idempotente
-    public PedidoVista volver(@PathVariable Long id) {
-        return service.volver(id);
+    public PedidoVista volver(@PathVariable Long id, @RequestHeader(name = Origen.HEADER, required = false) String origen) {
+        return service.volver(id, Origen.de(origen));
     }
 
     /** Pendiente → En preparación without printing, only for an order already printed (S2); 409 otherwise. */
     @PostMapping("/{id}/preparar")
     @Idempotente
-    public PedidoVista preparar(@PathVariable Long id) {
-        return service.preparar(id);
+    public PedidoVista preparar(@PathVariable Long id, @RequestHeader(name = Origen.HEADER, required = false) String origen) {
+        return service.preparar(id, Origen.de(origen));
     }
 
     @PostMapping("/{id}/retirado")
     @Idempotente
-    public PedidoVista retirado(@PathVariable Long id) {
-        return service.retirado(id);
+    public PedidoVista retirado(@PathVariable Long id, @RequestHeader(name = Origen.HEADER, required = false) String origen) {
+        return service.retirado(id, Origen.de(origen));
     }
 
     @PostMapping("/{id}/cobrar")
     @Idempotente
-    public PedidoVista cobrar(@PathVariable Long id, @RequestBody CobrarPedidoRequest request) {
-        return service.cobrar(id, request.medio());
+    public PedidoVista cobrar(@PathVariable Long id, @RequestBody CobrarPedidoRequest request,
+                              @RequestHeader(name = Origen.HEADER, required = false) String origen) {
+        return service.cobrar(id, request.medio(), Origen.de(origen));
     }
 
     @PostMapping("/{id}/anular-cobro")
     @Idempotente
-    public PedidoVista anularCobro(@PathVariable Long id) {
-        return service.anularCobro(id);
+    public PedidoVista anularCobro(@PathVariable Long id, @RequestHeader(name = Origen.HEADER, required = false) String origen) {
+        return service.anularCobro(id, Origen.de(origen));
     }
 
     @PostMapping("/{id}/cancelar")
     @Idempotente
-    public PedidoVista cancelar(@PathVariable Long id) {
-        return service.cancelar(id, usuarioId());
+    public PedidoVista cancelar(@PathVariable Long id, @RequestHeader(name = Origen.HEADER, required = false) String origen) {
+        return service.cancelar(id, usuarioId(), Origen.de(origen));
     }
 
     // ---------- the week's opening hours (owner, S15) ----------
