@@ -7,8 +7,8 @@
 //   npm run sin-conexion                      # BASE_URL=... to use another origin
 //
 // It loads Pedidos and Tarifas online, goes offline and checks: the "Sin conexión, datos de HH:MM"
-// pill, moving between tabs with the saved data and no error, a refused action with its message and
-// no request sent, a reload offline that still opens the app with the data, and that coming back
+// pill, moving between tabs with the saved data and no error, a refused action (Cobrar; board state
+// moves are queued instead, see scripts/movimientos-sin-conexion.mjs) with its message and no request sent, a reload offline that still opens the app with the data, and that coming back
 // online hides the pill and refetches. Read-only, writes nothing to disk. Exit code 1 on a failure.
 import { chromium } from '@playwright/test'
 
@@ -98,12 +98,13 @@ try {
   await tarjeta.waitFor({ timeout: 5_000 })
   revisar(await errorCarga.count() === 0, 'offline: Pedidos from the saved data, no error')
 
-  // 3. An action is refused with the message, nothing is sent, the card stays where it was.
+  // 3. An action other than a board move is refused with the message, nothing is sent, the card stays as it was.
   const antes = llamadas.modifica.length
   await tarjeta.locator('button[aria-expanded]').first().click()
-  await tarjeta.locator('[data-accion-principal]').click()
+  await tarjeta.getByRole('button', { name: /^Cobrar/ }).click()
+  await tarjeta.getByRole('button', { name: 'Efectivo' }).click()
   await pagina.getByText(MENSAJE).first().waitFor({ timeout: 5_000 })
-  revisar(llamadas.modifica.length === antes && (await tarjeta.getAttribute('data-estado')) === 'EN_PREPARACION', `refused action sent nothing, card still En preparación (${llamadas.modifica.length - antes} requests)`)
+  revisar(llamadas.modifica.length === antes && (await tarjeta.getAttribute('data-estado')) === 'EN_PREPARACION', `refused Cobrar sent nothing, card still En preparación (${llamadas.modifica.length - antes} requests)`)
   revisar(await pagina.getByText(MENSAJE).first().isVisible(), 'refused action shows the message')
   revisar(await pagina.getByRole('button', { name: /Salir/ }).first().isDisabled(), 'Salir is disabled offline')
 

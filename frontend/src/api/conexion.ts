@@ -32,8 +32,9 @@ export function esFallaDeRed(error: unknown): boolean {
  * request hangs. Queries never get here offline (networkMode 'online' pauses them on the cache);
  * mutations do (networkMode 'always'), and fail at once with MENSAJE_SIN_CONEXION.
  *
- * S5 seam: queueing kanban state moves offline belongs in front of this guard (in useMoverPedido /
- * useAccionPedido), not inside it — this function stays a plain refusal for everything else.
+ * S5: kanban state moves made offline never get here: the board queues them in front of this guard
+ * (features/pedidos/comandas/movimientosPendientes) and sends them once back online. This function
+ * stays a plain refusal for everything else.
  */
 export function exigirConexion(): void {
   if (!enLinea()) throw new SinConexionError()

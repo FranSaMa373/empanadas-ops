@@ -10,6 +10,7 @@ import { ErrorState } from '../../../shared/ui/ErrorState'
 import { Cargando, Esqueleto } from '../../../shared/ui/Skeleton'
 import { IconoMas } from '../../../shared/ui/icons'
 import { AvisoImpreso } from './AvisoImpreso'
+import { conMovimientosPendientes, useMovimientosPendientes } from './movimientosPendientes'
 import { usePedidosDeLaNoche } from './queries'
 import { resumenNoche } from './tableroVista'
 import { TableroPedidos } from './TableroPedidos'
@@ -50,7 +51,8 @@ export function ComandasPage({ onReimprimir }: Props) {
   const pedidos = usePedidosDeLaNoche()
   const idCancelados = useId()
   const [conCancelados, setConCancelados] = useState(false)
-  const todos = pedidos.data ?? []
+  // Moves made offline and not sent yet already show where they go (S5).
+  const todos = conMovimientosPendientes(pedidos.data ?? [], useMovimientosPendientes())
   const cancelados = todos.filter((p) => p.estado === 'CANCELADO').length
   const resumen = resumenNoche(todos)
 

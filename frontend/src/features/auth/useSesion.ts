@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { ApiError, type Me } from '../../api/client'
 import { esFallaDeRed, SinConexionError } from '../../api/conexion'
 import { CLAVE_SESION, olvidarDatosGuardados } from '../../app/persistencia'
+import { vaciarMovimientos } from '../pedidos/comandas/movimientosPendientes'
 import { login, logout, me } from './authApi'
 
 type Estado =
@@ -25,6 +26,7 @@ export function useSesion() {
 
   const olvidarTodo = useCallback(async () => {
     queryClient.clear()
+    vaciarMovimientos()
     await olvidarDatosGuardados()
   }, [queryClient])
 

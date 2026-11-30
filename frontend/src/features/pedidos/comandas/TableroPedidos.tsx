@@ -1,4 +1,6 @@
+import { useQueryClient } from '@tanstack/react-query'
 import { useId, useState } from 'react'
+import { useEnLinea } from '../../../app/useConexion'
 import { cn } from '../../../shared/lib/cn'
 import { Alert } from '../../../shared/ui/Alert'
 import { Button } from '../../../shared/ui/Button'
@@ -6,6 +8,13 @@ import { IconoCerrar, IconoSoltar } from '../../../shared/ui/icons'
 import type { PedidoVista } from './comandasApi'
 import { tituloPedido } from './comandasVista'
 import { Punto } from './Pastillas'
+import {
+  descartarRechazo,
+  encolarMovimiento,
+  hayQueEncolar,
+  MENSAJE_PRIMERA_IMPRESION,
+  useRechazosPendientes,
+} from './movimientosPendientes'
 import { avisoDeMovimiento, useMoverPedido } from './queries'
 import { COLUMNAS, planMovimiento, repartir, type ColumnaTablero, type Movimiento } from './tableroVista'
 import { TarjetaPedido } from './TarjetaPedido'
@@ -58,6 +67,9 @@ function alSoltar(pasos: readonly Movimiento[], numero: number, destino: Columna
  * out of Entregado or Cancelado (S2) and never onto Cancelado (that keeps its confirmation button).
  * The buttons inside an open card move it one step, for the keyboard. Each column scrolls on its
  * own; a narrow screen scrolls the board sideways; on phones the columns stack.
+ * Offline, moves are queued and sent when the connection returns (S5, movimientosPendientes); a
+ * move that would print first is refused with MENSAJE_PRIMERA_IMPRESION, and a queued move the
+ * server refused later shows here, with the order and the server's message.
  */
 export function TableroPedidos({ pedidos, conCancelados, onImprimir }: Props) {
   const [tablero, setTablero] = useState<HTMLElement | null>(null)
@@ -65,11 +77,15 @@ export function TableroPedidos({ pedidos, conCancelados, onImprimir }: Props) {
   const [rechazo, setRechazo] = useState<string | null>(null)
   const idPista = useId()
   const mover = useMoverPedido()
+  const queryClient = useQueryClient()
+  const enLinea = useEnLinea()
+  const rechazosPendientes = useRechazosPendientes()
   useRuedaHorizontal(tablero)
 
+  // Offline, a move that prints first is not taken (S5): printing needs the server.
   const destinoValido = (a: Arrastre, destino: ColumnaTablero) => {
     const pasos = planMovimiento(a.origen, destino, Boolean(a.pedido.impresoEn))
-    return pasos !== null && (!pasos.includes('imprimir') || onImprimir !== undefined)
+    return pasos !== null && (!pasos.includes('imprimir') || (onImprimir !== undefined && enLinea))
   }
 
   const { arrastre, iniciar, fantasma } = useArrastrePedido(tablero, (pedido, origen, destino) => {
@@ -86,8 +102,17 @@ export function TableroPedidos({ pedidos, conCancelados, onImprimir }: Props) {
       setRechazo('La impresión no está disponible en esta pantalla.')
       return
     }
+    if (pasos.includes('imprimir') && !enLinea) {
+      setRechazo(MENSAJE_PRIMERA_IMPRESION)
+      return
+    }
     setRechazo(null)
     mover.reset()
+    // Offline (or with earlier offline moves still to send) the move is queued and shows at once (S5).
+    if (!pasos.includes('imprimir') && hayQueEncolar()) {
+      encolarMovimiento(pedido, pasos, queryClient)
+      return
+    }
     // Printing alone stays the card's "Imprimir"; longer moves await the print before going on.
     if (pasos.length === 1 && pasos[0] === 'imprimir') onImprimir?.(pedido.id)
     else mover.mutate({ id: pedido.id, pasos, destino })
@@ -110,6 +135,22 @@ export function TableroPedidos({ pedidos, conCancelados, onImprimir }: Props) {
       <p id={idPista} className="sr-only">
         Tocá para ver el detalle y las acciones; arrastrá para pasarlo a otra columna.
       </p>
+      {rechazosPendientes.map((r) => (
+        <Alert key={r.clave} data-rechazo-pendiente className="mb-3 flex items-start gap-2">
+          <span className="min-w-0 flex-1">
+            El cambio del pedido {r.titulo} hecho sin conexión no se aplicó: {r.mensaje}
+          </span>
+          <Button
+            variant="ghost"
+            icono
+            className="-my-1 shrink-0 text-current"
+            aria-label="Descartar aviso"
+            onClick={() => descartarRechazo(r.clave)}
+          >
+            <IconoCerrar className="size-5" />
+          </Button>
+        </Alert>
+      ))}
       {error && (
         <Alert className="mb-3 flex items-start gap-2">
           <span className="min-w-0 flex-1">{error}</span>

@@ -1,4 +1,5 @@
 import { LoginPage } from '../features/auth/LoginPage'
+import { useEnviarMovimientosPendientes } from '../features/pedidos/comandas/movimientosPendientes'
 import { useTableroEnVivo } from '../features/pedidos/enVivo/tableroEnVivo'
 import { useSesion } from '../features/auth/useSesion'
 import { Button } from '../shared/ui/Button'
@@ -69,8 +70,12 @@ export default function App() {
   )
 }
 
-/** The live board's one subscription (S2): mounted only with a session, so logging out closes it. */
+/**
+ * The live board's one subscription (S2) and the sending of board moves made offline (S5): mounted
+ * only with a session, so logging out stops both.
+ */
 function TableroEnVivo() {
   useTableroEnVivo()
+  useEnviarMovimientosPendientes()
   return null
 }

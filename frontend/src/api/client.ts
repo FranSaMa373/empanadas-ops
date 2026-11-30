@@ -68,11 +68,13 @@ type Opciones = Omit<RequestInit, 'body'> & {
    * submission is retried unchanged (see ./idempotencia).
    */
   idempotente?: boolean
+  /** A key picked beforehand (a move queued offline, S5): sent as-is on every try, never forgotten here. */
+  claveIdempotencia?: string
 }
 
 export async function apiFetch<T>(
   path: string,
-  { json, form, headers, idempotente, ...init }: Opciones = {},
+  { json, form, headers, idempotente, claveIdempotencia, ...init }: Opciones = {},
 ): Promise<T> {
   // Offline nothing is sent (S4): a clear refusal instead of a fetch that fails halfway.
   exigirConexion()
@@ -86,8 +88,9 @@ export async function apiFetch<T>(
   if (modifica) {
     const { token, headerName } = await obtenerCsrf()
     finalHeaders.set(headerName, token)
-    // The live stream echoes it, so this tab can tell its own changes apart (./origen).
-    if (llevaOrigen(path)) finalHeaders.set(ENCABEZADO_ORIGEN, idDePestania())
+    // The live stream echoes it, so this tab can tell its own changes apart (./origen). A queued
+    // move brings the id of the tab that made it.
+    if (llevaOrigen(path) && !finalHeaders.has(ENCABEZADO_ORIGEN)) finalHeaders.set(ENCABEZADO_ORIGEN, idDePestania())
   }
 
   let body: BodyInit | undefined
@@ -100,7 +103,8 @@ export async function apiFetch<T>(
   }
 
   const cuerpoJson = typeof body === 'string' ? body : undefined
-  if (idempotente) finalHeaders.set(ENCABEZADO_IDEMPOTENCIA, claveDe(method, path, cuerpoJson))
+  if (claveIdempotencia) finalHeaders.set(ENCABEZADO_IDEMPOTENCIA, claveIdempotencia)
+  else if (idempotente) finalHeaders.set(ENCABEZADO_IDEMPOTENCIA, claveDe(method, path, cuerpoJson))
 
   const response = await fetch(path, {
     ...init,

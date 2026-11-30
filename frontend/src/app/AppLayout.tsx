@@ -4,6 +4,7 @@ import type { Me } from '../api/client'
 import { cn } from '../shared/lib/cn'
 import { IconoCerrar, IconoEngranaje, IconoMenu, IconoSalir } from '../shared/ui/icons'
 import { useAlertasPedidos } from '../features/pedidos/alertas/useAlertasPedidos'
+import { cantidadPendiente } from '../features/pedidos/comandas/movimientosPendientes'
 import { AvisoSinConexion } from './AvisoSinConexion'
 import { ControlSonido } from './ControlSonido'
 import { IrA, type Destino } from './IrA'
@@ -179,6 +180,13 @@ export function AppLayout({ usuario, onLogout }: Props) {
   }, [modal])
 
   async function handleLogout() {
+    // Moves made offline that did not reach the server yet are dropped on logout (S5): say so first.
+    const pendientes = cantidadPendiente()
+    const aviso =
+      pendientes === 1
+        ? 'Hay 1 cambio de estado sin enviar. Si salís, se pierde. ¿Salir igual?'
+        : `Hay ${pendientes} cambios de estado sin enviar. Si salís, se pierden. ¿Salir igual?`
+    if (pendientes > 0 && !window.confirm(aviso)) return
     setSaliendo(true)
     try {
       await onLogout()

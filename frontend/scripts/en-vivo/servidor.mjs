@@ -35,12 +35,14 @@ export function pedido(id, estado, { retiraA = '23:30', fecha = hoy(), creadoEn 
 /**
  * Starts the mock API and `vite preview`. `estado.pedidos` is what GET /api/pedidos answers;
  * `estado.caido` makes new streams answer 503 (the stream is down, the polling takes over).
+ * `alModificar(req, res, pathname)` may answer a POST/PUT itself (return true); otherwise every
+ * change answers the order as Para retirar.
  */
-export async function arrancar({ pedidos = [] } = {}) {
+export async function arrancar({ pedidos = [], alModificar } = {}) {
   const estado = {
     pedidos,
     caido: false,
-    /** Every request: { metodo, ruta, t, origen } */
+    /** Every request: { metodo, ruta, t, origen, clave } */
     llamadas: [],
     /** Open streams (responses). */
     streams: new Set(),
@@ -50,7 +52,7 @@ export async function arrancar({ pedidos = [] } = {}) {
 
   const api = createServer((req, res) => {
     const { pathname } = new URL(req.url, 'http://x')
-    estado.llamadas.push({ metodo: req.method, ruta: pathname, t: Date.now(), origen: req.headers['x-origen'] ?? null })
+    estado.llamadas.push({ metodo: req.method, ruta: pathname, t: Date.now(), origen: req.headers['x-origen'] ?? null, clave: req.headers['idempotency-key'] ?? null })
     const json = (cuerpo, status = 200) => {
       res.writeHead(status, { 'content-type': 'application/json' })
       res.end(JSON.stringify(cuerpo))
@@ -75,6 +77,7 @@ export async function arrancar({ pedidos = [] } = {}) {
     }
     if (pathname === '/api/me') return json({ nombre: 'Prueba En Vivo', email: 'prueba@example.com', rol: 'DUENIO' })
     if (req.method !== 'GET') {
+      if (alModificar?.(req, res, pathname)) return
       const id = Number(pathname.split('/')[3])
       const p = estado.pedidos.find((x) => x.id === id) ?? pedido(id, 'EN_PREPARACION')
       return json({ ...p, estado: 'PARA_RETIRAR' })
