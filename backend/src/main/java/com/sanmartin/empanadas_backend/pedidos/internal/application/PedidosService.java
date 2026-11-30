@@ -4,6 +4,8 @@ import com.sanmartin.empanadas_backend.catalogo.CantidadProducto;
 import com.sanmartin.empanadas_backend.catalogo.LineaPrecioOptimo;
 import com.sanmartin.empanadas_backend.catalogo.PrecioOptimo;
 import com.sanmartin.empanadas_backend.catalogo.PreciosPedidos;
+import com.sanmartin.empanadas_backend.pedidos.PedidoCambiado;
+import com.sanmartin.empanadas_backend.pedidos.PedidoCambiado.Tipo;
 import com.sanmartin.empanadas_backend.pedidos.internal.application.query.CotizacionPedido;
 import com.sanmartin.empanadas_backend.pedidos.internal.application.query.DatosTomaPedido;
 import com.sanmartin.empanadas_backend.pedidos.internal.application.query.PedidoComboVista;
@@ -29,6 +31,7 @@ import com.sanmartin.empanadas_backend.stock.ResultadoPedidoStock;
 import com.sanmartin.empanadas_backend.stock.StockDePedidos;
 import jakarta.validation.constraints.NotNull;
 import lombok.RequiredArgsConstructor;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.validation.annotation.Validated;
@@ -57,6 +60,9 @@ import java.util.stream.Collectors;
  * stock of an order is taken when it is created (in the same transaction, before anyone else can
  * see it) and given back on cancel under the order's lock, as the stock port asks. Printing and
  * moving between states never move stock.
+ *
+ * <p>Every change publishes a {@link PedidoCambiado} inside its transaction (S2); {@code origen} is the
+ * requesting tab's id, echoed in the event (null = none).
  */
 @Service
 @Validated
@@ -75,6 +81,7 @@ public class PedidosService {
     private final RecetasProductos productos;
     private final StockDePedidos stock;
     private final Clock clock;
+    private final ApplicationEventPublisher eventos;
 
     // ---------- order screen ----------
 
@@ -128,10 +135,11 @@ public class PedidosService {
      * @param retiraA     null = Mostrador; otherwise a 5-minute slot after now inside today's intervals (S15)
      * @param usarCombos  null = true
      * @param usuarioId   who took it
+     * @param origen      the requesting tab, echoed in the {@link PedidoCambiado}; null = none
      */
     @Transactional
     public PedidoVista tomar(List<LineaTomada> lineas, LocalTime retiraA, String nombre, String telefono,
-                             Boolean usarCombos, @NotNull Long usuarioId) {
+                             Boolean usarCombos, @NotNull Long usuarioId, String origen) {
         Map<Long, int[]> porProducto = sumarPorProducto(lineas);
         if (porProducto.isEmpty()) {
             throw new DatoInvalidoException(SIN_EMPANADAS);
@@ -165,57 +173,57 @@ public class PedidosService {
                 precio.total(), precio.totalPorUnidad(), combos, usuarioId));
         ResultadoPedidoStock r = stock.descontarPedido(pedido.getId(), numero, cantidadesStock(pedido), usuarioId);
         pedido.registrarAvisosStock(r.avisos());
-        return PedidosVistas.vista(pedidos.saveAndFlush(pedido));
+        return guardar(pedido, Tipo.TOMADO, origen);
     }
 
     // ---------- transitions (S4) ----------
 
     @Transactional
-    public PedidoVista listo(@NotNull Long id) {
+    public PedidoVista listo(@NotNull Long id, String origen) {
         Pedido p = bloquear(id);
         p.listo();
-        return PedidosVistas.vista(pedidos.saveAndFlush(p));
+        return guardar(p, Tipo.ESTADO_CAMBIADO, origen);
     }
 
     /** One column back (S2); never from RETIRADO or CANCELADO. Stock and printing untouched. */
     @Transactional
-    public PedidoVista volver(@NotNull Long id) {
+    public PedidoVista volver(@NotNull Long id, String origen) {
         Pedido p = bloquear(id);
         p.volver();
-        return PedidosVistas.vista(pedidos.saveAndFlush(p));
+        return guardar(p, Tipo.ESTADO_CAMBIADO, origen);
     }
 
     /** TOMADO → EN_PREPARACION without printing, for an order already printed (S2). No stock. */
     @Transactional
-    public PedidoVista preparar(@NotNull Long id) {
+    public PedidoVista preparar(@NotNull Long id, String origen) {
         Pedido p = bloquear(id);
         p.preparar();
-        return PedidosVistas.vista(pedidos.saveAndFlush(p));
+        return guardar(p, Tipo.ESTADO_CAMBIADO, origen);
     }
 
     @Transactional
-    public PedidoVista retirado(@NotNull Long id) {
+    public PedidoVista retirado(@NotNull Long id, String origen) {
         Pedido p = bloquear(id);
         p.retirar(clock.instant());
-        return PedidosVistas.vista(pedidos.saveAndFlush(p));
+        return guardar(p, Tipo.ESTADO_CAMBIADO, origen);
     }
 
     /** Paid, independent of the preparation (S4). 409 once the day's cash is closed. */
     @Transactional
-    public PedidoVista cobrar(@NotNull Long id, MedioPago medio) {
+    public PedidoVista cobrar(@NotNull Long id, MedioPago medio, String origen) {
         Pedido p = bloquear(id);
         cajaAbierta(p.getFecha());
         p.cobrar(medio, clock.instant());
-        return PedidosVistas.vista(pedidos.saveAndFlush(p));
+        return guardar(p, Tipo.COBRADO, origen);
     }
 
     /** A payment recorded by mistake. 409 once the day's cash is closed. */
     @Transactional
-    public PedidoVista anularCobro(@NotNull Long id) {
+    public PedidoVista anularCobro(@NotNull Long id, String origen) {
         Pedido p = bloquear(id);
         cajaAbierta(p.getFecha());
         p.anularCobro();
-        return PedidosVistas.vista(pedidos.saveAndFlush(p));
+        return guardar(p, Tipo.COBRO_ANULADO, origen);
     }
 
     /**
@@ -223,14 +231,25 @@ public class PedidosService {
      * production stays). One taken before stock moved at creation and never printed took nothing.
      */
     @Transactional
-    public PedidoVista cancelar(@NotNull Long id, @NotNull Long usuarioId) {
+    public PedidoVista cancelar(@NotNull Long id, @NotNull Long usuarioId, String origen) {
         Pedido p = bloquear(id);
         p.cancelar(clock.instant());
         stock.devolverPedido(p.getId(), p.getNumeroDelDia(), usuarioId);
-        return PedidosVistas.vista(pedidos.saveAndFlush(p));
+        return guardar(p, Tipo.CANCELADO, origen);
     }
 
     // ---------- helpers ----------
+
+    /** Saves the change and announces it; listeners that act after commit never see a rolled-back one. */
+    private PedidoVista guardar(Pedido p, Tipo tipo, String origen) {
+        Pedido guardado = pedidos.saveAndFlush(p);
+        eventos.publishEvent(cambio(tipo, guardado, origen));
+        return PedidosVistas.vista(guardado);
+    }
+
+    static PedidoCambiado cambio(Tipo tipo, Pedido p, String origen) {
+        return new PedidoCambiado(tipo, p.getId(), p.getNumeroDelDia(), p.getEstado().name(), origen);
+    }
 
     /** Locks the day's cash against its close (see {@link NumerosDelDiaRepository#bloquearCaja}). */
     private void cajaAbierta(LocalDate fecha) {
