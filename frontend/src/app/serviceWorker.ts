@@ -13,7 +13,9 @@ export function registrarServiceWorker(): void {
   window.addEventListener('load', () => {
     navigator.serviceWorker
       .register('/sw.js', { scope: '/', updateViaCache: 'none' })
-      .then((registro) => {
+      .then((registro: ServiceWorkerRegistration | undefined) => {
+        // Some browsers with workers blocked resolve without a registration.
+        if (!registro) return
         const revisar = () => {
           if (navigator.onLine) void registro.update().catch(() => undefined)
         }
