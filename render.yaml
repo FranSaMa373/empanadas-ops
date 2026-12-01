@@ -25,7 +25,7 @@ services:
       # JVM memory flags come from the Dockerfile defaults (fit in the 512 MB of the free plan).
       # Secrets: asked once when the Blueprint is created, never stored in this file.
       # DB_URL = Neon *direct* endpoint (no -pooler) in JDBC form, e.g.
-      #   jdbc:postgresql://ep-xxx-123456.us-east-1.aws.neon.tech/neondb?sslmode=require&channelBinding=require
+      #   jdbc:postgresql://ep-xxx-123456.us-east-1.aws.neon.tech/neondb?sslmode=require
       - key: DB_URL
         sync: false
       - key: DB_USERNAME

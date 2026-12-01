@@ -42,16 +42,16 @@ Render y Vercel tienen que poder leer el repo de GitHub (se autoriza al conectar
    postgresql://neondb_owner:CLAVE@ep-cool-darkness-123456.us-east-1.aws.neon.tech/neondb?sslmode=require&channel_binding=require
    ```
 
-   Spring (pgJDBC) **no acepta** ese formato: usuario y clave van aparte, y `channel_binding` se llama `channelBinding`. Queda así:
+   Spring (pgJDBC) **no acepta** ese formato: usuario y clave van aparte, y de los parámetros queda **solo** `sslmode=require` (sacar `channel_binding=require`). Queda así:
 
    | Variable | Valor |
    |---|---|
-   | `DB_URL` | `jdbc:postgresql://ep-cool-darkness-123456.us-east-1.aws.neon.tech/neondb?sslmode=require&channelBinding=require` |
+   | `DB_URL` | `jdbc:postgresql://ep-cool-darkness-123456.us-east-1.aws.neon.tech/neondb?sslmode=require` |
    | `DB_USERNAME` | `neondb_owner` |
    | `DB_PASSWORD` | `CLAVE` |
 
    - `sslmode=require` es obligatorio: Neon rechaza conexiones sin TLS.
-   - `channelBinding=require` ata la autenticación a esa conexión TLS (protege contra un intermediario aunque `require` no verifique el certificado). Si pgJDBC escribiera `channel_binding` lo **ignoraría sin avisar**.
+   - **No agregar `channelBinding=require`.** Con pgJDBC 42.7.13 el deploy en Render no arrancó: "Invalid channelBinding value:". No hace falta: pgJDBC ya negocia el *channel binding* por defecto cuando el servidor lo ofrece (Neon lo ofrece).
    - Sin puerto: es el 5432 por defecto.
    - Si la clave tiene caracteres raros no importa: va en su propia variable, no dentro de la URL.
 
@@ -99,8 +99,9 @@ Qué hace `frontend/vercel.json`:
 
 1. Abrir `https://<proyecto>.vercel.app/actuator/health` y esperar `UP` (si el backend dormía, ver sección 6).
 2. Abrir `https://<proyecto>.vercel.app` y entrar con `BOOTSTRAP_OWNER_EMAIL` / `BOOTSTRAP_OWNER_PASSWORD`.
-3. **Cambiar la contraseña** desde la app. Después se puede borrar `BOOTSTRAP_OWNER_PASSWORD` en Render (*Environment*): ya no se usa porque la tabla `usuario` tiene datos.
-4. Para la PC del mostrador vale lo mismo que en el VPS ([sección 9](#9-pc-del-mostrador)) con la URL de Vercel en `--app=`.
+3. **Cambiar la contraseña** en **Mi cuenta** (tocar tu nombre abajo en el menú): la actual y la nueva dos veces (mínimo 10 caracteres, 3 números, sin espacios). Tus otras sesiones se cierran; esta sigue. Ahí también se cambia el alias que muestra el menú. Después se puede borrar `BOOTSTRAP_OWNER_PASSWORD` en Render (*Environment*): ya no se usa porque la tabla `usuario` tiene datos.
+4. Crear los usuarios de los empleados (y otro dueño si hace falta) en **Configuración › Usuarios** (ver [Usuarios y contraseñas](#usuarios-y-contraseñas) en la sección 5 del VPS).
+5. Para la PC del mostrador vale lo mismo que en el VPS ([sección 9](#9-pc-del-mostrador)) con la URL de Vercel en `--app=`.
 
 ## 6. Arranque en frío
 
@@ -275,9 +276,19 @@ y abrir `https://empanadas.midominio.com` en el navegador.
 
 Si la tabla `usuario` está vacía, el backend crea al arrancar un dueño con `BOOTSTRAP_OWNER_EMAIL` y `BOOTSTRAP_OWNER_PASSWORD`. Después:
 
-1. Entrar con ese usuario y **cambiar la contraseña** desde la app.
-2. Crear los usuarios de los empleados.
+1. Entrar con ese usuario y **cambiar la contraseña** en **Mi cuenta** (tocar tu nombre abajo en el menú).
+2. Crear los usuarios de los empleados en **Configuración › Usuarios**.
 3. Opcional: vaciar `BOOTSTRAP_OWNER_PASSWORD` en `.env.prod` (ya no se usa porque la tabla tiene usuarios) y aplicar con `dc up -d`.
+
+### Usuarios y contraseñas
+
+Lo mismo en el VPS y en el deploy gratis:
+
+- **Regla de contraseña** (toda contraseña nueva: la propia, la que pone un dueño y la inicial): mínimo 10 caracteres, al menos 3 números y ningún espacio. La del dueño inicial (`BOOTSTRAP_OWNER_PASSWORD`) no se valida.
+- **Mi cuenta** (cualquier usuario, tocando su nombre abajo en el menú): cambiar el alias que muestra el menú y la contraseña propia (pide la actual). Al cambiarla se cierran las otras sesiones de esa persona; la del equipo donde la cambió sigue.
+- **Configuración › Usuarios** (solo dueños): crear usuarios (email, alias, rol Dueño o Empleado y contraseña inicial), editar el alias, cambiar el rol, desactivar / reactivar y **poner una contraseña nueva** a alguien que se la olvidó (ícono de la llave; después pasársela). Desactivar, cambiar el rol o poner una contraseña nueva **cierra las sesiones** de esa persona: vuelve a entrar con la contraseña nueva o el rol nuevo.
+- Nadie puede desactivarse a sí mismo, y siempre queda al menos un dueño activo: la app no deja desactivar ni pasar a empleado al último.
+- **Si el único dueño olvidó su contraseña** no hay quien se la resetee desde la app. Con la tabla `usuario` con datos, `BOOTSTRAP_OWNER_*` no se vuelve a usar; hay que crear un hash BCrypt nuevo y actualizarlo en la base a mano (`update usuario set password_hash = ... where email = ...`), con un backup antes.
 
 ## 6. Actualizar
 
