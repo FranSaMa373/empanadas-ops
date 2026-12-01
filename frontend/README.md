@@ -1,117 +1,119 @@
 # Frontend — Empanadas Ops
 
-React 19 + TypeScript + Vite 8 + Tailwind 4.
+React 19 + TypeScript + Vite 8 + Tailwind 4. The UI copy is in Spanish (Argentina) on purpose; code and notes are in English.
 
-## Comandos
+## Commands
 
 ```bash
-npm install          # instalar dependencias (una vez)
-npm run dev          # servidor de desarrollo en http://localhost:5173
-npm run build        # typecheck + build de producción en dist/
-npm run preview      # servir dist/ localmente
+npm install          # install dependencies (once)
+npm run dev          # dev server on http://localhost:5173
+npm run build        # typecheck + production build into dist/
+npm run preview      # serve dist/ locally
 npm run lint         # oxlint
-npm run typecheck    # solo TypeScript
-npm run api:types    # regenerar tipos desde el backend (requiere :8080 arriba)
-npm run sin-conexion # chequeo sin conexión con Playwright (requiere npm run preview arriba)
-node scripts/tablero-en-vivo.mjs  # tablero en vivo (SSE) con Playwright, sobre dist/ (requiere npm run build)
-node scripts/alertas-sonido.mjs   # avisos sonoros con Playwright, sobre dist/ (requiere npm run build)
-node scripts/usuarios.mjs         # Mi cuenta y Configuración › Usuarios con Playwright, sobre dist/ (requiere npm run build)
+npm run typecheck    # TypeScript only
+npm run api:types    # regenerate types from the backend (needs :8080 running)
+npm run sin-conexion # offline check with Playwright (needs npm run preview running)
+node scripts/tablero-en-vivo.mjs  # live board (SSE) check with Playwright, against dist/ (needs npm run build)
+node scripts/alertas-sonido.mjs   # sound alerts check with Playwright, against dist/ (needs npm run build)
+node scripts/usuarios.mjs         # My account and Configuración › Usuarios check with Playwright, against dist/ (needs npm run build)
 ```
 
-## Cómo se conecta con el backend
+## How it connects to the backend
 
-En desarrollo, Vite hace de proxy: todo `/api/**` se reenvía a
-`http://localhost:8080`. Para el navegador es el mismo origen, así que la cookie
-`SESSION` y el CSRF funcionan sin CORS.
+In development Vite acts as a proxy: every `/api/**` request is forwarded to
+`http://localhost:8080`. For the browser it is the same origin, so the
+`SESSION` cookie and CSRF work without CORS.
 
-En producción, ese mismo trabajo lo hace Caddy: sirve `dist/` y proxya `/api`.
+In production Caddy does the same job: it serves `dist/` and proxies `/api`.
 
-## Estructura
+## Structure
 
 ```
 src/
-├── api/          cliente HTTP (client.ts) y tipos generados (schema.d.ts)
-├── app/          punto de entrada de la UI y, más adelante, rutas
-├── features/     una carpeta por funcionalidad (auth, inicio, pedidos...)
-├── shared/       componentes reutilizables (ui/) y utilidades (lib/)
-├── index.css     tokens de diseño (colores, radios, sombras)
-└── main.tsx      monta React en el DOM
+├── api/          HTTP client (client.ts) and generated types (schema.d.ts)
+├── app/          UI entry point, routes and shell
+├── features/     one folder per feature (auth, inicio, pedidos...)
+├── shared/       reusable components (ui/) and utilities (lib/)
+├── index.css     design tokens (colours, radii, shadows)
+└── main.tsx      mounts React into the DOM
 ```
 
-Regla: las pantallas usan componentes de `shared/ui` y tokens; no escriben
-colores sueltos. Así un rediseño se hace en `index.css` y `shared/ui`.
+Rule: screens use components from `shared/ui` and the tokens; they never write
+loose colours. That way a redesign happens in `index.css` and `shared/ui`. The
+design system is documented in [docs/design-system.md](../docs/design-system.md).
 
-## Notas
+## Notes
 
-- **`src/api/schema.d.ts` se commitea.** El CI no puede levantar el backend para
-  regenerarlo. Se actualiza a mano con `npm run api:types` cuando cambia la API.
-- **Los tipos generados son estrictos gracias al backend.** Los records de los
-  DTOs (`MeResponse`, `CsrfResponse`) anotan cada campo con `@NotNull`, y
-  springdoc lo traduce a `required` en el OpenAPI. Si un campo aparece con `?` en
-  `schema.d.ts`, es que le falta esa anotación al record de Java, no que el campo
-  sea realmente opcional.
-- **TypeScript está fijado en 5.9**, no en 7. `openapi-typescript` 7 usa la API
-  del compilador de TypeScript, que la versión 7 (nativa) ya no expone igual
-  (`ts.factory` / `ts.SyntaxKind` quedan `undefined`). Revisar cuando
-  `openapi-typescript` publique soporte para TS 7.
-- **Los campos opcionales llegan como `null`, no como `undefined`.** El tipo
-  generado dice `costoUnitario?: number`, pero Jackson manda `null`. Compará con
-  `== null` (cubre los dos casos), nunca con `=== undefined`.
-- **Router (React Router) y TanStack Query desde R1.** `App.tsx` decide entre
-  carga, error, login o la app; con sesión, `AppRoutes` arma las rutas dentro de
-  `AppLayout`. `SoloDuenio` oculta pantallas al empleado, pero es UX: la
-  seguridad real es el 403 del backend.
-- **Estado del servidor = TanStack Query; estado del formulario = `useState`.**
-  Cada feature tiene su `queries.ts` con las *query keys* y los hooks. Después
-  de una mutación se invalidan las keys afectadas (registrar una compra
-  invalida compras **e** insumos, porque el backend recalcula el costo).
-- **Fechas de negocio (`"2026-11-02"`) no se convierten a `Date`.** `new Date`
-  las interpreta como medianoche UTC, que en Argentina todavía es el día
-  anterior. Usar `shared/lib/fechas.ts`.
-- **Plata:** la API habla en centavos; `shared/lib/dinero.ts` formatea y
-  parsea pesos en formato argentino (`10.000`, `10000,50`).
-- **Sin `crypto.randomUUID()`:** solo existe en HTTPS o localhost, y la tablet
-  abre la app por HTTP en la LAN.
+- **`src/api/schema.d.ts` is committed.** CI cannot start the backend to
+  regenerate it. Update it by hand with `npm run api:types` when the API changes.
+- **The generated types are strict thanks to the backend.** The DTO records
+  (`MeResponse`, `CsrfResponse`) annotate each field with `@NotNull`, and
+  springdoc turns that into `required` in the OpenAPI document. If a field shows
+  up with `?` in `schema.d.ts`, the Java record is missing that annotation; the
+  field is not really optional.
+- **TypeScript is pinned to 5.9**, not 7. `openapi-typescript` 7 uses the
+  TypeScript compiler API, which version 7 (native) no longer exposes the same
+  way (`ts.factory` / `ts.SyntaxKind` are `undefined`). Revisit when
+  `openapi-typescript` ships TS 7 support.
+- **Optional fields arrive as `null`, not `undefined`.** The generated type says
+  `costoUnitario?: number`, but Jackson sends `null`. Compare with `== null`
+  (covers both cases), never with `=== undefined`.
+- **Router (React Router) and TanStack Query since R1.** `App.tsx` chooses between
+  loading, error, login or the app; with a session, `AppRoutes` builds the routes
+  inside `AppLayout`. `SoloDuenio` hides screens from employees, but that is UX:
+  the real security is the backend's 403.
+- **Server state = TanStack Query; form state = `useState`.** Each feature has
+  its `queries.ts` with the query keys and hooks. After a mutation the affected
+  keys are invalidated (registering a purchase invalidates purchases **and**
+  supplies, because the backend recalculates the cost).
+- **Business dates (`"2026-11-02"`) are not converted to `Date`.** `new Date`
+  reads them as UTC midnight, which in Argentina is still the previous day. Use
+  `shared/lib/fechas.ts`.
+- **Money:** the API speaks in cents; `shared/lib/dinero.ts` formats and parses
+  pesos in Argentine format (`10.000`, `10000,50`).
+- **No `crypto.randomUUID()`:** it only exists on HTTPS or localhost, and the
+  tablet opens the app over plain HTTP on the LAN.
 
+## Offline (S4, S6)
 
-## Sin conexión (S4, S6)
+- **Loaded data is saved in `localStorage`** (`empanadas-ops:consultas`, with
+  `@tanstack/react-query-persist-client` and `@tanstack/query-async-storage-persister`,
+  pinned versions): it lasts 24 h and is discarded when the `package.json`
+  version changes (buster). If the shape of a response changes, bump the version.
+  The print queue (it would reprint), the order-taking data and the quote are not
+  saved. Logging out or a 401 from `/api/me` clears everything saved.
+- **Offline**, queries pause with their data (no error screens), the pill
+  "Sin conexión, datos de HH:MM" appears at the top and `apiFetch` rejects every
+  request with a clear message (`src/api/conexion.ts`): nothing is sent. When the
+  connection returns, the pill goes away and data is refetched. Opening the app
+  offline uses the last saved user and confirms it with the server as soon as it
+  is back.
+- **Service worker** (`sw/sw.js`, built by a plugin in `vite.config.ts` only on
+  `vite build`): caches `index.html` and the build files so the app opens
+  offline; it never touches `/api`. Pages go network-first, and a new version
+  takes control immediately. It is not installable: there is no manifest. It is
+  not registered under `npm run dev`.
 
-- **Lo cargado se guarda en `localStorage`** (`empanadas-ops:consultas`, con
-  `@tanstack/react-query-persist-client` y `@tanstack/query-async-storage-persister`,
-  versiones fijas): dura 24 h y se descarta cuando cambia la versión de
-  `package.json` (buster). Si cambia la forma de una respuesta, subí la versión.
-  No se guardan la cola de impresión (reimprimiría), los datos de la toma ni la
-  cotización. Salir o un 401 de `/api/me` borran todo lo guardado.
-- **Sin conexión** las consultas quedan en pausa con sus datos (sin pantallas de
-  error), arriba aparece "Sin conexión, datos de HH:MM" y `apiFetch` rechaza todo
-  pedido con un mensaje claro (`src/api/conexion.ts`): no se envía nada. Al volver,
-  la pastilla se va y se vuelve a pedir. Abrir la app sin conexión usa el último
-  usuario guardado y se confirma con el servidor apenas vuelve.
-- **Service worker** (`sw/sw.js`, lo arma un plugin en `vite.config.ts` solo en
-  `vite build`): guarda `index.html` y los archivos del build para abrir la app
-  sin conexión; nunca toca `/api`. Las páginas van primero a la red, y una versión
-  nueva toma el control al instante. No es instalable: no hay manifest. En
-  `npm run dev` no se registra.
+## Live board and sound (S2, S3)
 
-## Tablero en vivo y sonido (S2, S3)
-
-- **Una sola suscripción** (`features/pedidos/enVivo/tableroEnVivo.ts`, montada en
-  `App.tsx` con sesión): `EventSource` a `/api/pedidos/eventos` (mismo origen, con
-  la cookie). Cada evento invalida todo `pedidos` (cola de impresión incluida),
-  agrupando ráfagas en una sola recarga; al (re)conectar vuelve a pedir una vez,
-  porque SSE no es la fuente de verdad. Sin conexión o al salir se cierra; al
-  volver se abre. Si el navegador deja de reintentar (401, 503), reintenta con
-  espera creciente hasta 60 s.
-- **Polling de respaldo:** con el stream arriba, el tablero y la cola de impresión
-  bajan a 30 s (`useRefrescoPedidos`); caído más de 6 s, vuelven a 10 s y 5 s.
-- **`X-Origen`:** cada cambio a `/api/pedidos` lleva el id de la pestaña
-  (`src/api/origen.ts`, en `sessionStorage`); el evento lo devuelve y así un pedido
-  tomado acá no suena acá.
-- **Sonido** (`features/pedidos/alertas/`, con Web Audio, sin archivos): pedido
-  nuevo de otra pestaña o equipo, y retiro cerca (N minutos antes de `retiraA`,
-  15 por defecto, pedido Pendiente o En preparación, una vez por pedido y día en
-  este equipo). Nunca suena por datos restaurados sin conexión. El silencio y los
-  minutos (Configuración › Pedidos, 5–60) se guardan en `localStorage` de este
-  equipo. Hasta el primer toque el navegador bloquea el audio: arriba aparece
-  "Activar sonido". Cada sonido emite `empanadas:sonido` en `window` (lo usan los
-  chequeos). `avisarPedidoPorConfirmar` queda listo para los pedidos del bot (R3).
+- **A single subscription** (`features/pedidos/enVivo/tableroEnVivo.ts`, mounted in
+  `App.tsx` when there is a session): an `EventSource` to `/api/pedidos/eventos`
+  (same origin, with the cookie). Each event invalidates all of `pedidos` (print
+  queue included), grouping bursts into one reload; on (re)connect it refetches
+  once, because SSE is not the source of truth. Offline or on logout it closes;
+  when back, it reopens. If the browser stops retrying (401, 503), it retries with
+  growing backoff up to 60 s.
+- **Fallback polling:** with the stream up, the board and the print queue poll
+  every 30 s (`useRefrescoPedidos`); if it is down for more than 6 s, they go back
+  to 10 s and 5 s.
+- **`X-Origen`:** every change to `/api/pedidos` carries the tab id
+  (`src/api/origen.ts`, in `sessionStorage`); the event echoes it, so an order
+  taken here does not chime here.
+- **Sound** (`features/pedidos/alertas/`, with Web Audio, no files): a new order
+  from another tab or device, and an upcoming pickup (N minutes before `retiraA`,
+  15 by default, order Pendiente or En preparación, once per order and day on this
+  device). It never chimes for data restored offline. Mute and the minutes
+  (Configuración › Pedidos, 5–60) are saved in this device's `localStorage`. Until
+  the first tap the browser blocks audio: "Activar sonido" appears at the top.
+  Each chime emits `empanadas:sonido` on `window` (the checks use it).
+  `avisarPedidoPorConfirmar` is ready for the bot's orders (R3).
