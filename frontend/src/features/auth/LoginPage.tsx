@@ -8,9 +8,11 @@ import { Logo } from '../../shared/ui/Logo'
 
 type Props = {
   onLogin: (email: string, password: string) => Promise<void>
+  /** Why the last session ended, when the server closed it ("Tu sesión se cerró…"). */
+  aviso?: string
 }
 
-export function LoginPage({ onLogin }: Props) {
+export function LoginPage({ onLogin, aviso }: Props) {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [error, setError] = useState<string | null>(null)
@@ -45,6 +47,11 @@ export function LoginPage({ onLogin }: Props) {
 
         <div className="rounded-panel border border-line bg-panel p-5 sm:p-6">
           <form onSubmit={handleSubmit} aria-label="Ingresar" className="space-y-4">
+            {aviso && !error && (
+              <p role="status" className="text-sm text-soft">
+                {aviso}
+              </p>
+            )}
             <Field
               label="Email"
               type="email"
