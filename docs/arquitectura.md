@@ -149,7 +149,7 @@ Tablet (React PWA)─►│   ├─ /api/*  ─────┼─► Spring Boo
 | Módulo | Responsabilidad | Publica | Consume | Entrega |
 |---|---|---|---|---|
 | `shared` | Núcleo compartido mínimo: `Dinero`, `Clock`, errores base | — | — | R0 |
-| `usuarios` | Usuarios, roles, sesión, números autorizados | —. API pública: `UsuarioActualProvider`, `NombresUsuarios` | — | R0 |
+| `usuarios` | Usuarios, roles, sesión, números autorizados; cuenta propia (alias y contraseña) y gestión de usuarios del dueño (§6.3.7) | `SesionesRevocadas` (lo consume `tablero`). API pública: `UsuarioActualProvider`, `NombresUsuarios` | — | R0 |
 | `configuracion` | Horarios, canales y comisiones, textos, parámetros (hoy la tabla `configuracion` no tiene claves en uso: V20 borró `finanzas.dias_abiertos`, `pedidos.apertura` y `pedidos.cierre`; el horario de la semana vive en `jornada_intervalo`, de `pedidos`, y los días que abre se derivan de él) | `configuracion.actualizada` | — | R1 |
 | `catalogo` | A cuánto se vende la empanada: tarifas (precio por unidad; Común por defecto) y su asignación a cada producto, combos del dueño, calculadora de precios y márgenes de contribución. Disponibilidad, categorías y alias quedan fuera por ahora | —. API pública: `MargenesProductos` / `MargenUnidad` (margen por empanada de cada producto activo), que consume `finanzas`; `PreciosPedidos` / `PrecioOptimo` / `ComboAplicado` (precio más barato con combos automáticos, `CalculadoraCombos`), que consume `pedidos` | API pública `RecetasProductos` / `CostoProducto` de `productos` (`allowedDependencies`: `shared`, `productos`) | R1 (hecho) |
 | `abastecimiento` | Insumos, compras, gastos, unidades | `CompraRegistrada`, `CompraAnulada`, `CompraCorregida` (hechos); `gasto.registrado`, `insumo.costo_cambiado` (previstos). API pública: `CostosInsumos`, `CantidadInsumo` | — | R1 |
@@ -158,7 +158,7 @@ Tablet (React PWA)─►│   ├─ /api/*  ─────┼─► Spring Boo
 | `finanzas` | Costos fijos con su frecuencia e historial de montos y punto de equilibrio por día abierto (hechos; los días que abre salen del horario de `pedidos`); margen por canal y dashboard (previstos). Los sueldos son costos fijos de la categoría `SUELDOS`; no hay ficha de empleado. Solo del dueño | `alerta_margen.generada` (previsto) | APIs públicas `MargenesProductos` de `catalogo` y `DiasDeAtencion` de `pedidos` (`allowedDependencies`: `shared`, `catalogo`, `pedidos`; `pedidos` no depende de `finanzas`, así el grafo sigue sin ciclos); `receta.costo_cambiado`, pedidos y pagos (previstos) | R1 (en parte: costos fijos y equilibrio hechos) |
 | `pedidos` | Pedidos del mostrador (Horno y Frita por gusto, precios y combos congelados, número del día, retiro o Mostrador), cola de impresión de la comanda, estados, cobro manual (Mercado Pago o efectivo) como estado aparte, horario de la semana con intervalos por día y cierre de caja por día (§6.3.5). Previstos: historial de estados, noches que pasan la medianoche, eventos | API pública `DiasDeAtencion` (días con horario, la consume `finanzas`); `PedidoCambiado` (cada cambio de un pedido, lo consume `tablero`, §6.3.6) | APIs públicas `RecetasProductos` de `productos`, `PreciosPedidos` de `catalogo`, `StockDePedidos` de `stock`, `UsuarioActualProvider` / `NombresUsuarios` de `usuarios` (`allowedDependencies`: `shared`, `usuarios`, `productos`, `catalogo`, `stock`) | R1 (en parte: carga manual, comanda y cierre de caja hechos) |
 | `pagos` | Pagos de Mercado Pago (cobro anticipado, links). Hoy el cobro manual es un estado del pedido, dentro de `pedidos` | `pago.registrado`, `pago.anulado` | — | R3 |
-| `tablero` | SSE hacia las pantallas de Pedidos (§6.3.6) | — | `PedidoCambiado` de `pedidos` (`allowedDependencies`: `pedidos`); conversaciones (R3) | R1 (pedidos hecho) |
+| `tablero` | SSE hacia las pantallas de Pedidos (§6.3.6) | — | `PedidoCambiado` de `pedidos` y `SesionesRevocadas` de `usuarios` (`allowedDependencies`: `pedidos`, `usuarios`); conversaciones (R3) | R1 (pedidos hecho) |
 | `mensajeria` | Webhook, inbox, envío, historial, adaptador de WhatsApp | `mensaje.recibido` | solicitudes de envío | R2 |
 | `asistente` | Bot del dueño: comandos, confirmación, registro de acciones | — | `mensaje.recibido`, `alerta_margen.generada` | R2 |
 | `clientes` | Clientes por teléfono | — | — | R3 |
@@ -187,10 +187,10 @@ com.sanmartin.empanadas_backend
 │  ├─ UsuarioActual.java
 │  ├─ UsuarioActualProvider.java
 │  ├─ internal/
-│  │  ├─ domain/                  # Usuario, Email
+│  │  ├─ domain/                  # Usuario (alias, guardas del dueño), Email, Contrasenia (regla S3)
 │  │  ├─ application/             # casos de uso (servicio), command/ (lo que entra) y query/ (lo que sale)
 │  │  ├─ infrastructure/          # JPA, seguridad (SecurityConfig, UserDetailsService)
-│  │  └─ web/                     # AuthController, MeController y DTOs
+│  │  └─ web/                     # AuthController, MeController, UsuariosController y DTOs
 ├─ pedidos/                       # R1: misma forma
 ├─ productos/                     # Producto (la empanada) + Receta + IngredienteReceta; costo al leer; API pública: RecetasProductos, ProductoConReceta
 ├─ abastecimiento/                # API pública: UnidadBase, CostoInsumo, CostosInsumos, CantidadInsumo y los eventos de compra; el resto en internal/
@@ -283,11 +283,43 @@ Eventos y DTOs como `record`; los eventos como `sealed interface` cuando haya va
   `tipo`: `TOMADO`, `ESTADO_CAMBIADO` (Para retirar, Retirado, Volver o Preparar), `IMPRESO` (solo la primera impresión; reimprimir no cambia nada), `COBRADO`, `COBRO_ANULADO`, `CANCELADO`. `estado` es el del pedido después del cambio. No trae los datos del pedido: **SSE no es la fuente de verdad**, la pantalla vuelve a pedir los pedidos con cada evento y al reconectar.
 - **`origen`.** Cada cambio de `/api/pedidos` acepta el encabezado opcional `X-Origen` (el id de la pestaña que lo hizo: letras, números, `-` y `_`, hasta 64); el evento lo devuelve para que esa pestaña no suene por su propio pedido. Sin encabezado, o con otra cosa, `null`. Repetir un envío con la misma `Idempotency-Key` no ejecuta nada y no emite nada.
 - **Después del commit.** `pedidos` publica `PedidoCambiado` dentro de su transacción y `tablero` lo escucha con `@TransactionalEventListener` (después del commit): un 409 revierte y no sale nada. No pasa por el registro de publicación de Modulith (`spring.modulith.events.registry-trigger-annotation` = `ApplicationModuleListener`): perder un aviso no rompe nada y no hace falta una fila por evento.
-- **Hilos y memoria.** Un stream abierto no ocupa un hilo de Tomcat (Servlet async): solo su socket, una cola chica y un hilo virtual que la escribe, en orden, a ese cliente. Publicar un evento o un latido solo lo deja en cada cola (en un único orden para todas), así ni el pedido que hizo el cambio ni las otras pantallas esperan a un cliente lento; un cliente que dejó de leer llena su cola y con más de 50 en espera se cierra solo ese stream (el navegador reconecta y vuelve a pedir). Un stream dura como mucho 30 min (`app.tablero.duracion`; el navegador reconecta solo) y sale del registro al completarse, vencer, fallar, fallar una escritura, llenarse su cola o **cerrar sesión ese usuario** (`POST /api/auth/logout` cierra todos sus streams, en cualquier equipo). Como mucho 10 por usuario (`app.tablero.maximo-por-usuario`; uno más cierra el más viejo, y eso se mira antes que el total) y 100 en total (`app.tablero.maximo-total`; uno más es 503 con `ProblemDetail` y la pantalla sigue con el polling). Al apagar se cierran todos antes de que pare el servidor. En memoria: una sola instancia.
+- **Hilos y memoria.** Un stream abierto no ocupa un hilo de Tomcat (Servlet async): solo su socket, una cola chica y un hilo virtual que la escribe, en orden, a ese cliente. Publicar un evento o un latido solo lo deja en cada cola (en un único orden para todas), así ni el pedido que hizo el cambio ni las otras pantallas esperan a un cliente lento; un cliente que dejó de leer llena su cola y con más de 50 en espera se cierra solo ese stream (el navegador reconecta y vuelve a pedir). Un stream dura como mucho 30 min (`app.tablero.duracion`; el navegador reconecta solo) y sale del registro al completarse, vencer, fallar, fallar una escritura, llenarse su cola o **cerrar sesión ese usuario** (`POST /api/auth/logout` cierra todos sus streams, en cualquier equipo) o **perder el acceso** (`SesionesRevocadas` de `usuarios`, después del commit: desactivarlo, cambiarle el rol o la contraseña, §6.3.7; también cierra el stream del equipo que cambió su propia contraseña, que reconecta solo). Como mucho 10 por usuario (`app.tablero.maximo-por-usuario`; uno más cierra el más viejo, y eso se mira antes que el total) y 100 en total (`app.tablero.maximo-total`; uno más es 503 con `ProblemDetail` y la pantalla sigue con el polling). Al apagar se cierran todos antes de que pare el servidor. En memoria: una sola instancia.
+
+### 6.3.7 Usuarios: cuenta propia y gestión del dueño
+
+- **Alias (S1).** `usuario.nombre` es el alias que muestra el shell (no es único; el email es el login único). Se guarda recortado, de 1 a 60 caracteres; si no, 400 "El alias necesita entre 1 y 60 caracteres.".
+- **Regla de contraseña (S3), en un solo lugar** (`Contrasenia`, dominio): al menos 10 caracteres, al menos 3 números (`0`–`9`) y ningún espacio; además, como mucho 72 bytes (BCrypt no mira más allá). Vale para el cambio propio, el reseteo del dueño y el alta; la del dueño inicial (bootstrap) no se valida. El 400 nombra todo lo que falta junto: "La contraseña necesita al menos 10 caracteres." / "… al menos 3 números." / "… al menos 10 caracteres y 3 números." / "… al menos 10 caracteres, 3 números y ningún espacio."; si solo sobran espacios: "La contraseña no puede tener espacios."; más de 72 bytes: "La contraseña puede tener como mucho 72 caracteres.". Hash BCrypt 12.
+- **Sesiones.** Desactivar a alguien, cambiarle el rol (su sesión guarda el rol viejo) o ponerle una contraseña nueva publica `SesionesRevocadas(email, salvoSesion)` (API pública de `usuarios`) dentro de la transacción; después del commit `CierreSesiones` borra sus sesiones de Spring Session JDBC (`FindByIndexNameSessionRepository.findByPrincipalName`) y `tablero` cierra sus streams. Cambiar la contraseña propia (o la propia desde `/api/usuarios`) conserva la sesión que hizo el cambio y cierra las otras. La próxima request con una sesión cerrada es 401. Un usuario inactivo no puede entrar (`UserDetails.disabled`, 401 "Credenciales inválidas").
+- **Guardas (S4).** Nadie se desactiva a sí mismo (409 "No podés desactivarte a vos mismo."); desactivar o degradar al último dueño activo es 409 "Tiene que quedar al menos un dueño activo.". Para que dos dueños no se degraden a la vez, el caso de uso bloquea los dueños activos (`SELECT … FOR UPDATE`) antes de contarlos. Email repetido (después de normalizar) es 409 "Ya existe un usuario con ese email."; email sin forma de email, 400 "El email no es válido.". Id inexistente, 404 "No existe el usuario.".
+- **Versión.** `usuario.version` (V24, `@Version`). Los `PUT` de `/api/usuarios/{id}/…` mandan la versión que vieron; si cambió, 409 "Alguien más lo modificó mientras lo editabas. Recargá y volvé a intentar." y no se guarda nada. Toda modificación (también desactivar y la contraseña) sube la versión. Desactivar y reactivar no llevan versión: son idempotentes (repetirlos responde lo mismo) y llevan `Idempotency-Key`, como el alta.
+
+**Cuenta propia** (cualquier usuario con sesión; `ProblemDetail` en los errores; CSRF como siempre):
+
+| Método y ruta | Cuerpo | Respuesta |
+|---|---|---|
+| `GET /api/me` | — | `200 MeResponse` |
+| `PUT /api/me/nombre` | `{ nombre: string }` | `200 MeResponse` con el alias nuevo; 400 alias |
+| `PUT /api/me/password` | `{ actual: string, nueva: string }` | `204`; 400 regla S3 o "La contraseña actual no es correcta." (no cambia nada ni cierra sesiones) |
+
+`MeResponse = { id: number, nombre: string, email: string, rol: "DUENIO" \| "EMPLEADO" }` (`id` es nuevo, aditivo).
+
+**Gestión del dueño** (`/api/usuarios/**`, solo `DUENIO`; un empleado recibe 403):
+
+| Método y ruta | Cuerpo | Respuesta |
+|---|---|---|
+| `GET /api/usuarios` | — | `200 UsuarioResponse[]`, activos primero y por alias |
+| `POST /api/usuarios` (`Idempotency-Key`) | `{ email: string, nombre: string, rol: Rol, password: string }` | `201 UsuarioResponse`; 400 email, alias o regla S3; 409 email repetido |
+| `PUT /api/usuarios/{id}/nombre` | `{ nombre: string, version: number }` | `200 UsuarioResponse`; 400 alias; 409 versión |
+| `PUT /api/usuarios/{id}/rol` | `{ rol: Rol, version: number }` | `200 UsuarioResponse`; cierra sus sesiones si cambió; 409 versión o último dueño |
+| `POST /api/usuarios/{id}/desactivar` (`Idempotency-Key`) | — | `200 UsuarioResponse`; cierra sus sesiones y streams; 409 a uno mismo o último dueño |
+| `POST /api/usuarios/{id}/reactivar` (`Idempotency-Key`) | — | `200 UsuarioResponse` |
+| `PUT /api/usuarios/{id}/password` | `{ password: string, version: number }` | `200 UsuarioResponse`; cierra sus sesiones (salvo la del que la cambia); 400 regla S3; 409 versión |
+
+`UsuarioResponse = { id: number, email: string, nombre: string, rol: "DUENIO" \| "EMPLEADO", activo: boolean, version: number }`. Nunca trae el hash.
 
 ### 6.4 Eventos
 
-- **Avisos en vivo, sin registro:** `PedidoCambiado` se escucha con `@TransactionalEventListener` común (§6.3.6). Solo `@ApplicationModuleListener` crea filas en el registro de publicación (`spring.modulith.events.registry-trigger-annotation`).
+- **Avisos en vivo, sin registro:** `PedidoCambiado` y `SesionesRevocadas` se escuchan con `@TransactionalEventListener` común (§6.3.6, §6.3.7). Solo `@ApplicationModuleListener` crea filas en el registro de publicación (`spring.modulith.events.registry-trigger-annotation`).
 - **Excepción deliberada, el stock:** los eventos de compra se escuchan con un `@EventListener` sincrónico dentro de la transacción de la compra (§6.3.3), porque la compra y su movimiento de stock tienen que guardarse juntos o no guardarse.
 - **En proceso** con `@ApplicationModuleListener`: es transaccional y asíncrono, y el **registro de publicación de eventos** guarda el evento hasta que el listener termina bien, siguiendo el patrón *transactional outbox*, así que no se pierde aunque un listener falle. Requiere el starter JPA o JDBC de Modulith.
 - **Todo lo que no se puede perder** (mensajes entrantes de WhatsApp, webhooks de pago) pasa **además** por el **inbox en Postgres**: se guarda crudo, se marca `PENDIENTE` y un worker lo procesa con `SELECT … FOR UPDATE SKIP LOCKED`, con reintentos.
@@ -307,7 +339,7 @@ Eventos y DTOs como `record`; los eventos como `sealed interface` cuando haya va
 
 ## 8. Modelo de datos
 
-Implementado hoy (V1–V23): `event_publication`, `spring_session*`, `usuario`, `canal`, `configuracion`, `insumo`, `compra` y `compra_item` (V5–V8), `producto`, `receta` y `receta_ingrediente` (V9), `saldo_stock` y `movimiento_stock` (V10–V12), la idempotencia de los comandos (V13), `tarifa`, `producto_tarifa`, `combo` y `combo_tarifa` (V14), `costo_fijo` y `costo_fijo_monto` (V15), `producto.nombre_corto` y `orden_comanda` (V16), los pedidos en `movimiento_stock` (V17), `pedido_numero_dia`, `pedido`, `pedido_linea` y `pedido_combo` (V18), `cierre_caja` (V19), `jornada_intervalo` (V20; marcas de 5 minutos desde V23), `movimiento_stock.costo_unitario` y el origen `AGREGADO_PEDIDO` (V21) y `combo_dia` (V22); el resto de las tablas es el diseño previsto. Las claves primarias son `bigint GENERATED BY DEFAULT AS IDENTITY`.
+Implementado hoy (V1–V24): `event_publication`, `spring_session*`, `usuario`, `canal`, `configuracion`, `insumo`, `compra` y `compra_item` (V5–V8), `producto`, `receta` y `receta_ingrediente` (V9), `saldo_stock` y `movimiento_stock` (V10–V12), la idempotencia de los comandos (V13), `tarifa`, `producto_tarifa`, `combo` y `combo_tarifa` (V14), `costo_fijo` y `costo_fijo_monto` (V15), `producto.nombre_corto` y `orden_comanda` (V16), los pedidos en `movimiento_stock` (V17), `pedido_numero_dia`, `pedido`, `pedido_linea` y `pedido_combo` (V18), `cierre_caja` (V19), `jornada_intervalo` (V20; marcas de 5 minutos desde V23), `movimiento_stock.costo_unitario` y el origen `AGREGADO_PEDIDO` (V21) `combo_dia` (V22) y `usuario.version` (V24); el resto de las tablas es el diseño previsto. Las claves primarias son `bigint GENERATED BY DEFAULT AS IDENTITY`.
 
 Convenciones: **dinero en centavos (`bigint` / `long`)**, **costos unitarios de insumos en `numeric(18,6)`** (un gramo de sal no entra en centavos enteros) calculados con `BigDecimal` y redondeados al final, fechas en UTC (`timestamptz`), historial **append-only**, borrado lógico con `activo` o `anulado`.
 
@@ -338,6 +370,7 @@ Table usuario {
   password_hash text [not null, note: 'BCrypt coste 12; nunca se expone por la API']
   rol rol_usuario [not null, note: 'varchar + CHECK en la migración V3']
   activo boolean [not null, default: true]
+  version bigint [not null, default: 0, note: 'V24, @Version']
   creado_en timestamptz [not null]
   actualizado_en timestamptz [not null]
 }
@@ -898,7 +931,7 @@ Pago, aparte:  SIN_PAGAR ──cobrar (MERCADO_PAGO | EFECTIVO)──► PAGADO 
 - **Contraseñas:** hash BCrypt con coste 12. El hash nunca se devuelve por la API ni se escribe en logs.
 - **Primer dueño:** se crea con `BOOTSTRAP_OWNER_EMAIL` / `BOOTSTRAP_OWNER_PASSWORD` solo si la tabla `usuario` está vacía; nunca con un dato en el repositorio.
 - **Datos sensibles** (sueldos y costos fijos): solo `DUENIO`, y fuera del alcance del asistente por WhatsApp.
-- **Altas controladas:** solo el dueño da de alta y de baja usuarios (por correo y rol). Al desactivar a alguien se cierran sus sesiones, y no se puede desactivar al último dueño.
+- **Altas controladas:** solo el dueño da de alta, edita, desactiva y reactiva usuarios (§6.3.7). Desactivar, cambiar el rol o la contraseña cierra sus sesiones y streams; nadie se desactiva a sí mismo y no se puede desactivar ni degradar al último dueño activo. Cada uno cambia su alias y su contraseña (con la actual); eso cierra sus otras sesiones.
 - **Sesión sin basura:** `requestCache` está deshabilitado, así que un 401 anónimo no crea filas en `spring_session`. Se mantiene `GET /api/me`: es el patrón estándar y el frontend lo usa para revalidar la sesión después de un F5.
 - **Rate limit del login:** `POST /api/auth/login` admite 5 intentos fallidos por IP cada 15 minutos (BCrypt es caro y el endpoint es público); en IPv6 cuenta por prefijo /64, porque un cliente suele tener el /64 entero y podría rotar direcciones. Después responde 429 con `ProblemDetail` y `Retry-After`, sin llegar a BCrypt. Un login exitoso **no** reinicia el contador (si no, cualquier cuenta válida, por ejemplo la de un empleado, daría intentos ilimitados contra las demás): los fallos vencen solos con la ventana. Vive en memoria (`LimiteIntentosLogin`, una sola JVM), limpia las entradas vencidas y tiene un tope de claves.
 - **`Cache-Control: no-store`** en todas las respuestas de la API (cabeceras de Spring Security, explícitas en `SecurityConfig`).

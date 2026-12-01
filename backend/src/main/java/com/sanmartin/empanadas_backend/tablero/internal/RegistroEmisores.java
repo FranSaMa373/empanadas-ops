@@ -1,5 +1,6 @@
 package com.sanmartin.empanadas_backend.tablero.internal;
 
+import com.sanmartin.empanadas_backend.usuarios.SesionesRevocadas;
 import jakarta.annotation.PreDestroy;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
@@ -9,6 +10,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.security.authentication.event.LogoutSuccessEvent;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.event.TransactionalEventListener;
 import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.servlet.mvc.method.annotation.ResponseBodyEmitter;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
@@ -38,8 +40,8 @@ import java.util.concurrent.TimeUnit;
  *
  * <p>A stream leaves the registry when it completes, times out ({@code app.tablero.duracion}), errors, a
  * write fails (a client that went away is noticed on the next heartbeat at the latest), its queue
- * overflows, or its user logs out. One more than {@code app.tablero.maximo-por-usuario} closes that user's
- * oldest; otherwise, past {@code app.tablero.maximo-total} a new one is refused with 503 and the screen
+ * overflows, or its user logs out or loses access ({@code SesionesRevocadas}). One more than
+ * {@code app.tablero.maximo-por-usuario} closes that user's oldest; otherwise, past {@code app.tablero.maximo-total} a new one is refused with 503 and the screen
  * keeps polling. On shutdown every stream is closed before the server stops.
  */
 @Slf4j
@@ -122,9 +124,22 @@ public class RegistroEmisores {
     /** Logging out ends that user's streams at once (otherwise they would live up to {@code duracion}). */
     @EventListener
     void alCerrarSesion(LogoutSuccessEvent salida) {
+        cerrarDe(salida.getAuthentication().getName());
+    }
+
+    /**
+     * The user's access was revoked (deactivated, role changed, password changed or reset), after the commit:
+     * their streams end like on logout, on every device (the caller's own screen reconnects with its session).
+     */
+    @TransactionalEventListener
+    void alRevocarSesiones(SesionesRevocadas revocadas) {
+        cerrarDe(revocadas.email());
+    }
+
+    private void cerrarDe(String usuario) {
         List<Canal> suyos;
         synchronized (lock) {
-            Deque<Canal> quitados = porUsuario.remove(salida.getAuthentication().getName());
+            Deque<Canal> quitados = porUsuario.remove(usuario);
             if (quitados == null) {
                 return;
             }
