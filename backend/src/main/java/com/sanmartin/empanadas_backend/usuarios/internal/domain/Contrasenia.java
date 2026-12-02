@@ -8,7 +8,7 @@ import java.util.List;
 
 /**
  * The password rule (S3), in one place: at least {@value #MINIMO} characters, at least {@value #NUMEROS}
- * digits and no whitespace. It applies to every new password (own change, owner reset, new user); the
+ * digits and no whitespace (Unicode spaces and the zero-width characters included). It applies to every new password (own change, owner reset, new user); the
  * bootstrap owner's is not checked. The message names everything that is missing at once.
  */
 public final class Contrasenia {
@@ -26,7 +26,7 @@ public final class Contrasenia {
         String texto = clave == null ? "" : clave;
         boolean corta = texto.codePointCount(0, texto.length()) < MINIMO;
         boolean pocosNumeros = texto.chars().filter(c -> c >= '0' && c <= '9').count() < NUMEROS;
-        boolean espacios = texto.codePoints().anyMatch(c -> Character.isWhitespace(c) || Character.isSpaceChar(c));
+        boolean espacios = texto.codePoints().anyMatch(Contrasenia::esEspacio);
 
         List<String> cantidades = new ArrayList<>();
         if (corta) {
@@ -48,8 +48,14 @@ public final class Contrasenia {
             throw new DatoInvalidoException("La contraseña necesita " + enumerar(falta) + ".");
         }
         if (texto.getBytes(StandardCharsets.UTF_8).length > MAXIMO_BYTES) {
-            throw new DatoInvalidoException("La contraseña puede tener como mucho " + MAXIMO_BYTES + " caracteres.");
+            throw new DatoInvalidoException("La contraseña es demasiado larga.");
         }
+    }
+
+    /** Any Unicode space or separator, and the invisible zero-width ones (they look like nothing typed). */
+    private static boolean esEspacio(int c) {
+        return Character.isWhitespace(c) || Character.isSpaceChar(c)
+                || c == 0x200B || c == 0x200C || c == 0x200D || c == 0x2060 || c == 0xFEFF;
     }
 
     /** "a", "a y b", "a, b y c". */

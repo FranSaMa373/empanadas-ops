@@ -22,9 +22,12 @@ import java.util.concurrent.atomic.AtomicReference;
  * Memory is bounded: expired entries are swept when the map grows, and past
  * {@link #MAX_CLAVES} live entries new IPs are no longer tracked (they are simply
  * not limited, which beats running the JVM out of memory).
+ * <p>
+ * The same counter guards the current password of {@code PUT /api/me/password}, keyed per account
+ * ({@code "u:" + id}, never an IP), so a stolen session cannot brute-force it: see {@link #bloqueoCuenta}.
  */
 @Component
-class LimiteIntentosLogin {
+public class LimiteIntentosLogin {
 
     static final int MAX_FALLOS = 5;
     static final Duration VENTANA = Duration.ofMinutes(15);
@@ -48,16 +51,38 @@ class LimiteIntentosLogin {
 
     /** Time left until {@code ip} may try again, or empty if it is not blocked. */
     Optional<Duration> bloqueo(String ip) {
+        return bloqueoDe(clave(ip));
+    }
+
+    void registrarFallo(String ip) {
+        registrarFalloDe(clave(ip));
+    }
+
+    /** Time left until the account {@code usuarioId} may try its current password again, or empty. */
+    public Optional<Duration> bloqueoCuenta(long usuarioId) {
+        return bloqueoDe(claveCuenta(usuarioId));
+    }
+
+    /** A wrong current password for the account {@code usuarioId}. */
+    public void registrarFalloCuenta(long usuarioId) {
+        registrarFalloDe(claveCuenta(usuarioId));
+    }
+
+    /** Never an IP literal (those have no "u"), so accounts and addresses never share a counter. */
+    static String claveCuenta(long usuarioId) {
+        return "u:" + usuarioId;
+    }
+
+    private Optional<Duration> bloqueoDe(String clave) {
         Instant ahora = clock.instant();
-        Intentos intentos = porClave.get(clave(ip));
+        Intentos intentos = porClave.get(clave);
         if (intentos == null || intentos.vencido(ahora) || intentos.fallos() < MAX_FALLOS) {
             return Optional.empty();
         }
         return Optional.of(Duration.between(ahora, intentos.inicio().plus(VENTANA)));
     }
 
-    void registrarFallo(String ip) {
-        String clave = clave(ip);
+    private void registrarFalloDe(String clave) {
         Instant ahora = clock.instant();
         limpiarSiHaceFalta(ahora);
         if (porClave.size() >= MAX_CLAVES && !porClave.containsKey(clave)) {

@@ -130,10 +130,15 @@ public class RegistroEmisores {
     /**
      * The user's access was revoked (deactivated, role changed, password changed or reset), after the commit:
      * their streams end like on logout, on every device (the caller's own screen reconnects with its session).
+     * A failure is logged, never thrown: the change already committed and the other listeners must still run.
      */
     @TransactionalEventListener
     void alRevocarSesiones(SesionesRevocadas revocadas) {
-        cerrarDe(revocadas.email());
+        try {
+            cerrarDe(revocadas.email());
+        } catch (RuntimeException e) {
+            log.error("Could not close the live board streams of a revoked user", e);
+        }
     }
 
     private void cerrarDe(String usuario) {

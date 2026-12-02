@@ -20,7 +20,13 @@ import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
+import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -31,6 +37,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -126,15 +133,20 @@ class UsuariosApiTest {
     // ---------- own account: password (S2, S3) ----------
 
     @Test
-    void cambiar_mi_contrasenia_conserva_esta_sesion_y_cierra_las_otras() throws Exception {
+    void cambiar_mi_contrasenia_conserva_esta_sesion_con_id_nuevo_y_cierra_las_otras() throws Exception {
         Cookie esta = login(EMPLEADO, PASS);
         Cookie otra = login(EMPLEADO, PASS);
         Cookie ajena = login(DUENIO, PASS);
 
-        enviar(esta, put("/api/me/password"), "{\"actual\":\"%s\",\"nueva\":\"%s\"}".formatted(PASS, VALIDA))
-                .andExpect(status().isNoContent());
+        Cookie rotada = enviar(esta, put("/api/me/password"), "{\"actual\":\"%s\",\"nueva\":\"%s\"}".formatted(PASS, VALIDA))
+                .andExpect(status().isNoContent())
+                .andReturn().getResponse().getCookie("SESSION");
 
-        mvc.perform(get("/api/me").cookie(esta)).andExpect(status().isOk());
+        // Same session, new id (fixation): the old id no longer opens it.
+        assertThat(rotada).as("rotated SESSION cookie").isNotNull();
+        assertThat(rotada.getValue()).isNotEqualTo(esta.getValue());
+        mvc.perform(get("/api/me").cookie(rotada)).andExpect(status().isOk());
+        mvc.perform(get("/api/me").cookie(esta)).andExpect(status().isUnauthorized());
         mvc.perform(get("/api/me").cookie(otra)).andExpect(status().isUnauthorized());
         mvc.perform(get("/api/me").cookie(ajena)).andExpect(status().isOk());
         assertThat(intentarLogin(EMPLEADO, PASS)).isEqualTo(401);
@@ -155,6 +167,59 @@ class UsuariosApiTest {
         mvc.perform(get("/api/me").cookie(otra)).andExpect(status().isOk());
         assertThat(intentarLogin(EMPLEADO, VALIDA)).isEqualTo(401);
         login(EMPLEADO, PASS);
+    }
+
+    @Test
+    void cinco_contrasenias_actuales_incorrectas_bloquean_el_cambio_con_429_antes_de_mirar_la_clave() throws Exception {
+        Cookie esta = login(EMPLEADO, PASS);
+        String hash = usuarios.findById(empleadoId).orElseThrow().getPasswordHash();
+
+        for (int i = 0; i < 5; i++) {
+            enviar(esta, put("/api/me/password"), "{\"actual\":\"mala-clave-%d\",\"nueva\":\"%s\"}".formatted(i, VALIDA))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.detail").value("La contraseña actual no es correcta."));
+        }
+        enviar(esta, put("/api/me/password"), "{\"actual\":\"mala-clave-6\",\"nueva\":\"%s\"}".formatted(VALIDA))
+                .andExpect(status().isTooManyRequests())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(header().exists("Retry-After"))
+                .andExpect(jsonPath("$.status").value(429))
+                .andExpect(jsonPath("$.detail").value(
+                        "Demasiados intentos con la contraseña actual. Esperá unos minutos y volvé a intentar."));
+        // Blocked before BCrypt: not even the right one gets through.
+        enviar(esta, put("/api/me/password"), "{\"actual\":\"%s\",\"nueva\":\"%s\"}".formatted(PASS, VALIDA))
+                .andExpect(status().isTooManyRequests());
+
+        assertThat(Long.parseLong(enviar(esta, put("/api/me/password"),
+                "{\"actual\":\"%s\",\"nueva\":\"%s\"}".formatted(PASS, VALIDA))
+                .andReturn().getResponse().getHeader("Retry-After"))).isBetween(1L, 900L);
+        assertThat(usuarios.findById(empleadoId).orElseThrow().getPasswordHash()).isEqualTo(hash);
+        mvc.perform(get("/api/me").cookie(esta)).andExpect(status().isOk());
+        // Per user: another user is not blocked.
+        Cookie duenio = login(DUENIO, PASS);
+        enviar(duenio, put("/api/me/password"), "{\"actual\":\"mala\",\"nueva\":\"%s\"}".formatted(VALIDA))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void cambiar_mi_alias_ignora_rol_activo_e_id_del_cuerpo() throws Exception {
+        Cookie ana = login(EMPLEADO, PASS);
+        long version = usuarios.findById(empleadoId).orElseThrow().getVersion();
+
+        enviar(ana, put("/api/me/nombre"), "{\"nombre\":\"Anita\",\"rol\":\"DUENIO\",\"activo\":false,\"id\":%d}".formatted(duenioId))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.nombre").value("Anita"))
+                .andExpect(jsonPath("$.rol").value("EMPLEADO"))
+                .andExpect(jsonPath("$.id").value(empleadoId));
+
+        mvc.perform(get("/api/usuarios").cookie(ana)).andExpect(status().isForbidden());
+        Usuario ana2 = usuarios.findById(empleadoId).orElseThrow();
+        assertThat(ana2.getRol()).isEqualTo(Rol.EMPLEADO);
+        assertThat(ana2.isActivo()).isTrue();
+        assertThat(ana2.getVersion()).isEqualTo(version + 1);
+        Usuario duenio = usuarios.findById(duenioId).orElseThrow();
+        assertThat(duenio.getNombre()).isEqualTo("Dueño");
+        assertThat(duenio.getRol()).isEqualTo(Rol.DUENIO);
     }
 
     @Test
@@ -354,6 +419,39 @@ class UsuariosApiTest {
                 .andExpect(jsonPath("$[?(@.id==%d)].rol".formatted(otroId)).value("DUENIO"));
     }
 
+    @Test
+    void dos_duenios_que_se_degradan_a_la_vez_dejan_uno_activo_sin_500() throws Exception {
+        long martaId = usuario("Marta", "marta@usuarios.test", Rol.DUENIO);
+        Cookie yo = login(DUENIO, PASS);
+        Cookie marta = login("marta@usuarios.test", PASS);
+        long miVersion = version(yo, duenioId);
+        long suVersion = version(yo, martaId);
+
+        CountDownLatch largada = new CountDownLatch(1);
+        ExecutorService hilos = Executors.newFixedThreadPool(2);
+        try {
+            Future<Integer> mio = hilos.submit(() -> {
+                largada.await();
+                return enviar(yo, put("/api/usuarios/{id}/rol", martaId),
+                        "{\"rol\":\"EMPLEADO\",\"version\":%d}".formatted(suVersion))
+                        .andReturn().getResponse().getStatus();
+            });
+            Future<Integer> suyo = hilos.submit(() -> {
+                largada.await();
+                return enviar(marta, put("/api/usuarios/{id}/rol", duenioId),
+                        "{\"rol\":\"EMPLEADO\",\"version\":%d}".formatted(miVersion))
+                        .andReturn().getResponse().getStatus();
+            });
+            largada.countDown();
+            assertThat(List.of(mio.get(30, TimeUnit.SECONDS), suyo.get(30, TimeUnit.SECONDS)))
+                    .containsExactlyInAnyOrder(200, 409);
+        } finally {
+            hilos.shutdownNow();
+        }
+
+        assertThat(usuarios.findAll()).filteredOn(u -> u.getRol() == Rol.DUENIO && u.isActivo()).hasSize(1);
+    }
+
     // ---------- owner: deactivate / reactivate ----------
 
     @Test
@@ -428,6 +526,21 @@ class UsuariosApiTest {
         mvc.perform(get("/api/me").cookie(yo)).andExpect(status().isOk());
         assertThat(intentarLogin(EMPLEADO, PASS)).isEqualTo(401);
         login(EMPLEADO, VALIDA);
+    }
+
+    @Test
+    void el_duenio_que_se_pone_su_propia_contrasenia_conserva_esta_sesion_y_cierra_las_otras() throws Exception {
+        Cookie esta = login(DUENIO, PASS);
+        Cookie otra = login(DUENIO, PASS);
+
+        enviar(esta, put("/api/usuarios/{id}/password", duenioId), "{\"password\":\"%s\",\"version\":%d}".formatted(VALIDA, version(esta, duenioId)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(duenioId));
+
+        mvc.perform(get("/api/me").cookie(esta)).andExpect(status().isOk());
+        mvc.perform(get("/api/me").cookie(otra)).andExpect(status().isUnauthorized());
+        assertThat(intentarLogin(DUENIO, PASS)).isEqualTo(401);
+        login(DUENIO, VALIDA);
     }
 
     // ---------- helpers ----------

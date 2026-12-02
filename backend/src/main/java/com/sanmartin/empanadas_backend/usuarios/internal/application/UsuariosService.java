@@ -8,6 +8,7 @@ import com.sanmartin.empanadas_backend.usuarios.SesionesRevocadas;
 import com.sanmartin.empanadas_backend.usuarios.internal.domain.Contrasenia;
 import com.sanmartin.empanadas_backend.usuarios.internal.domain.Usuario;
 import com.sanmartin.empanadas_backend.usuarios.internal.infrastructure.persistence.UsuarioRepository;
+import com.sanmartin.empanadas_backend.usuarios.internal.infrastructure.security.LimiteIntentosLogin;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -34,6 +35,7 @@ public class UsuariosService {
     private final UsuarioRepository usuarios;
     private final PasswordEncoder passwordEncoder;
     private final ApplicationEventPublisher eventos;
+    private final LimiteIntentosLogin limite;
 
     // ---------- own account ----------
 
@@ -45,15 +47,22 @@ public class UsuariosService {
     }
 
     /**
-     * Checks the current password, sets the new one and closes the user's other sessions.
+     * Checks the current password, sets the new one and closes the user's other sessions. Five wrong current
+     * passwords within 15 minutes block the account's attempts until the window ends (checked before BCrypt,
+     * like the login; a success does not clear them).
      *
      * @param sesionActual the caller's session id, which stays open (null: none)
+     * @throws DemasiadosIntentosException while the account is blocked
      */
     @Transactional
     public void cambiarMiContrasenia(Long yo, String actual, String nueva, String sesionActual) {
+        limite.bloqueoCuenta(yo).ifPresent(espera -> {
+            throw new DemasiadosIntentosException(espera);
+        });
         Usuario u = cargar(yo);
         Contrasenia.validar(nueva);
         if (actual == null || !passwordEncoder.matches(actual, u.getPasswordHash())) {
+            limite.registrarFalloCuenta(yo);
             throw new DatoInvalidoException("La contraseña actual no es correcta.");
         }
         u.cambiarContrasenia(passwordEncoder.encode(nueva));
