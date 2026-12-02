@@ -443,8 +443,11 @@ class UsuariosApiTest {
                         .andReturn().getResponse().getStatus();
             });
             largada.countDown();
-            assertThat(List.of(mio.get(30, TimeUnit.SECONDS), suyo.get(30, TimeUnit.SECONDS)))
-                    .containsExactlyInAnyOrder(200, 409);
+            // The loser is refused either by the last-owner guard (409) or, if the winner committed
+            // before its request passed the session recheck, as an owner no more (401). Never a 500.
+            List<Integer> estados = List.of(mio.get(30, TimeUnit.SECONDS), suyo.get(30, TimeUnit.SECONDS));
+            assertThat(estados).filteredOn(e -> e == 200).hasSize(1);
+            assertThat(estados).filteredOn(e -> e != 200).singleElement().isIn(401, 409);
         } finally {
             hilos.shutdownNow();
         }
