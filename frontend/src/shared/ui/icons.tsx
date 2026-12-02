@@ -406,3 +406,20 @@ export const IconoSilencio = (p: P) => (
     <path d="m15.5 9.5 5 5M20.5 9.5l-5 5" />
   </Icono>
 )
+
+/** A key: set a new password. */
+export const IconoLlave = (p: P) => (
+  <Icono {...p}>
+    <circle cx="7.5" cy="15.5" r="4" />
+    <path d="m10.3 12.7 9.2-9.2M16.5 6.5l2.5 2.5M14 9l2 2" />
+  </Icono>
+)
+
+/** A person in a circle: the own account. */
+export const IconoCuenta = (p: P) => (
+  <Icono {...p}>
+    <circle cx="12" cy="12" r="9" />
+    <circle cx="12" cy="10" r="3" />
+    <path d="M6.5 18.2c1.2-2 3.1-3 5.5-3s4.3 1 5.5 3" />
+  </Icono>
+)

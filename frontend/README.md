@@ -15,6 +15,7 @@ npm run api:types    # regenerar tipos desde el backend (requiere :8080 arriba)
 npm run sin-conexion # chequeo sin conexión con Playwright (requiere npm run preview arriba)
 node scripts/tablero-en-vivo.mjs  # tablero en vivo (SSE) con Playwright, sobre dist/ (requiere npm run build)
 node scripts/alertas-sonido.mjs   # avisos sonoros con Playwright, sobre dist/ (requiere npm run build)
+node scripts/usuarios.mjs         # Mi cuenta y Configuración › Usuarios con Playwright, sobre dist/ (requiere npm run build)
 ```
 
 ## Cómo se conecta con el backend

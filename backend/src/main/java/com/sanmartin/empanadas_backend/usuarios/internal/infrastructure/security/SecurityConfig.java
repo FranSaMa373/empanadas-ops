@@ -1,6 +1,7 @@
 package com.sanmartin.empanadas_backend.usuarios.internal.infrastructure.security;
 
 import com.sanmartin.empanadas_backend.shared.exception.ProblemDetailWriter;
+import com.sanmartin.empanadas_backend.usuarios.internal.infrastructure.persistence.UsuarioRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -12,6 +13,7 @@ import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.access.intercept.AuthorizationFilter;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
 import org.springframework.security.web.csrf.CsrfTokenRequestAttributeHandler;
@@ -24,6 +26,7 @@ public class SecurityConfig {
 
     private final ProblemDetailWriter problems;
     private final LimiteIntentosLogin limiteLogin;
+    private final UsuarioRepository usuarios;
 
     @Bean
     SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
@@ -56,6 +59,8 @@ public class SecurityConfig {
                 // BCrypt is expensive and the login is public: 5 failures per IP (IPv6: per /64) every 15 minutes.
                 .addFilterBefore(new FiltroLimiteLogin(limiteLogin, problems),
                         UsernamePasswordAuthenticationFilter.class)
+                // A session of a user that was deactivated or got another role is 401, even if closing it failed.
+                .addFilterBefore(new FiltroSesionVigente(usuarios, problems), AuthorizationFilter.class)
                 .logout(logout -> logout
                         .logoutUrl("/api/auth/logout")
                         .logoutSuccessHandler((request, response, authentication) ->

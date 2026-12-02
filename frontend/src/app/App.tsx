@@ -59,7 +59,7 @@ export default function App() {
   }
 
   if (estado.fase === 'anonimo') {
-    return <LoginPage onLogin={iniciarSesion} />
+    return <LoginPage onLogin={iniciarSesion} aviso={estado.aviso} />
   }
 
   return (

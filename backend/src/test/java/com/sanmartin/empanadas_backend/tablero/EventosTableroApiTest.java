@@ -299,6 +299,22 @@ class EventosTableroApiTest {
     }
 
     @Test
+    void desactivar_a_un_usuario_cierra_sus_streams_y_no_los_de_otro() throws Exception {
+        Suscripcion suya = suscribir(EMPLEADO_EMAIL);
+        Suscripcion otra = suscribir(DUENIO_EMAIL);
+        long empleadoId = usuarios.findByEmail(EMPLEADO_EMAIL).orElseThrow().getId();
+
+        enviar(duenio, post("/api/usuarios/{id}/desactivar", empleadoId), "", null).andExpect(status().isOk());
+
+        await().atMost(ESPERA).until(() -> registro.conectados(EMPLEADO_EMAIL) == 0);
+        assertThat(suya.termino()).as("the deactivated user's stream ended").isTrue();
+        assertThat(registro.conectados(DUENIO_EMAIL)).isEqualTo(1);
+        // Its session is gone too: reconnecting is a 401.
+        assertThat(cliente().abrir(suya.sesion).statusCode()).isEqualTo(401);
+        assertThat(otra.termino()).isFalse();
+    }
+
+    @Test
     void un_cliente_que_no_lee_no_demora_a_los_demas_y_se_cierra_solo() throws Exception {
         ClienteTablero.Sesion sesionLenta = cliente().iniciarSesion(EMPLEADO_EMAIL, PASSWORD);
         try (Socket lento = new Socket()) {

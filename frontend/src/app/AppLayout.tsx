@@ -9,7 +9,7 @@ import { AvisoSinConexion } from './AvisoSinConexion'
 import { ControlSonido } from './ControlSonido'
 import { IrA, type Destino } from './IrA'
 import { consultaEscritorio, guardarPlegada, leerPlegada } from './menuLateral'
-import { configuracion, grupos, migas, type Enlace } from './navegacion'
+import { configuracion, cuenta, grupos, migas, type Enlace } from './navegacion'
 import { PistaLateral } from './PistaLateral'
 import { useEnLinea } from './useConexion'
 
@@ -117,6 +117,7 @@ export function AppLayout({ usuario, onLogout }: Props) {
   const destinos: Destino[] = [
     ...gruposVisibles.flatMap((g) => g.enlaces.map((e) => ({ to: e.to, label: e.label, grupo: g.etiqueta, icono: e.icono }))),
     ...(esDuenio ? [{ to: configuracion.to, label: configuracion.label, grupo: 'Cuenta', icono: configuracion.icono }] : []),
+    { to: cuenta.to, label: cuenta.label, grupo: 'Cuenta', icono: cuenta.icono },
   ]
 
   // Below 1024px the sidebar is a drawer: while open it is a modal dialog.
@@ -343,18 +344,36 @@ export function AppLayout({ usuario, onLogout }: Props) {
             plegada ? 'flex-col items-center gap-1' : 'flex-wrap items-center gap-x-2 gap-y-1 px-1.5',
           )}
         >
-          <PistaLateral texto={`${usuario.nombre} · ${rolVisible}`} activa={plegada} className="inline-flex">
-            <span
-              aria-hidden="true"
-              className="grid size-8 shrink-0 place-items-center rounded-full bg-pastel text-xs font-semibold text-bordo"
+          {/* Who is signed in, as the link to Mi cuenta (S5): the alias, the role under it. */}
+          <PistaLateral
+            texto={plegada ? `${cuenta.label} · ${usuario.nombre} · ${rolVisible}` : cuenta.label}
+            className={cn('flex min-w-0', !plegada && 'flex-1')}
+          >
+            <NavLink
+              to={cuenta.to}
+              onClick={cerrarCajon}
+              data-cuenta
+              className={({ isActive }) =>
+                cn(
+                  'flex min-h-11 min-w-0 flex-1 items-center gap-2 rounded-control transition-colors duration-150 hover:bg-wash',
+                  plegada ? 'justify-center' : '-ml-1.5 px-1.5',
+                  isActive && 'bg-wash',
+                )
+              }
             >
-              {iniciales(usuario.nombre)}
-            </span>
+              <span
+                aria-hidden="true"
+                className="grid size-8 shrink-0 place-items-center rounded-full bg-pastel text-xs font-semibold text-bordo"
+              >
+                {iniciales(usuario.nombre)}
+              </span>
+              <span className={cn('min-w-0 flex-1 leading-tight', plegada && 'sr-only')}>
+                <span className="sr-only">{cuenta.label}: </span>
+                <span className="block truncate text-sm font-semibold">{usuario.nombre}</span>
+                {usuario.nombre !== rolVisible && <span className="block truncate text-xs text-soft">{rolVisible}</span>}
+              </span>
+            </NavLink>
           </PistaLateral>
-          <div className={cn('min-w-0 flex-1 leading-tight', plegada && 'sr-only')}>
-            <p className="truncate text-sm font-semibold">{usuario.nombre}</p>
-            {usuario.nombre !== rolVisible && <p className="truncate text-xs text-soft">{rolVisible}</p>}
-          </div>
           <div className={cn('flex gap-1', plegada ? 'flex-col' : '-ml-1.5 basis-full')}>
             {esDuenio && (
               <PistaLateral texto={configuracion.label} className="inline-flex">
