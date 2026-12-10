@@ -28,7 +28,10 @@ class OpenApiDocsTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.info.title").value("Empanadas Ops API"))
                 .andExpect(jsonPath("$.paths['/api/me']").exists())
-                .andExpect(jsonPath("$.paths['/api/auth/csrf']").exists());
+                .andExpect(jsonPath("$.paths['/api/auth/csrf']").exists())
+                .andExpect(jsonPath("$.paths['/api/me/nombre']").exists())
+                .andExpect(jsonPath("$.paths['/api/me/password']").exists())
+                .andExpect(jsonPath("$.paths['/api/usuarios']").exists());
     }
 
     @Test
@@ -37,7 +40,9 @@ class OpenApiDocsTest {
         mvc.perform(get("/v3/api-docs"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.components.schemas.MeResponse.required",
-                        containsInAnyOrder("nombre", "email", "rol")))
+                        containsInAnyOrder("id", "nombre", "email", "rol")))
+                .andExpect(jsonPath("$.components.schemas.UsuarioResponse.required",
+                        containsInAnyOrder("id", "email", "nombre", "rol", "activo", "version")))
                 .andExpect(jsonPath("$.components.schemas.CsrfResponse.required",
                         containsInAnyOrder("token", "headerName")));
     }

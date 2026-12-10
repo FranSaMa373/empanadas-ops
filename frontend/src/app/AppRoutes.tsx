@@ -22,6 +22,14 @@ import { CambiarMontoDialogo, CostoFijoDetalleDialogo } from '../features/finanz
 import { NegocioPage } from '../features/configuracion/NegocioPage'
 import { PedidosConfigPage } from '../features/configuracion/PedidosConfigPage'
 import { HomePage } from '../features/inicio/HomePage'
+import { MiCuentaPage } from '../features/usuarios/MiCuentaPage'
+import {
+  AliasUsuarioDialogo,
+  ContraseniaUsuarioDialogo,
+  NuevoUsuarioDialogo,
+  RolUsuarioDialogo,
+} from '../features/usuarios/UsuarioDialogos'
+import { UsuariosPage } from '../features/usuarios/UsuariosPage'
 import { AreaImpresion } from '../features/pedidos/impresion/AreaImpresion'
 import { AvisosRechazo } from '../features/pedidos/impresion/AvisosRechazo'
 import { TomaPedidoDialogo } from '../features/pedidos/toma/TomaPedidoDialogo'
@@ -92,6 +100,8 @@ export function AppRoutes({ usuario, onLogout }: Props) {
     <Routes>
       <Route element={<AppLayout usuario={usuario} onLogout={onLogout} />}>
         <Route index element={<HomePage usuario={usuario} />} />
+        {/* Mi cuenta (S5): alias and own password, every user. */}
+        <Route path="cuenta" element={<MiCuentaPage usuario={usuario} />} />
 
         {/* Atención: staff and owner (D5). */}
         <Route path="pedidos" element={<PedidosConImpresion />}>
@@ -153,6 +163,13 @@ export function AppRoutes({ usuario, onLogout }: Props) {
             <Route path=":id" element={<CostoFijoDetalleDialogo />} />
             <Route path=":id/editar" element={<EditarCostoFijoDialogo />} />
             <Route path=":id/monto" element={<CambiarMontoDialogo />} />
+          </Route>
+          {/* Usuarios (S4, S5): owner only, like the rest of Configuración; the backend answers 403 anyway. */}
+          <Route path="configuracion/usuarios" element={<UsuariosPage yo={usuario.id} />}>
+            <Route path="nuevo" element={<NuevoUsuarioDialogo />} />
+            <Route path=":id/alias" element={<AliasUsuarioDialogo />} />
+            <Route path=":id/rol" element={<RolUsuarioDialogo yo={usuario.id} />} />
+            <Route path=":id/contrasenia" element={<ContraseniaUsuarioDialogo yo={usuario.id} />} />
           </Route>
           {/* Old URLs (a static segment outranks the splat). */}
           <Route path="pedidos/cierre" element={<Redirigir a="/finanzas/cierre" />} />

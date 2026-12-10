@@ -6,9 +6,12 @@ import { CLAVE_SESION, olvidarDatosGuardados } from '../../app/persistencia'
 import { vaciarMovimientos } from '../pedidos/comandas/movimientosPendientes'
 import { login, logout, me } from './authApi'
 
+/** Shown on the login screen after the server closed the session (S2, S4). */
+export const AVISO_SESION_CERRADA = 'Tu sesión se cerró. Ingresá de nuevo.'
+
 type Estado =
   | { fase: 'cargando' }
-  | { fase: 'anonimo' }
+  | { fase: 'anonimo'; aviso?: string }
   | { fase: 'autenticado'; usuario: Me }
   | { fase: 'error'; mensaje: string }
 
@@ -69,6 +72,40 @@ export function useSesion() {
     // oxlint-disable-next-line react/set-state-in-effect
     void cargar()
   }, [cargar, restaurando])
+
+  /*
+   * While logged in:
+   * - a new session user in the cache (Mi cuenta saved the alias) replaces the shown one at once;
+   * - any 401 from a query or a mutation means the server closed this session (deactivated, role or
+   *   password changed by an owner, or your own role): log out cleanly and drop what was saved.
+   */
+  useEffect(() => {
+    if (estado.fase !== 'autenticado') return
+    let cerrada = false
+    const vencida = (error: unknown) => {
+      if (cerrada || !(error instanceof ApiError) || error.status !== 401) return
+      cerrada = true
+      sinConfirmar.current = false
+      setEstado({ fase: 'anonimo', aviso: AVISO_SESION_CERRADA })
+      void olvidarTodo()
+    }
+    const sinConsultas = queryClient.getQueryCache().subscribe((evento) => {
+      if (evento.type !== 'updated') return
+      if (evento.action.type === 'error') vencida(evento.action.error)
+      const [raiz] = evento.query.queryKey
+      if (evento.action.type === 'success' && raiz === CLAVE_SESION[0]) {
+        const usuario = evento.query.state.data as Me | undefined
+        if (usuario) setEstado((actual) => (actual.fase === 'autenticado' && actual.usuario !== usuario ? { fase: 'autenticado', usuario } : actual))
+      }
+    })
+    const sinMutaciones = queryClient.getMutationCache().subscribe((evento) => {
+      if (evento.type === 'updated' && evento.action.type === 'error') vencida(evento.action.error)
+    })
+    return () => {
+      sinConsultas()
+      sinMutaciones()
+    }
+  }, [estado.fase, queryClient, olvidarTodo])
 
   // Opened offline with the saved user: confirm it with the server when the connection is back.
   useEffect(

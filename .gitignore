@@ -29,8 +29,12 @@ Thumbs.db
 cookies.txt
 *.cookies
 
-# Impeccable: per-machine settings
-.impeccable/config.local.json
+# Design-tool artifacts (artboards, comments, tool state): not part of the project.
+# The product and design-system docs live in docs/product.md and docs/design-system.md.
+/design/
+.impeccable/
 
 # Working documents of the agent workflow (specs, tasks, decision log): local only, not part of the project.
 odd/
+/PRODUCT.md
+/DESIGN.md

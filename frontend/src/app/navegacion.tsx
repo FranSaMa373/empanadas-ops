@@ -2,6 +2,7 @@ import type { ReactNode } from 'react'
 import {
   IconoBalanza,
   IconoCompras,
+  IconoCuenta,
   IconoEngranaje,
   IconoInicio,
   IconoInsumos,
@@ -62,6 +63,13 @@ export const configuracion: Enlace = {
   soloDuenio: true,
 }
 
+/** The own account (S5): every user, from the profile block in the sidebar's foot. */
+export const cuenta: Enlace = {
+  to: '/cuenta',
+  label: 'Mi cuenta',
+  icono: <IconoCuenta className="size-4.5" />,
+}
+
 /** Breadcrumb of the current screen, from the first URL segment. */
 export function migas(pathname: string): string[] {
   if (pathname.startsWith('/pedidos/nuevo')) return ['Atención', 'Pedidos', 'Tomar pedido']
@@ -78,7 +86,9 @@ export function migas(pathname: string): string[] {
   if (pathname.startsWith('/finanzas')) return ['Gestión', 'Finanzas', 'Cierre de caja']
   if (pathname.startsWith('/configuracion/costos-fijos')) return ['Configuración', 'Costos fijos']
   if (pathname.startsWith('/configuracion/pedidos')) return ['Configuración', 'Pedidos']
+  if (pathname.startsWith('/configuracion/usuarios')) return ['Configuración', 'Usuarios']
   if (pathname.startsWith('/configuracion')) return ['Configuración', 'Negocio']
   if (pathname.startsWith('/productos')) return ['Gestión', 'Productos']
+  if (pathname.startsWith('/cuenta')) return ['Mi cuenta']
   return ['Inicio']
 }
