@@ -1,207 +1,162 @@
-# 🥟 Empanadas Ops
-
-Sistema de pedidos y gestión para pequeños negocios gastronómicos: recibe pedidos por WhatsApp, los muestra en un tablero en tiempo real y calcula el costo real de cada receta.
+# Empanadas Ops
 
 ![CI](https://github.com/FranSaMa373/empanadas-opt/actions/workflows/ci.yml/badge.svg)
 
-> **Estado:** primer release alpha, `0.1.0-alpha.1`, en prueba; en desarrollo activo (ver el [roadmap](#roadmap)).
-> **Datos:** este repositorio no contiene datos reales de ningún negocio. Menú, precios y costos de ejemplo son ficticios.
+Empanadas Ops is the operations system for an Argentine empanada shop, built alongside one real family business. The owner gets recipe costing that follows inflation (the cost of each empanada comes from the latest supplier prices), a stock ledger for supplies and empanadas, and fixed costs with a break-even point. The counter staff get a screen that copies the paper order slip, printed 80 mm tickets for the counter and the kitchen, and a live kitchen board that updates on every device. The panel keeps showing data without a connection, and order moves made offline are sent when the connection is back. Phone and paper always remain the fallback.
 
----
+> **Status:** `0.2.0-alpha.1`, being tested in the shop. Release R1 is complete; see the [roadmap](#status-and-roadmap).
+> **Language:** the UI is in Spanish (Argentina) on purpose, because its users are the shop's owner and staff. Code, comments and docs are in English.
+> **Data:** this repository contains no real business data. Menu, prices and costs in examples are fictitious.
 
-## ¿Qué problema resuelve?
+## Features
 
-Muchos locales gastronómicos toman pedidos por teléfono y los anotan en papel. Eso genera llamadas perdidas, errores al anotar y poca visibilidad sobre ventas y costos, y más todavía en un contexto con inflación, donde el costo de los insumos cambia seguido.
+**Counter and kitchen**
+- **Order taking** on a screen that copies the shop's paper slip: oven-baked and fried counts per flavour, pickup time in 5-minute slots within the day's opening hours (or "counter, now"), a daily order number, and the cheapest combination of combos applied automatically. Prices and combos are frozen on the order.
+- **Printed tickets:** two 80 mm copies (counter and kitchen) printed from the browser to a thermal printer through a print queue; printing moves the order to "in preparation" and takes its empanadas out of stock.
+- **Live kitchen board:** a kanban of tonight's orders (taken, in preparation, ready for pickup, picked up, cancelled) that updates over Server-Sent Events, with sound alerts for new orders and upcoming pickups. Payment (Mercado Pago or cash) is tracked apart from preparation.
+- **Offline mode:** loaded data stays visible and the app opens without a connection (service worker plus a persisted query cache); board moves made offline are queued and sent in order when the connection returns.
+- **Weekly opening hours** with several intervals per day; pickup slots and opening days are derived from them.
 
-Este proyecto suma un canal de WhatsApp y una capa de gestión **sin reemplazar lo que ya funciona**. Se desarrolla junto a un negocio real, de ahí sus decisiones pragmáticas: plan B manual siempre vigente, revisión humana de lo que interpreta la IA y costos operativos acotados.
+**Back office (owner only)**
+- **Supplies and purchases:** units and conversions, purchases from supplier tickets (register, edit, void) with automatic recalculation of each supply's current cost.
+- **Recipes and costing:** ingredient quantities and batch yield per recipe, cost per empanada and per dozen.
+- **Catalog:** price lists, owner-defined combos, contribution margin per empanada and per combo, and a price quoter.
+- **Stock:** an append-only ledger of movements (in, out, adjustment by count, production from a recipe) for supplies and empanadas.
+- **Finances:** fixed costs with their frequency and amount history, break-even in dozens per day and per week, and a daily cash close.
 
-## Funcionalidades
-
-**Operación**
-- Toma de pedidos en el mostrador (teléfono y mostrador) con una pantalla igual a la comanda de papel: Horno y Frita por gusto, hora de retiro cada 5 minutos o Mostrador, número del día y el combo más barato del día aplicado solo (cada combo puede limitarse a algunos días de la semana).
-- Comanda impresa de 80 mm (copia local y de cocina) desde el navegador, con cola de impresión que imprime sola; al imprimirse, las empanadas salen del stock.
-- Pantalla Comandas con los pedidos de la noche: estados (Tomado, En preparación, Para retirar, Retirado, Cancelado) y cobro aparte (Mercado Pago o efectivo).
-- Horario de la semana en Configuración > Negocio: cada día con cero o más horarios (por ejemplo martes de 12 a 14 y de 19 a 22); los horarios de retiro de Tomar pedido salen de los de hoy, y los días que abre se calculan solos.
-- Finanzas (solo el dueño), con dos pestañas: Cierre de caja por día (esperado por medio de pago, lo contado y la diferencia) y Equilibrio.
-- Tablero en tiempo real para la cocina, con alerta sonora, pensado para tablet (pendiente).
-- Cobro anticipado por Mercado Pago (pendiente).
-- Canales externos (por ejemplo, plataformas de delivery) registrados con comisión configurable y resumen diario.
-
-**Gestión**
-- Insumos con unidades y conversiones, compras y gastos.
-- Recetas con merma y rendimiento: costo por empanada y por docena.
-- Catálogo con precios: tarifas (Común por defecto) con precio por unidad, combos del dueño, margen de contribución por empanada y por combo, y cotizador.
-- Stock de insumos y empanadas como libro de movimientos: las compras suman solas, egresos, ajustes por conteo y consumo de la receta al cargar empanadas.
-- Costos fijos con su frecuencia (semanal a anual) e historial de montos, totales por semana y por mes, y punto de equilibrio en docenas por día y por semana (rango del gusto que más deja al que menos, con los días que abre según el horario de la semana).
-- Margen por canal.
-- Alerta cuando la suba de un insumo reduce el margen de un producto.
-
-**WhatsApp**
-- **Asistente para el dueño:** carga compras y gastos por mensaje, con confirmación y "deshacer".
-- **Bot de clientes:** interpreta pedidos en lenguaje natural, pide confirmación y deja el pedido para revisión humana.
-
-## Cómo funciona
-
-```
-Cliente (WhatsApp) ─► Webhook ─► Inbox (PostgreSQL) ─► Worker
-                                                        │ máquina de estados
-                                                        │ intérprete (LLM) → JSON validado
-                                                        ▼
-                                          Pedido ─► evento de dominio ─► Tablero (SSE)
-
-Dueño (WhatsApp) ──► Asistente ─► acción propuesta ─► confirmación ─► compra / gasto
-                                                                          │
-                                           costo de insumo → costo de receta → alerta de margen
-```
+**Users and accounts**
+- **User management (owners):** create users with a role (owner or employee), edit their alias, change roles, deactivate and reactivate, and reset a forgotten password. Nobody can deactivate themselves, and the last active owner cannot be deactivated or demoted.
+- **My account (everyone):** change your own alias, shown in the menu with your role, and your password; the change closes your other sessions.
+- **Password rule and session safety:** at least 10 characters, 3 digits and no spaces for every new password; a per-account attempt limit on the current-password check; deactivating someone, changing their role or resetting their password closes their sessions and live streams, and every API request rechecks that the session's user still exists, is active and keeps the same role.
 
 ## Stack
 
-| Capa | Tecnología |
+| Layer | Technology |
 |---|---|
-| Backend | Java 25, Spring Boot 4.1, Spring Modulith, Spring Security (login local), Spring Data JPA |
-| Base de datos | PostgreSQL 18, Flyway |
-| Frontend | React 19, TypeScript 5.9, Vite 8, Tailwind CSS 4, React Router, TanStack Query |
-| Contrato de API | OpenAPI (springdoc) con tipos TypeScript generados (`openapi-typescript`) |
-| Tests | JUnit 5, Mockito, MockMvc, Testcontainers, Spring Modulith (verificación de módulos) |
-| Infraestructura | Docker Compose, Caddy, GitHub Actions |
-| IA | LLM detrás de un puerto (intercambiable) |
+| Backend | Java 25, Spring Boot 4.1, Spring Modulith 2.1, Spring Security, Spring Session JDBC, Spring Data JPA |
+| Database | PostgreSQL 18, Flyway |
+| Frontend | React 19, TypeScript 5.9, Vite 8, Tailwind CSS 4, React Router 8, TanStack Query 5 |
+| API contract | OpenAPI (springdoc 3.2) with generated TypeScript types (`openapi-typescript`) |
+| Tests | JUnit 5, Mockito, MockMvc, Testcontainers, Spring Modulith module verification, Playwright scripts |
+| Infrastructure | Docker, Docker Compose, Caddy, GitHub Actions, Vercel, Render, Neon |
 
-## Decisiones de diseño destacadas
+## Architecture
 
-- **Monolito modular verificable:** módulos con fronteras comprobadas por Spring Modulith y ArchUnit. Escalar significa extender, no multiplicar servidores.
-- **Eventos sin broker:** outbox transaccional para eventos de dominio e *inbox* en PostgreSQL para los mensajes de WhatsApp. Una pieza menos para operar.
-- **Puertos y adaptadores:** WhatsApp, el LLM y los pagos van detrás de interfaces.
-- **Dinero exacto:** montos en centavos (`long`) y costos unitarios de insumos en `numeric(18,6)`, redondeando una sola vez al final.
-- **Historial confiable:** el stock es un libro de movimientos *append-only* y el precio, los combos y el total se congelan en cada pedido. El historial de estados del pedido y las acciones del asistente van a seguir la misma regla (previstos).
-- **Dominio puro:** las calculadoras de precios, costos y equilibrio son funciones sin dependencias de framework, cubiertas por tests.
-- **Contrato sincronizado:** los tipos TypeScript se generan desde OpenAPI, así un cambio en el backend rompe la compilación del frontend y no a un usuario. El archivo generado se commitea porque el CI no levanta el backend.
+A **modular monolith** with Spring Modulith: one Spring Boot application split into business modules (`usuarios`, `abastecimiento`, `productos`, `catalogo`, `stock`, `finanzas`, `pedidos`, `tablero`, plus a small `shared` kernel). Each module exposes a small public API and keeps everything else under `internal`; the allowed dependencies between modules are declared and checked by a test (`ApplicationModules.verify()`). Modules talk through public interfaces or domain events. The React frontend is organised by feature and talks to the backend through one fetch client, with types generated from the OpenAPI contract.
 
-## Seguridad
+```
+Browser (React SPA) ──/api──▶ Spring Boot (modular monolith) ──▶ PostgreSQL
+        ▲                          │
+        └──── SSE /api/pedidos/eventos (live board)
+```
 
-- Webhooks con **verificación de firma** (HMAC) e **idempotencia** por ID de mensaje.
-- **IA acotada:** el modelo solo devuelve JSON validado contra un esquema; las respuestas a los usuarios salen de plantillas del código, nunca del modelo. Esto evita que el bot se use como un chat de IA abierto y reduce el riesgo de *prompt injection*.
-- **Dos intérpretes separados:** el de clientes no tiene acceso a compras, costos ni configuración; el del dueño solo responde a números autorizados y exige confirmación.
-- Límites de mensajes y de gasto de tokens por usuario.
-- Login local con **email y contraseña** (BCrypt 12) y sesión en PostgreSQL vía Spring Session; cookie `httpOnly`, `SameSite=Lax`, CSRF habilitado y roles por endpoint. Sin OAuth ni JWT.
-- **Sesión sin basura:** un 401 anónimo no crea filas en `spring_session`.
-- **Login con límite:** 5 intentos fallidos por IP cada 15 minutos; después responde 429 con `Retry-After`. Las respuestas de `/api` llevan `Cache-Control: no-store`.
-- **Perfil `prod`** (`SPRING_PROFILES_ACTIVE=prod`): cookie `Secure`, Swagger y OpenAPI apagados, actuator solo con `/actuator/health` (sin detalles) y la IP del cliente tomada del `X-Forwarded-For` del reverse proxy.
-- Secretos solo como variables de entorno; nunca versionados.
+Domain names are in Spanish (`pedido`, `insumo`, `compra`) because they mirror the shop's vocabulary. The full design, data model and decision log are in [docs/architecture.md](docs/architecture.md).
 
-## Estructura del repositorio
+## Key technical decisions
+
+- **Money as `long` cents.** Totals and prices are whole cents; supply unit costs are `numeric(18,6)` so cheap ingredients keep their precision, and rounding happens once, at the end.
+- **Cost computed at read time.** A product's cost is calculated from its recipe and the current supply costs when it is read, so price changes show up immediately and there is no stored cost to go stale. A supply's current cost is its last purchase price (replacement cost), the number that matters under inflation.
+- **PostgreSQL only, no Redis or broker.** The print queue is the set of orders waiting to print, live-board events stay in process, and durable work goes through PostgreSQL too: Spring Modulith's event publication registry and, for the planned WhatsApp inbox, a table read with `SELECT … FOR UPDATE SKIP LOCKED`. One less piece to operate.
+- **SSE for the live board,** not WebSockets: the server only pushes. Events carry no order data; the client refetches, so SSE is never the source of truth, and polling remains as a fallback.
+- **Idempotency keys on every command.** An `Idempotency-Key` header (stored in PostgreSQL for 24 hours) makes a double click or a retry after a network error register one purchase or one stock movement, not two.
+- **Session auth, not JWT.** Email and password (BCrypt, cost 12) with the session stored in PostgreSQL through Spring Session: revoking a session is deleting a row, and the panel works on a LAN without an external identity provider. CSRF protection, `httpOnly` cookies, role checks per endpoint and a login rate limit.
+- **Append-only history.** Stock is a ledger that is never edited or deleted; an edited purchase keeps its code and the earlier version as history; orders freeze their prices.
+- **Synchronised contract.** TypeScript types are generated from OpenAPI and committed, so a backend contract change breaks the frontend build instead of a user.
+
+## Repository layout
 
 ```
 .
-├─ backend/     # Java 25 · Spring Boot 4.1 · Maven
+├─ backend/     # Spring Boot application (Maven)
 ├─ frontend/    # React + TypeScript + Vite
-├─ deploy/      # Docker Compose de desarrollo y de producción (Caddy, backups)
-├─ docs/        # arquitectura y decisiones
-└─ .github/     # workflows de CI/CD
+├─ deploy/      # Docker Compose for development and production (Caddy, backups)
+├─ docs/        # architecture, deploy guide, changelog, product and design system
+└─ .github/     # CI workflow
 ```
 
-## Ejecutar en local
+## Running locally
 
-**Requisitos:** JDK 25, Node.js (LTS) y Docker.
+**Requirements:** JDK 25, Node.js (LTS) and Docker.
 
 ```bash
-# 1. Base de datos
+# 1. Database
 docker compose -f deploy/docker-compose.yml up -d
 
-# 2. Variables de entorno (en tu shell o en la configuración de tu IDE)
+# 2. Environment variables (in your shell or your IDE's run configuration)
 export DB_URL=jdbc:postgresql://localhost:5432/empanadas
 export DB_USERNAME=empanadas
 export DB_PASSWORD=empanadas
-# Solo hacen falta la primera vez, para crear el dueño inicial.
-export BOOTSTRAP_OWNER_EMAIL=duenio@test.com
-export BOOTSTRAP_OWNER_PASSWORD=<una-contraseña-larga>
+# Only needed on the first start, to create the initial owner.
+export BOOTSTRAP_OWNER_EMAIL=owner@example.com
+export BOOTSTRAP_OWNER_PASSWORD=<a-long-password>
 
 # 3. Backend
 cd backend
 ./mvnw spring-boot:run
 
-# 4. Frontend (en otra terminal)
+# 4. Frontend (in another terminal)
 cd frontend
 npm install
 npm run dev
 ```
 
-> Los valores de ejemplo son solo para desarrollo local. El backend escucha en
-> `:8080` y el frontend en `:5173`; Vite proxya `/api` al backend, así que para
-> el navegador es un solo origen y las cookies funcionan sin CORS.
+The backend listens on `:8080` and the frontend on `:5173`. Vite proxies `/api` to the backend, so the browser sees a single origin and cookies work without CORS. These values are for local development only.
 
-### Variables de entorno
-
-| Variable | Requerida | Uso |
+| Variable | Required | Purpose |
 |---|---|---|
-| `DB_URL`, `DB_USERNAME`, `DB_PASSWORD` | Sí | Conexión a PostgreSQL |
-| `BOOTSTRAP_OWNER_EMAIL`, `BOOTSTRAP_OWNER_PASSWORD` | Solo el primer arranque | Crean el primer usuario dueño si la tabla `usuario` está vacía |
-| `WHATSAPP_APP_SECRET`, `WHATSAPP_VERIFY_TOKEN`, `WHATSAPP_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID` | Solo para WhatsApp | Webhook y envío de mensajes |
-| `LLM_API_KEY` | Solo para el intérprete | Proveedor del modelo |
-| `SENTRY_DSN` | Opcional | Reporte de errores |
+| `DB_URL`, `DB_USERNAME`, `DB_PASSWORD` | Yes | PostgreSQL connection |
+| `BOOTSTRAP_OWNER_EMAIL`, `BOOTSTRAP_OWNER_PASSWORD` | First start only | Create the first owner when the `usuario` table is empty; they do nothing afterwards |
+| `SPRING_PROFILES_ACTIVE=prod` | Production | `Secure` cookie, Swagger and OpenAPI off, only `/actuator/health` exposed, client IP from the proxy's `X-Forwarded-For` |
 
-### Primer usuario
+There is no public sign-up. The first owner comes from the bootstrap variables.
 
-No hay registro público. El primer dueño se crea con
-`BOOTSTRAP_OWNER_EMAIL` y `BOOTSTRAP_OWNER_PASSWORD` **solo si la tabla
-`usuario` está vacía**; después esas variables no hacen nada y conviene
-quitarlas del entorno. La contraseña se guarda como hash BCrypt (coste 12).
-El resto de los usuarios los da de alta el dueño desde el panel (R1).
-
-### PC del mostrador: impresión de la comanda
-
-La comanda se imprime desde el navegador en una impresora térmica de 80 mm:
-
-1. Instalá la impresora térmica como **impresora predeterminada** del sistema, con papel de **80 mm** y en **modo gráfico** (no solo texto): el redondel de las empanadas al horno es un dibujo. Si corta el papel sola, corta entre la copia local y la de cocina.
-2. Abrí Chrome con impresión de quiosco, así `window.print()` va directo a la impresora sin diálogo:
-
-   ```bash
-   google-chrome --kiosk --kiosk-printing http://<servidor>/pedidos/nuevo
-   ```
-
-   (`--kiosk` es opcional: pantalla completa. Sin `--kiosk-printing`, cada comanda abre el diálogo de impresión y hay que confirmarlo.)
-3. Mientras **Tomar pedido** o **Comandas** están abiertas, los pedidos pendientes de imprimir salen solos cada ~5 s.
-
-> Dejá la cola abierta en **una sola PC**: el backend todavía no reparte los pedidos en cola, así que dos PC imprimirían la misma comanda. Sin `--kiosk-printing`, cancelar el diálogo igual marca el pedido como impreso; se reimprime desde Comandas.
-
-### Producción
-
-La [guía de deploy](docs/deploy.md) tiene dos caminos:
-
-- **Deploy gratis para la etapa de prueba:** frontend en Vercel, backend en Render (Docker, plan free) y Postgres en Neon (`render.yaml`, `frontend/vercel.json`). Costo cero; el backend se duerme a los 15 minutos sin uso y tarda unos minutos en despertar.
-- **VPS** con Docker Compose y Caddy (HTTPS automático, perfil `prod`, backups diarios de Postgres), con la migración de los datos desde Neon.
-
-### Tipos de la API
-
-`frontend/src/api/schema.d.ts` se genera desde `/v3/api-docs` y se commitea:
+**Counter PC printing:** set the 80 mm thermal printer as the system default (graphics mode) and open Chrome with `--kiosk-printing` so tickets print without a dialog:
 
 ```bash
-cd frontend
-npm run api:types   # requiere el backend levantado en :8080
+google-chrome --kiosk --kiosk-printing http://<server>/pedidos/nuevo
 ```
 
-## Tests
+Keep the print queue open on one PC only: the backend does not yet hand out queued orders, so two PCs would print the same ticket.
+
+**API types:** `frontend/src/api/schema.d.ts` is generated from `/v3/api-docs` and committed. Regenerate it with `cd frontend && npm run api:types` while the backend runs on `:8080`.
+
+## Testing
 
 ```bash
-cd backend && ./mvnw verify                  # requiere Docker (Testcontainers)
+cd backend && ./mvnw verify                  # needs Docker (Testcontainers)
 cd frontend && npm run lint && npm run build # lint + typecheck + build
 ```
 
-## Roadmap
+- **Backend:** unit tests for the pure calculators (costs, prices and combos, break-even), web tests with MockMvc for endpoints, permissions and errors, integration tests against a real PostgreSQL started by **Testcontainers** (locks, migrations, idempotency), and a Spring Modulith test that verifies the module boundaries.
+- **Frontend:** **Playwright** scripts that check the production build against a mocked API: offline mode, the live board over SSE, sound alerts, and offline board moves. See [frontend/README.md](frontend/README.md) for the commands.
+- **CI:** GitHub Actions runs the backend and frontend jobs on every pull request, each only when its folder changed.
 
-- [ ] **R0 — Fundaciones:** repo, CI, base migrada, autenticación y esqueleto del frontend
-- [ ] **R1 — Operación y costeo:** catálogo, insumos, recetas, costos fijos, pedidos con carga manual, comanda impresa, cobro manual y cierre de caja (hechos); falta el tablero en tiempo real
-- [ ] **R2 — Asistente del dueño:** compras y gastos por WhatsApp y alerta de margen
-- [ ] **R3 — Bot de clientes:** pedidos por WhatsApp con revisión humana, retiro programado y cobro anticipado
-- [ ] **R4 — Gestión completa:** cantidad previsible y disponibilidad para la venta a partir del stock, dashboard y canales externos (el stock de insumos y empanadas con conteo ya está hecho, como libro de movimientos)
+## Deploy
 
-## Documentación
+The [deploy guide](docs/deploy.md) covers two paths:
 
-- [Arquitectura y estructura](docs/arquitectura.md)
-- [Changelog: decisiones e implementación por feature](docs/CHANGELOG.md)
-- [Deploy: gratis (Vercel + Render + Neon) y en un VPS](docs/deploy.md)
+- **Free tier for the trial stage:** frontend on Vercel (rewrites `/api` to the backend, so the browser keeps a single origin), backend on Render as a Docker web service ([render.yaml](render.yaml)) and PostgreSQL on Neon. It costs nothing; the backend sleeps after 15 minutes without traffic and takes a while to wake up.
+- **VPS:** Docker Compose with Caddy (automatic HTTPS), the `prod` profile and daily PostgreSQL backups, plus how to migrate the data from Neon.
 
-## Licencia y autor
+## Status and roadmap
 
-Todos los derechos reservados hasta definir una licencia.
+- [x] **R0 — Foundations:** repository, CI, migrated database, authentication and the frontend shell.
+- [x] **R1 — Operations and costing:** catalog, supplies, recipes, stock, fixed costs and break-even, counter orders, printed tickets, manual payment, cash close, live kitchen board and offline mode (`0.2.0-alpha.1`).
+- [ ] **R2 — Owner assistant on WhatsApp (next):** the owner records purchases and expenses by message, with confirmation and undo, and gets an alert when a price rise cuts a product's margin.
+- [ ] **R3 — Customer bot:** WhatsApp orders in natural language with human review, scheduled pickup and online payment.
+- [ ] **R4 — Full management:** sellable quantity from stock, dashboard, margin per channel and delivery platforms.
 
-Desarrollado por **Francisco San Martín** · [GitHub](https://github.com/FranSaMa373)
+## Documentation
+
+- [Architecture and decisions](docs/architecture.md)
+- [Deploy: free tier and VPS](docs/deploy.md)
+- [Changelog](docs/CHANGELOG.md)
+- [Product context](docs/product.md)
+- [Design system](docs/design-system.md)
+- [Frontend notes](frontend/README.md)
+
+## Author
+
+Built by **Francisco San Martín** · [GitHub @FranSaMa373](https://github.com/FranSaMa373)
+
+All rights reserved until a license is chosen.

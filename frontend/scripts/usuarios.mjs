@@ -1,4 +1,4 @@
-// User screens check (odd/tasks/usuarios-y-portfolio.md, T2: S1, S2, S4, S5).
+// User screens check.
 //
 // A mocked API (a real HTTP server, as in scripts/en-vivo/servidor.mjs) behind `vite preview` of
 // the production build, so no backend or user is needed:
@@ -21,7 +21,7 @@ import { hasta, revisor } from './en-vivo/servidor.mjs'
 const MSJ_VERSION = 'Alguien más lo modificó mientras lo editabas. Recargá y volvé a intentar.'
 const MSJ_ACTUAL = 'La contraseña actual no es correcta.'
 
-/** The backend's S3 rule and messages (docs/arquitectura.md §6.3.7). */
+/** The backend's S3 rule and messages (docs/architecture.md §6.3.7). */
 function errorRegla(p) {
   const corta = p.length < 10
   const pocos = (p.match(/[0-9]/g) ?? []).length < 3

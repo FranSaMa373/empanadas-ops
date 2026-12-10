@@ -1,129 +1,133 @@
 # Deploy
 
-Dos formas de poner Empanadas Ops en internet:
+Two ways to put Empanadas Ops on the internet:
 
-- **[Deploy gratis (etapa de prueba): Vercel + Render + Neon](#deploy-gratis-etapa-de-prueba-vercel--render--neon)**: costo cero, pensado para un solo usuario mientras se prueba el sistema. El backend se duerme cuando no se usa.
-- **[Deploy en un VPS](#deploy-en-un-vps)**: Docker Compose + Caddy en un servidor propio. Es el destino cuando el local empiece a usarlo en serio; [más abajo](#migrar-al-vps) está cómo pasar los datos.
+- **[Free deploy (trial stage): Vercel + Render + Neon](#free-deploy-trial-stage-vercel--render--neon)**: zero cost, meant for a single user while the system is being tried. The backend sleeps when it is not used.
+- **[Deploy on a VPS](#deploy-on-a-vps)**: Docker Compose + Caddy on your own server. It is the destination once the shop starts using it for real; [further down](#migrating-to-the-vps) is how to move the data.
 
-# Deploy gratis (etapa de prueba): Vercel + Render + Neon
+UI labels are quoted in Spanish, as the app shows them, with an English gloss.
+
+# Free deploy (trial stage): Vercel + Render + Neon
 
 ```
 Navegador ──HTTPS──▶ Vercel (frontend, SPA) ──/api/*, /actuator/health──▶ Render (backend, Docker) ──TLS──▶ Neon (Postgres)
              un solo origen: https://<proyecto>.vercel.app                  free: 512 MB, se duerme        free: 1 GB, se suspende
 ```
 
-El navegador solo habla con Vercel: Vercel reenvía (rewrite) `/api/*` y `/actuator/health` a Render. Así todo es **un solo origen** y la cookie de sesión (`SameSite=Lax`, `Secure`) y la cookie CSRF funcionan igual que detrás de Caddy, sin CORS. El frontend ya usa rutas relativas (`/api/...`) en todos lados.
+(Browser → Vercel → Render → Neon; a single origin `https://<proyecto>.vercel.app`; Render free: 512 MB, sleeps; Neon free: 1 GB, suspends.)
 
-| Pieza | Servicio | Archivo |
+The browser only talks to Vercel: Vercel forwards (rewrites) `/api/*` and `/actuator/health` to Render. That way everything is **a single origin**, and the session cookie (`SameSite=Lax`, `Secure`) and the CSRF cookie work just as behind Caddy, with no CORS. The frontend already uses relative paths (`/api/...`) everywhere.
+
+| Piece | Service | File |
 |---|---|---|
-| Frontend | Vercel Hobby (gratis) | `frontend/vercel.json` |
-| Backend | Render, web service **Free** con Docker | `render.yaml`, `backend/Dockerfile` |
-| Base | Neon **Free** | (connection string en las variables de Render) |
+| Frontend | Vercel Hobby (free) | `frontend/vercel.json` |
+| Backend | Render, **Free** web service with Docker | `render.yaml`, `backend/Dockerfile` |
+| Database | Neon **Free** | (connection string in Render's variables) |
 
-Por qué Neon y no la Postgres de Render: la Postgres gratis de Render **se borra a los 30 días** (https://render.com/docs/free).
+Why Neon and not Render's Postgres: Render's free Postgres **is deleted after 30 days** (https://render.com/docs/free).
 
-## 1. Cuentas
+## 1. Accounts
 
-Crear cuenta (gratis, se puede entrar con GitHub) en:
+Create an account (free; you can sign in with GitHub) on:
 
 1. **Neon**: https://neon.com
 2. **Render**: https://render.com
-3. **Vercel**: https://vercel.com (plan Hobby)
+3. **Vercel**: https://vercel.com (Hobby plan)
 
-Render y Vercel tienen que poder leer el repo de GitHub (se autoriza al conectar el repo).
+Render and Vercel have to be able to read the GitHub repo (it is authorised when connecting the repo).
 
-## 2. Base en Neon
+## 2. Database on Neon
 
-1. **New project**: nombre `empanadas`, región **AWS US East 1 (N. Virginia)** (la misma región que el backend en Render, `virginia` en `render.yaml`; cada pedido consulta la base y la distancia se nota), Postgres **18** si lo ofrece (el compose del VPS usa 18; 17 también anda).
-2. En **Connect** elegir la base (`neondb`) y el rol, y **desactivar "Connection pooling"**: hace falta la conexión **directa** (el host **sin** `-pooler`). Flyway toma un *advisory lock* de sesión para migrar, y Neon recomienda la directa para migraciones y `pg_dump`; el pooler (PgBouncer en modo transacción) no mantiene estado de sesión. Con un solo usuario y un pool de 5 conexiones no hace falta el pooler.
-3. Neon muestra algo así:
+1. **New project**: name `empanadas`, region **AWS US East 1 (N. Virginia)** (the same region as the backend on Render, `virginia` in `render.yaml`; every request queries the database and the distance shows), Postgres **18** if offered (the VPS compose uses 18; 17 also works).
+2. In **Connect** choose the database (`neondb`) and the role, and **turn off "Connection pooling"**: you need the **direct** connection (the host **without** `-pooler`). Flyway takes a session *advisory lock* to migrate, and Neon recommends the direct connection for migrations and `pg_dump`; the pooler (PgBouncer in transaction mode) keeps no session state. With a single user and a pool of 5 connections the pooler is not needed.
+3. Neon shows something like:
 
    ```
    postgresql://neondb_owner:CLAVE@ep-cool-darkness-123456.us-east-1.aws.neon.tech/neondb?sslmode=require&channel_binding=require
    ```
 
-   Spring (pgJDBC) **no acepta** ese formato: usuario y clave van aparte, y de los parámetros queda **solo** `sslmode=require` (sacar `channel_binding=require`). Queda así:
+   Spring (pgJDBC) **does not accept** that format: user and password go separately, and of the parameters **only** `sslmode=require` stays (remove `channel_binding=require`). It ends up as:
 
-   | Variable | Valor |
+   | Variable | Value |
    |---|---|
    | `DB_URL` | `jdbc:postgresql://ep-cool-darkness-123456.us-east-1.aws.neon.tech/neondb?sslmode=require` |
    | `DB_USERNAME` | `neondb_owner` |
    | `DB_PASSWORD` | `CLAVE` |
 
-   - `sslmode=require` es obligatorio: Neon rechaza conexiones sin TLS.
-   - **No agregar `channelBinding=require`.** Con pgJDBC 42.7.13 el deploy en Render no arrancó: "Invalid channelBinding value:". No hace falta: pgJDBC ya negocia el *channel binding* por defecto cuando el servidor lo ofrece (Neon lo ofrece).
-   - Sin puerto: es el 5432 por defecto.
-   - Si la clave tiene caracteres raros no importa: va en su propia variable, no dentro de la URL.
+   - `sslmode=require` is mandatory: Neon refuses connections without TLS.
+   - **Do not add `channelBinding=require`.** With pgJDBC 42.7.13 the deploy on Render did not start: "Invalid channelBinding value:". It is not needed: pgJDBC already negotiates *channel binding* by default when the server offers it (Neon does).
+   - No port: it is the default 5432.
+   - If the password has odd characters it does not matter: it goes in its own variable, not inside the URL.
 
-Flyway crea todas las tablas (incluidas las de Spring Session) en el primer arranque del backend; no hay que correr nada a mano en Neon.
+Flyway creates every table (including Spring Session's) on the backend's first start; nothing has to be run by hand on Neon.
 
-## 3. Backend en Render (Blueprint)
+## 3. Backend on Render (Blueprint)
 
-`render.yaml` (raíz del repo) define un único web service:
+`render.yaml` (repo root) defines a single web service:
 
-- Docker con `backend/Dockerfile` (`rootDir: backend`: solo los cambios dentro de `backend/` disparan un deploy), plan `free`, región `virginia`.
-- Auto-deploy en cada commit a **`main`** (`autoDeployTrigger: commit`). Lo que está en `dev` no se publica hasta mergearlo a `main`.
-- Health check en `/actuator/health`; `SPRING_PROFILES_ACTIVE=prod` (cookie `Secure`, sin Swagger, actuator solo health, rate limit del login, `no-store`).
-- `PORT` lo pone Render (10000) y el perfil `prod` escucha ahí (`server.port=${PORT:8080}`; en el VPS no hay `PORT` y sigue en 8080).
-- Memoria: las opciones de la JVM vienen del `Dockerfile` (heap al 50 %, SerialGC, solo C1, compact object headers, `MALLOC_ARENA_MAX=2`), Tomcat con 20 hilos y Hikari con 5 conexiones (`application-prod.properties`). Medido con `docker run -m 512m`: ~380 MiB después de miles de pedidos HTTP, sin presión de memoria. Para cambiarlo: variable `JAVA_TOOL_OPTIONS` (valor completo), `SERVER_TOMCAT_THREADS_MAX` o `SPRING_DATASOURCE_HIKARI_MAXIMUMPOOLSIZE` en Render.
+- Docker with `backend/Dockerfile` (`rootDir: backend`: only changes inside `backend/` trigger a deploy), plan `free`, region `virginia`.
+- Auto-deploy on every commit to **`main`** (`autoDeployTrigger: commit`). What is in `dev` is not published until it is merged into `main`.
+- Health check on `/actuator/health`; `SPRING_PROFILES_ACTIVE=prod` (`Secure` cookie, no Swagger, actuator health only, login rate limit, `no-store`).
+- `PORT` is set by Render (10000) and the `prod` profile listens there (`server.port=${PORT:8080}`; on the VPS there is no `PORT` and it stays on 8080).
+- Memory: the JVM options come from the `Dockerfile` (heap at 50 %, SerialGC, C1 only, compact object headers, `MALLOC_ARENA_MAX=2`), Tomcat with 20 threads and Hikari with 5 connections (`application-prod.properties`). Measured with `docker run -m 512m`: ~380 MiB after thousands of HTTP requests, with no memory pressure. To change it: the `JAVA_TOOL_OPTIONS` variable (full value), `SERVER_TOMCAT_THREADS_MAX` or `SPRING_DATASOURCE_HIKARI_MAXIMUMPOOLSIZE` on Render.
 
-Pasos:
+Steps:
 
-1. En Render: **New → Blueprint**, elegir el repo y la rama `main`. Render lee `render.yaml`.
-2. Completar las variables marcadas `sync: false` (Render las pide **solo esta vez**; después se cambian en *Environment* del servicio):
-   - `DB_URL`, `DB_USERNAME`, `DB_PASSWORD`: los del paso 2.
-   - `BOOTSTRAP_OWNER_EMAIL`, `BOOTSTRAP_OWNER_PASSWORD`: el primer dueño. Contraseña fuerte, por ejemplo `openssl rand -base64 48 | tr -dc 'A-Za-z0-9' | cut -c1-32`. Con `CHANGE_ME` el backend no arranca (lo mismo que en el VPS).
-3. **Apply**. El primer build tarda varios minutos (Maven baja dependencias) y el arranque también: la instancia free tiene **0,1 CPU**. Render espera hasta 15 minutos a que el health check dé OK.
-4. Anotar la URL del servicio (arriba en el dashboard): `https://empanadas-backend.onrender.com` si el nombre estaba libre, si no algo como `https://empanadas-backend-xxxx.onrender.com`.
-5. Probar: `curl https://<url-de-render>/actuator/health` → `{"groups":["liveness","readiness"],"status":"UP"}`.
+1. On Render: **New → Blueprint**, choose the repo and the `main` branch. Render reads `render.yaml`.
+2. Fill in the variables marked `sync: false` (Render asks for them **only this once**; afterwards they are changed in the service's *Environment*):
+   - `DB_URL`, `DB_USERNAME`, `DB_PASSWORD`: the ones from step 2.
+   - `BOOTSTRAP_OWNER_EMAIL`, `BOOTSTRAP_OWNER_PASSWORD`: the first owner. A strong password, for example `openssl rand -base64 48 | tr -dc 'A-Za-z0-9' | cut -c1-32`. With `CHANGE_ME` the backend does not start (same as on the VPS).
+3. **Apply**. The first build takes several minutes (Maven downloads dependencies) and so does the start: the free instance has **0.1 CPU**. Render waits up to 15 minutes for the health check to pass.
+4. Note the service URL (at the top of the dashboard): `https://empanadas-backend.onrender.com` if the name was free, otherwise something like `https://empanadas-backend-xxxx.onrender.com`.
+5. Test: `curl https://<url-de-render>/actuator/health` → `{"groups":["liveness","readiness"],"status":"UP"}`.
 
-## 4. Frontend en Vercel
+## 4. Frontend on Vercel
 
-1. **Si la URL de Render no es exactamente `https://empanadas-backend.onrender.com`**: cambiarla en `frontend/vercel.json`, en los dos `destination` de `rewrites` (`/api/:path*` y `/actuator/health`), commitear y pushear. Es el **único** lugar donde está la URL del backend.
-2. En Vercel: **Add New → Project**, importar el repo y configurar:
+1. **If the Render URL is not exactly `https://empanadas-backend.onrender.com`**: change it in `frontend/vercel.json`, in the two `destination`s of `rewrites` (`/api/:path*` and `/actuator/health`), commit and push. It is the **only** place where the backend URL lives.
+2. On Vercel: **Add New → Project**, import the repo and configure:
    - **Root Directory**: `frontend`
    - **Framework Preset**: Vite
    - **Build Command**: `npm run build`
    - **Output Directory**: `dist`
-   - **Production Branch** (Settings → Git): `main`, igual que Render.
-   (Build y output ya están en `vercel.json`; el Root Directory se elige en el dashboard.) No hace falta ninguna variable de entorno.
-3. **Deploy**. La app queda en `https://<proyecto>.vercel.app`.
+   - **Production Branch** (Settings → Git): `main`, same as Render.
+   (Build and output are already in `vercel.json`; the Root Directory is chosen in the dashboard.) No environment variable is needed.
+3. **Deploy**. The app lives at `https://<proyecto>.vercel.app`.
 
-Qué hace `frontend/vercel.json`:
+What `frontend/vercel.json` does:
 
-- `/api/:path*` y `/actuator/health` → backend en Render (rewrite: la URL del navegador no cambia). Con `x-vercel-enable-rewrite-caching: 0` Vercel **nunca** cachea esas respuestas (son datos de la sesión); el backend además manda `no-store`.
-- Todo lo demás que no sea un archivo del build → `index.html` (rutas de la SPA). El resto de `/actuator/*` no se reenvía.
-- `/assets/*` (con hash de Vite) se cachea un año; mismos headers de seguridad que el `Caddyfile`. El HTTPS lo pone Vercel.
+- `/api/:path*` and `/actuator/health` → backend on Render (rewrite: the browser URL does not change). With `x-vercel-enable-rewrite-caching: 0` Vercel **never** caches those responses (they are session data); the backend also sends `no-store`.
+- Everything else that is not a build file → `index.html` (SPA routes). The rest of `/actuator/*` is not forwarded.
+- `/assets/*` (hashed by Vite) is cached for a year; the same security headers as the `Caddyfile`. HTTPS is provided by Vercel.
 
-## 5. Primer ingreso
+## 5. First sign-in
 
-1. Abrir `https://<proyecto>.vercel.app/actuator/health` y esperar `UP` (si el backend dormía, ver sección 6).
-2. Abrir `https://<proyecto>.vercel.app` y entrar con `BOOTSTRAP_OWNER_EMAIL` / `BOOTSTRAP_OWNER_PASSWORD`.
-3. **Cambiar la contraseña** en **Mi cuenta** (tocar tu nombre abajo en el menú): la actual y la nueva dos veces (mínimo 10 caracteres, 3 números, sin espacios). Tus otras sesiones se cierran; esta sigue. Ahí también se cambia el alias que muestra el menú. Después se puede borrar `BOOTSTRAP_OWNER_PASSWORD` en Render (*Environment*): ya no se usa porque la tabla `usuario` tiene datos.
-4. Crear los usuarios de los empleados (y otro dueño si hace falta) en **Configuración › Usuarios** (ver [Usuarios y contraseñas](#usuarios-y-contraseñas) en la sección 5 del VPS).
-5. Para la PC del mostrador vale lo mismo que en el VPS ([sección 9](#9-pc-del-mostrador)) con la URL de Vercel en `--app=`.
+1. Open `https://<proyecto>.vercel.app/actuator/health` and wait for `UP` (if the backend was asleep, see section 6).
+2. Open `https://<proyecto>.vercel.app` and sign in with `BOOTSTRAP_OWNER_EMAIL` / `BOOTSTRAP_OWNER_PASSWORD`.
+3. **Change the password** in **Mi cuenta** (My account; tap your name at the bottom of the menu): the current one and the new one twice (at least 10 characters, 3 digits, no spaces). Your other sessions are closed; this one stays. The alias the menu shows is also changed there. Afterwards you can delete `BOOTSTRAP_OWNER_PASSWORD` on Render (*Environment*): it is no longer used because the `usuario` table has data.
+4. Create the employees' users (and another owner if needed) in **Configuración › Usuarios** (Settings › Users) (see [Users and passwords](#users-and-passwords) in section 5 of the VPS guide).
+5. For the counter PC the same applies as on the VPS ([section 9](#9-counter-pc)) with the Vercel URL in `--app=`.
 
-## 6. Arranque en frío
+## 6. Cold start
 
-- Render **duerme** el servicio free después de **15 minutos sin pedidos HTTP** y lo despierta con el siguiente pedido; Render dice que despertar tarda "about one minute" (https://render.com/docs/free), pero después la JVM tiene que arrancar con 0,1 CPU: **medido localmente con `--cpus 0.1`, ~4 minutos** hasta `UP`. Con más CPU arranca en ~15 s.
-- Vercel corta un rewrite si el backend no contesta en **120 s** (`ROUTER_EXTERNAL_TARGET_ERROR`, https://vercel.com/docs/limits). Así que **los primeros pedidos después de una siesta pueden fallar** con error de conexión: esperar y recargar. Para no sufrirlo en el mostrador: abrir `https://<proyecto>.vercel.app/actuator/health` (o la app) **unos 5 minutos antes de abrir** el local.
-- Mientras la app está abierta no se duerme: la cola de impresión consulta el backend cada 5 segundos (también con la pestaña en segundo plano).
-- Neon suspende la base después de 5 minutos sin actividad y la despierta en unos cientos de milisegundos: no se nota.
-- Al dormirse, Render pierde el disco local (no importa: todo está en Neon) y el contador del rate limit del login, que vive en memoria.
+- Render **puts the free service to sleep** after **15 minutes without HTTP requests** and wakes it with the next request; Render says waking takes "about one minute" (https://render.com/docs/free), but then the JVM has to start with 0.1 CPU: **measured locally with `--cpus 0.1`, ~4 minutes** until `UP`. With more CPU it starts in ~15 s.
+- Vercel cuts a rewrite if the backend does not answer within **120 s** (`ROUTER_EXTERNAL_TARGET_ERROR`, https://vercel.com/docs/limits). So **the first requests after a nap can fail** with a connection error: wait and reload. To avoid it at the counter: open `https://<proyecto>.vercel.app/actuator/health` (or the app) **about 5 minutes before opening** the shop.
+- While the app is open it does not sleep: the print queue queries the backend every 5 seconds (also with the tab in the background).
+- Neon suspends the database after 5 minutes without activity and wakes it in a few hundred milliseconds: it does not show.
+- When it sleeps, Render loses the local disk (it does not matter: everything is on Neon) and the login rate-limit counter, which lives in memory.
 
-## 7. Rate limit del login detrás de Vercel + Render
+## 7. Login rate limit behind Vercel + Render
 
-El backend cuenta los intentos fallidos por IP del cliente (5 cada 15 minutos). En el perfil `prod` toma esa IP de `X-Forwarded-For` y **solo confía en proxies con IP interna** (red privada), para que nadie pueda inventarse una IP. Vercel manda la IP real del visitante en `X-Forwarded-For` (https://vercel.com/docs/rewrites), pero el pedido llega a Render **desde una IP pública de Vercel**, que no es interna: Tomcat se queda con **la IP de salida de Vercel**, no con la del visitante. En la práctica todos los que entran por `*.vercel.app` comparten el contador (o unos pocos, si Vercel sale por varias IPs).
+The backend counts failed attempts per client IP (5 every 15 minutes). In the `prod` profile it takes that IP from `X-Forwarded-For` and **only trusts proxies with an internal IP** (private network), so nobody can make up an IP. Vercel sends the visitor's real IP in `X-Forwarded-For` (https://vercel.com/docs/rewrites), but the request reaches Render **from a public Vercel IP**, which is not internal: Tomcat keeps **Vercel's outbound IP**, not the visitor's. In practice everyone coming in through `*.vercel.app` shares the counter (or a few counters, if Vercel goes out through several IPs).
 
-- **Qué implica:** con un solo usuario es aceptable. El riesgo es de molestia, no de acceso: alguien que conozca la URL puede fallar 5 veces y **bloquear el login por 15 minutos** para todos. Las sesiones ya abiertas (duran 30 días) siguen funcionando. La fuerza bruta sigue limitada a 5 intentos cada 15 minutos por IP de Vercel.
-- **Quien vaya directo a `*.onrender.com`** salteando Vercel queda contado por su propia IP (lo que agregue al principio de `X-Forwarded-For` no cuenta: Tomcat toma la última IP no interna).
-- **Qué no hacer:** no confiar en IPs de Vercel ni en `X-Real-IP` sin más: el backend también es accesible directo en `onrender.com` y cualquiera podría mandar ese header falso y saltearse el límite.
-- **Si hace falta (más usuarios):** que Vercel agregue un header secreto a cada rewrite y que el backend solo crea en `X-Forwarded-For` cuando el header coincide (https://vercel.com/docs/rewrites, "Restricting your origin to Vercel traffic"). Requiere código en el backend; en el VPS no pasa porque Caddy está en la red interna de Docker.
-- Para comprobarlo una vez deployado: fallar 5 veces desde los datos del celular y probar desde el wifi; si también dice "Demasiados intentos", el contador es compartido.
+- **What it implies:** with a single user it is acceptable. The risk is a nuisance, not access: someone who knows the URL can fail 5 times and **block login for 15 minutes** for everyone. Sessions already open (they last 30 days) keep working. Brute force is still limited to 5 attempts every 15 minutes per Vercel IP.
+- **Whoever goes straight to `*.onrender.com`**, skipping Vercel, is counted by their own IP (whatever they prepend to `X-Forwarded-For` does not count: Tomcat takes the last non-internal IP).
+- **What not to do:** do not simply trust Vercel IPs or `X-Real-IP`: the backend is also reachable directly at `onrender.com` and anyone could send that header forged and skip the limit.
+- **If needed (more users):** have Vercel add a secret header to each rewrite and have the backend trust `X-Forwarded-For` only when the header matches (https://vercel.com/docs/rewrites, "Restricting your origin to Vercel traffic"). It needs backend code; on the VPS it does not happen because Caddy is on Docker's internal network.
+- To check it once deployed: fail 5 times from the phone's mobile data and try from the wifi; if it also says "Demasiados intentos" (too many attempts), the counter is shared.
 
 ## 8. Backups
 
-Neon free solo guarda **6 horas** de historial para restaurar (*instant restore*) y 1 snapshot manual (https://neon.com/docs/introduction/plans). No hay backups diarios automáticos como en el VPS: hacer un `pg_dump` a mano, por ejemplo una vez por semana y antes de cada cambio grande. Con Docker no hace falta instalar Postgres; usar la conexión **directa** en formato `postgresql://` (el de Neon, no el JDBC):
+Neon free only keeps **6 hours** of history to restore (*instant restore*) and 1 manual snapshot (https://neon.com/docs/introduction/plans). There are no automatic daily backups as on the VPS: take a `pg_dump` by hand, for example once a week and before every big change. With Docker there is no need to install Postgres; use the **direct** connection in `postgresql://` format (Neon's, not the JDBC one):
 
 ```bash
 mkdir -p backups-empanadas && chmod 700 backups-empanadas
@@ -134,33 +138,35 @@ docker run --rm -e PGPASSWORD -v "$PWD/backups-empanadas:/out" postgres:18 \
 ls -lh backups-empanadas/
 ```
 
-`pg_dump` tiene que ser de la misma versión mayor que la base o más nuevo: `postgres:18` sirve para Neon 17 y 18. Los dumps tienen todos los datos (hashes de contraseñas, sueldos): guardarlos en un lugar privado.
+(The `read -rs` line: paste Neon's password; it does not stay in the shell history.)
 
-## 9. Límites del plan gratis
+`pg_dump` has to be the same major version as the database or newer: `postgres:18` works for Neon 17 and 18. Dumps contain all the data (password hashes, salaries): keep them somewhere private.
 
-| | Límite | Qué pasa |
+## 9. Free plan limits
+
+| | Limit | What happens |
 |---|---|---|
-| Render | 512 MB RAM, 0,1 CPU | Arranque lento (sección 6). |
-| Render | Se duerme a los 15 min sin pedidos | Arranque en frío. |
-| Render | 750 horas de instancia por mes | Un solo servicio despierto todo el mes son ~720 h: alcanza. Si se terminan, Render suspende el servicio hasta el mes siguiente. |
-| Neon | 1 GB de datos | Sobra para la etapa de prueba. |
-| Neon | 100 CU-horas por mes (~400 h con el compute mínimo de 0,25 CU) | La base solo está activa mientras el backend está despierto (uso + 15 min). Usarla ~10 h por día entra; dejar la app abierta las 24 h no. Ver *Usage* en Neon. |
-| Neon | 5 GB de transferencia por mes | Sobra para un usuario. |
-| Vercel | 120 s por rewrite | Ver sección 6. |
+| Render | 512 MB RAM, 0.1 CPU | Slow start (section 6). |
+| Render | Sleeps after 15 min without requests | Cold start. |
+| Render | 750 instance hours per month | A single service awake all month is ~720 h: enough. If they run out, Render suspends the service until the next month. |
+| Neon | 1 GB of data | Plenty for the trial stage. |
+| Neon | 100 CU-hours per month (~400 h with the minimum compute of 0.25 CU) | The database is only active while the backend is awake (use + 15 min). Using it ~10 h a day fits; leaving the app open 24 h does not. See *Usage* on Neon. |
+| Neon | 5 GB of transfer per month | Plenty for one user. |
+| Vercel | 120 s per rewrite | See section 6. |
 
-No usar servicios de "ping" para que Render no se duerma: con el backend despierto todo el día la base tampoco se suspende y se terminan las CU-horas de Neon.
+Do not use "ping" services to keep Render awake: with the backend awake all day the database does not suspend either and Neon's CU-hours run out.
 
-## 10. Actualizar
+## 10. Updating
 
-Mergear a `main` y pushear: Render reconstruye el backend (si cambió algo en `backend/`) y Vercel el frontend. Las migraciones nuevas de Flyway se aplican solas al arrancar. Antes de una actualización con migraciones, hacer un `pg_dump` (sección 8).
+Merge into `main` and push: Render rebuilds the backend (if something in `backend/` changed) and Vercel the frontend. New Flyway migrations are applied on their own at startup. Before an update with migrations, take a `pg_dump` (section 8).
 
-## Migrar al VPS
+## Migrating to the VPS
 
-Cuando el local empiece a usarlo en serio, se pasan los datos de Neon al compose del VPS:
+When the shop starts using it for real, the data moves from Neon to the VPS compose:
 
-1. Preparar el VPS con la [guía de abajo](#deploy-en-un-vps), pasos 1 a 3, y el `.env.prod` del paso 4, **sin** levantar el stack completo todavía.
-2. Dejar de usar la app y hacer un `pg_dump` final de Neon (sección 8). Copiarlo al VPS, por ejemplo con `scp neon-AAAAMMDD-HHMMSS.dump usuario@IP-DEL-VPS:`.
-3. En el VPS, desde `deploy/`, levantar solo la base y restaurar (el `-T` y el `<` pasan el archivo por la entrada estándar):
+1. Prepare the VPS with the [guide below](#deploy-on-a-vps), steps 1 to 3, and the `.env.prod` of step 4, **without** starting the full stack yet.
+2. Stop using the app and take a final `pg_dump` of Neon (section 8). Copy it to the VPS, for example with `scp neon-AAAAMMDD-HHMMSS.dump usuario@IP-DEL-VPS:`.
+3. On the VPS, from `deploy/`, start only the database and restore (the `-T` and the `<` pass the file through standard input):
 
    ```bash
    dc up -d postgres backup
@@ -171,14 +177,14 @@ Cuando el local empiece a usarlo en serio, se pasan los datos de Neon al compose
      pg_restore --no-owner --no-acl -d "$POSTGRES_DB"' < ~/neon-AAAAMMDD-HHMMSS.dump
    ```
 
-   `--no-owner --no-acl` descarta los roles de Neon (`neondb_owner`, `neon_superuser`): las tablas quedan del usuario del compose.
-4. Levantar todo: `dc up -d --build`. Flyway ve las migraciones ya aplicadas y sigue; los usuarios y contraseñas son los mismos que en Neon (el `BOOTSTRAP_OWNER_*` no se usa porque la tabla `usuario` tiene datos). Las sesiones viajan en el dump, pero el dominio cambia: hay que volver a iniciar sesión.
-5. Cambiar el acceso directo de la PC del mostrador al dominio nuevo. Después se pueden borrar el servicio de Render, el proyecto de Vercel y el de Neon (guardar antes el último dump).
+   `--no-owner --no-acl` drops Neon's roles (`neondb_owner`, `neon_superuser`): the tables end up owned by the compose user.
+4. Start everything: `dc up -d --build`. Flyway sees the migrations already applied and carries on; users and passwords are the same as on Neon (`BOOTSTRAP_OWNER_*` is not used because the `usuario` table has data). Sessions travel in the dump, but the domain changes: you have to sign in again.
+5. Change the counter PC's shortcut to the new domain. Afterwards the Render service, the Vercel project and the Neon project can be deleted (keep the last dump first).
 
-# Deploy en un VPS
+# Deploy on a VPS
 
-Guía para poner Empanadas Ops en internet en **un solo VPS** con Docker Compose y Caddy.
-El backend y Postgres viven en el VPS; la impresión de tickets sigue en la PC del mostrador con Chrome.
+Guide to put Empanadas Ops on the internet on **a single VPS** with Docker Compose and Caddy.
+The backend and Postgres live on the VPS; ticket printing stays on the counter PC with Chrome.
 
 ```
 Internet ──443/80──▶ Caddy ──/api/*, /actuator/health──▶ backend:8080 ──▶ postgres:5432
@@ -186,32 +192,34 @@ Internet ──443/80──▶ Caddy ──/api/*, /actuator/health──▶ bac
                                                            backup ──pg_dump diario──▶ deploy/backups/
 ```
 
-Archivos:
+(Caddy sends the rest to the frontend SPA; the backend and Postgres are on the internal network, Postgres without a public port; the backup service writes a daily `pg_dump` to `deploy/backups/`.)
 
-| Archivo | Qué es |
+Files:
+
+| File | What it is |
 |---|---|
-| `deploy/compose.prod.yml` | Stack de producción: `postgres`, `backend`, `caddy`, `backup`. |
-| `deploy/Caddyfile` | HTTPS automático para `DOMAIN`, proxy de `/api/*` y `/actuator/health`, SPA, compresión y headers de seguridad. |
-| `deploy/env.prod.example` | Plantilla de configuración. Se copia a `deploy/.env.prod` (ignorado por git). |
-| `deploy/backup.sh` | Script del servicio `backup` (dump diario y retención). |
-| `backend/Dockerfile`, `frontend/Dockerfile` | Imágenes. La del frontend es Caddy con el build de Vite en `/srv`. |
+| `deploy/compose.prod.yml` | Production stack: `postgres`, `backend`, `caddy`, `backup`. |
+| `deploy/Caddyfile` | Automatic HTTPS for `DOMAIN`, proxy of `/api/*` and `/actuator/health`, SPA, compression and security headers. |
+| `deploy/env.prod.example` | Configuration template. Copied to `deploy/.env.prod` (ignored by git). |
+| `deploy/backup.sh` | Script of the `backup` service (daily dump and retention). |
+| `backend/Dockerfile`, `frontend/Dockerfile` | Images. The frontend one is Caddy with the Vite build in `/srv`. |
 
-`deploy/docker-compose.yml` sigue siendo solo para desarrollo (Postgres local en el 5432) y no se usa en el VPS.
+`deploy/docker-compose.yml` is still for development only (local Postgres on 5432) and is not used on the VPS.
 
 ## 1. VPS
 
-- **Tamaño:** 2 GB de RAM y 1–2 vCPU alcanzan para un local (backend ~500 MB, Postgres ~100 MB, Caddy ~20 MB). 20 GB de disco. Con 1 GB anda justo: agregar swap de 1–2 GB.
-- **Sistema:** Ubuntu 24.04 LTS o Debian 12.
-- **Docker:** instalar Docker Engine y el plugin Compose desde el repositorio oficial de Docker (https://docs.docker.com/engine/install/). Hace falta Compose 2.24 o más nuevo (`docker compose version`).
-- **Zona horaria:** los contenedores usan `America/Argentina/Buenos_Aires`; el backup corre a las 03:30 de esa hora.
+- **Size:** 2 GB of RAM and 1–2 vCPU are enough for one shop (backend ~500 MB, Postgres ~100 MB, Caddy ~20 MB). 20 GB of disk. With 1 GB it is tight: add 1–2 GB of swap.
+- **System:** Ubuntu 24.04 LTS or Debian 12.
+- **Docker:** install Docker Engine and the Compose plugin from Docker's official repository (https://docs.docker.com/engine/install/). Compose 2.24 or newer is required (`docker compose version`).
+- **Time zone:** the containers use `America/Argentina/Buenos_Aires`; the backup runs at 03:30 in that zone.
 
 ## 2. DNS
 
-Crear un registro **A** (y **AAAA** si el VPS tiene IPv6) del dominio o subdominio, por ejemplo `empanadas.midominio.com`, apuntando a la IP del VPS. Esperar a que resuelva (`dig +short empanadas.midominio.com`) **antes** del primer arranque: Caddy pide el certificado de Let's Encrypt al iniciar y necesita que el dominio ya apunte al VPS y que el puerto 80 esté abierto.
+Create an **A** record (and **AAAA** if the VPS has IPv6) for the domain or subdomain, for example `empanadas.midominio.com`, pointing to the VPS IP. Wait for it to resolve (`dig +short empanadas.midominio.com`) **before** the first start: Caddy requests the Let's Encrypt certificate on startup and needs the domain to already point to the VPS and port 80 to be open.
 
 ## 3. Firewall
 
-Abrir solo **22** (SSH), **80** (HTTP, desafío de Let's Encrypt y redirección) y **443** (HTTPS, TCP y UDP para HTTP/3). Todo lo demás cerrado, también en el firewall del proveedor si tiene uno.
+Open only **22** (SSH), **80** (HTTP, Let's Encrypt challenge and redirect) and **443** (HTTPS, TCP and UDP for HTTP/3). Everything else closed, also in the provider's firewall if it has one.
 
 ```bash
 sudo ufw default deny incoming
@@ -223,11 +231,11 @@ sudo ufw allow 443/udp
 sudo ufw enable
 ```
 
-Ojo: los puertos que publica Docker saltean las reglas de `ufw`. Por eso el compose de producción **solo publica 80 y 443** (Caddy); Postgres y el backend no tienen puertos publicados y Postgres está en una red interna sin salida.
+Careful: ports published by Docker bypass the `ufw` rules. That is why the production compose **publishes only 80 and 443** (Caddy); Postgres and the backend have no published ports and Postgres is on an internal network with no outbound access.
 
-Recomendado: entrar por SSH con clave y desactivar el login con contraseña.
+Recommended: log in over SSH with a key and disable password login.
 
-## 4. Primer arranque
+## 4. First start
 
 ```bash
 git clone <url-del-repo> empanadas-ops
@@ -237,60 +245,60 @@ chmod 600 .env.prod
 nano .env.prod
 ```
 
-En `.env.prod`:
+In `.env.prod`:
 
-- `DOMAIN`: el dominio del paso 2.
-- `POSTGRES_PASSWORD` y `DB_PASSWORD`: **la misma** contraseña fuerte.
-- `BOOTSTRAP_OWNER_EMAIL` y `BOOTSTRAP_OWNER_PASSWORD`: el primer usuario dueño.
-- Reemplazar todos los `CHANGE_ME`. Con el perfil `prod` el backend **no arranca** si `DB_PASSWORD` o `BOOTSTRAP_OWNER_PASSWORD` todavía contienen `CHANGE_ME` (el error en `dc logs backend` dice cuál). Para generar contraseñas fuertes (una por valor):
+- `DOMAIN`: the domain from step 2.
+- `POSTGRES_PASSWORD` and `DB_PASSWORD`: **the same** strong password.
+- `BOOTSTRAP_OWNER_EMAIL` and `BOOTSTRAP_OWNER_PASSWORD`: the first owner user.
+- Replace every `CHANGE_ME`. With the `prod` profile the backend **does not start** if `DB_PASSWORD` or `BOOTSTRAP_OWNER_PASSWORD` still contain `CHANGE_ME` (the error in `dc logs backend` says which). To generate strong passwords (one per value):
 
 ```bash
 openssl rand -base64 48 | tr -dc 'A-Za-z0-9' | cut -c1-32
 ```
 
-Todos los comandos de esta guía se corren desde `deploy/`. Conviene un alias:
+Every command in this guide is run from `deploy/`. An alias helps:
 
 ```bash
 alias dc='docker compose --env-file .env.prod -f compose.prod.yml'
 ```
 
-(`--env-file` le pasa `DOMAIN` a Caddy; los servicios leen `.env.prod` por su cuenta.)
+(`--env-file` passes `DOMAIN` to Caddy; the services read `.env.prod` on their own.)
 
-Construir y levantar:
+Build and start:
 
 ```bash
 dc up -d --build
 dc ps
 ```
 
-El backend tarda entre 30 y 90 segundos en quedar `healthy` (Flyway aplica las migraciones la primera vez); Caddy arranca recién cuando el backend está `healthy`. Verificar:
+The backend takes between 30 and 90 seconds to become `healthy` (Flyway applies the migrations the first time); Caddy starts only once the backend is `healthy`. Check:
 
 ```bash
 curl https://empanadas.midominio.com/actuator/health
 # {"groups":["liveness","readiness"],"status":"UP"}
 ```
 
-y abrir `https://empanadas.midominio.com` en el navegador.
+and open `https://empanadas.midominio.com` in the browser.
 
-## 5. Usuario dueño inicial
+## 5. Initial owner user
 
-Si la tabla `usuario` está vacía, el backend crea al arrancar un dueño con `BOOTSTRAP_OWNER_EMAIL` y `BOOTSTRAP_OWNER_PASSWORD`. Después:
+If the `usuario` table is empty, the backend creates at startup an owner with `BOOTSTRAP_OWNER_EMAIL` and `BOOTSTRAP_OWNER_PASSWORD`. Then:
 
-1. Entrar con ese usuario y **cambiar la contraseña** en **Mi cuenta** (tocar tu nombre abajo en el menú).
-2. Crear los usuarios de los empleados en **Configuración › Usuarios**.
-3. Opcional: vaciar `BOOTSTRAP_OWNER_PASSWORD` en `.env.prod` (ya no se usa porque la tabla tiene usuarios) y aplicar con `dc up -d`.
+1. Sign in with that user and **change the password** in **Mi cuenta** (My account; tap your name at the bottom of the menu).
+2. Create the employees' users in **Configuración › Usuarios** (Settings › Users).
+3. Optional: empty `BOOTSTRAP_OWNER_PASSWORD` in `.env.prod` (it is no longer used because the table has users) and apply with `dc up -d`.
 
-### Usuarios y contraseñas
+### Users and passwords
 
-Lo mismo en el VPS y en el deploy gratis:
+The same on the VPS and on the free deploy:
 
-- **Regla de contraseña** (toda contraseña nueva: la propia, la que pone un dueño y la inicial): mínimo 10 caracteres, al menos 3 números y ningún espacio. La del dueño inicial (`BOOTSTRAP_OWNER_PASSWORD`) no se valida.
-- **Mi cuenta** (cualquier usuario, tocando su nombre abajo en el menú): cambiar el alias que muestra el menú y la contraseña propia (pide la actual). Al cambiarla se cierran las otras sesiones de esa persona; la del equipo donde la cambió sigue.
-- **Configuración › Usuarios** (solo dueños): crear usuarios (email, alias, rol Dueño o Empleado y contraseña inicial), editar el alias, cambiar el rol, desactivar / reactivar y **poner una contraseña nueva** a alguien que se la olvidó (ícono de la llave; después pasársela). Desactivar, cambiar el rol o poner una contraseña nueva **cierra las sesiones** de esa persona: vuelve a entrar con la contraseña nueva o el rol nuevo.
-- Nadie puede desactivarse a sí mismo, y siempre queda al menos un dueño activo: la app no deja desactivar ni pasar a empleado al último.
-- **Si el único dueño olvidó su contraseña** no hay quien se la resetee desde la app. Con la tabla `usuario` con datos, `BOOTSTRAP_OWNER_*` no se vuelve a usar; hay que crear un hash BCrypt nuevo y actualizarlo en la base a mano (`update usuario set password_hash = ... where email = ...`), con un backup antes.
+- **Password rule** (every new password: your own, one set by an owner, and the initial one): at least 10 characters, at least 3 digits and no spaces. The initial owner's (`BOOTSTRAP_OWNER_PASSWORD`) is not validated.
+- **Mi cuenta** (My account; any user, by tapping their name at the bottom of the menu): change the alias the menu shows and your own password (it asks for the current one). Changing it closes that person's other sessions; the one on the device where it was changed stays.
+- **Configuración › Usuarios** (Settings › Users; owners only): create users (email, alias, role Dueño (owner) or Empleado (employee) and initial password), edit the alias, change the role, deactivate / reactivate, and **set a new password** for someone who forgot theirs (the key icon; then hand it to them). Deactivating, changing the role or setting a new password **closes that person's sessions**: they sign in again with the new password or the new role.
+- Nobody can deactivate themselves, and there is always at least one active owner: the app does not allow deactivating the last one or turning them into an employee.
+- **If the only owner forgot their password** there is nobody to reset it from the app. With data in the `usuario` table, `BOOTSTRAP_OWNER_*` is not used again; you have to create a new BCrypt hash and update it in the database by hand (`update usuario set password_hash = ... where email = ...`), with a backup first.
 
-## 6. Actualizar
+## 6. Updating
 
 ```bash
 cd empanadas-ops
@@ -300,41 +308,41 @@ dc up -d --build
 docker image prune -f
 ```
 
-Compose reconstruye las imágenes y recrea solo los contenedores que cambiaron. Las migraciones nuevas de Flyway se aplican solas al arrancar el backend. Antes de una actualización grande, hacer un backup manual (sección 7).
+Compose rebuilds the images and recreates only the containers that changed. New Flyway migrations are applied on their own when the backend starts. Before a big update, take a manual backup (section 7).
 
-Durante el reinicio del backend (menos de un minuto) la app no responde: actualizar fuera del horario de atención.
+While the backend restarts (under a minute) the app does not respond: update outside opening hours.
 
 ## 7. Backups
 
-El servicio `backup` hace un `pg_dump` (formato custom, comprimido) **todos los días a las 03:30** y guarda los **últimos 14** en `deploy/backups/` del VPS (ignorado por git). Los dumps se escriben primero como `.partial` y se renombran al terminar, así nunca queda uno a medias con el nombre final.
+The `backup` service runs a `pg_dump` (custom format, compressed) **every day at 03:30** and keeps the **last 14** in `deploy/backups/` on the VPS (ignored by git). Dumps are first written as `.partial` and renamed when finished, so there is never a half-written one with the final name.
 
-Los dumps tienen todos los datos (hashes de contraseñas, sueldos): el script los crea con `umask 077` y deja `backups/` en `700`, así que pertenecen a root y solo root los lee. En el VPS se miran con `sudo`.
+Dumps contain all the data (password hashes, salaries): the script creates them with `umask 077` and leaves `backups/` at `700`, so they belong to root and only root reads them. On the VPS you look at them with `sudo`.
 
-Backup manual en cualquier momento:
+Manual backup at any time:
 
 ```bash
 dc exec backup bash /usr/local/bin/backup.sh now
 sudo ls -lh backups/
 ```
 
-Ver si el backup diario anduvo:
+Check whether the daily backup ran:
 
 ```bash
 dc logs --tail 20 backup
 ```
 
-**Copiar los backups fuera del VPS.** Si se pierde el VPS se pierden también los dumps que estén solo ahí. Desde otra máquina, por ejemplo una vez por semana:
+**Copy the backups off the VPS.** If the VPS is lost, so are the dumps that only live there. From another machine, for example once a week:
 
 ```bash
 rsync -av --rsync-path='sudo rsync' usuario@IP-DEL-VPS:empanadas-ops/deploy/backups/ ./backups-empanadas/
 chmod 700 ./backups-empanadas
 ```
 
-(`--rsync-path='sudo rsync'` porque los dumps son de root; requiere `sudo` sin contraseña para `rsync` o correrlo como root.)
+(`--rsync-path='sudo rsync'` because the dumps belong to root; it requires passwordless `sudo` for `rsync`, or running it as root.)
 
-### Simulacro de restauración (hacerlo una vez al mes)
+### Restore drill (do it once a month)
 
-Restaura el último dump en una base aparte, sin tocar la de producción:
+Restores the latest dump into a separate database, without touching production:
 
 ```bash
 dc exec backup bash -c '
@@ -347,11 +355,11 @@ dc exec backup bash -c '
   dropdb simulacro'
 ```
 
-Si muestra los usuarios y la última migración, el backup sirve.
+If it shows the users and the latest migration, the backup works.
 
-### Restauración real
+### Real restore
 
-Esto **reemplaza** los datos actuales por los del dump:
+This **replaces** the current data with the dump's:
 
 ```bash
 dc stop backend
@@ -364,7 +372,7 @@ dc exec backup bash -c '
 dc start backend
 ```
 
-Las sesiones abiertas se pierden (viven en la base): hay que volver a iniciar sesión.
+(Set `f` to the dump you choose.) Open sessions are lost (they live in the database): you have to sign in again.
 
 ## 8. Logs
 
@@ -377,26 +385,28 @@ dc ps                        # estado y healthchecks
 docker stats --no-stream     # memoria y CPU
 ```
 
-Los logs de Docker rotan solos (3 archivos de 10 MB por servicio), así que no llenan el disco.
+(Caddy's log shows access and certificates; `dc ps` shows state and health checks; `docker stats` memory and CPU.)
 
-## 9. PC del mostrador
+Docker logs rotate on their own (3 files of 10 MB per service), so they do not fill the disk.
 
-La app corre en el VPS; la PC del mostrador solo necesita Chrome e internet. Los tickets se imprimen en la impresora térmica de 80 mm conectada a esa PC.
+## 9. Counter PC
 
-1. Instalar el driver de la impresora térmica de 80 mm y ponerla como **impresora predeterminada** de Windows/Linux, con papel de 80 mm.
-2. Abrir Chrome una vez de forma normal, imprimir un ticket de prueba desde la app y en la vista previa elegir esa impresora, márgenes "Ninguno" y sin encabezados ni pies de página. Chrome recuerda esa configuración.
-3. Crear un acceso directo que abra la app con impresión silenciosa (sin el diálogo de imprimir):
+The app runs on the VPS; the counter PC only needs Chrome and internet. Tickets print on the 80 mm thermal printer connected to that PC.
+
+1. Install the 80 mm thermal printer's driver and set it as the **default printer** in Windows/Linux, with 80 mm paper.
+2. Open Chrome once normally, print a test ticket from the app and in the preview choose that printer, margins "None" and no headers or footers. Chrome remembers that setting.
+3. Create a shortcut that opens the app with silent printing (no print dialog):
 
    ```
    "C:\Program Files\Google\Chrome\Application\chrome.exe" --kiosk-printing --app=https://empanadas.midominio.com
    ```
 
-   `--kiosk-printing` manda cada impresión directo a la impresora predeterminada. Agregar `--kiosk` si se quiere pantalla completa sin salida fácil. Chrome tiene que estar **completamente cerrado** (también en segundo plano) para que tome las opciones del acceso directo.
-4. Poner el acceso directo en el inicio automático de la PC.
+   `--kiosk-printing` sends every print straight to the default printer. Add `--kiosk` for full screen with no easy way out. Chrome has to be **completely closed** (also in the background) for it to take the shortcut's options.
+4. Put the shortcut in the PC's startup.
 
-## 10. Riesgos
+## 10. Risks
 
-- **Sin internet en el local no hay sistema.** La app, la base y el login están en el VPS: si se corta internet en el local no se pueden tomar pedidos ni imprimir tickets. Tener un plan B (talonario en papel, datos del celular como respaldo con un router 4G o el celular como hotspot) y cargar los pedidos después.
-- **Si se cae el VPS también.** Revisar `dc ps` ante cualquier problema; con `restart: unless-stopped` los servicios vuelven solos después de un reinicio del VPS.
-- **Backups solo en el VPS no alcanzan.** Copiarlos afuera (sección 7) y hacer el simulacro de restauración.
-- **`.env.prod` tiene las contraseñas.** No subirlo al repo (está en `.gitignore`), dejarlo con `chmod 600` y guardar una copia en un gestor de contraseñas.
+- **Without internet in the shop, the system is read-only.** The app, the database and the login are in the cloud: if the shop's internet goes down, the screens keep showing what was already loaded and board moves are queued until it comes back, but new orders cannot be taken nor tickets printed. Have a plan B (paper pad, mobile data as a backup with a 4G router or the phone as a hotspot) and enter the orders later.
+- **If the VPS goes down, too.** Check `dc ps` at any problem; with `restart: unless-stopped` the services come back on their own after a VPS reboot.
+- **Backups only on the VPS are not enough.** Copy them off (section 7) and do the restore drill.
+- **`.env.prod` has the passwords.** Do not push it to the repo (it is in `.gitignore`), keep it at `chmod 600` and store a copy in a password manager.

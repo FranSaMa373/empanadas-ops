@@ -1,582 +1,584 @@
 # Changelog
 
-Registro de cada feature o cambio relevante: qué decisiones se tomaron, por qué y qué se implementó.
-Las entradas más nuevas van arriba.
+A record of every feature or relevant change: what was decided, why, and what was implemented.
+Newest entries first.
+
+UI labels, screen names and messages are quoted in Spanish, as the app shows them (the product UI is in Spanish on purpose), with an English gloss where it helps. Owner quotes are translated. The `S#` / `L#` / `D#` / `P#` markers point to specs, log entries, agent defaults and pending items of the local working documents of each feature (not part of the repository).
 
 ---
 
 ## [0.2.0-alpha.1] - 2026-11-30
 
-Cierra R1: la cocina en tiempo real, el uso sin conexión y un deploy gratis para la etapa de prueba.
+Closes R1: the kitchen in real time, offline use and a free deploy for the trial stage.
 
-### Qué trae
+### Highlights
 
-- **Tablero en vivo:** el kanban, Comandas y la cola de impresión se actualizan solos cuando otra pestaña o equipo cambia un pedido (SSE en `GET /api/pedidos/eventos`, módulo `tablero`). Con la conexión en vivo arriba, el chequeo periódico baja a cada 30 segundos.
-- **Sonido:** suena al entrar un pedido tomado en otra pestaña o equipo y antes de la hora de retiro (15 minutos por defecto, se cambia por equipo en Configuración › Pedidos; un pedido tomado dentro de esa ventana no avisa). Se puede silenciar y pide "Activar sonido" hasta el primer toque.
-- **Sin conexión:** se sigue viendo lo cargado y se puede pasar de una pestaña a otra, con el aviso "Sin conexión, datos de HH:MM"; la app abre aunque se recargue sin internet. Lo único que se puede hacer es mover pedidos de estado: quedan como "N cambios por enviar" y se mandan en orden al volver (con la misma clave de idempotencia si se reintenta). Pasar un pedido a En preparación por primera vez imprime la comanda y necesita conexión.
+- **Live board:** the kanban, Comandas and the print queue update on their own when another tab or device changes an order (SSE on `GET /api/pedidos/eventos`, module `tablero`). While the live connection is up, the periodic check drops to every 30 seconds.
+- **Sound:** a sound plays when an order taken in another tab or device comes in, and before its pickup time (15 minutes by default, changed per device in Configuración › Pedidos (Settings › Orders); an order taken inside that window does not alert). It can be muted, and it asks for "Activar sonido" (enable sound) until the first tap.
+- **Offline:** what was loaded stays visible and you can move between tabs, with the notice "Sin conexión, datos de HH:MM" (offline, data from HH:MM); the app opens even if it is reloaded without internet. The only thing you can do is move orders between states: they show as "N cambios por enviar" (N changes to send) and are sent in order when the connection returns (with the same idempotency key if retried). Moving an order to En preparación (in preparation) for the first time prints the comanda and needs a connection.
 
 ### Deploy
 
-- **Deploy gratis (etapa de prueba):** frontend en Vercel (reenvía `/api` al backend, así el navegador ve un solo origen), backend en Render gratis (Docker, `render.yaml`, JVM ajustada a 512 MB) y Postgres en Neon. El arranque en frío tarda unos minutos. Guía en [deploy.md](deploy.md); el VPS con Docker Compose y Caddy sigue disponible para después.
-- **Versión** `0.2.0-alpha.1` en el `pom.xml` y el `package.json`.
+- **Free deploy (trial stage):** frontend on Vercel (it forwards `/api` to the backend, so the browser sees a single origin), backend on Render's free tier (Docker, `render.yaml`, JVM tuned to 512 MB) and Postgres on Neon. A cold start takes a few minutes. Guide in [deploy.md](deploy.md); the VPS with Docker Compose and Caddy remains available for later.
+- **Version** `0.2.0-alpha.1` in `pom.xml` and `package.json`.
 
 ---
 
 ## [0.1.0-alpha.1] - 2026-11-26
 
-Primer release alpha, para empezar a probarlo en el local con el sistema en internet. Junta todo lo de R1 que está en las entradas de abajo, más lo necesario para publicarlo.
+First alpha release, to start trying it in the shop with the system on the internet. It gathers everything from R1 in the entries below, plus what was needed to publish it.
 
-### Qué trae
+### Highlights
 
-- **Operación:** insumos con unidades y conversiones, compras, productos con receta y costo por empanada, y stock de insumos y empanadas como libro de movimientos.
-- **Catálogo:** tarifas, combos (que pueden limitarse a algunos días de la semana), márgenes y cotizador con el combo más barato aplicado solo.
-- **Finanzas:** costos fijos con historial, punto de equilibrio y cierre de caja por día.
-- **Pedidos:** Tomar pedido igual a la comanda de papel, comanda impresa de 80 mm con cola de impresión, tablero kanban de Comandas (arrastrar entre columnas, volver un estado atrás) y horario de la semana en tramos cada 5 minutos.
-- **Rediseño dirección B:** shell claro, un solo estilo de acciones por fila y diálogos de detalle y edición más livianos en todas las pantallas.
+- **Operations:** supplies with units and conversions, purchases, products with a recipe and cost per empanada, and stock of supplies and empanadas as a ledger of movements.
+- **Catalog:** price lists, combos (which can be limited to some days of the week), margins and a quoter that applies the cheapest combo on its own.
+- **Finances:** fixed costs with history, break-even point and a daily cash close.
+- **Orders:** Tomar pedido (take an order) matching the paper comanda, a printed 80 mm comanda with a print queue, a Comandas kanban board (drag between columns, move one state back) and the week's opening hours in 5-minute slots.
+- **Direction B redesign:** a light shell, a single style of row actions and lighter detail and edit dialogs on every screen.
 
-### Para publicarlo
+### To publish it
 
-- **Perfil `prod`** (`SPRING_PROFILES_ACTIVE=prod`): cookie `Secure`, Swagger y OpenAPI apagados, actuator solo `/actuator/health`, `Cache-Control: no-store` en `/api` y la IP del cliente desde el `X-Forwarded-For` del proxy. Sin perfil, el desarrollo queda como antes.
-- **Límite de login:** 5 intentos fallidos por IP cada 15 minutos; después 429 con `Retry-After`.
-- **Deploy en un VPS** con Docker Compose y Caddy (HTTPS automático, `/api` en el mismo origen), Postgres sin puerto público y backups diarios con `pg_dump`. Guía en [deploy.md](deploy.md).
-- **Versión** `0.1.0-alpha.1` en el `pom.xml` y el `package.json`.
-
----
-
-## 2026-11-21 — Horario de la semana con intervalos y sección Finanzas
-
-Para el dueño: en **Configuración > Negocio** el horario ahora se carga **por día y en tramos**, por ejemplo el martes de 12:00 a 14:00 y de 19:00 a 22:00. Cada día muestra sus horarios con un "+" para agregar otro y un tacho para quitarlo; un día sin horarios queda **Cerrado** (solo se toma por Mostrador). Abajo se ve "Abre N días por semana" y un solo **Guardar** guarda la semana entera. En Tomar pedido, la lista de horas de retiro sale de los tramos de hoy. El campo "Días que abre" desaparece: **se calcula solo** con los días que tienen horario, y Equilibrio lo usa. **Cierre de caja** y **Equilibrio** se juntan en una entrada nueva del menú, **Finanzas**, con dos pestañas; las direcciones viejas siguen funcionando.
-
-### Decisiones
-
-- **Horario por día y en intervalos** (S15, L17): "se deberia poder configurar la jornada por dia e incluso en intervalos, martes de 12 a 14 y de 19 a 22 por ejemplo". Reemplaza la apertura y el cierre únicos de P1.
-- **Días que abre derivados** (L17): "Sí, se calculan solos (Recomendado)": los días con al menos un horario.
-- **Finanzas con pestañas** (S14, L17): "equilibrio por otro lado tendria que estar en una pestaña con cierre de caja que sea como finanza o algo asi" → "Entrada Finanzas con pestañas (Recomendado)".
-- **Migración (agente):** el valor viejo `finanzas.dias_abiertos` decía cuántos días pero no cuáles, así que no alcanza para elegirlos. V20 carga **los 7 días** con la apertura y el cierre que había (19:00–23:00 si nunca se cargaron): **el dueño tiene que cerrar los días que no abre**. Hasta entonces Equilibrio divide por 7 (antes, 6 por defecto).
-- **Extremos incluidos (agente):** se puede retirar justo al final de un tramo (14:00 en 12:00–14:00), igual que antes se podía a la hora del cierre. Dos tramos pueden tocarse (12:00–14:00 y 14:00–16:00) pero no superponerse.
-- **Dependencia entre módulos (agente):** `finanzas` lee los días que abre por el puerto público `DiasDeAtencion` de `pedidos`. `pedidos` no depende de `finanzas`, así que no hay ciclo; el horario queda en el módulo que lo usa para los turnos.
-- Toda la semana cerrada: Equilibrio muestra solo la cifra por semana (no hay días por los que dividir).
-
-### Implementado
-
-- **Backend:** V20 crea `jornada_intervalo (dia 1–7, desde, hasta)` con sus CHECK, migra la apertura/cierre y borra de `configuracion` las claves `pedidos.apertura`, `pedidos.cierre` y `finanzas.dias_abiertos`. Dominio `JornadaSemanal` (valida 15 minutos, desde < hasta, superposición, los 7 días una vez cada uno; turnos de hoy después de ahora; chequeo del retiro: "A esa hora no se toman pedidos: hoy se atiende de 12:00 a 14:00 y de 19:00 a 22:00"). `GET/PUT /api/pedidos/configuracion` pasan a `{dias:[{dia, intervalos:[{desde, hasta}]}], diasQueAbre}` (solo el dueño); `GET /api/pedidos/toma` cambia `apertura`/`cierre` por `jornada` (los tramos de hoy). Se quitaron `GET/PUT /api/finanzas/configuracion`; `EscenarioEquilibrio.docenasDia` puede ser `null` (0 días).
-- **Frontend:** editor semanal en Configuración > Negocio; entrada **Finanzas** en Gestión (`/finanzas/cierre`, `/finanzas/equilibrio`; `/finanzas`, `/pedidos/cierre`, `/equilibrio` y `/costos-fijos/equilibrio` redirigen conservando la query); Equilibrio muestra "Días que abre: N (según la jornada)" con el enlace a Configuración > Negocio; la ayuda de la hora de retiro agrupa los tramos. `schema.d.ts` regenerado.
-- **Tests:** dominio `JornadaSemanalTest` (9), API `JornadaApiTest` (7), equilibrio con los días derivados en `FinanzasApiTest` y `CalculadoraEquilibrioTest`; se adaptaron `PedidosApiTest` y `PedidoHorarioTest`.
+- **`prod` profile** (`SPRING_PROFILES_ACTIVE=prod`): `Secure` cookie, Swagger and OpenAPI off, actuator only `/actuator/health`, `Cache-Control: no-store` on `/api` and the client IP from the proxy's `X-Forwarded-For`. Without a profile, development stays as before.
+- **Login limit:** 5 failed attempts per IP every 15 minutes; after that, 429 with `Retry-After`.
+- **Deploy on a VPS** with Docker Compose and Caddy (automatic HTTPS, `/api` on the same origin), Postgres without a public port and daily backups with `pg_dump`. Guide in [deploy.md](deploy.md).
+- **Version** `0.1.0-alpha.1` in `pom.xml` and `package.json`.
 
 ---
 
-## 2026-11-21 — Pedidos, comanda impresa, Comandas y cierre de caja
+## 2026-11-21 — Weekly opening hours with intervals, and a Finanzas section
 
-Para el dueño: un grupo nuevo del menú, **Atención**, para el mostrador. **Tomar pedido** es la comanda de papel en pantalla: los gustos en dos columnas con un contador de Horno (con redondel) y uno de Frita por gusto, lo que hay de cada uno, la hora de retiro o Mostrador, nombre y teléfono opcionales, el número del día y el total con el combo más barato ya aplicado. "Imprimir comanda" saca las dos copias de 80 mm (local y cocina) por la impresora térmica; al imprimirse, el pedido pasa a En preparación y sus empanadas salen del stock. **Comandas** muestra los pedidos de la noche, primero los que hay que entregar antes, con Listo, Retirado, Cobrar (Mercado Pago o efectivo), Reimprimir y Cancelar. **Cierre de caja** (solo el dueño) dice cuánto tendría que haber en Mercado Pago y en efectivo; se carga lo contado y queda guardada la diferencia. En Productos, cada gusto tiene su **nombre corto** para la comanda y el botón **Orden en la comanda** elige en qué orden se imprimen.
+For the owner: in **Configuración > Negocio** (Settings > Business) the opening hours are now set **per day and in intervals**, for example Tuesday from 12:00 to 14:00 and from 19:00 to 22:00. Each day shows its hours with a "+" to add another and a trash can to remove one; a day without hours is **Cerrado** (closed; orders only at the counter, Mostrador). Below it reads "Abre N días por semana" (open N days a week) and a single **Guardar** (save) saves the whole week. In Tomar pedido, the list of pickup times comes from today's intervals. The "Días que abre" (days it opens) field disappears: **it is computed** from the days that have hours, and Equilibrio (break-even) uses it. **Cierre de caja** (cash close) and **Equilibrio** come together under a new menu entry, **Finanzas**, with two tabs; the old addresses keep working.
 
-### Decisiones
+### Decisions
 
-Del relevamiento y el prototipo (`odd/tasks/pedidos-comanda.md`, artboards `design/toma-de-pedido/05` y `06`):
+- **Hours per day and in intervals** (S15, L17): "you should be able to configure the working day per day and even in intervals, Tuesday from 12 to 14 and from 19 to 22 for example". Replaces the single opening and closing time of P1.
+- **Days open, derived** (L17): "Yes, they are computed (Recommended)": the days with at least one interval.
+- **Finanzas with tabs** (S14, L17): "break-even on the other hand should be in a tab with the cash close, like finance or something" → "Finanzas entry with tabs (Recommended)".
+- **Migration (agent):** the old value `finanzas.dias_abiertos` said how many days but not which, so it is not enough to pick them. V20 loads **all 7 days** with the existing opening and closing (19:00–23:00 if never set): **the owner has to close the days the shop does not open**. Until then Equilibrio divides by 7 (before, 6 by default).
+- **Ends included (agent):** you can pick up right at the end of an interval (14:00 in 12:00–14:00), just as before you could at closing time. Two intervals may touch (12:00–14:00 and 14:00–16:00) but not overlap.
+- **Dependency between modules (agent):** `finanzas` reads the open days through the public port `DiasDeAtencion` of `pedidos`. `pedidos` does not depend on `finanzas`, so there is no cycle; the hours stay in the module that uses them for the slots.
+- Whole week closed: Equilibrio shows only the per-week figure (there are no days to divide by).
 
-- **El sistema imprime la comanda**, para no escribir dos veces: "si quieren seguir usando las comandas escritas implicaria escritura en la pagina y despues escribir a mano la comanda".
-- **La pantalla y la comanda copian la de papel** ("la idea es mantener lo que ya conocen"): dos columnas de gustos con columnas H y F; el mismo gusto puede ir al horno y frito en un pedido ("si piden una de pollo frita y una de pollo al horno"); **el redondel es horno** ("ah no para entonces esta bien el redondel es horno me confundi yo"). Sin "Surtida sugerida" ("no le veo el sentido").
-- **Combos automáticos** ("Automático (Recomendado)"): "si un cliente te compra 2 docenas sin lomo y hay una oferta que lo abarca deberias tomarla". Se puede quitar.
-- **Nombre opcional y número de pedido:** "si llaman o mostrador lo dejamos como opcional pero con un numero de pedido que se genere por si hay problemas". Se paga al retirar.
-- **Gustos configurables:** "deberia ser configurable, si tenes mas productos, hay mas productos en la comanda" (orden y nombre corto).
-- **Horario configurable, a medias:** "el usuario tiene que poder configurar las horas de jornada. Pero dejalo como un pendiente." Se hizo lo mínimo: apertura y cierre, 19:00–23:00 mientras no se cargue nada.
-- **Pantalla validada:** "No importa me parece que mas accesible que esto imposible, avancemos a la implementacion". La hora actual a la vista y solo horas futuras en la lista: "una hora anterior no es ni opcion".
+### Implemented
 
-De la implementación (`odd/tasks/pedidos.md`):
-
-- **Stock: descuenta y deja pasarse:** "si avanzaron igual es porque o el stock estaba desactualizado o la hacen en el momento por lo que tecnicamente se aumenta el stock". El faltante se registra como producción que gasta insumos, "pero no es bloqueante"; pasarse "es solo en el modo manual, el bot en el futuro va a tener que preguntar".
-- **Estados:** "Tomado, en preparacion ( el estado natural cuando se imprime la comanda), en camino (todavia no sirve) , para retirar (listo en mostrador) , retirado. Y un estado aparte es pagado, sin pagar." Se cobra con Mercado Pago o efectivo.
-- **Pantalla Comandas:** "todas las comandas de esa noche mostrando primero las mas recientes a retirar. Doble pantalla dudo que haya por ahora."
-- **Impresión desde el navegador, preparada para imprimirse sola:** "con el bot la comanda se armaria en el sistema y se tendria que imprimir directamente, entonces la gente de la cocina sabe que se armo un pedido porque sale la comanda"; "La idea es que si se imprima sola". Por eso es una cola de impresión.
-- **Cierre de caja simple** ("Sí, simple (Recomendado)").
-- **Valores por defecto del agente, a confirmar en la revisión:**
-  - D1: el número de pedido vuelve a 1 cada día de negocio (America/Argentina/Buenos_Aires). Una noche que pasa la medianoche no se maneja todavía.
-  - D2: Cancelado existe para errores (dueño y empleados); cancelar un pedido ya impreso devuelve sus empanadas al stock (la producción automática del faltante no se deshace).
-  - D3: precios, combos y totales se congelan en el pedido al crearlo.
-  - D4: la búsqueda del combo más barato es una función pura de `catalogo`, expuesta por un puerto público; "Quitar combo" guarda el pedido por unidad.
-  - D5: los empleados toman pedidos, usan Comandas y cobran; solo el dueño ve el cierre de caja y cambia el horario.
-  - D6: el nombre corto tiene hasta 12 caracteres (tiene que entrar en la grilla de 80 mm).
-  - Del backend (L6): Retirado se acepta desde En preparación o Para retirar (**corregido por el dueño, L16:** "No: primero Listo, después Retirado"; Retirado solo sale de Para retirar); Listo o Retirado antes de imprimir es 409; repetir una transición es 409, salvo "marcar impreso" (no hace nada y devuelve los avisos guardados); un pedido cobrado no se cancela ("primero anulá el cobro", con el nuevo Anular cobro); cerrada la caja de un día, sus cobros no se mueven (409); se pueden cerrar días anteriores y un día futuro es 400; los pedidos no llevan `version` (cada transición bloquea la fila); las líneas 0/0 se ignoran y el mismo producto repetido se suma; los horarios de retiro son cada 15 minutos, estrictamente después de ahora y hasta el cierre (corregido por el dueño, L12: tampoco antes de la apertura); orden de la noche: activos por hora debida (la de retiro, o la de toma si es Mostrador), después retirados y al final cancelados; la cola de impresión son los pedidos Tomado de hoy con la grilla entera; `GET /api/pedidos/toma` les da a los empleados los productos, la hora del servidor, los horarios y el stock de cada gusto (`/api/productos` y `/api/stock` siguen siendo del dueño).
-
-### Implementado
-
-- **V16 (productos):** `nombre_corto` (1 a 12 caracteres; nulo = la comanda usa el nombre) y `orden_comanda` (desde 1; los existentes quedan por nombre, los activos primero; los nuevos van al final). El alta y la edición aceptan el nombre corto; `GET` / `PUT /api/productos/orden-comanda` (todos los activos una vez, o 400 y no cambia nada). Puerto público nuevo `RecetasProductos.productosDeComanda()` (`ProductoDeComanda`).
-- **Precio más barato (catalogo):** `CalculadoraCombos`, función pura de programación dinámica exacta sobre cuántas empanadas quedan de cada tarifa: cualquier cantidad de combos activos (el mismo puede repetirse), respetando las tarifas que admite cada uno, más el resto por unidad. Desempate: menor total, menos combos, ids menores. Un pedido demasiado grande para la búsqueda se cobra por unidad y lo dice (`limiteSuperado`). Puerto público `PreciosPedidos.precioDe(cantidades, usarCombos)` (`PrecioOptimo`, `ComboAplicado`). `POST /api/catalogo/cotizacion` sin combo elegido ahora aplica el más barato (`combos`, `limiteSuperado`) y la pestaña Cotizar muestra el combo y el ahorro.
-- **V17 (stock de pedidos):** `pedido_id` en `movimiento_stock` y tres orígenes: `PEDIDO` (egreso de las empanadas al imprimir, motivo "Pedido N° 37"), `PRODUCCION_PEDIDO` (ingreso del faltante, que gasta los insumos de la receta como "Usar insumos actuales" pero nunca bloquea: el insumo queda en 0 y se avisa; un gusto sin receta entra sin insumos, también con aviso) y `CANCELACION_PEDIDO` (devuelve lo que se llevó el pedido). Idempotente por pedido: el índice único `(pedido_id, tipo_item, item_id, origen)` impide mover dos veces. Puerto público `StockDePedidos` (`descontarPedido`, `devolverPedido`, `saldosDeProductos`); `stock` deja de ser un módulo del que nadie depende. Movimientos nombra los orígenes "Pedido", "Producción por pedido" y "Cancelación de pedido".
-- **V18 / V19 (módulo `pedidos`):** `pedido_numero_dia` (el número del día, tomado con `INSERT … ON CONFLICT DO UPDATE … RETURNING`: dos pedidos a la vez nunca comparten número), `pedido` (estado, pago y medio, retiro o Mostrador, nombre y teléfono opcionales, totales congelados, avisos de stock), `pedido_linea` (horno y frita por producto, con nombre, nombre corto y precio congelados), `pedido_combo` y `cierre_caja` (esperado, contado y diferencia por medio; un cierre por día). `allowedDependencies = {"shared", "usuarios", "productos", "catalogo", "stock"}`.
-- **Estados:** Tomado → En preparación (al marcarse impreso: sale el stock) → Para retirar → Retirado; Cancelado (devuelve el stock si ya había salido). En camino existe en el modelo pero no se ofrece. El pago va aparte: Sin pagar / Pagado, con Mercado Pago o efectivo, y el cobro se puede anular.
-- **Horario:** apertura y cierre en la tabla `configuracion` (`pedidos.apertura`, `pedidos.cierre`, en horas cada 15 minutos; sin filas, 19:00–23:00).
-- **API `/api/pedidos`:** `GET /toma`, `POST /cotizacion` (no guarda), `POST` (crea en Tomado), `GET` (la noche), `GET /{id}`, `GET /cola-impresion`, `GET /{id}/comanda`, `POST /{id}/impreso`, `/listo`, `/retirado`, `/cobrar`, `/anular-cobro` y `/cancelar`; solo el dueño: `GET` / `PUT /configuracion` y `GET` / `POST /cierre` (`fecha` opcional, hoy por defecto). Los `POST` que cambian algo llevan `Idempotency-Key`.
-- **Tests:** `PedidoTest`, `PedidoHorarioTest` y `CierreCajaTest` (dominio), `PedidosApiTest` y `CierreCajaApiTest` (HTTP, con un reloj de prueba), `CalculadoraCombosTest`, `StockDePedidosTest` y casos nuevos en `ProductosApiTest`, `ProductoTest`, `CatalogoApiTest` y `StockTest`.
-- **Frontend:** grupo **Atención** antes de Gestión, con **Tomar pedido** (`/pedidos/nuevo`, artboard 05: botones de 48–56 px, stock informativo por gusto, "Cantidad empanadas: N", "Hora:" del servidor, Mostrador o la lista de horarios, el combo aplicado con "Quitar combo"; no imprime sin hora o Mostrador ni sin al menos una empanada), **Comandas** (`/pedidos`, tarjetas que se actualizan cada 10 s) y **Cierre de caja** (`/pedidos/cierre`, solo el dueño, con selector de fecha). En Productos, el campo "Nombre corto (comanda)" y el diálogo "Orden en la comanda". `schema.d.ts` regenerado.
-- **Comanda impresa:** dos copias de 80 mm (local y cocina, cada una en su página para que la térmica corte entre ellas) impresas con `window.print()` desde un área que solo existe al imprimir. Con Chrome abierto con `--kiosk-printing` sale directo a la impresora predeterminada, sin diálogo.
-- **Cola de impresión:** mientras Tomar pedido o Comandas están abiertas, cada ~5 s se imprimen solos los pedidos Tomado de hoy y se marcan impresos, de a uno. Un pedido no se imprime dos veces en la misma sesión; si el papel salió pero el servidor no confirmó, se reintenta la marca sin reimprimir.
-
-### Correcciones tras la revisión independiente
-
-- **Cola de impresión:** solo se reintenta marcar impreso cuando falla la red o el servidor (5xx). Si el pedido ya no estaba para imprimir (409 o 404, por ejemplo se canceló), se deja de reintentar y aparece un solo aviso: "La comanda N° X salió impresa, pero el pedido ya no estaba para imprimir: …". Nunca se reimprime.
-- **Cierre de caja:** "Cerrar caja" abre una confirmación (el cierre es definitivo) con los pedidos sin cobrar y lo esperado contra lo contado; un test fija la regla actual (cerrada la caja, un pedido del día se puede cancelar pero no cobrar). Sin el punto doble en "La cerró … p. m.".
-- **Horario de la jornada:** diálogo del dueño en Comandas (apertura y cierre cada 15 minutos; los errores del backend se muestran tal cual).
-- **Comanda impresa:** un gusto sin nombre corto ya no se mete en la celda H (dos renglones como máximo, con "…", y letra más chica). Tomar pedido avisa cuando el pedido es demasiado grande para buscar combos.
-- **Archivos de menos de 300 líneas (refactor sin cambios de comportamiento ni de API):** `PedidosService` se parte en `ConsultaPedidos` (lectura), `ColaImpresionService` (cola, comanda y marcar impreso) y `PedidosVistas`; `Pedido` en `ValidacionPedido`; `CatalogoService` en `PreciosCatalogoService` (márgenes, cotización y precio óptimo) y `TarifasDeProductos`; `CalculadoraCombos` en `BusquedaCombos` (la programación dinámica).
-
-### Pendiente
-
-- **Dos PC de mostrador con la cola abierta imprimirían la misma comanda:** el backend no tiene un "reclamo" del pedido en cola. Por ahora, una sola PC con Tomar pedido o Comandas abierta.
-- `window.print()` no sabe si el diálogo se canceló: sin `--kiosk-printing`, cancelar la impresión igual marca el pedido como impreso (se reimprime desde Comandas).
-- Una noche que pasa la medianoche (D1): hoy el número y los pedidos de la noche son del día calendario.
-- El bot y los pedidos que lleguen por WhatsApp tendrán que preguntar antes de pasarse del stock (y, al principio, pedir permiso para aceptar la comanda).
-- El diseño completo de la jornada (P1). Por ahora solo apertura y cierre, desde Comandas → "Horario de la jornada" (dueño).
-- Después del cierre no se pueden cobrar pedidos de ese día: decidir si se permite reabrir la caja o cobrar fuera del cierre
-- En camino no se usa: queda para cuando haya delivery.
-- De esta entrega: la verificación completa en el navegador (tomar → imprimir → comandas → listo → cobrar → retirado → cierre) y la revisión independiente.
-
-### Correcciones del dueño (L9, L10)
-
-- **Configuración** al pie del menú lateral (solo el dueño, también en el menú del teléfono), con dos pestañas: **Negocio** (los días que abre por semana, antes en Equilibrio, y el horario de la jornada, antes un diálogo en Comandas, cada uno con su botón Guardar) y **Costos fijos** (la lista entera, ahora en `/configuracion/costos-fijos`). **Equilibrio** queda en Gestión como entrada propia (`/equilibrio`) y muestra los días sin editarlos, con "Cambiar en Configuración". Las direcciones viejas `/costos-fijos…` redirigen a las nuevas.
-- **Pedidos** reemplaza a Comandas (misma pantalla, mismas acciones y cola de impresión) y sale del menú "Tomar pedido": el botón **Tomar pedido** de Pedidos abre la comanda en un diálogo grande, casi a pantalla completa, armada igual que el artboard 05 ("El espacio: el menú lateral la achica"); entra en 1366×768 sin desplazarse con 12 gustos. Después de imprimir queda abierto y vacío para el siguiente; cerrarlo con algo anotado pide confirmación.
-
-### Correcciones del dueño (L12, L13, L14)
-
-- **Tomar pedido en dos pasos** ("para que haya menos informacion en pantalla y sea mas claro"): **Paso 1 de 2 · Gustos** tiene la grilla (Horno con redondel y Frita por fila, lo que hay de cada gusto), "Cantidad empanadas: N" con al horno y fritas, el total en vivo con el combo ("Se aplicó … ahorra $ X", "Por unidad saldría $ Y", "Quitar combo") y **Siguiente**, que espera al menos una empanada. **Paso 2 de 2 · Retiro y cliente** tiene "Hora:" del servidor, "¿A qué hora retira?" (Mostrador / ahora o la lista, obligatorio), Nombre y Teléfono (opcionales), un resumen del paso 1 (cantidad, total y combo), **Volver** (no se pierde nada) e **Imprimir comanda**, que espera la hora o Mostrador. Después de imprimir vuelve al paso 1, vacío. Ctrl+P imprime solo desde el paso 2 y cuando se puede.
-- **Los gustos ya no se pisan con lo de abajo** ("los gustos ya al ser 9 se descolocan"): la grilla, en dos columnas de la mitad de filas cada una, ocupa el alto que queda y se desplaza sola cuando no entra, con los títulos Horno / Frita fijos arriba; el total, el combo y Siguiente quedan siempre visibles. Revisado en 1366×768 con 4, 9, 12, 16 y 24 gustos.
-- **Los horarios de retiro empiezan en la apertura** ("Si son las 12 aparecen a partir de las 12, en vez de a partir del horario de apertura"): el primero es el más tarde entre la próxima marca de 15 minutos y la apertura (a las 12:00 con apertura 19:00, el primero es 19:00). El backend también rechaza una hora antes de la apertura: 400 "La hora de retiro tiene que ser desde la apertura (19:00)". Mostrador sigue valiendo siempre.
-- **Símbolos universales sin palabra al lado** ("cuando hay simbolos universales como la X de cerrar, el engranaje de configuracion etc no hace falta poner al lado"; "lo mismo pasa con el salir"): Tomar pedido se cierra solo con la X (sin botón "Cerrar" con texto; con algo anotado sigue preguntando); el engranaje de **Configuración** y **Salir** son íconos solos, con nombre accesible y tooltip, en la misma línea que el perfil al pie del menú ("Dueño ……… ⚙ ⇥"; el engranaje solo para el dueño), también en el menú del teléfono. Ya no hay una entrada "Configuración" con texto. El botón del menú del teléfono (☰) también quedó solo con el ícono.
-
-### Correcciones del dueño (L15–L18)
-
-- **Tomar pedido se cierra al imprimir** ("despues de poner imprimir la pestaña se cierre, si queda abierta parece que algo fallo"): con la comanda impresa, el diálogo se cierra y vuelve a Pedidos (con los mismos parámetros de la dirección), donde aparece el aviso "Pedido N° X impreso para María (local y cocina)." con los avisos de stock si los hubo, hasta que se descarta con la X (ícono solo). Si guardar o imprimir falla, el diálogo queda abierto con el error ("Se guardó el pedido N° X, pero no se pudo imprimir: … La comanda sale sola en unos segundos." cuando ya se había guardado).
-- **Pedidos es un tablero** ("las comandas en la pestaña pedidos esten mas compactas"; L18): cuatro columnas de izquierda a derecha, **Tomado** (esperando la impresora), **En preparación**, **Para retirar** y **Retirado**, cada una con su punto, su nombre y cuántos tiene; adentro, las tarjetas de arriba abajo por hora en que salen. Cada columna se desplaza sola y la página no crece: en 1366×768 entran las cuatro una al lado de la otra; en pantallas más angostas el tablero se corre de costado (también con la rueda del mouse) y en el teléfono van una debajo de la otra. Los cancelados se ven con el interruptor **Cancelados** del encabezado (reemplaza a "Ocultar retirados y cancelados"). Arriba, tres indicadores calculados con la lista de la noche: **Abiertos** (ni retirados ni cancelados), **Vendido hoy** (total de los no cancelados) y **Por cobrar** (los no cancelados sin pagar).
-- **Tarjetas compactas:** la hora de retiro (o MOSTRADOR) grande con "#41", nombre y teléfono, renglones cortos "3× Carne · horno" (el número de horno con redondel, la frita sin), el total, la pastilla de pago ("Pagado · MP", "Pagado · Efectivo" o "Por cobrar") y, si al imprimir faltó stock, un ícono de aviso con los avisos en su tooltip. **Una sola acción principal** que la pasa a la columna siguiente ("Imprimir" en Tomado, "Para retirar" en En preparación, "Retirado" en Para retirar) y, como íconos con nombre accesible y tooltip, Cobrar (o Anular cobro), Reimprimir y Cancelar. Todos los botones miden al menos 44 px.
-- **Primero Para retirar, después Retirado** (L16, L17): el botón que pasa a Para retirar se llama **"Para retirar"** (la palabra "Listo" ya no aparece en pantalla) y una tarjeta en preparación no ofrece Retirado. El backend rechaza Retirado desde En preparación con 409 "Primero pasá el pedido N° X a Para retirar" (antes se aceptaba, decisión L6 #1). `PedidoTest`, `PedidosApiTest` y `CierreCajaApiTest` pasan ahora por Para retirar antes de Retirado.
+- **Backend:** V20 creates `jornada_intervalo (dia 1–7, desde, hasta)` with its CHECKs, migrates the opening/closing and deletes the keys `pedidos.apertura`, `pedidos.cierre` and `finanzas.dias_abiertos` from `configuracion`. Domain `JornadaSemanal` (validates 15 minutes, desde < hasta, overlap, the 7 days once each; today's slots after now; the pickup check: "A esa hora no se toman pedidos: hoy se atiende de 12:00 a 14:00 y de 19:00 a 22:00"). `GET/PUT /api/pedidos/configuracion` become `{dias:[{dia, intervalos:[{desde, hasta}]}], diasQueAbre}` (owner only); `GET /api/pedidos/toma` replaces `apertura`/`cierre` with `jornada` (today's intervals). `GET/PUT /api/finanzas/configuracion` were removed; `EscenarioEquilibrio.docenasDia` can be `null` (0 days).
+- **Frontend:** weekly editor in Configuración > Negocio; **Finanzas** entry in Gestión (`/finanzas/cierre`, `/finanzas/equilibrio`; `/finanzas`, `/pedidos/cierre`, `/equilibrio` and `/costos-fijos/equilibrio` redirect keeping the query); Equilibrio shows "Días que abre: N (según la jornada)" with the link to Configuración > Negocio; the pickup-time help groups the intervals. `schema.d.ts` regenerated.
+- **Tests:** domain `JornadaSemanalTest` (9), API `JornadaApiTest` (7), break-even with the derived days in `FinanzasApiTest` and `CalculadoraEquilibrioTest`; `PedidosApiTest` and `PedidoHorarioTest` were adapted.
 
 ---
 
-## 2026-11-20 — Costos fijos y punto de equilibrio
+## 2026-11-21 — Orders, printed comanda, Comandas and cash close
 
-Para el dueño: una sección **Costos fijos** en Gestión junta lo que el local paga venda o no venda (luz, gas, alquiler, sueldos…). Cada gasto se carga como viene (semanal, quincenal, mensual, bimestral o anual) y el sistema lo pasa a semana y a mes, con los totales por categoría. Cuando un monto cambia, el anterior queda en el historial con su fecha. La pestaña **Equilibrio** dice cuántas docenas hay que vender por día y por semana para no perder, como un rango del gusto que más deja al que menos, según los días que abre el local.
+For the owner: a new menu group, **Atención** (service), for the counter. **Tomar pedido** is the paper comanda on screen: the flavours in two columns with an Horno (oven) counter (circled) and a Frita (fried) counter per flavour, how many of each there are, the pickup time or Mostrador (counter), optional name and phone, the number of the day and the total with the cheapest combo already applied. "Imprimir comanda" prints the two 80 mm copies (local and kitchen) on the thermal printer; once printed, the order moves to En preparación and its empanadas leave stock. **Comandas** shows tonight's orders, the ones to hand over soonest first, with Listo (ready), Retirado (picked up), Cobrar (charge: Mercado Pago or cash), Reimprimir (reprint) and Cancelar (cancel). **Cierre de caja** (owner only) says how much there should be in Mercado Pago and in cash; the counted amounts are entered and the difference is stored. In Productos, each flavour has its **short name** for the comanda, and the **Orden en la comanda** button chooses the order they print in.
 
-### Decisiones
+### Decisions
 
-- **Cada gasto con su frecuencia** ("Cada gasto con su frecuencia"): "Cargás el monto como viene (semanal, quincenal, mensual, bimestral) y el sistema lo pasa a semana y a mes."
-- **Sueldos como un gasto fijo por empleado** ("Un gasto fijo por empleado"): categoría Sueldos, una línea por persona con su monto y frecuencia. La ficha de empleado completa queda para más adelante.
-- **Monto actual + historial:** "Al cambiarlo, el anterior queda con su fecha: después se puede ver cómo subió cada gasto."
-- **Equilibrio junto con los fijos:** "Fijos + margen del catálogo → cuántas empanadas por semana y por día para no perder."
-- **Equilibrio como rango, como los combos:** "Entre 1.800 y 2.100 por semana": del gusto que más deja al que menos. Con ventas se calculará con la mezcla real.
-- **Días abiertos configurables, en docenas por día:** "Configurable pero mas que empanadas por dia, docena por dia." Se muestran docenas por semana y por día (÷ días abiertos).
-- **Valores por defecto del agente, a confirmar en la revisión:**
-  - D1: frecuencias SEMANAL, QUINCENAL, MENSUAL, BIMESTRAL y ANUAL, normalizadas con 52 semanas y 12 meses por año. QUINCENAL son 24 pagos por año. Los totales se llevan como centavos por año exactos: semanal = anual ÷ 52, mensual = anual ÷ 12, redondeados una sola vez (HALF_EVEN).
-  - D2: categorías SERVICIOS, ALQUILER, SUELDOS, MANTENIMIENTO, PUBLICIDAD, IMPUESTOS y OTROS; concepto único sin distinguir mayúsculas; borrado lógico (`activo`), los inactivos no cuentan.
-  - D3: el historial son filas inmutables (monto, vigente desde). Cambiar el monto agrega una fila, con fecha de hoy por defecto (se puede elegir otra, nunca futura); el monto actual es la última con fecha ≤ hoy. Una fecha ya cargada es 409; un error se corrige agregando otra fila. Se permite una fecha anterior a la del monto actual (corrección tardía): queda en el historial pero no reemplaza al actual.
-  - D4: equilibrio semanal = fijos por semana ÷ margen de contribución por empanada, redondeado hacia arriba a empanadas enteras. El producto que más deja da el mínimo y el que menos el máximo (empate: el primero por nombre). Las docenas por semana y por día salen de las empanadas enteras (un solo redondeo, 1 decimal). Sin costo completo o sin precio, el producto no entra y se nombra; con margen ≤ 0 el máximo es "no se cubre" y se nombra. Sin costos fijos, los dos extremos son 0. Usa los márgenes del catálogo por un puerto público nuevo.
-  - D5: los días abiertos se guardan en la tabla `configuracion` (clave `finanzas.dias_abiertos`, de 1 a 7; 6 si no está cargada).
+From the discovery and the prototype (the pedidos-comanda task notes, and prototype artboards 05 and 06 (removed; in git history)):
 
-### Implementado
+- **The system prints the comanda**, so nothing is written twice: "if they want to keep using written comandas it would mean typing on the page and then writing the comanda by hand".
+- **The screen and the comanda copy the paper one** ("the idea is to keep what they already know"): two columns of flavours with H and F columns; the same flavour can go to the oven and fried in one order ("if they order one chicken fried and one chicken baked"); **the circle is oven** ("ah no, then it's fine, the circle is oven, I got confused"). No "Surtida sugerida" (suggested assortment) ("I don't see the point").
+- **Automatic combos** ("Automatic (Recommended)"): "if a customer buys 2 dozen without lomo and there is an offer that covers it, you should take it". It can be removed.
+- **Optional name and order number:** "if they call or at the counter we leave it optional but with an order number generated in case there are problems". Paid at pickup.
+- **Configurable flavours:** "it should be configurable, if you have more products, there are more products on the comanda" (order and short name).
+- **Configurable hours, partly:** "the user has to be able to configure the working hours. But leave it as pending." The minimum was done: opening and closing, 19:00–23:00 while nothing is set.
+- **Screen validated:** "It doesn't matter, I think more accessible than this is impossible, let's move on to the implementation". The current time in view and only future times in the list: "an earlier time is not even an option".
 
-- V15: `costo_fijo` (concepto único por `lower(concepto)`, categoría, frecuencia, `activo`, `version`) y `costo_fijo_monto` (monto en centavos > 0, `vigente_desde`, única por costo y fecha).
-- Módulo `finanzas` (`allowedDependencies = {"shared", "catalogo"}`; solo del dueño, nunca expuesto al asistente de WhatsApp): `Frecuencia`, `TotalFijo`, `CostoFijo` / `CostoFijoMonto`, `CalculadoraEquilibrio` (función pura), `FinanzasService` y `FinanzasController`.
-- API pública de `catalogo`: `MargenesProductos.margenesPorUnidad()` con `MargenUnidad` (precio, costo y margen de una empanada de cada producto activo; los mismos números que la pantalla de márgenes).
-- API: `GET` / `POST /api/finanzas/costos-fijos` (`estado=ACTIVOS` por defecto), `GET` / `PUT /api/finanzas/costos-fijos/{id}` (con `version`), `POST /api/finanzas/costos-fijos/{id}/montos`, `POST /api/finanzas/costos-fijos/{id}/desactivar` y `/reactivar`, `GET /api/finanzas/resumen` (por semana y por mes, en total y por categoría), `GET` / `PUT /api/finanzas/configuracion` (`diasAbiertos`) y `GET /api/finanzas/equilibrio` (`semanalFijos`, `diasAbiertos`, `minimo` y `maximo` opcionales, `sinMargen`, `noCubren`; cada extremo con producto, margen por unidad, empanadas y docenas por semana y por día).
-- Tests: `FrecuenciaTest`, `CostoFijoTest` y `CalculadoraEquilibrioTest` (dominio) y `FinanzasApiTest` (10 casos por HTTP). La suite completa: 335 tests en verde.
-- Frontend: **Costos fijos** en el grupo Gestión (entre Catálogo e Insumos), con subpestañas **Costos fijos** (`/costos-fijos`: totales por semana, por mes y por categoría; alta, edición, cambio de monto con fecha, historial, desactivar y reactivar; el formulario anticipa el monto por semana y por mes) y **Equilibrio** (`/costos-fijos/equilibrio`: el rango en docenas por día y por semana, el selector de días que abre el local y los gustos que no entran o no cubren). `schema.d.ts` regenerado.
+From the implementation (the pedidos task notes):
 
-### Pendiente
+- **Stock: subtract and allow going over:** "if they went ahead anyway it's because either the stock was outdated or they make it on the spot, so technically stock goes up". The shortfall is recorded as production that uses supplies, "but it is not blocking"; going over "is only in manual mode, the bot in the future will have to ask".
+- **States:** "Taken, in preparation (the natural state when the comanda is printed), on the way (not useful yet), ready for pickup (ready at the counter), picked up. And a separate state is paid, unpaid." Payment is Mercado Pago or cash.
+- **Comandas screen:** "all of tonight's comandas showing first the most recent to pick up. I doubt there's a double screen for now."
+- **Printing from the browser, ready to print on its own:** "with the bot the comanda would be built in the system and would have to print directly, so the kitchen people know an order was made because the comanda comes out"; "The idea is that it prints on its own". That is why it is a print queue.
+- **Simple cash close** ("Yes, simple (Recommended)").
+- **Agent defaults, to confirm in the review:**
+  - D1: the order number goes back to 1 every business day (America/Argentina/Buenos_Aires). A night that runs past midnight is not handled yet.
+  - D2: Cancelado exists for mistakes (owner and employees); cancelling an already printed order returns its empanadas to stock (the automatic production of the shortfall is not undone).
+  - D3: prices, combos and totals are frozen on the order when it is created.
+  - D4: the search for the cheapest combo is a pure function of `catalogo`, exposed through a public port; "Quitar combo" (remove combo) saves the order by unit.
+  - D5: employees take orders, use Comandas and charge; only the owner sees the cash close and changes the hours.
+  - D6: the short name has up to 12 characters (it has to fit in the 80 mm grid).
+  - From the backend (L6): Retirado is accepted from En preparación or Para retirar (**corrected by the owner, L16:** "No: first Listo, then Retirado"; Retirado only comes from Para retirar); Listo or Retirado before printing is 409; repeating a transition is 409, except "mark printed" (does nothing and returns the stored warnings); a charged order is not cancelled ("primero anulá el cobro", void the charge first, with the new Anular cobro); once a day's cash is closed, its charges do not move (409); earlier days can be closed and a future day is 400; orders carry no `version` (each transition locks the row); 0/0 lines are ignored and the same product repeated is summed; pickup times are every 15 minutes, strictly after now and up to closing (corrected by the owner, L12: not before opening either); order of the night: active ones by due time (the pickup time, or the time taken for Mostrador), then picked-up ones and finally cancelled ones; the print queue is today's Tomado orders with the full grid; `GET /api/pedidos/toma` gives employees the products, the server time, the slots and the stock of each flavour (`/api/productos` and `/api/stock` stay owner-only).
 
-- El equilibrio real, con la mezcla de lo que se vende, llega con los pedidos.
-- La ficha de empleado: por ahora cada sueldo es un costo fijo de la categoría Sueldos.
-- El anticipo por semana y por mes del formulario puede diferir en ~1 peso del total que calcula el backend (redondea distinto).
-- Siguen el margen por canal y el tablero.
+### Implemented
 
----
+- **V16 (products):** `nombre_corto` (1 to 12 characters; null = the comanda uses the name) and `orden_comanda` (from 1; existing ones by name, active ones first; new ones go last). Create and edit accept the short name; `GET` / `PUT /api/productos/orden-comanda` (every active product once, or 400 and nothing changes). New public port `RecetasProductos.productosDeComanda()` (`ProductoDeComanda`).
+- **Cheapest price (catalogo):** `CalculadoraCombos`, a pure function doing exact dynamic programming over how many empanadas of each price list remain: any number of active combos (the same one can repeat), respecting the price lists each admits, plus the rest by unit. Tie-break: lowest total, fewest combos, lowest ids. An order too large for the search is charged by unit and says so (`limiteSuperado`). Public port `PreciosPedidos.precioDe(cantidades, usarCombos)` (`PrecioOptimo`, `ComboAplicado`). `POST /api/catalogo/cotizacion` without a chosen combo now applies the cheapest (`combos`, `limiteSuperado`) and the Cotizar tab shows the combo and the saving.
+- **V17 (stock for orders):** `pedido_id` in `movimiento_stock` and three origins: `PEDIDO` (outflow of the empanadas on printing, reason "Pedido N° 37"), `PRODUCCION_PEDIDO` (inflow of the shortfall, which uses the recipe's supplies like "Usar insumos actuales" (use current supplies) but never blocks: the supply stays at 0 with a warning; a flavour without a recipe comes in without supplies, also with a warning) and `CANCELACION_PEDIDO` (returns what the order took). Idempotent per order: the unique index `(pedido_id, tipo_item, item_id, origen)` prevents moving twice. Public port `StockDePedidos` (`descontarPedido`, `devolverPedido`, `saldosDeProductos`); `stock` is no longer a module nobody depends on. Movimientos names the origins "Pedido", "Producción por pedido" and "Cancelación de pedido".
+- **V18 / V19 (`pedidos` module):** `pedido_numero_dia` (the number of the day, taken with `INSERT … ON CONFLICT DO UPDATE … RETURNING`: two simultaneous orders never share a number), `pedido` (state, payment and method, pickup or Mostrador, optional name and phone, frozen totals, stock warnings), `pedido_linea` (oven and fried per product, with frozen name, short name and price), `pedido_combo` and `cierre_caja` (expected, counted and difference per method; one close per day). `allowedDependencies = {"shared", "usuarios", "productos", "catalogo", "stock"}`.
+- **States:** Tomado → En preparación (when marked printed: stock goes out) → Para retirar → Retirado; Cancelado (returns the stock if it had gone out). En camino (on the way) exists in the model but is not offered. Payment is separate: Sin pagar / Pagado (unpaid / paid), with Mercado Pago or cash, and the charge can be voided.
+- **Hours:** opening and closing in the `configuracion` table (`pedidos.apertura`, `pedidos.cierre`, in 15-minute steps; without rows, 19:00–23:00).
+- **API `/api/pedidos`:** `GET /toma`, `POST /cotizacion` (does not save), `POST` (creates in Tomado), `GET` (the night), `GET /{id}`, `GET /cola-impresion`, `GET /{id}/comanda`, `POST /{id}/impreso`, `/listo`, `/retirado`, `/cobrar`, `/anular-cobro` and `/cancelar`; owner only: `GET` / `PUT /configuracion` and `GET` / `POST /cierre` (`fecha` optional, today by default). The `POST`s that change something carry `Idempotency-Key`.
+- **Tests:** `PedidoTest`, `PedidoHorarioTest` and `CierreCajaTest` (domain), `PedidosApiTest` and `CierreCajaApiTest` (HTTP, with a test clock), `CalculadoraCombosTest`, `StockDePedidosTest` and new cases in `ProductosApiTest`, `ProductoTest`, `CatalogoApiTest` and `StockTest`.
+- **Frontend:** group **Atención** before Gestión, with **Tomar pedido** (`/pedidos/nuevo`, artboard 05: 48–56 px buttons, informative stock per flavour, "Cantidad empanadas: N", "Hora:" from the server, Mostrador or the list of slots, the applied combo with "Quitar combo"; it does not print without a time or Mostrador, nor without at least one empanada), **Comandas** (`/pedidos`, cards that refresh every 10 s) and **Cierre de caja** (`/pedidos/cierre`, owner only, with a date picker). In Productos, the field "Nombre corto (comanda)" and the dialog "Orden en la comanda". `schema.d.ts` regenerated.
+- **Printed comanda:** two 80 mm copies (local and kitchen, each on its own page so the thermal printer cuts between them) printed with `window.print()` from an area that only exists while printing. With Chrome started with `--kiosk-printing` it goes straight to the default printer, without a dialog.
+- **Print queue:** while Tomar pedido or Comandas is open, every ~5 s today's Tomado orders print on their own and are marked printed, one at a time. An order does not print twice in the same session; if the paper came out but the server did not confirm, the mark is retried without reprinting.
 
-## 2026-11-19 — Catálogo con precios (tarifas, combos y márgenes)
+### Fixes after the independent review
 
-Para el dueño: una sección **Catálogo** en Gestión dice a cuánto se vende cada empanada y cuánto deja sobre su costo. Cada empanada tiene una tarifa (Común salvo que se le asigne otra, por ejemplo Lomo); la tarifa fija el precio por unidad, y la docena y la media docena salen solas. Las ofertas se arman como combos ("2 docenas y media con lomo a tanto"). Una pestaña **Cotizar** permite probar cuánto sale un pedido, por unidad o con un combo, sin guardar nada.
+- **Print queue:** marking printed is retried only when the network or the server (5xx) fails. If the order was no longer printable (409 or 404, for example it was cancelled), retrying stops and a single notice appears: "La comanda N° X salió impresa, pero el pedido ya no estaba para imprimir: …". It never reprints.
+- **Cash close:** "Cerrar caja" opens a confirmation (the close is final) with the unpaid orders and expected versus counted; a test pins the current rule (once the cash is closed, an order of that day can be cancelled but not charged). No double period in "La cerró … p. m.".
+- **Working hours:** an owner dialog in Comandas (opening and closing every 15 minutes; backend errors are shown as they come).
+- **Printed comanda:** a flavour without a short name no longer spills into the H cell (two lines at most, with "…", and smaller type). Tomar pedido warns when the order is too large to search for combos.
+- **Files under 300 lines (refactor with no behaviour or API change):** `PedidosService` is split into `ConsultaPedidos` (reading), `ColaImpresionService` (queue, comanda and mark printed) and `PedidosVistas`; `Pedido` into `ValidacionPedido`; `CatalogoService` into `PreciosCatalogoService` (margins, quote and optimal price) and `TarifasDeProductos`; `CalculadoraCombos` into `BusquedaCombos` (the dynamic programming).
 
-### Decisiones
+### Pending
 
-- **Tarifas, con Común por defecto** ("vamos con tarifas"). "Las únicas que tienen un precio distinto son las de lomo", y una categoría exclusiva para el lomo "sería raro": hay una tarifa **Común** para el general de las empanadas y tarifas propias con su precio. Común se crea con la base (V14) **sin precio**, porque los precios reales no van al repositorio; el dueño se lo pone desde la pantalla. No se puede desactivar ni renombrar. Todo producto usa Común salvo que se le asigne otra, al crearlo o después.
-- **Un solo precio por tarifa: la unidad.** "La docena básica va a ser precio de unidad por 12, lo mismo con la media docena": la docena (× 12) y la media docena (× 6) se muestran calculadas. Se descartó poder cambiar el precio de la docena o la media: una docena más barata es un combo ("Siempre combo").
-- **Todo es una surtida.** "Internamente son todas surtidas (las cuentas)": fuera de los combos, cualquier conjunto de empanadas cuesta Σ cantidad × precio por unidad de la tarifa de cada producto (3 de lomo + 9 comunes = 3 × Lomo + 9 × Común). Los descuentos existen solo como combos.
-- **Combos que arma el dueño:** nombre, cantidad de empanadas, precio fijo y las tarifas que admite (al menos una): "con lomo" = Común + Lomo, "sin lomo" = Común. Un combo se puede desactivar y reactivar.
-- **Margen de contribución, no ganancia neta.** El margen es precio − costo de insumos de la empanada; los gastos fijos se reparten según lo que se vende, así que la ganancia real sale de las ventas y los costos fijos (features siguientes). Por producto: unidad, media docena y docena; "Incompleto" o "Sin receta" cuando el costo no se puede dar, nunca un número sobre un costo parcial. Por combo, antes de saber los gustos: **rango del peor al mejor caso** (todos los gustos admitidos más caros de hacer → todos los más baratos); "Incompleto" si algún producto admitido no tiene costo completo.
-- **Fuera de alcance:** productos que no son empanadas ("no entra en el scope por ahora"), disponibilidad y agotado ("Dejarlo para pedidos"), categorías del menú, alias, historial de precios y pedidos. La `presentacion` que esbozaba `docs/arquitectura.md` (y la "presentación" de la entrada de productos) no se usó: la reemplazan las tarifas y los combos.
-- **Valores por defecto del agente, a confirmar en la revisión:**
-  - D1: precios en centavos (`bigint`, > 0); nombres de tarifas y combos únicos sin distinguir mayúsculas; el catálogo es solo del dueño (`/api/catalogo/**`); los comandos usan la idempotencia (`Idempotency-Key`) y el bloqueo optimista (`version`) existentes.
-  - D2: la asignación producto → tarifa vive en `catalogo` (sin fila = Común) y `productos` no sabe nada de precios. Una tarifa en uso (por un producto o un combo activo) no se desactiva: 409 que dice cuántos la usan.
-  - D5: la pestaña Cotizar, para probar las reglas antes de que existan los pedidos.
+- **Two counter PCs with the queue open would print the same comanda:** the backend has no "claim" on a queued order. For now, a single PC with Tomar pedido or Comandas open.
+- `window.print()` cannot tell whether the dialog was cancelled: without `--kiosk-printing`, cancelling the print still marks the order printed (reprint from Comandas).
+- A night that runs past midnight (D1): today the number and tonight's orders belong to the calendar day.
+- The bot and orders arriving through WhatsApp will have to ask before going over stock (and, at first, ask for permission to accept the comanda).
+- The full design of the working day (P1). For now only opening and closing, from Comandas → "Horario de la jornada" (owner).
+- After the close, that day's orders cannot be charged: decide whether to allow reopening the cash or charging outside the close.
+- En camino is not used: it is kept for when there is delivery.
+- From this delivery: the full browser check (take → print → comandas → ready → charge → picked up → close) and the independent review.
 
-### Implementado
+### Owner corrections (L9, L10)
 
-- V14: `tarifa` (precio por unidad nulo solo en Común; a lo sumo una Común y siempre activa), `producto_tarifa` (solo los productos que no usan Común; sin clave foránea a `producto`, como entre módulos), `combo` y `combo_tarifa`.
-- Módulo `catalogo` (`allowedDependencies = {"shared", "productos"}`; nadie depende de él): `Tarifa`, `AsignacionTarifa`, `Combo`, `CalculadoraPrecios` (función pura), `MargenFormatos`, `RangoMargen`, `CatalogoService` y `CatalogoController`.
-- API pública de `productos` ampliada: `RecetasProductos.costosDe(ids)` y `activosConCosto()` con `CostoProducto`; `EstadoCosto` pasa al paquete público.
-- API: `GET` / `POST /api/catalogo/tarifas`, `PUT /api/catalogo/tarifas/{id}` (nombre, precio por unidad, `version`), `POST /api/catalogo/tarifas/{id}/desactivar` y `/reactivar`; `GET` / `PUT /api/catalogo/productos/{id}/tarifa`; `GET` / `POST /api/catalogo/combos`, `PUT /api/catalogo/combos/{id}` (con `version`), `POST /api/catalogo/combos/{id}/desactivar` y `/reactivar`; `GET /api/catalogo/margenes`; `POST /api/catalogo/cotizacion` (combo opcional y líneas producto-cantidad → total, total sin combo y el detalle por línea). Con combo, la cantidad tiene que coincidir y cada empanada ser de una tarifa que el combo admite (400 que dice cuál).
-- Tests: `TarifaTest` y `CalculadoraPreciosTest` (dominio) y `CatalogoApiTest` por HTTP.
-- Frontend: **Catálogo** en el grupo Gestión, con subpestañas **Márgenes** (`/catalogo`, con el atajo para cambiar la tarifa de cada empanada y el aviso cuando Común todavía no tiene precio), **Tarifas**, **Combos** y **Cotizar**. Selector de tarifa al crear y al editar un producto (Común por defecto). `schema.d.ts` regenerado.
+- **Configuración** at the foot of the side menu (owner only, also in the phone menu), with two tabs: **Negocio** (the days the shop opens per week, formerly in Equilibrio, and the working hours, formerly a dialog in Comandas, each with its own Guardar button) and **Costos fijos** (fixed costs; the whole list, now at `/configuracion/costos-fijos`). **Equilibrio** stays in Gestión as its own entry (`/equilibrio`) and shows the days without editing them, with "Cambiar en Configuración". The old addresses `/costos-fijos…` redirect to the new ones.
+- **Pedidos** replaces Comandas (same screen, same actions and print queue) and "Tomar pedido" leaves the menu: the **Tomar pedido** button of Pedidos opens the comanda in a large dialog, almost full screen, laid out like artboard 05 ("The space: the side menu squeezes it"); it fits 1366×768 without scrolling with 12 flavours. After printing it stays open and empty for the next one; closing it with something written asks for confirmation.
 
-### Pendiente
+### Owner corrections (L12, L13, L14)
 
-- Desactivar una tarifa al mismo tiempo que se le asigna a un producto no está bloqueado: las dos operaciones pueden cruzarse y dejar un producto con una tarifa inactiva.
-- El margen real por ventas llega con los pedidos ("va a haber registro de ventas con número de cantidad por producto").
-- Siguen los costos fijos y el punto de equilibrio.
+- **Tomar pedido in two steps** ("so there is less information on screen and it is clearer"): **Paso 1 de 2 · Gustos** (step 1 of 2 · flavours) has the grid (Horno circled and Frita per row, how many there are of each flavour), "Cantidad empanadas: N" with baked and fried, the live total with the combo ("Se aplicó … ahorra $ X", "Por unidad saldría $ Y", "Quitar combo") and **Siguiente** (next), which waits for at least one empanada. **Paso 2 de 2 · Retiro y cliente** (step 2 of 2 · pickup and customer) has "Hora:" from the server, "¿A qué hora retira?" (Mostrador / ahora or the list, required), Nombre and Teléfono (optional), a summary of step 1 (count, total and combo), **Volver** (back; nothing is lost) and **Imprimir comanda**, which waits for the time or Mostrador. After printing it goes back to step 1, empty. Ctrl+P prints only from step 2 and when it can.
+- **Flavours no longer run over what is below** ("with 9 flavours they already get out of place"): the grid, in two columns of half the rows each, takes the height left and scrolls on its own when it does not fit, with the Horno / Frita titles pinned on top; the total, the combo and Siguiente stay always visible. Checked at 1366×768 with 4, 9, 12, 16 and 24 flavours.
+- **Pickup slots start at opening** ("If it's 12 they show from 12, instead of from opening time"): the first one is the later of the next 15-minute mark and opening (at 12:00 with opening 19:00, the first is 19:00). The backend also refuses a time before opening: 400 "La hora de retiro tiene que ser desde la apertura (19:00)". Mostrador is always valid.
+- **Universal symbols without a word beside them** ("when there are universal symbols like the X to close, the settings gear etc. there is no need to write next to them"; "the same goes for logout"): Tomar pedido closes only with the X (no "Cerrar" text button; with something written it still asks); the **Configuración** gear and **Salir** (log out) are icons alone, with an accessible name and tooltip, on the same line as the profile at the foot of the menu ("Dueño ……… ⚙ ⇥"; the gear only for the owner), also in the phone menu. There is no longer a "Configuración" text entry. The phone menu button (☰) is also icon only.
 
----
+### Owner corrections (L15–L18)
 
-## 2026-11-05 — Stock de insumos y empanadas (libro de movimientos)
-
-Para el dueño: cada insumo y cada empanada muestra cuánto hay. Las compras suman stock solas; desde la lista se egresa ("gasté X de queso") y, editando el insumo o el producto, se corrige el número contado. Al cargar empanadas hechas, el tilde "Usar insumos actuales" descuenta lo que gasta la receta. Insumos y Productos suman una subpestaña **Movimientos** con cada ingreso, egreso y ajuste, su origen y quién lo hizo.
-
-### Decisiones
-
-- **Un solo libro para insumos y empanadas.** En pantalla se ven separados, pero por dentro funcionan igual: un módulo `stock` con un libro genérico (tipo de ítem `INSUMO` / `PRODUCTO`). Cada cambio es un movimiento inmutable (`INGRESO`, `EGRESO`, `AJUSTE`, con cantidad con signo, saldo resultante, origen, motivo, fecha y usuario); el saldo es una caché que se reconstruye sumando los movimientos. Los movimientos no se editan ni se borran: un error se arregla con otro movimiento.
-- **Las compras mueven el stock con eventos sincrónicos, en la misma transacción.** `abastecimiento` publica `CompraRegistrada`, `CompraAnulada` y `CompraCorregida`, y `stock` los escucha con un `@EventListener` común (no `@ApplicationModuleListener`): si el stock falla, la compra se revierte. Una compra sin su ingreso de stock sería un libro que miente. Registrar es un `INGRESO` por línea (origen `CO-n`); anular, los movimientos inversos. Editar una compra sin cambios no publica nada.
-- **Corregir una compra es UN movimiento neto por insumo** (cantidad nueva − anterior), no "deshacer y volver a cargar". El caso del dueño: "si corrige una compra y pone que en vez de 5 compro 7, se suman exactamente dos". Con el piso en cero, deshacer y rehacer pierde lo que ya se gastó: con 1 g en stock, −5 → 0 y +7 deja 7 en lugar de 3.
-- **Piso en cero solo al anular o corregir una compra.** Lo que se compró pudo haberse gastado ya; asumir que no pasa "es muy irresponsable" (dueño), así que se resta lo que hay y el saldo no baja de 0. El movimiento guarda lo que se restó de verdad y lo que se pidió (`solicitada`), así la suma de los movimientos sigue dando el saldo.
-- **El egreso manual y el tilde bloquean en lugar de cortar en cero.** Si el stock no alcanza, se avisa (qué falta, cuánto hay y cuánto se pidió) y no se guarda nada. Con el tilde, un solo aviso lista todos los insumos que faltan y sugiere destildar "Usar insumos actuales": si el dueño quiere cargarlas igual, saca el tilde y las empanadas entran sin tocar los insumos.
-- **El ajuste se hace editando el número.** Editar → cambiar el stock → el sistema calcula la diferencia y la anota como `AJUSTE` (puede subir o bajar). El formulario manda también el saldo que vio el usuario; si cambió mientras editaba, 409 con el valor actual, en lugar de pisar un movimiento que no vio.
-- **Sin receta, no se agrega stock a un producto** (ni ingreso ni ajuste hacia arriba): 409 "No se puede agregar stock a un producto sin receta". En la lista, "Ingresar stock" queda deshabilitado y lo explica.
-- **No se cambia la unidad de un insumo con movimientos de stock** (decidido por el dueño): el stock se guarda en la unidad base, así que 5000 g pasarían a ser 5000 u sin que nadie se entere. 409 "No se puede cambiar la unidad de un insumo que ya tiene movimientos de stock. Creá un insumo nuevo y desactivá este." Abastecimiento lo pregunta por un puerto propio (`MovimientosDeInsumos`) que implementa stock, para no crear un ciclo entre módulos.
-- **Las empanadas se cuentan enteras:** una cantidad con decimales es 400. Con el tilde, cada insumo baja `cantidad de la receta × N / rinde` (4 decimales), y cada egreso queda enlazado al ingreso de las empanadas (`lote_id`, motivo "N × producto").
-- **Todo empieza en 0 y el primer conteo es un ajuste.** El sistema no está en producción y no tiene compras: no hay migración de datos.
-- **`/api/stock/**` es solo del dueño**, como insumos, compras y productos.
-- **Fuera de alcance:** disponibilidad para la venta, "cantidad previsible", anular un ingreso de empanadas y precios.
-- **Nota sobre entradas anteriores:** "Sin stock en esta etapa" (R1, insumos y compras) y "El stock no se muestra hasta que el backend lo modele" (rediseño v2) ya no describen el sistema: el stock existe desde esta entrada, como libro de movimientos y antes de R4. Esas entradas se dejan como estaban, porque registran lo que se decidió en su momento.
-
-### Implementado
-
-- V10 (`saldo_stock`, `movimiento_stock`), sin claves foráneas a tablas de otros módulos y con `CHECK (saldo >= 0)` como última red. Módulo `stock` (depende de `shared`, `usuarios`, `abastecimiento` y `productos`; nadie depende de él): `Saldo`, `Movimiento`, `StockService`, `ComprasEnStock` (el listener) y `StockController`. Bloqueo de saldos con `PESSIMISTIC_WRITE`, siempre productos antes que insumos y por id ascendente.
-- APIs públicas nuevas: `CantidadInsumo` y los tres eventos de compra en `abastecimiento` (`anularCompra` recibe ahora quién anula), `RecetasProductos` / `ProductoConReceta` en `productos` y `NombresUsuarios` en `usuarios`.
-- API: `GET /api/stock/saldos`, `GET /api/stock/movimientos` (paginado, más nuevos primero), `POST /api/stock/insumos/{id}/egresos`, `PUT /api/stock/insumos/{id}`, `POST /api/stock/productos/{id}/ingresos`, `POST /api/stock/productos/{id}/egresos`, `PUT /api/stock/productos/{id}`.
-- Tests: `SaldoTest` (dominio, hoy `StockTest`) y `StockApiTest` por HTTP.
-- Frontend: columna de stock en Insumos y Productos; acciones Egresar (insumos y productos) e Ingresar stock (productos, con el tilde); el campo de stock en los diálogos de edición hace el ajuste; subpestañas "Movimientos" (`/insumos/movimientos`, `/productos/movimientos`) con `SubPestanias` y la tabla compartida `MovimientosStock`. Íconos nuevos para ingresar y egresar. `schema.d.ts` regenerado.
-- **Tooltip que desbordaba en el celular:** usaba `whitespace-nowrap`, así que una ayuda larga (el aviso de costo incompleto) empujaba la página hacia el costado a 390 px aunque estuviera invisible. Ahora tiene ancho máximo y corta en varias líneas. Lo encontró la verificación en el navegador.
-
-### Correcciones tras la primera revisión del dueño
-
-- **El ajuste es un origen, no un tipo** (dueño: "cuál es su función en el tipo? confundir?"). El tipo dice qué le pasó al stock (`INGRESO` / `EGRESO`) y el origen por qué: un ajuste hacia arriba es un ingreso con origen Ajuste, hacia abajo un egreso. V11 convierte los ajustes existentes según el signo y deja el `CHECK` en `INGRESO` / `EGRESO` (V10 queda igual).
-- **Cantidades sin signo en la tabla de movimientos:** "dice que se egresó y la cantidad dice −200". El tipo ya dice la dirección; también la traza del piso en cero ("se pidió 5 kg"). Por dentro la cantidad sigue con signo, para que la suma dé el saldo.
-- **Orígenes más cortos:** "Manual" para los ingresos y egresos a mano, "Producción" también para los insumos que gastó una tanda (con "N × producto" abajo).
-- **Flechas de orden en Movimientos:** Origen, Cantidad, Saldo, Fecha y Tipo ordenan en la base (`orden=<campo>,<asc|desc>`, lista blanca; desconocido = 400; desempate por id). La cantidad ordena por tamaño, porque se muestra sin signo, y el origen por lo que dice la tabla. Ítem y Usuario no ordenan: son nombres de otros módulos. Nuevo filtro **Origen** (`origen=`).
-- **Insumos sin columna Unidad:** el stock ya dice "58 kg"; la unidad pasa a **Ver detalles** (`/insumos/:id`), con el stock, el costo y su última actualización y el estado.
-- **"Costo unitario"** en lugar de "Costo por unidad" (lista y detalle de productos).
-- **"Nuevo movimiento" en cada subpestaña Movimientos**, con varios ítems a la vez en una sola transacción ("por si no querés ir uno a uno"): una operación para toda la lista (Ingreso / Egreso / Ajuste, decidido por el dueño), y por línea el ítem, la cantidad (en el ajuste, lo contado), el motivo y, para empanadas que entran, "Usar insumos actuales". API `POST /api/stock/insumos/movimientos` y `POST /api/stock/productos/movimientos` (1 a 100 líneas, cada una con su `operacion`): todo o nada, se bloquean todos los saldos antes de aplicar (productos y después insumos, por id), las líneas se aplican en orden (una línea ve lo que dejó la anterior: dos tandas con el tilde comparten insumos), el mismo ítem dos veces es 400 y el error dice la línea ("Línea 2: …"). Las acciones de cada fila siguen.
-- **Ingreso manual de insumos** (`POST /api/stock/insumos/{id}/ingresos`, origen Manual, motivo opcional) y **motivo opcional en el ingreso de empanadas**, guardado en el movimiento de las empanadas con o sin el tilde (los insumos gastados siguen diciendo "N × producto").
-
-### Revisión clase a clase (backend)
-
-Propuestas aprobadas una por una por el dueño. Para el dueño no cambia nada en pantalla, salvo que pedir el stock de varios ítems devuelve siempre uno por ítem.
-
-- **V12, la base también cuida el libro** (V10 y V11 quedan igual): clave foránea `movimiento_stock (tipo_item, item_id)` → `saldo_stock`, `CHECK` del signo (`INGRESO` positivo, `EGRESO` negativo o 0 cuando el piso cortó), `CHECK` de orígenes válidos, índice único parcial `(compra_id, item_id, origen)` para que una compra no cuente dos veces, y la columna `version` del saldo.
-- **El stock fabrica sus movimientos:** `Saldo` pasa a llamarse `Stock` (la tabla sigue siendo `saldo_stock`) y es el agregado: `ingresar` / `egresar` / `egresarHastaCero` / `ajustar` reciben un contexto (origen, referencia sellada `DeCompra` / `DeLote` / `Ninguna`, motivo, usuario, instante) y devuelven el `Movimiento`; el tipo sale del signo. Fuera el `@Builder` de 11 parámetros. `egresar` lanza `StockInsuficiente` (ítem, disponible, pedido) en lugar de `alcanza()` + `egresar()`. Más de 4 decimales se rechaza. `Movimiento` embebe `ItemStock`. `@Version` en el stock.
-- **`StockService` (561 líneas) partido** según la regla del dueño ("máximo normalmente son 200/300"): `ComandosStock`, `Produccion`, `ComprasEnStock`, `ConsultasStock`, `BloqueoDeStock` (dueño del orden de bloqueo) y `MensajesStock` (todos los textos, armados con los datos de las excepciones). Bloqueos, orden y todo-o-nada iguales.
-- **"Línea N:" lo decide la web:** el índice de la línea que falló viaja en `ErrorEnLinea`; los endpoints de lista lo muestran y los de un ítem no. Desaparece el `boolean numeradas`. Los textos no cambian.
-- **`@CantidadStock`** (`shared/validation`): `@NotNull` + `@PositiveOrZero` + `@Digits(14, 4)` con los mismos mensajes, sobreescribibles por campo; los campos siguen requeridos en el contrato OpenAPI.
-- **`GET /api/stock/saldos?ids=`** devuelve exactamente un elemento por id pedido (0 si no tiene fila); sin `ids`, igual que antes.
-- **Las compras siguen moviendo el stock en forma sincrónica, a propósito;** `docs/arquitectura.md` §6.3.3 deja escrito cuándo pasar a `@ApplicationModuleListener` (un segundo consumidor, como finanzas, o el bot del dueño).
-- Tests: `StockTest` reemplaza a `SaldoTest` (movimientos devueltos, `StockInsuficiente`, escala, ajuste sin cambio); `StockApiTest` verifica después de cada escenario que la suma de los movimientos de cada ítem dé su saldo.
-
-### Idempotencia de los comandos
-
-"Si una persona aprieta 15 veces el botón de guardar compra igualmente se debería mandar una única compra" (dueño). Para el dueño no cambia nada en pantalla: apretar Guardar varias veces, o reintentar después de un corte, guarda una sola vez.
-
-- **`Idempotency-Key` obligatorio** (UUID) en todo lo que crea o mueve algo: registrar, corregir y anular compras; crear, desactivar y reactivar insumos y productos; todos los `POST` de `/api/stock` (de un ítem y en lista) y los ajustes `PUT /api/stock/insumos/{id}` y `PUT /api/stock/productos/{id}`. Sin el encabezado o con algo que no es un UUID: 400.
-- **Un mecanismo para todos** (`shared/idempotencia`): `@Idempotente` en el controller; la clave se guarda en la misma transacción que la operación (V13, tabla `idempotencia`). Misma clave = misma respuesta (el mismo 201 con el mismo JSON, o el mismo 204) sin ejecutar de nuevo, también si llegan las dos a la vez; un error no guarda la clave y el reintento se ejecuta; la misma clave para otro pedido es 422 "La clave de idempotencia ya se usó para otro pedido". Las claves duran 24 h y una tarea diaria borra las vencidas.
-- **Frontend:** cada envío lleva su clave, que se reusa si el mismo envío se repite sin cambios y se renueva al cambiar el formulario o después de guardar. El contrato OpenAPI declara el encabezado y `schema.d.ts` se regeneró.
-- Tests: `IdempotenciaApiTest` (repetido, simultáneo, otro cuerpo u otro endpoint, sin clave, otra clave, error y reintento, anular, lista de stock, ajuste, 24 h, limpieza, contrato); los tests existentes mandan una clave nueva por pedido.
-
-### La unidad de un insumo, en gris cuando ya no se puede cambiar
-
-"No se puede hacer que si ya tiene movimientos el frontend lo ponga en grisesito como que no se puede modificar?" (dueño).
-
-- **`unidadEditable` en `GET /api/insumos` y en la respuesta de `PUT /api/insumos/{id}`:** `true` solo si el insumo no tiene ninguna compra (válida o anulada) ni ningún movimiento de stock, es decir, cuando el backend aceptaría cambiar la unidad. Se calcula para toda la lista con dos consultas (`CompraRepository.insumosConItems` y `MovimientosDeInsumos.conMovimientos`, implementado por stock), sin una consulta por insumo. La regla que manda sigue siendo la de `updateInsumo` (con el insumo bloqueado); esto es solo la pista para la pantalla.
-- **"Editar insumo":** antes adivinaba con `costoActualizadoEn` y no veía las compras anuladas ni los ajustes. Ahora, sin `unidadEditable`, "Se mide en" queda deshabilitado (gris) y abajo dice "No se puede cambiar: este insumo ya tiene compras o movimientos de stock. Si la unidad está mal, creá un insumo nuevo y desactivá este."
-- **Unidad y stock juntos:** si la unidad todavía se puede cambiar y se cambian las dos cosas, primero se guarda el insumo (nombre y unidad) y después el ajuste, contado en la unidad nueva; al revés, el ajuste le daría un movimiento al insumo y el backend rechazaría la unidad. Desaparece el aviso "Para cambiar la unidad, dejá el stock como está…". Sin cambio de unidad, el ajuste sigue yendo primero.
-- **`InsumosPage` (470 líneas) y `ProductosPage` (444) partidos** según la regla del dueño: la página, la tabla de escritorio, la lista del teléfono, las acciones de cada fila, las celdas compartidas y (en insumos) el panel de filtros, cada archivo con menos de 300 líneas. En pantalla no cambia nada.
+- **Tomar pedido closes on printing** ("after pressing print the tab should close, if it stays open it looks like something failed"): with the comanda printed, the dialog closes and goes back to Pedidos (with the same address parameters), where the notice "Pedido N° X impreso para María (local y cocina)." appears, with the stock warnings if any, until it is dismissed with the X (icon only). If saving or printing fails, the dialog stays open with the error ("Se guardó el pedido N° X, pero no se pudo imprimir: … La comanda sale sola en unos segundos." when it had already been saved).
+- **Pedidos is a board** ("the comandas in the orders tab should be more compact"; L18): four columns from left to right, **Tomado** (waiting for the printer), **En preparación**, **Para retirar** and **Retirado**, each with its dot, its name and how many it has; inside, the cards top to bottom by the time they leave. Each column scrolls on its own and the page does not grow: at 1366×768 the four fit side by side; on narrower screens the board scrolls sideways (also with the mouse wheel) and on the phone they stack. Cancelled ones are shown with the **Cancelados** toggle in the header (replaces "Ocultar retirados y cancelados"). On top, three indicators computed from tonight's list: **Abiertos** (open: neither picked up nor cancelled), **Vendido hoy** (sold today: total of those not cancelled) and **Por cobrar** (to charge: the unpaid ones not cancelled).
+- **Compact cards:** the pickup time (or MOSTRADOR) large with "#41", name and phone, short lines "3× Carne · horno" (the oven number circled, fried without), the total, the payment pill ("Pagado · MP", "Pagado · Efectivo" or "Por cobrar") and, if stock ran short on printing, a warning icon with the warnings in its tooltip. **A single primary action** that moves it to the next column ("Imprimir" in Tomado, "Para retirar" in En preparación, "Retirado" in Para retirar) and, as icons with an accessible name and tooltip, Cobrar (or Anular cobro), Reimprimir and Cancelar. Every button is at least 44 px.
+- **First Para retirar, then Retirado** (L16, L17): the button that moves to Para retirar is called **"Para retirar"** (the word "Listo" no longer appears on screen) and a card in preparation does not offer Retirado. The backend refuses Retirado from En preparación with 409 "Primero pasá el pedido N° X a Para retirar" (before it was accepted, decision L6 #1). `PedidoTest`, `PedidosApiTest` and `CierreCajaApiTest` now go through Para retirar before Retirado.
 
 ---
 
-## 2026-11-04 — Orden por columnas (compras, productos, insumos)
+## 2026-11-20 — Fixed costs and break-even point
 
-### Decisiones
+For the owner: a **Costos fijos** (fixed costs) section in Gestión gathers what the shop pays whether it sells or not (electricity, gas, rent, salaries…). Each expense is entered as it comes (weekly, fortnightly, monthly, bimonthly or yearly) and the system converts it to per week and per month, with totals per category. When an amount changes, the previous one stays in the history with its date. The **Equilibrio** tab says how many dozens must be sold per day and per week not to lose money, as a range from the flavour that leaves the most to the one that leaves the least, depending on the days the shop opens.
 
-- **Un clic en la cabecera ordena:** el primero de mayor a menor, el siguiente de menor a mayor, y así. Una sola columna a la vez. El orden vive en la URL como los filtros (`?orden=fecha-desc`) y vuelve a la página 1.
-- **Compras y productos ordenan en la base** (están paginados): `orden=<campo>,<asc|desc>` contra una lista blanca; un campo o sentido desconocido es 400. Sin `orden`, el orden de siempre. Desempate estable (compras por código e id, productos por id); las compras sin proveedor van al final en los dos sentidos.
-- **Productos ordena solo por nombre:** el costo se calcula al leer cada página, así que no se puede ordenar la lista entera por él (`orden=costo,…` es 400); tampoco la cantidad de ingredientes.
-- **Insumos ordena en el navegador:** la lista no está paginada a propósito y ya está entera en el cliente. Los insumos sin costo o sin compras van al final en los dos sentidos.
-- **En el celular** no hay cabeceras: el panel de Filtros ofrece los mismos órdenes en "Ordenar por".
+### Decisions
 
-### Implementado
+- **Each expense with its frequency** ("Each expense with its frequency"): "You enter the amount as it comes (weekly, fortnightly, monthly, bimonthly) and the system converts it to week and month."
+- **Salaries as one fixed cost per employee** ("One fixed cost per employee"): category Sueldos (salaries), one line per person with their amount and frequency. The full employee record is left for later.
+- **Current amount + history:** "When you change it, the previous one stays with its date: later you can see how each expense went up."
+- **Break-even together with the fixed costs:** "Fixed costs + catalog margin → how many empanadas per week and per day not to lose."
+- **Break-even as a range, like the combos:** "Between 1,800 and 2,100 per week": from the flavour that leaves the most to the one that leaves the least. With sales it will be computed with the real mix.
+- **Configurable open days, in dozens per day:** "Configurable but rather than empanadas per day, dozens per day." Dozens per week and per day are shown (÷ open days).
+- **Agent defaults, to confirm in the review:**
+  - D1: frequencies SEMANAL, QUINCENAL, MENSUAL, BIMESTRAL and ANUAL, normalised with 52 weeks and 12 months per year. QUINCENAL is 24 payments per year. Totals are carried as exact cents per year: weekly = yearly ÷ 52, monthly = yearly ÷ 12, rounded once (HALF_EVEN).
+  - D2: categories SERVICIOS, ALQUILER, SUELDOS, MANTENIMIENTO, PUBLICIDAD, IMPUESTOS and OTROS; concept unique case-insensitively; soft delete (`activo`), inactive ones do not count.
+  - D3: the history is immutable rows (amount, valid from). Changing the amount adds a row, dated today by default (another date can be chosen, never a future one); the current amount is the latest with a date ≤ today. A date already entered is 409; a mistake is corrected by adding another row. A date earlier than the current amount's is allowed (late correction): it stays in the history but does not replace the current one.
+  - D4: weekly break-even = fixed costs per week ÷ contribution margin per empanada, rounded up to whole empanadas. The product that leaves the most gives the minimum and the one that leaves the least the maximum (tie: the first by name). Dozens per week and per day come from the whole empanadas (one rounding, 1 decimal). Without a complete cost or without a price, the product is left out and named; with a margin ≤ 0 the maximum is "no se cubre" (not covered) and it is named. Without fixed costs, both ends are 0. It uses the catalog margins through a new public port.
+  - D5: open days are stored in the `configuracion` table (key `finanzas.dias_abiertos`, from 1 to 7; 6 if not set).
 
-- Backend: `OrdenCompra` y `OrdenProducto` (en `application/query`) parsean el parámetro y arman el `Sort`; las consultas `search` ya no traen `order by` fijo. `GET /api/compras?orden=` y `GET /api/productos?orden=` documentados en OpenAPI.
-- Tests por HTTP: cada campo de compras en los dos sentidos, desempate, combinado con filtro y con la página 2, orden inválido 400; productos por nombre en los dos sentidos, `costo` 400.
-- Frontend: `CabeceraOrdenable` (botón dentro de la cabecera, `aria-sort`, flecha en la columna activa, doble chevron en las demás), `OrdenarPor` (select del celular), `useOrdenUrl` y `shared/lib/orden.ts`; usados en Compras, Productos e Insumos. Ícono nuevo `IconoOrdenable`. `schema.d.ts` regenerado.
+### Implemented
 
----
+- V15: `costo_fijo` (concept unique by `lower(concepto)`, category, frequency, `activo`, `version`) and `costo_fijo_monto` (amount in cents > 0, `vigente_desde`, unique per cost and date).
+- Module `finanzas` (`allowedDependencies = {"shared", "catalogo"}`; owner only, never exposed to the WhatsApp assistant): `Frecuencia`, `TotalFijo`, `CostoFijo` / `CostoFijoMonto`, `CalculadoraEquilibrio` (pure function), `FinanzasService` and `FinanzasController`.
+- Public API of `catalogo`: `MargenesProductos.margenesPorUnidad()` with `MargenUnidad` (price, cost and margin of one empanada of each active product; the same numbers as the margins screen).
+- API: `GET` / `POST /api/finanzas/costos-fijos` (`estado=ACTIVOS` by default), `GET` / `PUT /api/finanzas/costos-fijos/{id}` (with `version`), `POST /api/finanzas/costos-fijos/{id}/montos`, `POST /api/finanzas/costos-fijos/{id}/desactivar` and `/reactivar`, `GET /api/finanzas/resumen` (per week and per month, in total and per category), `GET` / `PUT /api/finanzas/configuracion` (`diasAbiertos`) and `GET /api/finanzas/equilibrio` (`semanalFijos`, `diasAbiertos`, optional `minimo` and `maximo`, `sinMargen`, `noCubren`; each end with product, margin per unit, empanadas and dozens per week and per day).
+- Tests: `FrecuenciaTest`, `CostoFijoTest` and `CalculadoraEquilibrioTest` (domain) and `FinanzasApiTest` (10 cases over HTTP). The full suite: 335 tests green.
+- Frontend: **Costos fijos** in the Gestión group (between Catálogo and Insumos), with sub-tabs **Costos fijos** (`/costos-fijos`: totals per week, per month and per category; create, edit, change of amount with date, history, deactivate and reactivate; the form previews the amount per week and per month) and **Equilibrio** (`/costos-fijos/equilibrio`: the range in dozens per day and per week, the selector of days the shop opens and the flavours that are left out or do not cover). `schema.d.ts` regenerated.
 
-## 2026-11-04 — Menú: grupo Gestión
+### Pending
 
-- **Íconos al tamaño pedido:** el componente base aplicaba `size-6` (24 px) además del tamaño que se le pasaba, y `cn()` no reemplaza clases, así que el orden del CSS decidía y ganaba 24 px. Ahora el tamaño por defecto solo se usa cuando no se pide otro. Verificado en Inicio, Insumos, Compras y Productos: 43 íconos con su tamaño (14, 16, 18 y 28 px).
-- En las columnas alineadas a la derecha, la flecha de orden va siempre a la derecha del título, colgando en el espacio entre columnas: así el título termina donde terminan los valores. Compras muestra solo el número de ítems (la columna ya dice "Ítems"). Productos ya no muestra la cantidad de ingredientes.
-- **Columnas ordenadas igual en todas las tablas:** código y nombre a la izquierda; el resto pegado a la derecha y alineado a la derecha, desde el borde hacia adentro: acciones, estado, fechas, montos y otros datos. Compras pasa a Código · Proveedor · Ítems · Total · Fecha · Estado · Acciones; el detalle de una compra muestra el costo unitario antes del costo del ítem, como la receta. En insumos, "Costo actual" pasa a "Costo" y "Actualizado" a "Última actualización".
-- El cuadrado "CE" se reemplaza por el dibujo del favicon (componente `Logo`), como marcador hasta que exista el logo real. Se quitó el subtítulo "Gestión del local" de la barra lateral: repetía el grupo de abajo.
-- "Abastecimiento" y "Cocina" se unen en **Gestión** (Productos, Insumos, Compras): para el dueño es una sola tarea, saber cuánto cuesta lo que hace. Los grupos del menú siguen cómo piensa el usuario, no los módulos del backend (`abastecimiento` y `productos` no cambian). Pedidos, comandas y WhatsApp tendrán su propio grupo.
-
----
-
-## 2026-11-04 — Productos (empanadas) con receta y costo directo
-
-### Decisiones
-
-- **El producto es la empanada.** La unidad, la docena o la promo son formas de venderla y van en el catálogo con otro nombre (presentación o combo). La docena surtida mezcla productos y se modela aparte.
-- **Módulo `productos`** (no `recetas`): la receta es parte del agregado `Producto`, en tablas propias (`receta` uno a uno con PK compartida, `receta_ingrediente`). Un producto puede no tener receta.
-- **Cantidades brutas, sin merma:** se carga lo que sale de la bolsa (una tapa, 100 g de queso, cinco ciruelas); la merma ya está adentro. Lo que se quema es un egreso de stock (otro módulo, después).
-- **Costo al leer, nunca guardado:** Σ(cantidad × costo unitario vigente) / rinde, redondeado una sola vez a centavos. Si algún insumo nunca se compró, el costo es **incompleto** y no se muestra un número que miente. Es costo de insumos directos (grasa, luz y gas son gastos indirectos, aparte).
-- **API pública de `abastecimiento`** (`CostosInsumos`, `CostoInsumo`, `UnidadBase` movida al paquete raíz), con consulta en lote. Sin eventos todavía: aparecen cuando haya algo a qué reaccionar.
-- **Insumo desactivado:** una receta no puede incorporarlo (409); si se desactiva después, el detalle lo marca. Si debería impedirse desactivar un insumo que usa una receta quedó pendiente.
-
-### Implementado
-
-- V9 (`producto`, `receta`, `receta_ingrediente`). `Producto`, `Receta`, `IngredienteReceta`, `CostoReceta` (función pura), `ProductosService`, `ProductoController`.
-- API: `GET /api/productos` (paginado, `texto`, `estado`), `GET /{id}`, `POST`, `PUT /{id}` (renombrar), `POST /{id}/desactivar|reactivar`, `PUT /{id}/receta` (crea o reemplaza), `DELETE /{id}/receta?version=`. Solo el dueño.
-- Tests: `CostoRecetaTest`, `ProductoTest` y `ProductosApiTest` por HTTP.
-- Frontend: entrada **Productos** (grupo Cocina) con listado paginado (búsqueda y estado en la URL), columna "Costo por unidad" (monto, "Incompleto" con el motivo o "Sin receta"), acciones con íconos (ver, editar nombre, desactivar/reactivar). Detalles del producto como diálogo sobre la lista (`/productos/:id`): la receta (ingrediente, cantidad, costo unitario, subtotal, ingrediente inactivo marcado) y el costo por unidad; desde ahí se abre el editor de receta (`/productos/:id/receta`): rinde, ingredientes en la unidad base del insumo, sin repetir insumos; guardar sin cambios no envía nada. Crear un producto abre sus detalles para cargarle la receta. Las consultas de productos no usan el cache de 30 s: el costo depende de compras que se registran en otra pantalla.
-- `Insignia` suma el tono `aviso`; ícono nuevo `IconoProductos`.
+- The real break-even, with the mix of what sells, comes with orders.
+- The employee record: for now each salary is a fixed cost in the Sueldos category.
+- The form's per-week and per-month preview can differ by ~1 peso from the total the backend computes (it rounds differently).
+- Margin per channel and the dashboard come next.
 
 ---
 
-## 2026-11-04 — Rediseño v3: bordo y pastel, más compacto y mobile-first real
+## 2026-11-19 — Catalog with prices (price lists, combos and margins)
 
-### Decisiones
+For the owner: a **Catálogo** section in Gestión says what each empanada sells for and how much it leaves over its cost. Each empanada has a price list, a "tarifa" (Común unless another one is assigned, for example Lomo); the tarifa sets the unit price, and the dozen and half dozen follow. Offers are built as combos ("2 and a half dozen with lomo for so much"). A **Cotizar** (quote) tab lets you try how much an order costs, by unit or with a combo, without saving anything.
 
-- **Paleta bordo y pastel**, a pedido del usuario: barra lateral y botones principales en bordo (`#541203` y derivados), fondo en un tono claro de `#F0D2A8`, paneles crema. Es la versión sobria del rojo y amarillo de "La Casa de las Empanadas". Todos los pares de texto calculados con contraste ≥ 4,5:1.
-- **Más compacto**: 14px de texto desde 640px, filas de ~45px, botones de 36px. En el celular los controles siguen en 44px (mínimo para el dedo) y lo que se achica son los márgenes. Los campos de formulario quedan en 16px en todos los anchos para que la tablet no haga zoom.
-- **Editar y Anular como íconos**, igual que el ojo, con nombre accesible y tooltip; Anular mantiene su color de peligro y la confirmación. En los diálogos los botones siguen con palabras.
-- **Mobile-first de verdad**: en el celular cada compra es una fila de dos líneas (N.º y fecha con el total a la derecha; proveedor, ítems y estado abajo) en lugar de una pila de "etiqueta: valor". Lo mismo en insumos.
-- **"No puedo agregar ni quitar ítems"**: se reprodujo y agregar/quitar funcionaban; los botones estaban deshabilitados a propósito (todos los insumos ya usados, o queda un solo ítem) sin decir por qué. Ahora lo explican.
-- **El nombre del local** aparece en la barra lateral, el login, el título de la pestaña y el favicon.
+### Decisions
 
-### Implementado
+- **Tarifas, with Común by default** ("let's go with price lists"). "The only ones with a different price are the lomo ones", and a category exclusive to lomo "would be weird": there is a **Común** (regular) tarifa for most empanadas and custom tarifas with their own price. Común is created with the database (V14) **without a price**, because real prices do not go into the repository; the owner sets it from the screen. It cannot be deactivated or renamed. Every product uses Común unless another is assigned, when creating it or later.
+- **A single price per tarifa: the unit.** "The basic dozen will be the unit price times 12, the same with the half dozen": the dozen (× 12) and the half dozen (× 6) are shown computed. Changing the price of the dozen or the half was discarded: a cheaper dozen is a combo ("Always a combo").
+- **Everything is an assortment.** "Internally they are all assortments (the maths)": outside combos, any set of empanadas costs Σ quantity × unit price of each product's tarifa (3 lomo + 9 regular = 3 × Lomo + 9 × Común). Discounts exist only as combos.
+- **Combos the owner builds:** name, number of empanadas, fixed price and the tarifas it admits (at least one): "with lomo" = Común + Lomo, "without lomo" = Común. A combo can be deactivated and reactivated.
+- **Contribution margin, not net profit.** The margin is price − the empanada's supply cost; fixed costs are spread according to what sells, so the real profit comes from sales and fixed costs (next features). Per product: unit, half dozen and dozen; "Incompleto" (incomplete) or "Sin receta" (no recipe) when the cost cannot be stated, never a number over a partial cost. Per combo, before knowing the flavours: **a range from the worst to the best case** (all admitted flavours the most expensive to make → all the cheapest); "Incompleto" if any admitted product has no complete cost.
+- **Out of scope:** products that are not empanadas ("not in scope for now"), availability and sold out ("Leave it for orders"), menu categories, aliases, price history and orders. The `presentacion` that `docs/architecture.md` sketched (and the "presentation" of the products entry) was not used: price lists and combos replace it.
+- **Agent defaults, to confirm in the review:**
+  - D1: prices in cents (`bigint`, > 0); names of tarifas and combos unique case-insensitively; the catalog is owner-only (`/api/catalogo/**`); commands use the existing idempotency (`Idempotency-Key`) and optimistic locking (`version`).
+  - D2: the product → tarifa assignment lives in `catalogo` (no row = Común) and `productos` knows nothing about prices. A tarifa in use (by a product or an active combo) cannot be deactivated: 409 saying how many use it.
+  - D5: the Cotizar tab, to try the rules before orders exist.
 
-- Tokens nuevos en `index.css`; botones, campos, tablas, diálogos, KPI, paginador y tooltip ajustados a la nueva densidad; `ListaMovil` para las filas del celular; ícono de acciones de fila; ayudas en el formulario de ítems.
-- `DESIGN.md`, `.impeccable/design.json` y `PRODUCT.md` actualizados.
-- Verificación en Chromium a 1440, 768 y 390 px: el ojo abre el detalle, Anular pide confirmación, el menú del celular abre, sin desborde horizontal ni errores de API.
+### Implemented
 
----
+- V14: `tarifa` (unit price null only on Común; at most one Común and always active), `producto_tarifa` (only products that do not use Común; no foreign key to `producto`, as between modules), `combo` and `combo_tarifa`.
+- Module `catalogo` (`allowedDependencies = {"shared", "productos"}`; nobody depends on it): `Tarifa`, `AsignacionTarifa`, `Combo`, `CalculadoraPrecios` (pure function), `MargenFormatos`, `RangoMargen`, `CatalogoService` and `CatalogoController`.
+- Public API of `productos` extended: `RecetasProductos.costosDe(ids)` and `activosConCosto()` with `CostoProducto`; `EstadoCosto` moves to the public package.
+- API: `GET` / `POST /api/catalogo/tarifas`, `PUT /api/catalogo/tarifas/{id}` (name, unit price, `version`), `POST /api/catalogo/tarifas/{id}/desactivar` and `/reactivar`; `GET` / `PUT /api/catalogo/productos/{id}/tarifa`; `GET` / `POST /api/catalogo/combos`, `PUT /api/catalogo/combos/{id}` (with `version`), `POST /api/catalogo/combos/{id}/desactivar` and `/reactivar`; `GET /api/catalogo/margenes`; `POST /api/catalogo/cotizacion` (optional combo and product-quantity lines → total, total without combo and the per-line detail). With a combo, the quantity has to match and each empanada has to belong to a tarifa the combo admits (400 saying which).
+- Tests: `TarifaTest` and `CalculadoraPreciosTest` (domain) and `CatalogoApiTest` over HTTP.
+- Frontend: **Catálogo** in the Gestión group, with sub-tabs **Márgenes** (`/catalogo`, with the shortcut to change each empanada's tarifa and the notice when Común has no price yet), **Tarifas**, **Combos** and **Cotizar**. Tarifa selector when creating and editing a product (Común by default). `schema.d.ts` regenerated.
 
-## 2026-11-03 — Compras paginadas en la base, detalle aparte y métricas de ejemplo
+### Pending
 
-### Decisiones
-
-- **La paginación la hace la base de datos.** Filtro, orden y página van en el SQL; a Java llegan solo las 20 filas de la página. La lista no carga ítems: el total está guardado y la cantidad de ítems sale de un `COUNT`.
-- **Dos DTOs de lectura:** `CompraResumen` (lista) y `CompraDetalle` (popup "Ver detalles", con ítems y costo unitario de esa compra). Los ítems se piden solo al abrir el detalle.
-- **"Anuladas" son solo las anuladas a propósito**: las versiones viejas de una edición nunca aparecen (`NOT EXISTS`).
-- **Tope de página: 20 por defecto y 100 como máximo.** Una URL que cualquiera puede escribir no debe poder pedir un millón de filas.
-- **Fail fast:** un estado inexistente o una fecha mal escrita dan 400, en lugar de ignorarse y mostrar datos equivocados sin que nadie lo note.
-- **La búsqueda escapa los comodines:** buscar "50%" encuentra "50%" y no "500".
-- **Métricas de ejemplo con etiqueta visible.** Las tarjetas y el gráfico necesitan un endpoint de métricas que todavía no existe; mientras tanto muestran cifras fijas con la marca "Datos de ejemplo". "Últimas compras" e "Insumos sin costo" ya usan datos reales.
-- **El ojo para "Ver detalles"**, a pedido del dueño: ícono con nombre accesible y tooltip. Editar y Anular siguen con palabras.
-- **Contrato estricto en origen:** se agregó `@NotNull` a los records de lectura en lugar de emparchar los tipos opcionales en el frontend.
-
-### Implementado
-
-- Backend: `CompraRepository.search`, `PatronBusqueda`, `Pagina<T>`, `FiltrosCompra`/`EstadoCompra`, `listCompras`/`getCompra`, `GET /api/compras` paginado y `GET /api/compras/{id}`; alta y edición devuelven `CompraDetalle`. Se borraron `CompraResponse` y el listado completo. 94 tests en verde.
-- Frontend: filtros y página enviados a la API y guardados en la URL, paginador, popup de detalle por ruta (`/compras/:id`), editar carga el detalle, botón con ojo y tooltip, `datosDeEjemplo.ts` como único lugar de las cifras de ejemplo.
-- Verificación en Chromium a 1440, 768 y 390 px con 24 compras: el ojo abre el detalle, Esc vuelve a la lista, "Siguiente" pasa a la página 2 ("Mostrando 21–24 de 24"), sin desborde horizontal ni errores de API. Corregidos al mirar: el número duplicado en el detalle y el total debajo de los botones en el celular.
+- Deactivating a tarifa at the same time it is assigned to a product is not blocked: the two operations can cross and leave a product with an inactive tarifa.
+- The real margin from sales comes with orders ("there will be a sales record with the quantity per product").
+- Fixed costs and the break-even point come next.
 
 ---
 
-## 2026-11-03 — Revisión del backend de abastecimiento (clase por clase)
+## 2026-11-05 — Stock of supplies and empanadas (ledger of movements)
 
-### Decisiones
+For the owner: each supply and each empanada shows how much there is. Purchases add stock on their own; from the list you record an outflow ("I used X of cheese") and, by editing the supply or the product, you correct the counted number. When loading empanadas made, the "Usar insumos actuales" (use current supplies) checkbox subtracts what the recipe uses. Insumos and Productos gain a **Movimientos** (movements) sub-tab with every inflow, outflow and adjustment, its origin and who made it.
 
-- **Nomenclatura:** verbos técnicos en inglés y conceptos del dominio en español (`updateCosto`, `addItem`, `nextCodigo`; `anular`, `reemplazoDe`).
-- **Invariantes en la entidad, reglas con contexto en el servicio.** "El nombre no puede quedar vacío" y "el total es la suma de los ítems" las garantiza el objeto; "no hay otro insumo con ese nombre" o "no se desactiva si una receta lo usa" las decide el servicio.
-- **El total de una compra se guarda** (`total_centavos`) en vez de recalcularse en cada lectura: la compra es inmutable, así que no puede desincronizarse, y las listas ya no necesitan cargar los ítems. Lo mantiene `addItem`, para que nadie tenga que acordarse de calcularlo.
-- **Código de negocio separado del id.** La gente ve `codigo`; el `id` es técnico. Una edición genera un registro nuevo que **hereda el código**, así para el usuario es la misma compra. Sale de una secuencia propia y es único solo entre las vigentes (índice único parcial). Era además requisito para paginar: el frontend ya no puede reconstruir la cadena de ediciones si la versión vieja no viene en la página.
-- **Lista y detalle separados.** `CompraResumen` para la lista paginada (sin ítems) y `CompraDetalle` para "Ver detalles". Los servicios devuelven records de lectura, no entidades.
-- **Paquetes `application/command` y `application/query`**, agrupados por rol en lugar de una carpeta `dto/`.
-- **Persistencia sin puertos (ADR 13):** se evaluaron los puertos y la separación dominio/entidad; para la base no se pagan solos en este proyecto. Los servicios externos sí van detrás de puertos.
+### Decisions
 
-### Implementado
+- **A single ledger for supplies and empanadas.** On screen they look separate, but inside they work the same: a `stock` module with a generic ledger (item type `INSUMO` / `PRODUCTO`). Every change is an immutable movement (`INGRESO`, `EGRESO`, `AJUSTE`, with signed quantity, resulting balance, origin, reason, date and user); the balance is a cache rebuilt by summing the movements. Movements are never edited or deleted: a mistake is fixed with another movement.
+- **Purchases move stock with synchronous events, in the same transaction.** `abastecimiento` publishes `CompraRegistrada`, `CompraAnulada` and `CompraCorregida`, and `stock` listens with a plain `@EventListener` (not `@ApplicationModuleListener`): if stock fails, the purchase rolls back. A purchase without its stock inflow would be a lying ledger. Registering is one `INGRESO` per line (origin `CO-n`); voiding, the reverse movements. Editing a purchase without changes publishes nothing.
+- **Correcting a purchase is ONE net movement per supply** (new quantity − previous), not "undo and load again". The owner's case: "if they correct a purchase and say that instead of 5 they bought 7, exactly two are added". With the floor at zero, undo-and-redo loses what was already used: with 1 g in stock, −5 → 0 and +7 leaves 7 instead of 3.
+- **Floor at zero only when voiding or correcting a purchase.** What was bought may already have been used; assuming it was not "is very irresponsible" (owner), so what is there is subtracted and the balance does not go below 0. The movement stores what was really subtracted and what was asked (`solicitada`), so the sum of the movements still gives the balance.
+- **The manual outflow and the checkbox block instead of cutting at zero.** If stock is not enough, a warning says so (what is missing, how much there is and how much was asked) and nothing is saved. With the checkbox, a single warning lists every missing supply and suggests unchecking "Usar insumos actuales": if the owner wants to load them anyway, they uncheck it and the empanadas come in without touching supplies.
+- **An adjustment is made by editing the number.** Edit → change the stock → the system computes the difference and records it as `AJUSTE` (it can go up or down). The form also sends the balance the user saw; if it changed while editing, 409 with the current value, instead of overwriting a movement they did not see.
+- **Without a recipe, no stock is added to a product** (neither inflow nor upward adjustment): 409 "No se puede agregar stock a un producto sin receta". In the list, "Ingresar stock" stays disabled and explains why.
+- **A supply's unit does not change once it has stock movements** (decided by the owner): stock is stored in the base unit, so 5000 g would become 5000 u without anyone noticing. 409 "No se puede cambiar la unidad de un insumo que ya tiene movimientos de stock. Creá un insumo nuevo y desactivá este." Abastecimiento asks through its own port (`MovimientosDeInsumos`), implemented by stock, so as not to create a cycle between modules.
+- **Empanadas are counted whole:** a quantity with decimals is 400. With the checkbox, each supply goes down by `recipe quantity × N / yield` (4 decimals), and each outflow is linked to the empanadas' inflow (`lote_id`, reason "N × product").
+- **Everything starts at 0 and the first count is an adjustment.** The system is not in production and has no purchases: there is no data migration.
+- **`/api/stock/**` is owner-only**, like supplies, purchases and products.
+- **Out of scope:** availability for sale, "cantidad previsible" (expected quantity), voiding an empanada inflow, and prices.
+- **Note on earlier entries:** "No stock at this stage" (R1, supplies and purchases) and "Stock is not shown until the backend models it" (redesign v2) no longer describe the system: stock exists since this entry, as a ledger of movements and before R4. Those entries are left as they were, because they record what was decided at the time.
 
-- `V7__compra_total.sql` (columna `bigint`, backfill desde los ítems, `NOT NULL` y `CHECK`) y `V8__compra_codigo.sql` (secuencia, backfill de las cadenas de ediciones con CTE recursiva, `NOT NULL`, índice único parcial). V8 se probó a mano contra Postgres 18 con cadenas de varias ediciones.
-- `Compra.nueva(...)` y `Compra.reemplazoDe(...)` en lugar del constructor más `reemplazarA()`; `CompraRepository.nextCodigo()`; la API expone `codigo` y el frontend lo muestra en lugar del id.
-- `CompraTest` (dominio) y tests HTTP de códigos correlativos y de que editar conserva el código y no gasta un número. 70 tests en verde.
-- Lección: al renombrar o borrar una migración hay que correr `mvn clean`; si no, la copia vieja en `target/` hace que Flyway encuentre dos con la misma versión.
+### Implemented
 
----
+- V10 (`saldo_stock`, `movimiento_stock`), without foreign keys to tables of other modules and with `CHECK (saldo >= 0)` as the last net. Module `stock` (depends on `shared`, `usuarios`, `abastecimiento` and `productos`; nobody depends on it): `Saldo`, `Movimiento`, `StockService`, `ComprasEnStock` (the listener) and `StockController`. Balance locking with `PESSIMISTIC_WRITE`, always products before supplies and by ascending id.
+- New public APIs: `CantidadInsumo` and the three purchase events in `abastecimiento` (`anularCompra` now receives who voids), `RecetasProductos` / `ProductoConReceta` in `productos` and `NombresUsuarios` in `usuarios`.
+- API: `GET /api/stock/saldos`, `GET /api/stock/movimientos` (paged, newest first), `POST /api/stock/insumos/{id}/egresos`, `PUT /api/stock/insumos/{id}`, `POST /api/stock/productos/{id}/ingresos`, `POST /api/stock/productos/{id}/egresos`, `PUT /api/stock/productos/{id}`.
+- Tests: `SaldoTest` (domain, today `StockTest`) and `StockApiTest` over HTTP.
+- Frontend: stock column in Insumos and Productos; actions Egresar (outflow; supplies and products) and Ingresar stock (inflow; products, with the checkbox); the stock field in the edit dialogs makes the adjustment; "Movimientos" sub-tabs (`/insumos/movimientos`, `/productos/movimientos`) with `SubPestanias` and the shared table `MovimientosStock`. New icons for inflow and outflow. `schema.d.ts` regenerated.
+- **Tooltip overflowing on the phone:** it used `whitespace-nowrap`, so a long hint (the incomplete-cost notice) pushed the page sideways at 390 px even while invisible. It now has a maximum width and wraps over several lines. Found by the browser check.
 
-## 2026-11-03 — Rediseño v2: panel estilo ERP
+### Fixes after the owner's first review
 
-### Decisiones
+- **An adjustment is an origin, not a type** (owner: "what is its role in the type? confusing?"). The type says what happened to the stock (`INGRESO` / `EGRESO`) and the origin why: an upward adjustment is an inflow with origin Ajuste, a downward one an outflow. V11 converts existing adjustments by their sign and leaves the `CHECK` at `INGRESO` / `EGRESO` (V10 stays the same).
+- **Unsigned quantities in the movements table:** "it says it was an outflow and the quantity says −200". The type already gives the direction; so does the trace of the zero floor ("se pidió 5 kg", 5 kg were asked). Inside, the quantity keeps its sign, so the sum gives the balance.
+- **Shorter origins:** "Manual" for inflows and outflows by hand, "Producción" (production) also for the supplies a batch used (with "N × product" below).
+- **Sort arrows in Movimientos:** Origen, Cantidad, Saldo, Fecha and Tipo sort in the database (`orden=<field>,<asc|desc>`, allow-list; unknown = 400; tie-break by id). Quantity sorts by size, because it is shown without a sign, and origin by what the table says. Ítem and Usuario do not sort: they are names from other modules. New **Origen** filter (`origen=`).
+- **Insumos without a Unidad column:** the stock already says "58 kg"; the unit moves to **Ver detalles** (`/insumos/:id`), with the stock, the cost and its last update, and the status.
+- **"Costo unitario"** instead of "Costo por unidad" (both mean unit cost; list and detail of products).
+- **"Nuevo movimiento" (new movement) in each Movimientos sub-tab**, with several items at once in a single transaction ("in case you don't want to go one by one"): one operation for the whole list (Ingreso / Egreso / Ajuste, decided by the owner), and per line the item, the quantity (in an adjustment, what was counted), the reason and, for empanadas coming in, "Usar insumos actuales". API `POST /api/stock/insumos/movimientos` and `POST /api/stock/productos/movimientos` (1 to 100 lines, each with its `operacion`): all or nothing, every balance is locked before applying (products and then supplies, by id), the lines apply in order (a line sees what the previous one left: two batches with the checkbox share supplies), the same item twice is 400 and the error names the line ("Línea 2: …"). The per-row actions remain.
+- **Manual inflow of supplies** (`POST /api/stock/insumos/{id}/ingresos`, origin Manual, optional reason) and **optional reason on the empanada inflow**, stored in the empanadas' movement with or without the checkbox (the supplies used still say "N × product").
 
-- **El panel sigue la referencia visual del usuario (un ERP clásico)** en lugar del "talonario de comandas": barra lateral azul oscuro agrupada, migas de pan, tarjetas de indicadores, tablas y fuente Inter. La referencia que elige el usuario manda sobre la dirección anterior.
-- **Letra más chica, a pedido del usuario:** base de 15px, nada por debajo de 13px y 16px en los campos de formulario (así el celular no hace zoom). Antes el mínimo era 16px pensando en el dueño; hay que validarlo con él.
-- **Crear y editar en popups**, abiertos por ruta (`/compras/nueva`, `/compras/:id/editar`, `/insumos/nuevo`), para que el botón atrás del navegador los cierre y un link lleve directo al formulario.
-- **Editar es invisible para el usuario:** la compra editada conserva el número de su primera versión (se sigue `reemplazaA` hasta la raíz) y las versiones reemplazadas no aparecen en ninguna lista, indicador ni gráfico. La historia sigue completa en la base.
-- **Las anuladas solo se ven filtrando por estado.**
-- **Filtros del lado del cliente, guardados en la URL.** Alcanza con el volumen actual; si crece, se pasan al backend.
-- **Indicadores y gráfico solo con datos reales**, calculados con lo que ya devuelve la API. El stock no se muestra hasta que el backend lo modele.
-- **"Ítems" en lugar de "renglones del ticket".**
+### Class-by-class review (backend)
 
-### Implementado
+Proposals approved one by one by the owner. Nothing changes on screen for the owner, except that asking for the stock of several items always returns one per item.
 
-- Componentes compartidos nuevos: `Dialog` (`<dialog>` nativo, foco atrapado, Esc y confirmación si hay cambios sin guardar), `Filtros` + `useFiltrosUrl`, `Tabla` (filas apiladas en el celular), `Kpi`, `Insignia`.
-- Compras: tabla con filas expandibles, indicadores del mes, filtros por texto, fechas y estado. Insumos: tabla, indicadores y filtros por texto, unidad y costo. Inicio: tablero con gasto por mes (SVG con tabla accesible) y últimas compras.
-- `DESIGN.md`, `.impeccable/design.json` y el surface brief reescritos para este estilo; `PRODUCT.md` actualizado con los tamaños nuevos.
-- Verificación: capturas reales a 1440, 768 y 390 px en dos rondas (corregidas las tarjetas apiladas en el celular, la etiqueta del costo partida en dos líneas y el "Limpiar filtros" duplicado); sin desborde horizontal; lint y build en verde.
-- Pendiente: el botón atrás del navegador cierra el popup sin preguntar si hay cambios sin guardar (requiere migrar a `createBrowserRouter`).
+- **V12, the database also guards the ledger** (V10 and V11 stay the same): foreign key `movimiento_stock (tipo_item, item_id)` → `saldo_stock`, a sign `CHECK` (`INGRESO` positive, `EGRESO` negative or 0 when the floor cut), a `CHECK` of valid origins, a partial unique index `(compra_id, item_id, origen)` so a purchase does not count twice, and the balance's `version` column.
+- **Stock builds its own movements:** `Saldo` is renamed `Stock` (the table is still `saldo_stock`) and is the aggregate: `ingresar` / `egresar` / `egresarHastaCero` / `ajustar` receive a context (origin, sealed reference `DeCompra` / `DeLote` / `Ninguna`, reason, user, instant) and return the `Movimiento`; the type comes from the sign. The 11-parameter `@Builder` is gone. `egresar` throws `StockInsuficiente` (item, available, asked) instead of `alcanza()` + `egresar()`. More than 4 decimals is refused. `Movimiento` embeds `ItemStock`. `@Version` on the stock.
+- **`StockService` (561 lines) split** following the owner's rule ("the maximum is normally 200/300"): `ComandosStock`, `Produccion`, `ComprasEnStock`, `ConsultasStock`, `BloqueoDeStock` (owner of the locking order) and `MensajesStock` (every text, built from the exceptions' data). Locks, order and all-or-nothing unchanged.
+- **"Línea N:" is decided by the web layer:** the index of the failed line travels in `ErrorEnLinea`; the list endpoints show it and the single-item ones do not. The `boolean numeradas` disappears. The texts do not change.
+- **`@CantidadStock`** (`shared/validation`): `@NotNull` + `@PositiveOrZero` + `@Digits(14, 4)` with the same messages, overridable per field; the fields stay required in the OpenAPI contract.
+- **`GET /api/stock/saldos?ids=`** returns exactly one element per id asked (0 if it has no row); without `ids`, same as before.
+- **Purchases keep moving stock synchronously, on purpose;** `docs/architecture.md` (§6.3.3) writes down when to switch to `@ApplicationModuleListener` (a second consumer, such as finances, or the owner's bot).
+- Tests: `StockTest` replaces `SaldoTest` (returned movements, `StockInsuficiente`, scale, adjustment without change); `StockApiTest` checks after every scenario that the sum of each item's movements equals its balance.
 
----
+### Idempotent commands
 
-## 2026-11-04 — Código CO-12, insumos editables y ediciones sin cambios
+"If a person presses the save-purchase button 15 times, a single purchase should still be sent" (owner). Nothing changes on screen for the owner: pressing Guardar several times, or retrying after an outage, saves once.
 
-### Decisiones
+- **`Idempotency-Key` required** (UUID) on everything that creates or moves something: registering, correcting and voiding purchases; creating, deactivating and reactivating supplies and products; every `POST` of `/api/stock` (single item and list) and the adjustments `PUT /api/stock/insumos/{id}` and `PUT /api/stock/productos/{id}`. Without the header or with something that is not a UUID: 400.
+- **One mechanism for all** (`shared/idempotencia`): `@Idempotente` on the controller; the key is stored in the same transaction as the operation (V13, table `idempotencia`). Same key = same response (the same 201 with the same JSON, or the same 204) without running again, also when both arrive at once; an error does not store the key and the retry runs; the same key for another request is 422 "La clave de idempotencia ya se usó para otro pedido". Keys last 24 h and a daily task deletes the expired ones.
+- **Frontend:** each submission carries its key, which is reused if the same submission repeats unchanged and renewed when the form changes or after saving. The OpenAPI contract declares the header and `schema.d.ts` was regenerated.
+- Tests: `IdempotenciaApiTest` (repeated, simultaneous, other body or other endpoint, no key, other key, error and retry, void, stock list, adjustment, 24 h, cleanup, contract); existing tests send a new key per request.
 
-- **El código de una compra se ve como `CO-12`**, sin ceros a la izquierda (lo pidió el dueño: "CO-1" en vez de "000001"). El formato es del backend: el value object `CodigoCompra` convierte el número en texto y el texto en número. La columna `compra.codigo` sigue siendo `bigint` (orden y secuencia); la API manda los dos, `codigo` (número) y `codigoVisible` (texto).
-- **Buscar por código:** si todo lo que se escribió en "Buscar" es un código (`CO-12`, `co-12`, `12`, también `CO-000012`), se busca esa compra exacta (su versión actual, con los demás filtros). Cualquier otro texto sigue buscando por proveedor o insumo.
-- **Un insumo se puede renombrar siempre.** Las compras pasadas muestran el nombre nuevo porque apuntan al insumo por id: es el mismo insumo. El nombre sigue siendo único sin importar mayúsculas.
-- **La unidad solo se cambia si el insumo no tiene ninguna compra** (ni siquiera anulada): las cantidades guardadas están en esa unidad. Si ya tiene, la salida es crear uno nuevo y desactivar este.
-- **Desactivar es un borrado lógico.** El insumo conserva su historia y su costo, pero no se ofrece al cargar compras y el backend lo rechaza. Se ve y se reactiva desde el filtro "Estado". Cuando existan recetas, no se va a poder desactivar uno que use una receta activa (queda un `TODO(recetas)`).
-- **Edición concurrente de un insumo:** el cliente manda la `version` que leyó; si no coincide, 409 "Otra persona modificó estos datos…". Registrar o anular una compra recalcula el costo del insumo y también cambia su versión.
-- **Editar una compra sin cambios no crea una versión.** Si la fecha, el proveedor (normalizado) y los ítems (insumo, cantidad en unidad base comparada con `compareTo`, costo; en cualquier orden) son iguales, no se anula ni se registra nada y se devuelve la misma compra. La comparación es `Compra.isSameAs`, contra una compra transitoria que nunca se guarda ni consume un código. En la pantalla, "Guardar cambios" sin tocar nada directamente cierra el diálogo, sin pedido.
+### A supply's unit, greyed out when it can no longer change
 
-### Implementado
+"Can't you make it so that if it already has movements the frontend greys it out, like it can't be changed?" (owner).
 
-- Backend: `CodigoCompra`, `codigoVisible` en `CompraResumen` y `CompraDetalle`, filtro `codigo` en `CompraRepository.search`; `PUT /api/insumos/{id}`, `POST /api/insumos/{id}/desactivar` y `/reactivar`, `GET /api/insumos?estado=ACTIVOS|INACTIVOS|TODOS`; `activo` y `version` en `InsumoResponse`; `Insumo.rename/changeUnidadBase/deactivate/activate`; `Compra.isSameAs`. Sin migración nueva.
-- Tests: unitarios de `CodigoCompra`, `Insumo` y `Compra.isSameAs`; de API para cada endpoint nuevo (401, 403, caso feliz, cada error con su estado y comprobando por GET que no cambió nada), búsqueda por código y edición sin cambios (no suma filas ni consume la secuencia).
-- Frontend: columna "Código" con `CO-12` en tabla, lista del celular, detalle, título de edición e Inicio; acciones de insumo con íconos (editar, desactivar con confirmación, reactivar), diálogo `/insumos/:id/editar`, filtro "Estado" (Activos / Inactivos / Todos), filas inactivas apagadas con la insignia "Inactivo"; `schema.d.ts` regenerado.
-
----
-
-## 2026-11-03 — Rediseño del panel: "talonario de comandas"
-
-### Decisiones
-
-- **El panel es un talonario de comandas hecho software.** Cada compra es un talón numerado (serie roja, renglones), y una compra editada guarda sus versiones anteriores como copias carbónicas plegadas debajo. Se eligió entre cuatro direcciones; se descartó el CRM gris genérico porque cualquier negocio se vería igual.
-- **Mobile-first con barra lateral:** barra lateral fija desde 1024px; abajo de eso, barra superior con un botón "Menú" (ícono y palabra) que abre la misma barra como cajón. El uso real es PC y tablet del local, con el celular de vez en cuando.
-- **Pensado para un dueño mayor y poco técnico:** texto de 17px como mínimo de cuerpo, controles de 44px o más, etiquetas con palabras (nada de íconos solos), contraste AA y confirmación antes de anular.
-- **"Editar" en vez de "Corregir"**, porque es la palabra que se usa. Por debajo sigue siendo anular y reemplazar.
-- **Las compras anuladas no se muestran** salvo que se active "Ver anuladas". Deshacer una anulación queda como una feature de backend pendiente.
-- **Una sola tipografía (Archivo)**, condensada para series y cifras, con números tabulares en toda la plata. La marca real del local todavía no llegó: `DESIGN.md` explica cómo encajarla en los roles de color.
-
-### Implementado
-
-- Shell nuevo (`AppLayout`) con cajón accesible (foco atrapado, Esc, fondo y "Saltar al contenido"); login, carga y error de sesión rediseñados.
-- `TalonCompra` (talón y copias carbónicas), interruptor "Ver anuladas", ruta `/compras/:id/editar`; insumos con el costo por kg/l/u al frente y resaltado de los costos nuevos hasta que se ven.
-- Íconos SVG propios, skeletons, estados vacíos y de error con "Reintentar".
-- `PRODUCT.md` (verdad del producto) y `DESIGN.md` + `.impeccable/design.json` (sistema visual) para que las pantallas futuras lo hereden.
-- Verificación: capturas en un navegador real a 1440, 768 y 390 px; dos rondas de crítica y corrección (ancho de los talones, campo de costo en el celular, login vacío, rol duplicado); sin desborde horizontal; detector de patrones sin hallazgos; lint y build en verde. **Sin revisor final independiente:** el agente que pide el skill no está disponible en este entorno.
+- **`unidadEditable` in `GET /api/insumos` and in the response of `PUT /api/insumos/{id}`:** `true` only if the supply has no purchase (valid or voided) and no stock movement, that is, when the backend would accept changing the unit. It is computed for the whole list with two queries (`CompraRepository.insumosConItems` and `MovimientosDeInsumos.conMovimientos`, implemented by stock), with no query per supply. The rule that decides is still the one in `updateInsumo` (with the supply locked); this is only the hint for the screen.
+- **"Editar insumo":** it used to guess with `costoActualizadoEn` and did not see voided purchases or adjustments. Now, without `unidadEditable`, "Se mide en" (measured in) is disabled (grey) and below it says "No se puede cambiar: este insumo ya tiene compras o movimientos de stock. Si la unidad está mal, creá un insumo nuevo y desactivá este."
+- **Unit and stock together:** if the unit can still change and both change, the supply is saved first (name and unit) and then the adjustment, counted in the new unit; the other way round, the adjustment would give the supply a movement and the backend would refuse the unit. The notice "Para cambiar la unidad, dejá el stock como está…" disappears. Without a unit change, the adjustment still goes first.
+- **`InsumosPage` (470 lines) and `ProductosPage` (444) split** following the owner's rule: the page, the desktop table, the phone list, the per-row actions, the shared cells and (in supplies) the filter panel, each file under 300 lines. Nothing changes on screen.
 
 ---
 
-## 2026-11-03 — Corregir una compra
+## 2026-11-04 — Sorting by column (purchases, products, supplies)
 
-### Decisiones
+### Decisions
 
-- **Las compras se pueden "editar", pero por debajo no se pisan.** Corregir anula la original y registra el reemplazo **en una sola transacción**, y el reemplazo guarda `reemplaza_a`. Para el usuario es un editar con el formulario ya cargado; en los datos queda la historia completa, como una nota de crédito con su factura nueva. Se descartó editar en el lugar con tiempo límite: borra el "antes" (que necesitan las alertas de inflación y el "deshacer" del chatbot) y el límite es arbitrario.
-- **Sin tiempo límite.** Corregir no pierde nada, así que siempre es seguro.
-- **Cadena de versiones.** Se puede corregir todas las veces que haga falta (1 → 2 → 3). Cada fila se reemplaza una sola vez (`UNIQUE` en `reemplaza_a`), así la cadena tiene un único final válido. El costo ya usa solo compras no anuladas, por lo que "vale lo último" sale solo.
-- **Si el reemplazo es inválido, no cambia nada:** la transacción se revierte y la original sigue vigente.
-- **Se recalcula el costo de los insumos de las dos versiones.** Un insumo que se quitó en la corrección vuelve a su costo anterior.
+- **One click on the header sorts:** the first from highest to lowest, the next from lowest to highest, and so on. One column at a time. The order lives in the URL like the filters (`?orden=fecha-desc`) and goes back to page 1.
+- **Purchases and products sort in the database** (they are paged): `orden=<field>,<asc|desc>` against an allow-list; an unknown field or direction is 400. Without `orden`, the usual order. Stable tie-break (purchases by code and id, products by id); purchases without a supplier go last in both directions.
+- **Products sort only by name:** the cost is computed when each page is read, so the whole list cannot be sorted by it (`orden=costo,…` is 400); nor by the number of ingredients.
+- **Supplies sort in the browser:** the list is not paged on purpose and is already whole in the client. Supplies without cost or without purchases go last in both directions.
+- **On the phone** there are no headers: the Filtros panel offers the same orders in "Ordenar por" (sort by).
 
-### Implementado
+### Implemented
 
-- `V6__compra_reemplazo.sql`; `Compra.reemplazarA`; `AbastecimientoService.corregirCompra` (lock de la original y de los insumos de ambas versiones, en orden); `POST /api/compras/{id}/corregir`; `CompraResponse` con `reemplazaA` y `reemplazadaPor`.
-- 7 tests nuevos (63 en total, en verde).
-- Frontend: botón "Corregir" en cada compra vigente, pantalla `/compras/:id/corregir` con el formulario precargado (las cantidades enteras en kg o l vuelven a kg o l), y las etiquetas "Corregida" y "corrección de una versión anterior". El formulario de carga pasó a `CompraForm`, compartido entre cargar y corregir.
-- Lint y build en verde. **No se probó en un navegador.**
-
----
-
-## 2026-11-03 — R1: pantallas de insumos y compras (frontend)
-
-### Decisiones
-
-- **React Router + TanStack Query entran ahora**, con la primera feature que tiene más de una pantalla. Router: cada pantalla tiene su URL (se puede recargar, volver atrás, abrir un link directo). TanStack Query: cachea lo que viene del servidor, maneja cargando/error y vuelve a pedir los datos cuando cambian.
-- **Invalidación en vez de actualizar el caché a mano.** Después de registrar o anular una compra se marcan como viejas las compras **y** los insumos, porque el costo lo recalcula el backend. El frontend no repite esa lógica: vuelve a preguntar.
-- **El frontend no calcula costos.** Solo formatea lo que devuelve la API. El total de la compra que se ve mientras se carga es una vista previa; el que vale es el del backend.
-- **Pesos en pantalla, centavos en la API.** Se escribe "10.000" o "10000,50" y se convierte a centavos en un solo lugar (`shared/lib/dinero.ts`). El costo unitario se muestra como piensa el dueño ($/kg, $/l, $/u), con el $/g como detalle.
-- **Las fechas de negocio no pasan por `Date`.** `new Date("2026-11-02")` es medianoche UTC, que en Argentina todavía es el 1/11.
-- **Validación en el formulario solo para guiar.** El formulario avisa los errores obvios (renglón sin insumo, cantidad con 5 decimales) y oculta los insumos ya usados. La regla real la sigue aplicando el backend, y sus mensajes se muestran tal cual.
-- **Empleados no ven Insumos ni Compras.** Es una decisión de experiencia de uso; la seguridad sigue siendo el 403 del backend.
-
-### Implementado
-
-- `main.tsx` con `QueryClientProvider` y `BrowserRouter`; `app/queryClient.ts` (sin reintentos para los 4xx); `app/AppRoutes.tsx`, `app/AppLayout.tsx` (navegación) y `app/SoloDuenio.tsx`. Al cerrar sesión se limpia el caché.
-- `features/abastecimiento/`: `abastecimientoApi.ts` (tipos generados desde OpenAPI), `queries.ts`, `unidades.ts`, `InsumosPage` (lista con costo vigente y alta), `ComprasPage` (tickets, total, anular con confirmación), `NuevaCompraPage` (fecha, proveedor, renglones dinámicos, total en vivo).
-- `shared/`: `lib/dinero.ts`, `lib/fechas.ts`, `lib/errores.ts`; `ui/Select`, `ui/PageHeader`, `ui/EmptyState`. Inicio con accesos directos para el dueño.
-- `schema.d.ts` regenerado con los endpoints de abastecimiento.
-- Verificación: lint y build en verde; prueba de humo a través del proxy de Vite (login, alta de insumos, compra de dos renglones, costo recalculado, error 400 con su mensaje, link directo a `/compras/nueva`); helpers de formato probados con los ejemplos reales. **No se probó en un navegador:** falta mirarlo en la tablet.
+- Backend: `OrdenCompra` and `OrdenProducto` (in `application/query`) parse the parameter and build the `Sort`; the `search` queries no longer carry a fixed `order by`. `GET /api/compras?orden=` and `GET /api/productos?orden=` documented in OpenAPI.
+- HTTP tests: each purchases field in both directions, tie-break, combined with a filter and with page 2, invalid order 400; products by name in both directions, `costo` 400.
+- Frontend: `CabeceraOrdenable` (a button inside the header, `aria-sort`, arrow on the active column, double chevron on the others), `OrdenarPor` (the phone select), `useOrdenUrl` and `shared/lib/orden.ts`; used in Compras, Productos and Insumos. New icon `IconoOrdenable`. `schema.d.ts` regenerated.
 
 ---
 
-## 2026-11-03 — Abastecimiento: validación declarativa, `shared` ordenado y hallazgos de la revisión
+## 2026-11-04 — Menu: the Gestión group
 
-### Decisiones
-
-- **Validación en tres niveles, según qué necesita la regla.** El DTO web valida solo la forma (`@NotNull`), porque además define los tipos TypeScript. Las reglas de un campo (cantidad positiva, hasta 4 decimales, fecha no futura, costo positivo, lista no vacía) son anotaciones en el comando `RegistrarCompra`, validado con `@Validated` en el servicio: así el chatbot del dueño (R2) recibe las mismas reglas que la pantalla. Lo que necesita la base de datos o el insumo cargado (que exista, que esté activo, que no esté repetido, que la unidad sea compatible) queda en código: una anotación que consulta la base de datos valida algo que igual se va a cargar, y la respuesta puede cambiar entre la validación y el uso.
-- **`@PastOrPresent` con nuestro reloj.** Hibernate Validator acepta un `ClockProvider`; se lo conecta al `Clock` del sistema con la zona de Argentina, así "hoy" es el del negocio y los tests lo controlan.
-- **`@Digits(integer = 14, fraction = 4)` copia la forma de `numeric(18,4)`.** Sin eso, `0.00001` se redondeaba a 0 y un número gigante desbordaba la columna, y los dos terminaban en un 500. La conversión kg → g multiplica por 1000, así que el dominio también controla el valor ya convertido.
-- **`shared` en subpaquetes** (`exception`, `persistence`, `config`). Como `shared` es un módulo `OPEN`, Modulith expone también sus subpaquetes; en un módulo cerrado haría falta `@NamedInterface`.
-- **Lombok donde saca código repetitivo, no donde define intención.** `@StandardException` para las excepciones; los constructores de entidades siguen escritos a mano porque protegen invariantes (un `@AllArgsConstructor` permitiría inventar el costo o la versión).
-- **Errores de concurrencia con su status real.** Anular bloquea la compra antes de mirar si ya estaba anulada (dos anulaciones simultáneas dan 204 y 409, no 204 dos veces). Un nombre de insumo duplicado por una carrera da 409 (el índice único lo frena). Una edición concurrente (`@Version`) da 409.
-- **La cookie vieja en el historial de Git se deja.** Era una sesión de localhost sin valor; no justifica reescribir el historial, aunque el repo se haga público.
-
-### Implementado
-
-- `RegistrarCompra` con Bean Validation; `AbastecimientoService` con `@Validated`, sin los `if` de campo; `Compra.agregarItem` solo con reglas de contexto y el límite de la cantidad convertida.
-- `ApiExceptionHandler`: `ConstraintViolationException` → 400 y `ObjectOptimisticLockingFailureException` → 409. `ValidationConfig` con el `ClockProvider`.
-- `CompraRepository.bloquear(id)` (`SELECT … FOR UPDATE`) para anular.
-- Tests nuevos: costo negativo, body vacío, cantidad con 5 decimales, cantidad que no entra en la columna y cantidad que desborda al convertir a la unidad base.
-- **Bug de tests corregido:** `SecurityMockMvcRequestPostProcessors.csrf()` reemplaza para siempre el repositorio CSRF del contexto de Spring compartido entre clases de test, y `AuthFlowTest` fallaba si corría después de `AbastecimientoApiTest`. Ahora esos tests usan CSRF real (cookie + header). La suite se verificó en dos órdenes distintos.
-- Revisión externa (riesgo, resiliencia y confiabilidad) aprobada; sus observaciones son las que se resuelven en esta entrada.
+- **Icons at the requested size:** the base component applied `size-6` (24 px) on top of the size passed in, and `cn()` does not replace classes, so CSS order decided and 24 px won. Now the default size is only used when no other is asked for. Checked on Inicio, Insumos, Compras and Productos: 43 icons at their size (14, 16, 18 and 28 px).
+- In right-aligned columns, the sort arrow always goes to the right of the title, hanging in the gap between columns: that way the title ends where the values end. Compras shows only the number of items (the column already says "Ítems"). Productos no longer shows the number of ingredients.
+- **Columns ordered the same way in every table:** code and name on the left; the rest packed to the right and right-aligned, from the edge inwards: actions, status, dates, amounts and other data. Compras becomes Código · Proveedor · Ítems · Total · Fecha · Estado · Acciones; a purchase's detail shows the unit cost before the item cost, like the recipe. In supplies, "Costo actual" becomes "Costo" and "Actualizado" becomes "Última actualización".
+- The "CE" square is replaced by the favicon drawing (component `Logo`), as a placeholder until the real logo exists. The subtitle "Gestión del local" was removed from the sidebar: it repeated the group below.
+- "Abastecimiento" (supply) and "Cocina" (kitchen) merge into **Gestión** (management: Productos, Insumos, Compras): for the owner it is one task, knowing how much what they make costs. Menu groups follow how the user thinks, not the backend modules (`abastecimiento` and `productos` do not change). Orders, comandas and WhatsApp will have their own group.
 
 ---
 
-## 2026-11-03 — R1: insumos y compras (backend)
+## 2026-11-04 — Products (empanadas) with recipe and direct cost
 
-Primera pieza del costeo: saber cuánto cuesta hoy cada insumo, para después calcular el costo de cada empanada.
+### Decisions
 
-### Decisiones
+- **The product is the empanada.** The unit, the dozen or the promo are ways of selling it and go in the catalog under another name (presentation or combo). The mixed dozen mixes products and is modelled separately.
+- **Module `productos`** (not `recetas`): the recipe is part of the `Producto` aggregate, in its own tables (`receta` one-to-one with a shared PK, `receta_ingrediente`). A product can have no recipe.
+- **Gross quantities, no waste factor:** you enter what comes out of the bag (one wrapper, 100 g of cheese, five prunes); the waste is already inside. What gets burnt is a stock outflow (another module, later).
+- **Cost at read time, never stored:** Σ(quantity × current unit cost) / yield, rounded once to cents. If any supply was never bought, the cost is **incomplete** and no lying number is shown. It is the cost of direct supplies (fat, electricity and gas are indirect expenses, separate).
+- **Public API of `abastecimiento`** (`CostosInsumos`, `CostoInsumo`, `UnidadBase` moved to the root package), with a batch query. No events yet: they appear when there is something to react to.
+- **Deactivated supply:** a recipe cannot include it (409); if it is deactivated later, the detail flags it. Whether deactivating a supply used by a recipe should be prevented was left pending.
 
-- **Orden de R1: costeo primero.** Insumos y compras → recetas → catálogo; pedidos y comanda después. Trade-off aceptado: el costeo da visibilidad, pero no le saca el papel al local.
-- **La compra es un hecho; el costo por unidad es un dato derivado.** Se guarda lo que pasó ("1 kg de queso por $10.000") y se deriva el costo por gramo. Las compras no se editan ni se borran: se anulan.
-- **Compra = cabecera + detalle.** Un ticket del mayorista trae varios insumos: se anula entero y conserva proveedor y fecha.
-- **`fecha` ≠ `creado_en`.** Cuándo se compró no es cuándo se cargó. El último precio se decide por `fecha`, así un ticket viejo cargado tarde no pisa el costo de una compra más nueva.
-- **Costo de reposición (último precio), no el más alto ni FIFO ni promedio.** FIFO y el promedio ponderado necesitan saber el stock exacto, que no es confiable (merma, errores de carga). "El más alto" se queda pegado ante una oferta o una compra de emergencia cara.
-- **Sin stock en esta etapa.** "Egresos" de insumos y stock quedan para R4; la disponibilidad para vender se resolverá en operación (producidas por jornada − vendidas + botón agotado), pendiente de confirmar cómo produce la cocina.
-- **Compras y gastos son tablas distintas.** Se unifica por comportamiento, no por apariencia: una compra de insumo cambia costos de recetas, la luz no. La vista de "toda la plata que sale" se arma en `finanzas` leyendo ambas. Los costos fijos son configuración, no filas generadas automáticamente.
-- **El costo guardado en el insumo es una caché (desnormalización).** No por rendimiento (con estos volúmenes no importa), sino por fronteras entre módulos (`recetas` no tiene que conocer cómo funcionan las compras) y porque detectar "el costo cambió" necesita un valor anterior. Riesgo: desincronización; se mitiga con un único escritor, una función pura que lo reconstruye y tests.
-- **Pensado para el chatbot del dueño (R2) sin construirlo.** Conversión de unidades y validaciones en el dominio, un único caso de uso para todos los canales y el campo `origen` (`MANUAL` / `ASISTENTE`). Alias de insumos y "100 lucas" quedan para el intérprete de R2.
-- **Solo el dueño** ve y carga insumos y compras (los costos revelan el margen). Se puede abrir a empleados cambiando una regla.
+### Implemented
 
-### Implementado
+- V9 (`producto`, `receta`, `receta_ingrediente`). `Producto`, `Receta`, `IngredienteReceta`, `CostoReceta` (pure function), `ProductosService`, `ProductoController`.
+- API: `GET /api/productos` (paged, `texto`, `estado`), `GET /{id}`, `POST`, `PUT /{id}` (rename), `POST /{id}/desactivar|reactivar`, `PUT /{id}/receta` (creates or replaces), `DELETE /{id}/receta?version=`. Owner only.
+- Tests: `CostoRecetaTest`, `ProductoTest` and `ProductosApiTest` over HTTP.
+- Frontend: **Productos** entry (Cocina group) with a paged list (search and status in the URL), a "Costo por unidad" column (amount, "Incompleto" with the reason, or "Sin receta"), actions with icons (view, edit name, deactivate/reactivate). Product details as a dialog over the list (`/productos/:id`): the recipe (ingredient, quantity, unit cost, subtotal, inactive ingredient flagged) and the cost per unit; from there the recipe editor opens (`/productos/:id/receta`): yield, ingredients in the supply's base unit, no repeated supplies; saving without changes sends nothing. Creating a product opens its details to load its recipe. Product queries do not use the 30 s cache: the cost depends on purchases registered on another screen.
+- `Insignia` gains the `aviso` tone; new icon `IconoProductos`.
 
-- Migración `V5__abastecimiento.sql`: `insumo` (nombre único sin distinguir mayúsculas, `costo_unitario numeric(18,6)`, `version`), `compra` y `compra_item`, con `CHECK` como red de seguridad.
-- Módulo `abastecimiento` (Modulith, depende solo de `shared` y `usuarios`):
-  - Dominio: `UnidadCompra` (kg→g, l→ml, rechaza unidades incompatibles), `CostoVigente` (función pura, escala 6, `HALF_EVEN`), `Compra.agregarItem` con las validaciones, `Insumo.actualizarCosto`.
-  - Aplicación: `AbastecimientoService` registra y anula compras y recalcula el costo con `SELECT … FOR UPDATE` sobre los insumos afectados.
+---
+
+## 2026-11-04 — Redesign v3: bordo and pastel, more compact and truly mobile-first
+
+### Decisions
+
+- **Bordo and pastel palette**, at the user's request: sidebar and primary buttons in bordo (`#541203` and derivatives), background in a light tone of `#F0D2A8`, cream panels. It is the sober version of the red and yellow of "La Casa de las Empanadas". Every text pair computed at contrast ≥ 4.5:1.
+- **More compact**: 14px text from 640px, rows of ~45px, 36px buttons. On the phone controls stay at 44px (the minimum for a finger) and what shrinks is the margins. Form fields stay at 16px at every width so the tablet does not zoom.
+- **Editar and Anular as icons**, like the eye, with an accessible name and tooltip; Anular keeps its danger colour and its confirmation. In dialogs buttons keep their words.
+- **Truly mobile-first**: on the phone each purchase is a two-line row (No. and date with the total on the right; supplier, items and status below) instead of a stack of "label: value". The same in supplies.
+- **"I can't add or remove items"**: it was reproduced and adding/removing worked; the buttons were disabled on purpose (every supply already used, or a single item left) without saying why. Now they explain it.
+- **The shop's name** appears in the sidebar, the login, the tab title and the favicon.
+
+### Implemented
+
+- New tokens in `index.css`; buttons, fields, tables, dialogs, KPIs, paginator and tooltip adjusted to the new density; `ListaMovil` for the phone rows; a row-actions icon; hints in the items form.
+- The design system and product docs (today [design-system.md](design-system.md) and [product.md](product.md)) and the design tool's token file (since removed) updated.
+- Check in Chromium at 1440, 768 and 390 px: the eye opens the detail, Anular asks for confirmation, the phone menu opens, no horizontal overflow and no API errors.
+
+---
+
+## 2026-11-03 — Purchases paged in the database, separate detail and example metrics
+
+### Decisions
+
+- **The database does the paging.** Filter, order and page go into the SQL; only the 20 rows of the page reach Java. The list does not load items: the total is stored and the item count comes from a `COUNT`.
+- **Two read DTOs:** `CompraResumen` (list) and `CompraDetalle` ("Ver detalles" popup, with items and the unit cost of that purchase). Items are requested only when the detail opens.
+- **"Anuladas" (voided) are only those voided on purpose**: the old versions of an edit never show (`NOT EXISTS`).
+- **Page cap: 20 by default and 100 at most.** A URL anyone can type must not be able to ask for a million rows.
+- **Fail fast:** an unknown status or a badly written date gives 400, instead of being ignored and showing wrong data without anyone noticing.
+- **Search escapes wildcards:** searching "50%" finds "50%" and not "500".
+- **Example metrics with a visible label.** The cards and the chart need a metrics endpoint that does not exist yet; meanwhile they show fixed figures with the mark "Datos de ejemplo" (example data). "Últimas compras" (latest purchases) and "Insumos sin costo" (supplies without cost) already use real data.
+- **The eye for "Ver detalles"**, at the owner's request: an icon with an accessible name and tooltip. Editar and Anular keep their words.
+- **Strict contract at the source:** `@NotNull` was added to the read records instead of patching the optional types in the frontend.
+
+### Implemented
+
+- Backend: `CompraRepository.search`, `PatronBusqueda`, `Pagina<T>`, `FiltrosCompra`/`EstadoCompra`, `listCompras`/`getCompra`, paged `GET /api/compras` and `GET /api/compras/{id}`; create and edit return `CompraDetalle`. `CompraResponse` and the full listing were deleted. 94 tests green.
+- Frontend: filters and page sent to the API and kept in the URL, paginator, detail popup by route (`/compras/:id`), edit loads the detail, eye button with tooltip, `datosDeEjemplo.ts` as the only place for example figures.
+- Check in Chromium at 1440, 768 and 390 px with 24 purchases: the eye opens the detail, Esc goes back to the list, "Siguiente" goes to page 2 ("Mostrando 21–24 de 24"), no horizontal overflow and no API errors. Fixed while looking: the duplicated number in the detail and the total under the buttons on the phone.
+
+---
+
+## 2026-11-03 — Review of the supply backend (class by class)
+
+### Decisions
+
+- **Naming:** technical verbs in English and domain concepts in Spanish (`updateCosto`, `addItem`, `nextCodigo`; `anular`, `reemplazoDe`).
+- **Invariants in the entity, rules with context in the service.** "The name cannot be left empty" and "the total is the sum of the items" are guaranteed by the object; "there is no other supply with that name" or "it is not deactivated if a recipe uses it" are decided by the service.
+- **A purchase's total is stored** (`total_centavos`) instead of recomputed on every read: the purchase is immutable, so it cannot go out of sync, and lists no longer need to load items. `addItem` maintains it, so nobody has to remember to compute it.
+- **Business code separate from the id.** People see `codigo`; the `id` is technical. An edit creates a new record that **inherits the code**, so for the user it is the same purchase. It comes from its own sequence and is unique only among current ones (partial unique index). It was also a requirement for paging: the frontend can no longer rebuild the chain of edits if the old version is not in the page.
+- **List and detail separate.** `CompraResumen` for the paged list (no items) and `CompraDetalle` for "Ver detalles". Services return read records, not entities.
+- **Packages `application/command` and `application/query`**, grouped by role instead of a `dto/` folder.
+- **Persistence without ports (ADR 13):** ports and the domain/entity split were evaluated; for the database they do not pay for themselves in this project. External services do go behind ports.
+
+### Implemented
+
+- `V7__compra_total.sql` (`bigint` column, backfill from the items, `NOT NULL` and `CHECK`) and `V8__compra_codigo.sql` (sequence, backfill of edit chains with a recursive CTE, `NOT NULL`, partial unique index). V8 was tested by hand against Postgres 18 with chains of several edits.
+- `Compra.nueva(...)` and `Compra.reemplazoDe(...)` instead of the constructor plus `reemplazarA()`; `CompraRepository.nextCodigo()`; the API exposes `codigo` and the frontend shows it instead of the id.
+- `CompraTest` (domain) and HTTP tests for consecutive codes and that editing keeps the code and does not use up a number. 70 tests green.
+- Lesson: when renaming or deleting a migration you must run `mvn clean`; otherwise the old copy in `target/` makes Flyway find two with the same version.
+
+---
+
+## 2026-11-03 — Redesign v2: ERP-style panel
+
+### Decisions
+
+- **The panel follows the user's visual reference (a classic ERP)** instead of the "comanda pad": a grouped dark-blue sidebar, breadcrumbs, indicator cards, tables and the Inter font. The reference the user chooses overrides the previous direction.
+- **Smaller type, at the user's request:** a 15px base, nothing below 13px and 16px in form fields (so the phone does not zoom). Before, the minimum was 16px with the owner in mind; it has to be validated with the owner.
+- **Create and edit in popups**, opened by route (`/compras/nueva`, `/compras/:id/editar`, `/insumos/nuevo`), so the browser's back button closes them and a link goes straight to the form.
+- **Editing is invisible to the user:** the edited purchase keeps the number of its first version (`reemplazaA` is followed to the root) and replaced versions do not appear in any list, indicator or chart. The full history stays in the database.
+- **Voided purchases are only seen by filtering by status.**
+- **Client-side filters, kept in the URL.** Enough for the current volume; if it grows, they move to the backend.
+- **Indicators and chart only with real data**, computed from what the API already returns. Stock is not shown until the backend models it.
+- **"Ítems" instead of "renglones del ticket"** (ticket lines).
+
+### Implemented
+
+- New shared components: `Dialog` (native `<dialog>`, trapped focus, Esc and confirmation if there are unsaved changes), `Filtros` + `useFiltrosUrl`, `Tabla` (rows stacked on the phone), `Kpi`, `Insignia`.
+- Compras: table with expandable rows, month indicators, filters by text, dates and status. Insumos: table, indicators and filters by text, unit and cost. Inicio: dashboard with spend per month (SVG with an accessible table) and latest purchases.
+- The design system doc (today [design-system.md](design-system.md)) and the design tool's files (token file and surface brief, since removed) rewritten for this style; the product doc (today [product.md](product.md)) updated with the new sizes.
+- Check: real screenshots at 1440, 768 and 390 px in two rounds (fixed the stacked cards on the phone, the cost label split over two lines and the duplicated "Limpiar filtros"); no horizontal overflow; lint and build green.
+- Pending: the browser's back button closes the popup without asking if there are unsaved changes (requires migrating to `createBrowserRouter`).
+
+---
+
+## 2026-11-04 — Code CO-12, editable supplies and edits without changes
+
+### Decisions
+
+- **A purchase's code shows as `CO-12`**, without leading zeros (the owner asked: "CO-1" instead of "000001"). The format belongs to the backend: the value object `CodigoCompra` turns the number into text and the text into a number. The column `compra.codigo` is still `bigint` (order and sequence); the API sends both, `codigo` (number) and `codigoVisible` (text).
+- **Search by code:** if everything typed in "Buscar" (search) is a code (`CO-12`, `co-12`, `12`, also `CO-000012`), that exact purchase is searched (its current version, with the other filters). Any other text still searches by supplier or supply.
+- **A supply can always be renamed.** Past purchases show the new name because they point to the supply by id: it is the same supply. The name is still unique regardless of case.
+- **The unit only changes if the supply has no purchase at all** (not even voided): the stored quantities are in that unit. If it has one, the way out is to create a new one and deactivate this one.
+- **Deactivating is a soft delete.** The supply keeps its history and its cost, but it is not offered when loading purchases and the backend refuses it. It is seen and reactivated from the "Estado" filter. When recipes exist, a supply used by an active recipe will not be deactivatable (a `TODO(recetas)` remains).
+- **Concurrent editing of a supply:** the client sends the `version` it read; if it does not match, 409 "Otra persona modificó estos datos…". Registering or voiding a purchase recomputes the supply's cost and also changes its version.
+- **Editing a purchase without changes does not create a version.** If the date, the supplier (normalised) and the items (supply, quantity in base unit compared with `compareTo`, cost; in any order) are equal, nothing is voided or registered and the same purchase is returned. The comparison is `Compra.isSameAs`, against a transient purchase that is never saved nor uses up a code. On screen, "Guardar cambios" without touching anything just closes the dialog, without a request.
+
+### Implemented
+
+- Backend: `CodigoCompra`, `codigoVisible` in `CompraResumen` and `CompraDetalle`, the `codigo` filter in `CompraRepository.search`; `PUT /api/insumos/{id}`, `POST /api/insumos/{id}/desactivar` and `/reactivar`, `GET /api/insumos?estado=ACTIVOS|INACTIVOS|TODOS`; `activo` and `version` in `InsumoResponse`; `Insumo.rename/changeUnidadBase/deactivate/activate`; `Compra.isSameAs`. No new migration.
+- Tests: unit tests for `CodigoCompra`, `Insumo` and `Compra.isSameAs`; API tests for each new endpoint (401, 403, happy path, each error with its status and checking by GET that nothing changed), search by code and edit without changes (adds no rows and does not consume the sequence).
+- Frontend: "Código" column with `CO-12` in the table, phone list, detail, edit title and Inicio; supply actions with icons (edit, deactivate with confirmation, reactivate), dialog `/insumos/:id/editar`, "Estado" filter (Activos / Inactivos / Todos), inactive rows dimmed with the "Inactivo" badge; `schema.d.ts` regenerated.
+
+---
+
+## 2026-11-03 — Panel redesign: "comanda pad"
+
+### Decisions
+
+- **The panel is a pad of comandas turned into software.** Each purchase is a numbered stub (red serial, ruled lines), and an edited purchase keeps its earlier versions as folded carbon copies underneath. Chosen among four directions; the generic grey CRM was discarded because any business would look the same.
+- **Mobile-first with a sidebar:** fixed sidebar from 1024px; below that, a top bar with a "Menú" button (icon and word) that opens the same bar as a drawer. Real use is the shop's PC and tablet, with the phone now and then.
+- **Designed for an older, non-technical owner:** 17px minimum body text, controls of 44px or more, labels with words (no lone icons), AA contrast and confirmation before voiding.
+- **"Editar" instead of "Corregir"** (edit instead of correct), because it is the word people use. Underneath it is still void and replace.
+- **Voided purchases are not shown** unless "Ver anuladas" (show voided) is turned on. Undoing a void remains a pending backend feature.
+- **A single typeface (Archivo)**, condensed for serials and figures, with tabular numerals on all money. The shop's real brand had not arrived yet: the design system doc explained how to fit it into the colour roles.
+
+### Implemented
+
+- New shell (`AppLayout`) with an accessible drawer (trapped focus, Esc, scrim and "Saltar al contenido" (skip to content)); login, loading and session error redesigned.
+- `TalonCompra` (stub and carbon copies), "Ver anuladas" toggle, route `/compras/:id/editar`; supplies with the cost per kg/l/u up front and new costs highlighted until seen.
+- Own SVG icons, skeletons, empty and error states with "Reintentar" (retry).
+- The product doc (product truth; today [product.md](product.md)) and the design system doc (today [design-system.md](design-system.md)) plus the design tool's token file (since removed), so future screens inherit them.
+- Check: screenshots in a real browser at 1440, 768 and 390 px; two rounds of critique and fixes (stub width, cost field on the phone, empty login, duplicated role); no horizontal overflow; pattern detector without findings; lint and build green. **No final independent reviewer:** the agent the skill asks for is not available in this environment.
+
+---
+
+## 2026-11-03 — Correcting a purchase
+
+### Decisions
+
+- **Purchases can be "edited", but underneath they are not overwritten.** Correcting voids the original and registers the replacement **in a single transaction**, and the replacement stores `reemplaza_a`. For the user it is an edit with the form already filled; in the data the full history remains, like a credit note with its new invoice. Editing in place with a time limit was discarded: it erases the "before" (needed by inflation alerts and the chatbot's "undo") and the limit is arbitrary.
+- **No time limit.** Correcting loses nothing, so it is always safe.
+- **Chain of versions.** You can correct as many times as needed (1 → 2 → 3). Each row is replaced only once (`UNIQUE` on `reemplaza_a`), so the chain has a single valid end. The cost already uses only non-voided purchases, so "the last one counts" comes for free.
+- **If the replacement is invalid, nothing changes:** the transaction rolls back and the original stays current.
+- **The cost of the supplies of both versions is recomputed.** A supply removed in the correction goes back to its previous cost.
+
+### Implemented
+
+- `V6__compra_reemplazo.sql`; `Compra.reemplazarA`; `AbastecimientoService.corregirCompra` (lock of the original and of the supplies of both versions, in order); `POST /api/compras/{id}/corregir`; `CompraResponse` with `reemplazaA` and `reemplazadaPor`.
+- 7 new tests (63 in total, green).
+- Frontend: a "Corregir" button on each current purchase, screen `/compras/:id/corregir` with the form prefilled (whole quantities in kg or l come back as kg or l), and the labels "Corregida" and "corrección de una versión anterior". The entry form moved to `CompraForm`, shared between entering and correcting.
+- Lint and build green. **Not tested in a browser.**
+
+---
+
+## 2026-11-03 — R1: supply and purchase screens (frontend)
+
+### Decisions
+
+- **React Router + TanStack Query come in now**, with the first feature that has more than one screen. Router: each screen has its URL (you can reload, go back, open a direct link). TanStack Query: caches what comes from the server, handles loading/error and fetches again when data changes.
+- **Invalidation instead of updating the cache by hand.** After registering or voiding a purchase, purchases **and** supplies are marked stale, because the backend recomputes the cost. The frontend does not repeat that logic: it asks again.
+- **The frontend does not compute costs.** It only formats what the API returns. The purchase total shown while entering is a preview; the one that counts is the backend's.
+- **Pesos on screen, cents in the API.** You type "10.000" or "10000,50" and it is converted to cents in a single place (`shared/lib/dinero.ts`). The unit cost is shown the way the owner thinks ($/kg, $/l, $/u), with $/g as detail.
+- **Business dates do not go through `Date`.** `new Date("2026-11-02")` is midnight UTC, which in Argentina is still 1/11.
+- **Form validation only to guide.** The form flags the obvious errors (line without a supply, quantity with 5 decimals) and hides supplies already used. The real rule is still applied by the backend, and its messages are shown as they come.
+- **Employees do not see Insumos or Compras.** It is a user-experience decision; security is still the backend's 403.
+
+### Implemented
+
+- `main.tsx` with `QueryClientProvider` and `BrowserRouter`; `app/queryClient.ts` (no retries for 4xx); `app/AppRoutes.tsx`, `app/AppLayout.tsx` (navigation) and `app/SoloDuenio.tsx`. Logging out clears the cache.
+- `features/abastecimiento/`: `abastecimientoApi.ts` (types generated from OpenAPI), `queries.ts`, `unidades.ts`, `InsumosPage` (list with current cost and create), `ComprasPage` (tickets, total, void with confirmation), `NuevaCompraPage` (date, supplier, dynamic lines, live total).
+- `shared/`: `lib/dinero.ts`, `lib/fechas.ts`, `lib/errores.ts`; `ui/Select`, `ui/PageHeader`, `ui/EmptyState`. Inicio with shortcuts for the owner.
+- `schema.d.ts` regenerated with the supply endpoints.
+- Check: lint and build green; smoke test through the Vite proxy (login, creating supplies, a two-line purchase, recomputed cost, 400 error with its message, direct link to `/compras/nueva`); format helpers tested with the real examples. **Not tested in a browser:** it still needs a look on the tablet.
+
+---
+
+## 2026-11-03 — Supply: declarative validation, a tidy `shared` and review findings
+
+### Decisions
+
+- **Validation at three levels, depending on what the rule needs.** The web DTO validates only the shape (`@NotNull`), because it also defines the TypeScript types. Single-field rules (positive quantity, up to 4 decimals, date not in the future, positive cost, non-empty list) are annotations on the `RegistrarCompra` command, validated with `@Validated` on the service: that way the owner's chatbot (R2) gets the same rules as the screen. What needs the database or the loaded supply (that it exists, is active, is not repeated, that the unit is compatible) stays in code: an annotation that queries the database validates something that will be loaded anyway, and the answer can change between validation and use.
+- **`@PastOrPresent` with our clock.** Hibernate Validator accepts a `ClockProvider`; it is wired to the system `Clock` with the Argentina zone, so "today" is the business's and tests control it.
+- **`@Digits(integer = 14, fraction = 4)` copies the shape of `numeric(18,4)`.** Without it, `0.00001` was rounded to 0 and a huge number overflowed the column, and both ended in a 500. The kg → g conversion multiplies by 1000, so the domain also checks the converted value.
+- **`shared` in subpackages** (`exception`, `persistence`, `config`). Since `shared` is an `OPEN` module, Modulith also exposes its subpackages; a closed module would need `@NamedInterface`.
+- **Lombok where it removes boilerplate, not where it defines intent.** `@StandardException` for exceptions; entity constructors stay hand-written because they protect invariants (an `@AllArgsConstructor` would allow making up the cost or the version).
+- **Concurrency errors with their real status.** Voiding locks the purchase before checking whether it was already voided (two simultaneous voids give 204 and 409, not 204 twice). A duplicate supply name from a race gives 409 (the unique index stops it). A concurrent edit (`@Version`) gives 409.
+- **The old cookie in the Git history stays.** It was a localhost session with no value; it does not justify rewriting history, even if the repo goes public.
+
+### Implemented
+
+- `RegistrarCompra` with Bean Validation; `AbastecimientoService` with `@Validated`, without the field `if`s; `Compra.agregarItem` only with context rules and the limit on the converted quantity.
+- `ApiExceptionHandler`: `ConstraintViolationException` → 400 and `ObjectOptimisticLockingFailureException` → 409. `ValidationConfig` with the `ClockProvider`.
+- `CompraRepository.bloquear(id)` (`SELECT … FOR UPDATE`) for voiding.
+- New tests: negative cost, empty body, quantity with 5 decimals, quantity that does not fit the column and quantity that overflows when converted to the base unit.
+- **Test bug fixed:** `SecurityMockMvcRequestPostProcessors.csrf()` permanently replaces the CSRF repository of the Spring context shared between test classes, and `AuthFlowTest` failed if it ran after `AbastecimientoApiTest`. Those tests now use real CSRF (cookie + header). The suite was checked in two different orders.
+- External review (risk, resilience and reliability) approved; its observations are the ones resolved in this entry.
+
+---
+
+## 2026-11-03 — R1: supplies and purchases (backend)
+
+The first piece of costing: knowing how much each supply costs today, to later compute the cost of each empanada.
+
+### Decisions
+
+- **R1 order: costing first.** Supplies and purchases → recipes → catalog; orders and comanda after. Accepted trade-off: costing gives visibility, but it does not take paper out of the shop.
+- **A purchase is a fact; the cost per unit is derived data.** What happened is stored ("1 kg of cheese for $10.000") and the cost per gram is derived. Purchases are not edited or deleted: they are voided.
+- **Purchase = header + detail.** A wholesaler's ticket brings several supplies: it is voided whole and keeps supplier and date.
+- **`fecha` ≠ `creado_en`.** When it was bought is not when it was entered. The latest price is decided by `fecha`, so an old ticket entered late does not overwrite the cost of a newer purchase.
+- **Replacement cost (latest price), not the highest, nor FIFO, nor average.** FIFO and the weighted average need to know the exact stock, which is not reliable (waste, data-entry errors). "The highest" gets stuck after a sale or an expensive emergency purchase.
+- **No stock at this stage.** Supply outflows and stock are left for R4; availability for sale will be solved in operations (produced per day − sold + a sold-out button), pending confirmation of how the kitchen produces.
+- **Purchases and expenses are different tables.** Unify by behaviour, not by appearance: a supply purchase changes recipe costs, electricity does not. The view of "all the money going out" is built in `finanzas` by reading both. Fixed costs are configuration, not automatically generated rows.
+- **The cost stored on the supply is a cache (denormalisation).** Not for performance (at these volumes it does not matter), but for module boundaries (`recetas` should not have to know how purchases work) and because detecting "the cost changed" needs a previous value. Risk: going out of sync; mitigated with a single writer, a pure function that rebuilds it, and tests.
+- **Designed for the owner's chatbot (R2) without building it.** Unit conversion and validations in the domain, a single use case for every channel, and the `origen` field (`MANUAL` / `ASISTENTE`). Supply aliases and "100 lucas" (slang for 100,000 pesos) are left for the R2 interpreter.
+- **Only the owner** sees and enters supplies and purchases (costs reveal the margin). It can be opened to employees by changing one rule.
+
+### Implemented
+
+- Migration `V5__abastecimiento.sql`: `insumo` (name unique case-insensitively, `costo_unitario numeric(18,6)`, `version`), `compra` and `compra_item`, with `CHECK`s as a safety net.
+- Module `abastecimiento` (Modulith, depends only on `shared` and `usuarios`):
+  - Domain: `UnidadCompra` (kg→g, l→ml, refuses incompatible units), `CostoVigente` (pure function, scale 6, `HALF_EVEN`), `Compra.agregarItem` with the validations, `Insumo.actualizarCosto`.
+  - Application: `AbastecimientoService` registers and voids purchases and recomputes the cost with `SELECT … FOR UPDATE` on the affected supplies.
   - API (`DUENIO`): `GET/POST /api/insumos`, `GET/POST /api/compras`, `POST /api/compras/{id}/anular`.
-- `shared`: `DatoInvalidoException` (400), `NoEncontradoException` (404), `ConflictoException` (409) y `ClockConfig.ZONA_NEGOCIO`.
-- Tests: dominio puro (conversión y costo, con los ejemplos reales: 1 kg de queso a $10.000 → $10/g; 15 tapas a $15.000 → $1.000/u) y 23 tests HTTP (permisos, ticket viejo, anulación, validaciones sin efectos).
-- Pendiente: pantallas del frontend (próximo paso, clase por clase).
+- `shared`: `DatoInvalidoException` (400), `NoEncontradoException` (404), `ConflictoException` (409) and `ClockConfig.ZONA_NEGOCIO`.
+- Tests: pure domain (conversion and cost, with the real examples: 1 kg of cheese at $10.000 → $10/g; 15 wrappers at $15.000 → $1.000/u) and 23 HTTP tests (permissions, old ticket, voiding, validations without side effects).
+- Pending: frontend screens (next step, class by class).
 
 ---
 
-## 2026-11-02 — Limpieza posterior a R0
+## 2026-11-02 — Cleanup after R0
 
-### Decisiones
+### Decisions
 
-- **El código manda sobre los documentos de planificación.** Los documentos previos al desarrollo (login con Google, módulo `Dinero`, etc.) quedaron desactualizados; `docs/arquitectura.md` y el `README.md` se alinean con lo que existe hoy y marcan como *(previsto)* o *pendiente* lo que todavía no está.
-- **Un archivo de cookies no se versiona.** `backend/cookies.txt` (cookie `SESSION` generada con curl en pruebas manuales) se sacó del índice de Git y se ignora. Era una sesión de desarrollo contra `localhost`, así que no hace falta reescribir el historial, pero el patrón es peligroso: el mismo comando contra producción filtraría una sesión válida.
-- **No se cambia código por una sospecha.** Se sospechaba que `@ExceptionHandler(Exception.class)` en `ApiExceptionHandler` convertía en 500 las excepciones propias de Spring MVC (`ResponseStatusException`, validación, JSON mal formado, método no permitido). Un test demostró que no: Spring Boot registra su `ProblemDetailsExceptionHandler` con `@Order(0)`, así que se consulta antes que nuestro `@RestControllerAdvice` (que tiene la prioridad más baja por defecto) y resuelve esas excepciones con su status correcto. El handler propio solo atrapa lo realmente inesperado. El test queda como protección por si alguien cambia ese orden.
-- **Sin dependencias ni clases muertas.** Se quitó `spring-boot-starter-security-oauth2-client` (y su starter de test), que había quedado de cuando el login era con Google, y la interfaz `UsuarioService` vacía junto con su implementación. Menos superficie, menos configuración automática que nadie usa.
+- **The code rules over the planning documents.** The documents written before development (Google login, a `Dinero` module, etc.) were out of date; `docs/architecture.md` and the `README.md` are aligned with what exists today and mark as *(planned)* or *pending* what does not exist yet.
+- **A cookie file is not versioned.** `backend/cookies.txt` (a `SESSION` cookie generated with curl during manual tests) was removed from the Git index and is ignored. It was a development session against `localhost`, so there is no need to rewrite history, but the pattern is dangerous: the same command against production would leak a valid session.
+- **No code change on a suspicion.** It was suspected that `@ExceptionHandler(Exception.class)` in `ApiExceptionHandler` turned Spring MVC's own exceptions (`ResponseStatusException`, validation, malformed JSON, method not allowed) into 500. A test showed it does not: Spring Boot registers its `ProblemDetailsExceptionHandler` with `@Order(0)`, so it is consulted before our `@RestControllerAdvice` (which has the lowest priority by default) and resolves those exceptions with their correct status. Our own handler only catches the truly unexpected. The test stays as protection in case someone changes that order.
+- **No dead dependencies or classes.** `spring-boot-starter-security-oauth2-client` (and its test starter), left over from when login was with Google, was removed, along with the empty `UsuarioService` interface and its implementation. Less surface, less auto-configuration nobody uses.
 
-### Implementado
+### Implemented
 
-- `ErrorHandlingTest` + `testsupport/ErrorTestController`: fija que `ResponseStatusException` → su status (409), body inválido → 400, JSON mal formado → 400, método incorrecto → 405 y excepción inesperada → 500 genérico sin filtrar detalles internos. El controller de prueba vive fuera del paquete base para que el *component scan* no lo levante en otros tests.
-- `.gitignore`: ignora `cookies.txt` y `*.cookies`.
-- `pom.xml`: sin los starters de OAuth2.
-- `docs/arquitectura.md`: rol `DUENIO` (como en el código), claves `bigint` identity (como en las migraciones), qué tablas existen hoy, roles por ruta en `SecurityConfig`, y archivos/herramientas previstos marcados como tales (despliegue de producción, MapStruct, ArchUnit explícito, Sentry, hilos virtuales).
-- `README.md`: estructura de `deploy/` y fila de tests alineadas con el estado real.
+- `ErrorHandlingTest` + `testsupport/ErrorTestController`: pins that `ResponseStatusException` → its status (409), invalid body → 400, malformed JSON → 400, wrong method → 405 and unexpected exception → generic 500 without leaking internal details. The test controller lives outside the base package so the *component scan* does not pick it up in other tests.
+- `.gitignore`: ignores `cookies.txt` and `*.cookies`.
+- `pom.xml`: without the OAuth2 starters.
+- `docs/architecture.md`: role `DUENIO` (as in the code), `bigint` identity keys (as in the migrations), which tables exist today, roles per route in `SecurityConfig`, and planned files/tools marked as such (production deploy, MapStruct, explicit ArchUnit, Sentry, virtual threads).
+- `README.md`: structure of `deploy/` and the tests row aligned with the real state.

@@ -1,4 +1,4 @@
-// Mocked API for the live-board checks (odd/tasks/cocina-tiempo-real.md, T2/T3), shared by
+// Mocked API for the live-board checks, shared by
 // scripts/tablero-en-vivo.mjs and scripts/alertas-sonido.mjs. No backend, no user, nothing on disk.
 //
 // A real HTTP server answers /api, so GET /api/pedidos/eventos is a real long-lived text/event-stream

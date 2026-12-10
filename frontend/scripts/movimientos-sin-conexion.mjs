@@ -1,4 +1,4 @@
-// Offline board moves check (odd/tasks/cocina-tiempo-real.md, T5: S5), against the production build
+// Offline board moves check, against the production build
 // with the mocked API of scripts/en-vivo/servidor.mjs, here with real order states and Idempotency-Key
 // replays (a repeated key answers the first result without moving the order again):
 //
