@@ -21,7 +21,7 @@ import { hasta, revisor } from './en-vivo/servidor.mjs'
 const MSJ_VERSION = 'Alguien más lo modificó mientras lo editabas. Recargá y volvé a intentar.'
 const MSJ_ACTUAL = 'La contraseña actual no es correcta.'
 
-/** The backend's S3 rule and messages (docs/arquitectura.md §6.3.7). */
+/** The backend's S3 rule and messages (docs/architecture.md §6.3.7). */
 function errorRegla(p) {
   const corta = p.length < 10
   const pocos = (p.match(/[0-9]/g) ?? []).length < 3

@@ -1,6 +1,6 @@
 /**
  * The id of this browser tab (S2, S3), sent as `X-Origen` on every change to /api/pedidos. The live
- * stream echoes it in each event (docs/arquitectura.md §6.3.6), so this tab knows which changes are
+ * stream echoes it in each event (docs/architecture.md §6.3.6), so this tab knows which changes are
  * its own: an order taken here does not chime here.
  *
  * Kept in sessionStorage: it survives a reload of the same tab and is not shared with other tabs.

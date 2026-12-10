@@ -27,7 +27,7 @@ import java.util.stream.Collectors;
  * Purchases move stock. A plain synchronous {@code @EventListener} on purpose (not
  * {@code @TransactionalEventListener} nor {@code @ApplicationModuleListener}): it runs inside the
  * purchase's transaction, so the purchase and its movements are saved together or not at all.
- * The trigger to go asynchronous is written in docs/arquitectura.md §6.3.3.
+ * The trigger to go asynchronous is written in docs/architecture.md §6.3.3.
  */
 @Component
 @RequiredArgsConstructor

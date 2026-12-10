@@ -1,7 +1,7 @@
 import { apiFetch, type Me } from '../../api/client'
 import type { components } from '../../api/schema'
 
-// Types come from the backend's OpenAPI (docs/arquitectura.md §6.3.7).
+// Types come from the backend's OpenAPI (docs/architecture.md §6.3.7).
 /** A user as the owner sees it: never the password hash. */
 export type Usuario = components['schemas']['UsuarioResponse']
 export type Rol = Usuario['rol']

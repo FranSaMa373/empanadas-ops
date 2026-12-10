@@ -4,7 +4,7 @@ import { useEnLinea } from '../../../app/useConexion'
 
 /**
  * Live board (S2): one subscription for the whole app to GET /api/pedidos/eventos (SSE, §6.3.6 of
- * docs/arquitectura.md) while someone is logged in and online. Each `pedido` event only says that
+ * docs/architecture.md) while someone is logged in and online. Each `pedido` event only says that
  * something changed: "SSE no es la fuente de verdad", so the orders are asked again (every query
  * under `pedidos`, the print queue included), and once more on every (re)connect, which covers what
  * happened while the stream was down. The polling stays as the fallback, slower while the stream is
