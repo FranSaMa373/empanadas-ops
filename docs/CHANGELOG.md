@@ -7,6 +7,27 @@ UI labels, screen names and messages are quoted in Spanish, as the app shows the
 
 ---
 
+## [0.3.0-alpha.1] - 2026-12-10
+
+Users and accounts, and a repository ready to be shown as a portfolio piece.
+
+### What it brings
+
+- **My account** ("Mi cuenta", for every user): change the alias shown in the app ("Marcelo" with "Dueño" underneath; the email stays the login) and the own password, giving the current one. Changing the password closes the user's other sessions and renews the current one.
+- **User management** ("Configuración › Usuarios", owners only): create owners and employees, edit their alias, change their role, deactivate and reactivate them, and set a new password for someone who forgot theirs. Nobody can deactivate themselves and the system never runs out of active owners.
+- **Password rule:** at least 10 characters, 3 digits and no spaces, with a message naming what is missing.
+- **Access changes take effect at once:** deactivating someone, changing their role or resetting their password closes their sessions and live board streams; every request also rechecks that the user is still active with the same role. Wrong current passwords on "Mi cuenta" are limited to 5 per 15 minutes per account.
+- **Migration V24** adds `usuario.version` (default 0, safe on an existing database).
+
+### Repository
+
+- README, docs and changelog in English (the UI stays in Spanish on purpose); `docs/arquitectura.md` is now [architecture.md](architecture.md).
+- Design-tool files removed; the product brief and the design system live in [product.md](product.md) and [design-system.md](design-system.md).
+- Deploy guide fixed: the Neon URL uses `?sslmode=require` only (`channelBinding=require` broke the Render deploy), and the password steps describe the real screens.
+- **Version** `0.3.0-alpha.1` in `pom.xml` and `package.json`.
+
+---
+
 ## [0.2.0-alpha.1] - 2026-11-30
 
 Closes R1: the kitchen in real time, offline use and a free deploy for the trial stage.
