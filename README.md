@@ -5,7 +5,7 @@
 Empanadas Ops is the operations system for an Argentine empanada shop, built alongside one real family business. The owner gets recipe costing that follows inflation (the cost of each empanada comes from the latest supplier prices), a stock ledger for supplies and empanadas, and fixed costs with a break-even point. The counter staff get a screen that copies the paper order slip, printed 80 mm tickets for the counter and the kitchen, and a live kitchen board that updates on every device. The panel keeps showing data without a connection, and order moves made offline are sent when the connection is back. Phone and paper always remain the fallback.
 
 > **Status:** `0.2.0-alpha.1`, being tested in the shop. Release R1 is complete; see the [roadmap](#status-and-roadmap).
-> **Language:** the UI is in Spanish (Argentina) on purpose, because its users are the shop's owner and staff. Code, comments and docs are in English; some docs are still being translated.
+> **Language:** the UI is in Spanish (Argentina) on purpose, because its users are the shop's owner and staff. Code, comments and docs are in English.
 > **Data:** this repository contains no real business data. Menu, prices and costs in examples are fictitious.
 
 ## Features
@@ -23,6 +23,11 @@ Empanadas Ops is the operations system for an Argentine empanada shop, built alo
 - **Catalog:** price lists, owner-defined combos, contribution margin per empanada and per combo, and a price quoter.
 - **Stock:** an append-only ledger of movements (in, out, adjustment by count, production from a recipe) for supplies and empanadas.
 - **Finances:** fixed costs with their frequency and amount history, break-even in dozens per day and per week, and a daily cash close.
+
+**Users and accounts**
+- **User management (owners):** create users with a role (owner or employee), edit their alias, change roles, deactivate and reactivate, and reset a forgotten password. Nobody can deactivate themselves, and the last active owner cannot be deactivated or demoted.
+- **My account (everyone):** change your own alias, shown in the menu with your role, and your password; the change closes your other sessions.
+- **Password rule and session safety:** at least 10 characters, 3 digits and no spaces for every new password; a per-account attempt limit on the current-password check; deactivating someone, changing their role or resetting their password closes their sessions and live streams, and every API request rechecks that the session's user still exists, is active and keeps the same role.
 
 ## Stack
 
@@ -45,7 +50,7 @@ Browser (React SPA) ──/api──▶ Spring Boot (modular monolith) ──▶
         └──── SSE /api/pedidos/eventos (live board)
 ```
 
-Domain names are in Spanish (`pedido`, `insumo`, `compra`) because they mirror the shop's vocabulary. The full design, data model and decision log are in [docs/arquitectura.md](docs/arquitectura.md) (currently in Spanish; the docs are being translated to English).
+Domain names are in Spanish (`pedido`, `insumo`, `compra`) because they mirror the shop's vocabulary. The full design, data model and decision log are in [docs/architecture.md](docs/architecture.md).
 
 ## Key technical decisions
 
@@ -128,7 +133,7 @@ cd frontend && npm run lint && npm run build # lint + typecheck + build
 
 ## Deploy
 
-The [deploy guide](docs/deploy.md) (in Spanish, being translated) covers two paths:
+The [deploy guide](docs/deploy.md) covers two paths:
 
 - **Free tier for the trial stage:** frontend on Vercel (rewrites `/api` to the backend, so the browser keeps a single origin), backend on Render as a Docker web service ([render.yaml](render.yaml)) and PostgreSQL on Neon. It costs nothing; the backend sleeps after 15 minutes without traffic and takes a while to wake up.
 - **VPS:** Docker Compose with Caddy (automatic HTTPS), the `prod` profile and daily PostgreSQL backups, plus how to migrate the data from Neon.
@@ -143,9 +148,9 @@ The [deploy guide](docs/deploy.md) (in Spanish, being translated) covers two pat
 
 ## Documentation
 
-- [Architecture and decisions](docs/arquitectura.md) (Spanish, being translated)
-- [Deploy: free tier and VPS](docs/deploy.md) (Spanish, being translated)
-- [Changelog](docs/CHANGELOG.md) (Spanish, being translated)
+- [Architecture and decisions](docs/architecture.md)
+- [Deploy: free tier and VPS](docs/deploy.md)
+- [Changelog](docs/CHANGELOG.md)
 - [Product context](docs/product.md)
 - [Design system](docs/design-system.md)
 - [Frontend notes](frontend/README.md)
