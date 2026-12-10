@@ -1,4 +1,4 @@
-// User screens check (odd/tasks/usuarios-y-portfolio.md, T2: S1, S2, S4, S5).
+// User screens check.
 //
 // A mocked API (a real HTTP server, as in scripts/en-vivo/servidor.mjs) behind `vite preview` of
 // the production build, so no backend or user is needed:

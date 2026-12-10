@@ -1,4 +1,4 @@
-// Live board check (odd/tasks/cocina-tiempo-real.md, T2: S2), against the production build with a
+// Live board check, against the production build with a
 // mocked API and a real mocked event stream (scripts/en-vivo/servidor.mjs):
 //
 //   npm run build && node scripts/tablero-en-vivo.mjs

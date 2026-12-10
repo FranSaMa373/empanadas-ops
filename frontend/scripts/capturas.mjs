@@ -1,4 +1,4 @@
-// Visual check of every screen (odd/tasks/rediseno-ui.md, T1).
+// Visual check of every screen.
 //
 // Logs into the running dev app with a real user and screenshots each route at desktop and phone
 // width, reporting horizontal overflow and browser errors. Read-only: it only navigates.

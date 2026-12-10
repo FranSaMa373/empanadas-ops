@@ -1,4 +1,4 @@
-// Offline check (odd/tasks/cocina-tiempo-real.md, T4: S4, S6).
+// Offline check.
 //
 // Runs against the production build served by `npm run preview` (the service worker only exists
 // in a build) with the API mocked in the browser, so no backend or user is needed:

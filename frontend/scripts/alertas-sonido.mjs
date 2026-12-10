@@ -1,4 +1,4 @@
-// Sound alerts check (odd/tasks/cocina-tiempo-real.md, T3: S3), against the production build with a
+// Sound alerts check, against the production build with a
 // mocked API and a real mocked event stream (scripts/en-vivo/servidor.mjs):
 //
 //   npm run build && node scripts/alertas-sonido.mjs
