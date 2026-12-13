@@ -160,6 +160,34 @@ Do not use "ping" services to keep Render awake: with the backend awake all day 
 
 Merge into `main` and push: Render rebuilds the backend (if something in `backend/` changed) and Vercel the frontend. New Flyway migrations are applied on their own at startup. Before an update with migrations, take a `pg_dump` (section 8).
 
+## 11. Demo instance
+
+A public demo for visitors runs on **its own** Neon project, Render service and Vercel project. It never shares a database, a service or a domain with the shop: the shop's instance and its configuration stay as they are.
+
+**What the `demo` profile does** (backend; without it nothing of this happens):
+
+- When the app is ready, it creates the users `duenio@demo.com` (Dueño) and `empleado@demo.com` (Empleado), password `empanadas123`, if they are missing.
+- On a freshly migrated database it loads fictitious data **once**: supplies, ~3 months of purchases from made-up wholesalers with rising prices, recipes, tarifas and combos, fixed costs, opening hours (Thursday to Sunday), ~4 weeks of orders with payments and stock movements, daily cash closes, and a few open orders today for the board. Dates are relative to the day it loads. A marker (`demo.datos_cargados` in `configuracion`) keeps restarts from loading again. If the database already has business data without the marker, it loads nothing and logs a warning; if loading fails, it logs an error and the app starts anyway.
+- Nobody can deactivate, change the role, rename or set the password of the two demo accounts, not even their own **Mi cuenta** (409 "Las cuentas de demostración no se pueden modificar."). Users that visitors create stay manageable. (There is no email change in the app.)
+
+**Run it locally** against an empty database of its own (never your development one: with data in it, the loader skips):
+
+```bash
+docker run -d --name empanadas-demo-db -e POSTGRES_DB=demo -e POSTGRES_USER=demo -e POSTGRES_PASSWORD=demo \
+  -p 5433:5432 postgres:18
+cd backend
+DB_URL=jdbc:postgresql://localhost:5433/demo DB_USERNAME=demo DB_PASSWORD=demo \
+  SPRING_PROFILES_ACTIVE=demo ./mvnw spring-boot:run
+# frontend, in another terminal: VITE_DEMO_MODE=true npm run dev
+```
+
+**Deploy** (same steps as sections 2–4, with new accounts' resources):
+
+1. **Neon**: a new project (e.g. `empanadas-demo`), direct connection, same variables as section 2.
+2. **Render**: a new web service (**New → Web Service**, not the Blueprint, whose service name belongs to the shop): Docker, Root Directory `backend`, plan Free, region Virginia, health check `/actuator/health`. Environment: `SPRING_PROFILES_ACTIVE=prod,demo` and the demo's `DB_URL`, `DB_USERNAME`, `DB_PASSWORD`. **No `BOOTSTRAP_OWNER_*`**: the demo users replace them, and `prod` starts without them. Both Render services count against the same 750 free hours per month (section 9).
+3. **Vercel**: a new project from the same repo, Root Directory `frontend`, with the environment variable **`VITE_DEMO_MODE=true`** (read at build time: it shows the one-click demo login). Its rewrites must point to the **demo** backend, but `frontend/vercel.json` points to the shop's, and Vercel reads that file for every project built from the repo (there is no per-project override for rewrites in the dashboard). **Chosen approach: a `demo` branch.** It is `main` plus one commit that changes the two `destination`s in `frontend/vercel.json` to the demo's Render URL; the demo Vercel project uses `demo` as its **Production Branch** (Settings → Git), and the demo Render service can follow `demo` too. The shop's deploy (branch `main`, its `vercel.json`) does not change. To update the demo, merge `main` into `demo` and push.
+4. Open the demo URL, wait for the backend to wake up (section 6) and log in with **Entrar como Dueño**.
+
 ## Migrating to the VPS
 
 When the shop starts using it for real, the data moves from Neon to the VPS compose:
