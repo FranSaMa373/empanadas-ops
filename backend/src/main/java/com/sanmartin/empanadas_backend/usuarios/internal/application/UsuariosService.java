@@ -23,7 +23,8 @@ import java.util.List;
  * Own account (S1, S2) and the owner's user management (S4). Every new password passes {@link Contrasenia}
  * (S3) and is stored as BCrypt 12. A change that alters what a session may do (deactivate, role, password)
  * publishes {@link SesionesRevocadas}: after the commit the user's sessions close (all of them, or all but
- * the caller's own when they changed their own password) and so do their live board streams.
+ * the caller's own when they changed their own password) and so do their live board streams. Under the
+ * {@code demo} profile the two published demo accounts cannot be changed at all ({@link ProteccionCuentasDemo}).
  */
 @Service
 @RequiredArgsConstructor
@@ -36,12 +37,13 @@ public class UsuariosService {
     private final PasswordEncoder passwordEncoder;
     private final ApplicationEventPublisher eventos;
     private final LimiteIntentosLogin limite;
+    private final ProteccionCuentasDemo proteccion;
 
     // ---------- own account ----------
 
     @Transactional
     public Usuario renombrarme(Long yo, String nombre) {
-        Usuario u = cargar(yo);
+        Usuario u = cargarModificable(yo);
         u.renombrar(nombre);
         return usuarios.saveAndFlush(u);
     }
@@ -59,7 +61,7 @@ public class UsuariosService {
         limite.bloqueoCuenta(yo).ifPresent(espera -> {
             throw new DemasiadosIntentosException(espera);
         });
-        Usuario u = cargar(yo);
+        Usuario u = cargarModificable(yo);
         Contrasenia.validar(nueva);
         if (actual == null || !passwordEncoder.matches(actual, u.getPasswordHash())) {
             limite.registrarFalloCuenta(yo);
@@ -117,7 +119,7 @@ public class UsuariosService {
     @Transactional
     public Usuario desactivar(Long id, Long yo) {
         long duenios = usuarios.bloquearDueniosActivos().size();
-        Usuario u = cargar(id);
+        Usuario u = cargarModificable(id);
         if (u.desactivar(yo, duenios)) {
             usuarios.saveAndFlush(u);
             revocar(u, null);
@@ -157,8 +159,16 @@ public class UsuariosService {
         return usuarios.findById(id).orElseThrow(() -> new NoEncontradoException("No existe el usuario."));
     }
 
-    private Usuario cargar(Long id, Long version) {
+    /** A user the demo profile lets change (S4): a demo account is 409 there. */
+    private Usuario cargarModificable(Long id) {
         Usuario u = cargar(id);
+        proteccion.exigirModificable(u);
+        return u;
+    }
+
+    /** Modifiable and still in the version the caller saw. */
+    private Usuario cargar(Long id, Long version) {
+        Usuario u = cargarModificable(id);
         if (version == null || u.getVersion() != version) {
             throw new ConflictoException(EDICION_CONCURRENTE);
         }
