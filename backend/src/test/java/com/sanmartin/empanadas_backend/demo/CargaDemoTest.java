@@ -12,6 +12,9 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.ConfigurableApplicationContext;
 import org.springframework.context.annotation.Import;
+import java.time.Clock;
+import org.springframework.transaction.support.TransactionTemplate;
+import com.sanmartin.empanadas_backend.usuarios.CuentasDemo;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
@@ -48,6 +51,7 @@ class CargaDemoTest {
             "cierre_caja", "movimiento_stock", "saldo_stock", "configuracion");
 
     @Autowired JdbcTemplate jdbc;
+    @Autowired org.springframework.transaction.PlatformTransactionManager transacciones;
     @Autowired MockMvc mvc;
     @Autowired ConfigurableApplicationContext context;
 
@@ -171,6 +175,26 @@ class CargaDemoTest {
             listo();
 
             assertThat(conteos()).isEqualTo(antes);
+        } finally {
+            jdbc.update("INSERT INTO configuracion (clave, valor, actualizado_en) VALUES (?, ?::jsonb, ?) "
+                    + "ON CONFLICT DO NOTHING", marca.get("clave"), marca.get("valor").toString(), marca.get("actualizado_en"));
+        }
+    }
+
+    @Test
+    void sin_marca_pero_con_datos_del_negocio_no_crea_los_usuarios_demo() {
+        // A shop database with the profile turned on by mistake must not get the public demo accounts.
+        Map<String, Object> marca = jdbc.queryForMap("SELECT * FROM configuracion WHERE clave = 'demo.datos_cargados'");
+        jdbc.update("DELETE FROM configuracion WHERE clave = 'demo.datos_cargados'");
+        try {
+            CuentasDemo cuentas = org.mockito.Mockito.mock(CuentasDemo.class);
+            CargaDemo carga = new CargaDemo(cuentas, jdbc, new TransactionTemplate(transacciones), Clock.systemUTC());
+
+            assertThat(carga.cargar()).isEqualTo(CargaDemo.Resultado.HABIA_DATOS);
+
+            org.mockito.Mockito.verify(cuentas, org.mockito.Mockito.never()).asegurar();
+            assertThat(jdbc.queryForObject("SELECT count(*) FROM configuracion WHERE clave = 'demo.datos_cargados'",
+                    Long.class)).isZero();
         } finally {
             jdbc.update("INSERT INTO configuracion (clave, valor, actualizado_en) VALUES (?, ?::jsonb, ?) "
                     + "ON CONFLICT DO NOTHING", marca.get("clave"), marca.get("valor").toString(), marca.get("actualizado_en"));

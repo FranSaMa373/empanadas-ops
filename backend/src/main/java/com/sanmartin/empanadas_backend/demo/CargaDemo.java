@@ -20,7 +20,8 @@ import java.time.ZoneOffset;
  * {@code ApplicationRunner} (BootstrapOwner included), never before them.
  *
  * <ul>
- *   <li>The demo users are created whenever they are missing.</li>
+ *   <li>The demo users are created with the data, and recreated when missing only in a database that holds
+ *       the marker; never in a database with business data and no marker.</li>
  *   <li>The data is loaded once: the marker {@value #MARCA} in {@code configuracion} is written in the same
  *       transaction, first, so a restart (or a second instance starting at the same time, which waits on the
  *       marker's row) finds it and loads nothing.</li>
@@ -68,22 +69,28 @@ class CargaDemo {
     }
 
     Resultado cargar() {
-        CuentasDemo.Ids usuarios = cuentas.asegurar();
         Instant ahora = clock.instant();
-        return transaccion.execute(estado -> {
+        Resultado resultado = transaccion.execute(estado -> {
             int marcada = jdbc.update("INSERT INTO configuracion (clave, valor, actualizado_en) "
                     + "VALUES (?, to_jsonb(?::text), ?) ON CONFLICT (clave) DO NOTHING",
                     MARCA, ahora.toString(), OffsetDateTime.ofInstant(ahora, ZoneOffset.UTC));
             if (marcada == 0) {
                 return Resultado.YA_CARGADOS;
             }
+            // A shop database with the profile turned on by mistake: no data and, above all, no public
+            // demo accounts (their password is published).
             if (hayDatosDelNegocio()) {
                 estado.setRollbackOnly();
                 return Resultado.HABIA_DATOS;
             }
-            new GeneradorDemo(jdbc, usuarios, ahora).cargar();
+            new GeneradorDemo(jdbc, cuentas.asegurar(), ahora).cargar();
             return Resultado.CARGADOS;
         });
+        if (resultado == Resultado.YA_CARGADOS) {
+            // Only a database that holds the marker is a demo database: recreate a missing demo user there.
+            cuentas.asegurar();
+        }
+        return resultado;
     }
 
     private boolean hayDatosDelNegocio() {
