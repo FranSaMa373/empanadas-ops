@@ -4,8 +4,8 @@
   "buildCommand": "npm run build",
   "outputDirectory": "dist",
   "rewrites": [
-    { "source": "/api/:path*", "destination": "https://empanadas-backend.onrender.com/api/:path*" },
-    { "source": "/actuator/health", "destination": "https://empanadas-backend.onrender.com/actuator/health" },
+    { "source": "/api/:path*", "destination": "https://empanadas-demo-backend.onrender.com/api/:path*" },
+    { "source": "/actuator/health", "destination": "https://empanadas-demo-backend.onrender.com/actuator/health" },
     { "source": "/((?!api/|actuator/).*)", "destination": "/index.html" }
   ],
   "headers": [
