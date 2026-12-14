@@ -1,10 +1,20 @@
 # Empanadas Ops
 
-![CI](https://github.com/FranSaMa373/empanadas-opt/actions/workflows/ci.yml/badge.svg)
+![CI](https://github.com/FranSaMa373/empanadas-ops/actions/workflows/ci.yml/badge.svg)
+
+**Try it:** [empanadas-demo.vercel.app](https://empanadas-demo.vercel.app)
+
+| User | Email | Password |
+|---|---|---|
+| Owner (Dueño) | `duenio@demo.com` | `empanadas123` |
+| Employee (Empleado) | `empleado@demo.com` | `empanadas123` |
+
+The login page has one-click buttons for both. The employee cannot see costs or purchases.
+All data is fictitious, and the free server may take about a minute to wake up on the first load.
 
 Empanadas Ops is the operations system for an Argentine empanada shop, built alongside one real family business. The owner gets recipe costing that follows inflation (the cost of each empanada comes from the latest supplier prices), a stock ledger for supplies and empanadas, and fixed costs with a break-even point. The counter staff get a screen that copies the paper order slip, printed 80 mm tickets for the counter and the kitchen, and a live kitchen board that updates on every device. The panel keeps showing data without a connection, and order moves made offline are sent when the connection is back. Phone and paper always remain the fallback.
 
-> **Status:** `0.2.0-alpha.1`, being tested in the shop. Release R1 is complete; see the [roadmap](#status-and-roadmap).
+> **Status:** `0.3.0-alpha.1`, being tested in the shop. Release R1 is complete; see the [roadmap](#status-and-roadmap).
 > **Language:** the UI is in Spanish (Argentina) on purpose, because its users are the shop's owner and staff. Code, comments and docs are in English.
 > **Data:** this repository contains no real business data. Menu, prices and costs in examples are fictitious.
 
@@ -28,6 +38,15 @@ Empanadas Ops is the operations system for an Argentine empanada shop, built alo
 - **User management (owners):** create users with a role (owner or employee), edit their alias, change roles, deactivate and reactivate, and reset a forgotten password. Nobody can deactivate themselves, and the last active owner cannot be deactivated or demoted.
 - **My account (everyone):** change your own alias, shown in the menu with your role, and your password; the change closes your other sessions.
 - **Password rule and session safety:** at least 10 characters, 3 digits and no spaces for every new password; a per-account attempt limit on the current-password check; deactivating someone, changing their role or resetting their password closes their sessions and live streams, and every API request rechecks that the session's user still exists, is active and keeps the same role.
+
+## Screenshots
+
+| | |
+|---|---|
+| ![Login page with the demo panel](docs/images/login.png) | ![Live order board](docs/images/pedidos.png) |
+| Login with the one-click demo panel. | Tonight's orders on the live board ("Pedidos"). |
+| ![Order taking screen](docs/images/toma-pedido.png) | ![Catalog margins](docs/images/costos.png) |
+| Order taking ("Tomar pedido"), copying the paper slip. | Price, recipe cost and margin per empanada ("Catálogo › Márgenes"). |
 
 ## Stack
 
@@ -133,9 +152,10 @@ cd frontend && npm run lint && npm run build # lint + typecheck + build
 
 ## Deploy
 
-The [deploy guide](docs/deploy.md) covers two paths:
+The [deploy guide](docs/deploy.md) covers two paths, plus the public demo:
 
 - **Free tier for the trial stage:** frontend on Vercel (rewrites `/api` to the backend, so the browser keeps a single origin), backend on Render as a Docker web service ([render.yaml](render.yaml)) and PostgreSQL on Neon. It costs nothing; the backend sleeps after 15 minutes without traffic and takes a while to wake up.
+- **Public demo:** a separate instance with its own Neon, Render and Vercel projects, running the `demo` Spring profile (fictitious data, protected demo accounts) and a frontend built with `VITE_DEMO_MODE` (one-click login panel). See [docs/deploy.md §11](docs/deploy.md#11-demo-instance).
 - **VPS:** Docker Compose with Caddy (automatic HTTPS), the `prod` profile and daily PostgreSQL backups, plus how to migrate the data from Neon.
 
 ## Status and roadmap
