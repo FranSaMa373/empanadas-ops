@@ -35,7 +35,24 @@ In development Vite acts as a proxy: every `/api/**` request is forwarded to
 `http://localhost:8080`. For the browser it is the same origin, so the
 `SESSION` cookie and CSRF work without CORS.
 
-In production Caddy does the same job: it serves `dist/` and proxies `/api`.
+In production Caddy (VPS) or Vercel (free tier) does the same job: it serves `dist/` and proxies `/api`.
+On Vercel the proxy is `middleware.ts` (Vercel Routing Middleware, reads `BACKEND_URL` on each request); the
+static settings (security headers, SPA fallback) are in `vercel.json`.
+
+## Per-installation variables
+
+Every installation builds the same code; what changes is set in its Vercel project (Settings →
+Environment Variables, Production and Preview). A change needs a redeploy:
+
+- **`BACKEND_URL`** (Vercel, required): the backend that `middleware.ts` proxies `/api/*` and
+  `/actuator/health` to, for example `https://empanadas-backend.onrender.com`. It must start with
+  `https://`; a trailing `/` is ignored. Without it, or with another scheme, those calls answer 500
+  with a message saying so. Local development does not use it (Vite's proxy goes to `:8080`).
+- **`VITE_NOMBRE_LOCAL`** (optional): the shop's name on the login, the sidebar, the connection-error
+  screen and the browser tab (title and description of `index.html`). Unset or blank, it is "La Casa
+  de las Empanadas" (`vite.config.ts` fills it in, `src/app/local.ts` exports it), for example
+  `VITE_NOMBRE_LOCAL="Empanadas Don Pepe" npm run build`.
+- **`VITE_DEMO_MODE`**: see Demo mode above.
 
 ## Structure
 

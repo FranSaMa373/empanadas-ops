@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import type { FormEvent } from 'react'
 import { ApiError } from '../../api/client'
+import { NOMBRE_LOCAL } from '../../app/local'
 import { Alert } from '../../shared/ui/Alert'
 import { Button } from '../../shared/ui/Button'
 import { Field } from '../../shared/ui/Field'
@@ -55,7 +56,7 @@ export function LoginPage({ onLogin, aviso }: Props) {
       <div className="w-full max-w-sm">
         <div className="mb-6 flex flex-col items-center text-center">
           <Logo className="size-11" />
-          <h1 className="mt-3 text-xl font-semibold tracking-tight sm:text-2xl">La Casa de las Empanadas</h1>
+          <h1 className="mt-3 text-xl font-semibold tracking-tight sm:text-2xl">{NOMBRE_LOCAL}</h1>
           <p className="mt-1 text-sm text-soft">Ingresá con tu cuenta del local.</p>
         </div>
 
