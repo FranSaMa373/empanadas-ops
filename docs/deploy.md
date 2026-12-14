@@ -20,7 +20,7 @@ The browser only talks to Vercel: Vercel forwards (rewrites) `/api/*` and `/actu
 
 | Piece | Service | File |
 |---|---|---|
-| Frontend | Vercel Hobby (free) | `frontend/vercel.ts` (backend URL in the project's `BACKEND_URL` variable) |
+| Frontend | Vercel Hobby (free) | `frontend/vercel.json` + `frontend/middleware.ts` (backend URL in the project's `BACKEND_URL` variable) |
 | Backend | Render, **Free** web service with Docker | `render.yaml`, `backend/Dockerfile` |
 | Database | Neon **Free** | (connection string in Render's variables) |
 
@@ -89,16 +89,16 @@ Steps:
    - **Build Command**: `npm run build`
    - **Output Directory**: `dist`
    - **Production Branch** (Settings → Git): `main`, same as Render.
-   (Build and output are already in `vercel.ts`; the Root Directory is chosen in the dashboard.)
+   (Build and output are already in `vercel.json`; the Root Directory is chosen in the dashboard.)
 2. **Environment variables** (Settings → Environment Variables, for Production and Preview):
-   - **`BACKEND_URL`**: the Render URL from section 3, for example `https://empanadas-backend.onrender.com` (`https://`, no path; a trailing `/` is ignored). It is the **only** place where the backend URL lives: no file in the repo names it. Without it, or with a URL that is not `https://`, the build **fails** with a message that says so, instead of publishing a frontend that proxies nowhere.
+   - **`BACKEND_URL`**: the Render URL from section 3, for example `https://empanadas-backend.onrender.com` (`https://`, no path; a trailing `/` is ignored). It is the **only** place where the backend URL lives: no file in the repo names it. It is read **on every request** by the middleware, so a change applies after a redeploy without rebuilding anything else. Without it, or with a URL that is not `https://`, every `/api` call and the health check answer **500** with "BACKEND_URL is missing or not https:// in this Vercel project.", which is the first thing to check if the app cannot sign in.
    - `VITE_NOMBRE_LOCAL` (optional): the shop's name on the login, the sidebar and the browser tab. Without it the app says "La Casa de las Empanadas".
-   Both are read **at build time**: after changing one, redeploy (Deployments → ⋯ → Redeploy).
+   `VITE_NOMBRE_LOCAL` (and `VITE_DEMO_MODE`) are read **at build time**: after changing one, redeploy (Deployments → ⋯ → Redeploy).
 3. **Deploy**. The app lives at `https://<proyecto>.vercel.app`.
 
-What `frontend/vercel.ts` does (Vercel runs it at build time, like a `vercel.json` that can read variables; only one of the two may exist):
+What `frontend/middleware.ts` and `frontend/vercel.json` do (`vercel.json` cannot read variables and Vercel's git builds drop computed values in `vercel.ts`, so the URL is read by [Routing Middleware](https://vercel.com/docs/routing-middleware) at request time):
 
-- `/api/:path*` and `/actuator/health` → the backend in `BACKEND_URL` (rewrite: the browser URL does not change). With `x-vercel-enable-rewrite-caching: 0` Vercel **never** caches those responses (they are session data); the backend also sends `no-store`.
+- `/api/:path*` and `/actuator/health` → the backend in `BACKEND_URL` (middleware rewrite: the browser URL does not change). With `x-vercel-enable-rewrite-caching: 0` Vercel **never** caches those responses (they are session data); the backend also sends `no-store`.
 - Everything else that is not a build file → `index.html` (SPA routes). The rest of `/actuator/*` is not forwarded.
 - `/assets/*` (hashed by Vite) is cached for a year; the same security headers as the `Caddyfile`. HTTPS is provided by Vercel.
 
