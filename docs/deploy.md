@@ -20,7 +20,7 @@ The browser only talks to Vercel: Vercel forwards (rewrites) `/api/*` and `/actu
 
 | Piece | Service | File |
 |---|---|---|
-| Frontend | Vercel Hobby (free) | `frontend/vercel.json` |
+| Frontend | Vercel Hobby (free) | `frontend/vercel.ts` (backend URL in the project's `BACKEND_URL` variable) |
 | Backend | Render, **Free** web service with Docker | `render.yaml`, `backend/Dockerfile` |
 | Database | Neon **Free** | (connection string in Render's variables) |
 
@@ -83,19 +83,22 @@ Steps:
 
 ## 4. Frontend on Vercel
 
-1. **If the Render URL is not exactly `https://empanadas-backend.onrender.com`**: change it in `frontend/vercel.json`, in the two `destination`s of `rewrites` (`/api/:path*` and `/actuator/health`), commit and push. It is the **only** place where the backend URL lives.
-2. On Vercel: **Add New → Project**, import the repo and configure:
+1. On Vercel: **Add New → Project**, import the repo and configure:
    - **Root Directory**: `frontend`
    - **Framework Preset**: Vite
    - **Build Command**: `npm run build`
    - **Output Directory**: `dist`
    - **Production Branch** (Settings → Git): `main`, same as Render.
-   (Build and output are already in `vercel.json`; the Root Directory is chosen in the dashboard.) No environment variable is needed.
+   (Build and output are already in `vercel.ts`; the Root Directory is chosen in the dashboard.)
+2. **Environment variables** (Settings → Environment Variables, for Production and Preview):
+   - **`BACKEND_URL`**: the Render URL from section 3, for example `https://empanadas-backend.onrender.com` (`https://`, no path; a trailing `/` is ignored). It is the **only** place where the backend URL lives: no file in the repo names it. Without it, or with a URL that is not `https://`, the build **fails** with a message that says so, instead of publishing a frontend that proxies nowhere.
+   - `VITE_NOMBRE_LOCAL` (optional): the shop's name on the login, the sidebar and the browser tab. Without it the app says "La Casa de las Empanadas".
+   Both are read **at build time**: after changing one, redeploy (Deployments → ⋯ → Redeploy).
 3. **Deploy**. The app lives at `https://<proyecto>.vercel.app`.
 
-What `frontend/vercel.json` does:
+What `frontend/vercel.ts` does (Vercel runs it at build time, like a `vercel.json` that can read variables; only one of the two may exist):
 
-- `/api/:path*` and `/actuator/health` → backend on Render (rewrite: the browser URL does not change). With `x-vercel-enable-rewrite-caching: 0` Vercel **never** caches those responses (they are session data); the backend also sends `no-store`.
+- `/api/:path*` and `/actuator/health` → the backend in `BACKEND_URL` (rewrite: the browser URL does not change). With `x-vercel-enable-rewrite-caching: 0` Vercel **never** caches those responses (they are session data); the backend also sends `no-store`.
 - Everything else that is not a build file → `index.html` (SPA routes). The rest of `/actuator/*` is not forwarded.
 - `/assets/*` (hashed by Vite) is cached for a year; the same security headers as the `Caddyfile`. HTTPS is provided by Vercel.
 
@@ -158,11 +161,11 @@ Do not use "ping" services to keep Render awake: with the backend awake all day 
 
 ## 10. Updating
 
-Merge into `main` and push: Render rebuilds the backend (if something in `backend/` changed) and Vercel the frontend. New Flyway migrations are applied on their own at startup. Before an update with migrations, take a `pg_dump` (section 8).
+Merge into `main` and push: Render rebuilds the backend (if something in `backend/` changed) and Vercel the frontend, **in every installation** (the shop, the demo, any other shop of section 12): they all follow `main` and differ only in their variables. New Flyway migrations are applied on their own at startup. Before an update with migrations, take a `pg_dump` (section 8).
 
 ## 11. Demo instance
 
-A public demo for visitors runs on **its own** Neon project, Render service and Vercel project. It never shares a database, a service or a domain with the shop: the shop's instance and its configuration stay as they are.
+A public demo for visitors is **one more installation** (section 12): its own Neon project, Render service and Vercel project, built from the same `main` as the shop. It never shares a database, a service or a domain with the shop; it differs only in its variables.
 
 **What the `demo` profile does** (backend; without it nothing of this happens):
 
@@ -184,9 +187,27 @@ DB_URL=jdbc:postgresql://localhost:5433/demo DB_USERNAME=demo DB_PASSWORD=demo \
 **Deploy** (same steps as sections 2–4, with new accounts' resources):
 
 1. **Neon**: a new project (e.g. `empanadas-demo`), direct connection, same variables as section 2.
-2. **Render**: a new web service (**New → Web Service**, not the Blueprint, whose service name belongs to the shop): Docker, Root Directory `backend`, plan Free, region Virginia, health check `/actuator/health`. Environment: `SPRING_PROFILES_ACTIVE=prod,demo` and the demo's `DB_URL`, `DB_USERNAME`, `DB_PASSWORD`. **No `BOOTSTRAP_OWNER_*`**: the demo users replace them, and `prod` starts without them. Both Render services count against the same 750 free hours per month (section 9).
-3. **Vercel**: a new project from the same repo, Root Directory `frontend`, with the environment variable **`VITE_DEMO_MODE=true`** (read at build time: it shows the one-click demo login). Its rewrites must point to the **demo** backend, but `frontend/vercel.json` points to the shop's, and Vercel reads that file for every project built from the repo (there is no per-project override for rewrites in the dashboard). **Chosen approach: a `demo` branch.** It is `main` plus one commit that changes the two `destination`s in `frontend/vercel.json` to the demo's Render URL; the demo Vercel project uses `demo` as its **Production Branch** (Settings → Git), and the demo Render service can follow `demo` too. The shop's deploy (branch `main`, its `vercel.json`) does not change. To update the demo, merge `main` into `demo` and push. **Never merge `demo` into `main`**: the shop would start proxying to the demo backend. The shop's Vercel project also builds a preview of the `demo` branch; that preview proxies to the demo backend and is harmless.
+2. **Render**: a new web service (**New → Web Service**, not the Blueprint, whose service name belongs to the shop), branch `main`: Docker, Root Directory `backend`, plan Free, region Virginia, health check `/actuator/health`. Environment: `SPRING_PROFILES_ACTIVE=prod,demo` and the demo's `DB_URL`, `DB_USERNAME`, `DB_PASSWORD`. **No `BOOTSTRAP_OWNER_*`**: the demo users replace them, and `prod` starts without them. Both Render services count against the same 750 free hours per month (section 9).
+3. **Vercel**: a new project from the same repo, Root Directory `frontend`, Production Branch **`main`** (the same as the shop), with the environment variables **`BACKEND_URL=https://empanadas-demo-backend.onrender.com`** (the demo's Render URL) and **`VITE_DEMO_MODE=true`** (read at build time: it shows the one-click demo login). There is no `demo` branch: the demo is updated with every merge into `main`, like the shop.
 4. Open the demo URL, wait for the backend to wake up (section 6) and log in with **Entrar como Dueño**.
+
+## 12. Adding an installation (a new shop)
+
+Each shop gets **its own installation**: its own database, backend and frontend, built from the same `main`. Nothing is shared between shops and no code changes per shop: everything that differs is a variable. During the trial stage every piece is on a free plan; nothing here needs a paid service.
+
+1. **Neon**: a new project (e.g. `empanadas-<local>`), direct connection; note `DB_URL`, `DB_USERNAME`, `DB_PASSWORD` as in section 2.
+2. **Render**: **New → Web Service** (not the Blueprint, whose service name belongs to the first shop), the repo, branch **`main`**: Docker, Root Directory `backend`, plan Free, region Virginia, health check `/actuator/health`. Environment:
+   - `DB_URL`, `DB_USERNAME`, `DB_PASSWORD`: the ones from step 1.
+   - `SPRING_PROFILES_ACTIVE=prod`.
+   - `BOOTSTRAP_OWNER_EMAIL`, `BOOTSTRAP_OWNER_PASSWORD`: the shop's first owner, with a strong password (section 3). They are used only while the `usuario` table is empty; afterwards the owner manages users from the app.
+
+   Note the service URL (`https://<servicio>.onrender.com`) and wait for `/actuator/health` to answer `UP`. Every free Render service of the same account shares the 750 hours per month (section 9): with several shops awake many hours a day they run out, and that is the moment to move to the VPS.
+3. **Vercel**: **Add New → Project**, the same repo, Root Directory `frontend`, Production Branch `main`. Environment variables (section 4): **`BACKEND_URL`** = the URL from step 2 and **`VITE_NOMBRE_LOCAL`** = the shop's name. Deploy.
+4. **First sign-in** as in section 5, with the `BOOTSTRAP_OWNER_*` of step 2. Give the shop its `https://<proyecto>.vercel.app`.
+
+**Updates** reach every installation on their own: a merge into `main` makes each Render service and each Vercel project redeploy (section 10). Migrations run in each backend at its own start, against its own database; take a `pg_dump` of each one first (section 8).
+
+**Next step after the alpha:** the [VPS deploy](#deploy-on-a-vps) (Docker Compose + Caddy) is where installations go when the free plans fall short; [Migrating to the VPS](#migrating-to-the-vps) moves one installation's data.
 
 ## Migrating to the VPS
 

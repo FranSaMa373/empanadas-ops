@@ -1,11 +1,11 @@
 # Render Blueprint: free test deploy of the backend (guide: docs/deploy.md,
 # "Deploy gratis (etapa de prueba): Vercel + Render + Neon").
-# Frontend on Vercel (frontend/vercel.json proxies /api and /actuator/health here),
+# Frontend on Vercel (frontend/vercel.ts proxies /api and /actuator/health to BACKEND_URL),
 # Postgres on Neon free. Spec: https://render.com/docs/blueprint-spec
 services:
   - type: web
     # The public URL is https://<name>.onrender.com when the name is free; otherwise Render
-    # adds a suffix. Whatever it ends up being goes into frontend/vercel.json.
+    # adds a suffix. Whatever it ends up being goes into the Vercel project's BACKEND_URL.
     name: empanadas-backend
     runtime: docker
     plan: free

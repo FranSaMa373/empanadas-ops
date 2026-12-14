@@ -154,8 +154,9 @@ cd frontend && npm run lint && npm run build # lint + typecheck + build
 
 The [deploy guide](docs/deploy.md) covers two paths, plus the public demo:
 
-- **Free tier for the trial stage:** frontend on Vercel (rewrites `/api` to the backend, so the browser keeps a single origin), backend on Render as a Docker web service ([render.yaml](render.yaml)) and PostgreSQL on Neon. It costs nothing; the backend sleeps after 15 minutes without traffic and takes a while to wake up.
-- **Public demo:** a separate instance with its own Neon, Render and Vercel projects, running the `demo` Spring profile (fictitious data, protected demo accounts) and a frontend built with `VITE_DEMO_MODE` (one-click login panel). See [docs/deploy.md §11](docs/deploy.md#11-demo-instance).
+- **Free tier for the trial stage:** frontend on Vercel (rewrites `/api` to the backend named by the Vercel project's `BACKEND_URL` variable, so the browser keeps a single origin and no backend URL is committed), backend on Render as a Docker web service ([render.yaml](render.yaml)) and PostgreSQL on Neon. It costs nothing; the backend sleeps after 15 minutes without traffic and takes a while to wake up.
+- **One installation per shop:** every installation (the shop, the demo, a new shop) deploys the same `main` with its own Neon, Render and Vercel projects; only the variables change (`BACKEND_URL`, `VITE_NOMBRE_LOCAL` for the shop's name, the database and the first owner). See [docs/deploy.md §12](docs/deploy.md#12-adding-an-installation-a-new-shop).
+- **Public demo:** one more installation from `main`, running the `demo` Spring profile (fictitious data, protected demo accounts) and a frontend built with `VITE_DEMO_MODE` (one-click login panel). See [docs/deploy.md §11](docs/deploy.md#11-demo-instance).
 - **VPS:** Docker Compose with Caddy (automatic HTTPS), the `prod` profile and daily PostgreSQL backups, plus how to migrate the data from Neon.
 
 ## Status and roadmap
