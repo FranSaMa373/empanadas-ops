@@ -22,10 +22,13 @@ function backend(): string {
 
 const BACKEND = backend()
 
-/** Never cache proxied responses: they are session data (the backend also sends no-store). */
-const sinCache = [{ key: 'x-vercel-enable-rewrite-caching', value: '0' }]
+/**
+ * Never cache proxied responses: they are session data (the backend also sends no-store). A new array
+ * per use: Vercel's schema check rejected the config when two header rules shared the same array.
+ */
+const sinCache = () => [{ key: 'x-vercel-enable-rewrite-caching', value: '0' }]
 
-export const config = {
+const config = {
   framework: 'vite',
   buildCommand: 'npm run build',
   outputDirectory: 'dist',
@@ -35,8 +38,8 @@ export const config = {
     { source: '/((?!api/|actuator/).*)', destination: '/index.html' },
   ],
   headers: [
-    { source: '/api/:path*', headers: sinCache },
-    { source: '/actuator/health', headers: sinCache },
+    { source: '/api/:path*', headers: sinCache() },
+    { source: '/actuator/health', headers: sinCache() },
     {
       source: '/assets/(.*)',
       headers: [{ key: 'Cache-Control', value: 'public, max-age=31536000, immutable' }],
@@ -52,3 +55,5 @@ export const config = {
     },
   ],
 }
+
+export default config
