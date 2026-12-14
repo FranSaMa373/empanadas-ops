@@ -16,7 +16,18 @@ npm run sin-conexion # offline check with Playwright (needs npm run preview runn
 node scripts/tablero-en-vivo.mjs  # live board (SSE) check with Playwright, against dist/ (needs npm run build)
 node scripts/alertas-sonido.mjs   # sound alerts check with Playwright, against dist/ (needs npm run build)
 node scripts/usuarios.mjs         # My account and Configuración › Usuarios check with Playwright, against dist/ (needs npm run build)
+node scripts/demo.mjs             # demo login panel check with Playwright, against dist/ (pass the same VITE_DEMO_MODE as the build)
 ```
+
+## Demo mode
+
+Building with `VITE_DEMO_MODE=true` (for example `VITE_DEMO_MODE=true npm run build`, or the
+environment variable in the demo's Vercel project) adds a "Demo" panel under the login card: the
+shared password `empanadas123`, one-click "Entrar como Dueño" / "Entrar como Empleado" buttons
+(`duenio@demo.com`, `empleado@demo.com`, they use the same login as the form) and a note that the
+free server may take about a minute to wake up. It is read at build time: without it the login is
+unchanged and the panel is left out of the bundle. Use it only for the public demo, never for the
+shop's instance.
 
 ## How it connects to the backend
 
