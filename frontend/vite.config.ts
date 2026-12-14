@@ -2,7 +2,8 @@ import tailwindcss from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react'
 import { createHash } from 'node:crypto'
 import { readdirSync, readFileSync } from 'node:fs'
-import { defineConfig, type Plugin } from 'vite'
+import { fileURLToPath } from 'node:url'
+import { defineConfig, loadEnv, type Plugin } from 'vite'
 
 const paquete = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8')) as { version: string }
 
@@ -31,21 +32,32 @@ function serviceWorker(): Plugin {
   }
 }
 
+/** The shop's name when an installation does not set VITE_NOMBRE_LOCAL (S2): the current shop. */
+const NOMBRE_LOCAL_POR_DEFECTO = 'La Casa de las Empanadas'
+
 // https://vite.dev/config/
-export default defineConfig({
-  plugins: [react(), tailwindcss(), serviceWorker()],
-  define: {
-    __VERSION_APP__: JSON.stringify(paquete.version),
-  },
-  server: {
-    // Para probar desde la tablet por LAN (http://192.168.x.x:5173).
-    host: true,
-    proxy: {
-      // Mismo origen en desarrollo: la cookie SESSION y el CSRF funcionan sin CORS.
-      '/api': {
-        target: 'http://localhost:8080',
-        changeOrigin: true,
+export default defineConfig(({ mode }) => {
+  // Vite reads VITE_* from process.env (and .env files) after loading this file, and only replaces
+  // %VITE_NOMBRE_LOCAL% in index.html when it is defined: filling the default here gives the HTML and
+  // import.meta.env the same name.
+  if (!loadEnv(mode, fileURLToPath(new URL('.', import.meta.url)), 'VITE_').VITE_NOMBRE_LOCAL?.trim()) {
+    process.env.VITE_NOMBRE_LOCAL = NOMBRE_LOCAL_POR_DEFECTO
+  }
+  return {
+    plugins: [react(), tailwindcss(), serviceWorker()],
+    define: {
+      __VERSION_APP__: JSON.stringify(paquete.version),
+    },
+    server: {
+      // Para probar desde la tablet por LAN (http://192.168.x.x:5173).
+      host: true,
+      proxy: {
+        // Mismo origen en desarrollo: la cookie SESSION y el CSRF funcionan sin CORS.
+        '/api': {
+          target: 'http://localhost:8080',
+          changeOrigin: true,
+        },
       },
     },
-  },
+  }
 })

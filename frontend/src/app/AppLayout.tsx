@@ -8,6 +8,7 @@ import { cantidadPendiente } from '../features/pedidos/comandas/movimientosPendi
 import { AvisoSinConexion } from './AvisoSinConexion'
 import { ControlSonido } from './ControlSonido'
 import { IrA, type Destino } from './IrA'
+import { NOMBRE_LOCAL } from './local'
 import { consultaEscritorio, guardarPlegada, leerPlegada } from './menuLateral'
 import { configuracion, cuenta, grupos, migas, type Enlace } from './navegacion'
 import { PistaLateral } from './PistaLateral'
@@ -27,8 +28,6 @@ function iniciales(nombre: string): string {
     .join('')
   return letras || '?'
 }
-
-const NOMBRE_LOCAL = 'La Casa de las Empanadas'
 
 /** The shop's mark (the favicon, a placeholder until the real logo exists). Decorative: the name is beside it. */
 function Marca() {

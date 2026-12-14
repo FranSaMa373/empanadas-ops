@@ -6,6 +6,7 @@ import { Button } from '../shared/ui/Button'
 import { Cargando, Esqueleto } from '../shared/ui/Skeleton'
 import { IconoAlerta, IconoReintentar } from '../shared/ui/icons'
 import { AppRoutes } from './AppRoutes'
+import { NOMBRE_LOCAL } from './local'
 import { leerPlegada } from './menuLateral'
 
 export default function App() {
@@ -39,7 +40,7 @@ export default function App() {
       <main className="grid min-h-dvh place-items-center p-4 sm:p-6">
         <div className="w-full max-w-md overflow-hidden rounded-panel border border-line bg-panel">
           <div className="bg-rail px-5 py-3.5 text-rail-ink">
-            <p className="text-lg font-semibold">La Casa de las Empanadas</p>
+            <p className="text-lg font-semibold">{NOMBRE_LOCAL}</p>
             <p className="text-xs text-rail-soft">Empanadas Ops</p>
           </div>
           <div className="space-y-3 p-5">
