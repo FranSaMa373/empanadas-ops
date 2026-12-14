@@ -37,23 +37,6 @@ const config = {
     { source: '/actuator/health', destination: `${BACKEND}/actuator/health` },
     { source: '/((?!api/|actuator/).*)', destination: '/index.html' },
   ],
-  headers: [
-    { source: '/api/:path*', headers: sinCache() },
-    { source: '/actuator/health', headers: sinCache() },
-    {
-      source: '/assets/(.*)',
-      headers: [{ key: 'Cache-Control', value: 'public, max-age=31536000, immutable' }],
-    },
-    {
-      source: '/(.*)',
-      headers: [
-        { key: 'X-Content-Type-Options', value: 'nosniff' },
-        { key: 'X-Frame-Options', value: 'DENY' },
-        { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
-        { key: 'Permissions-Policy', value: 'camera=(), microphone=(), geolocation=(), payment=()' },
-      ],
-    },
-  ],
 }
 
 export default config
